@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches *)"
+    ]
+  }
+}
