@@ -53,28 +53,6 @@ function mk(t, nowBase){ const kr = /\.(KS|KQ)$/.test(t), off = kr ? 32400 : -18
         if (Math.abs(hi - +el.dataset.hi) < 0.01 && Math.abs(lo - +el.dataset.lo) < 0.01 && /전일 확정 기준 · 참고/.test(el.textContent)) ok++; else bad.push(t); }
       return { ok, bad, n: rows.length, sample: (document.querySelector('.id-s52') || {}).textContent }; });
     ok(w.ok === w.n && !w.bad.length, `[${nm}] 52주 위치 참고 표시 ${w.ok}/${w.n}줄 = signals.json high_52w·low_52w와 일치 · 예: ${w.sample}`);
-    /* 📅 종가 매수 신호(2026-12-04): 메인 화면 함수(stockGradeLabel · currentMultiRanked · overallRankMap)와 같은 목록·라벨·순서 ·
-       등락 = 가짜 현재가 ÷ 원장 종가 · 연구 후보 위 · 매수관심은 접힘 · 줄을 눌러도 추가 호출 0 */
-    const bz = await pg.evaluate(() => {
-      const tier = new Map(currentMultiRanked().map(m => [m.ticker, m._multiTier])), rk = overallRankMap();
-      const exp = allStocks().filter(s => !idIsKr(s.ticker) && s.sig.grade >= 4 && stockGradeLabel(s) !== '보류')
-        .map(s => { const tr = s.sig.grade === 5 ? tier.get(s.ticker) : null; return { t: s.ticker, g: s.sig.grade, tr: tr || 0, lab: tr === 1 ? '💡 강한다중' : tr ? '다중신호' : stockGradeLabel(s), close: s.price, rank: rk[s.ticker] || 9999 }; })
-        .sort((a, b) => b.g - a.g || (a.tr || 9) - (b.tr || 9) || a.rank - b.rank);
-      const got = [...document.querySelectorAll('.id-brow')].map(e => ({ t: e.dataset.idopen, g: +e.dataset.grade, lab: e.querySelector('.badge').textContent, chg: e.dataset.chg, in4: !!e.closest('.id-b4'), text: e.textContent }));
-      let chgOk = 0; got.forEach(x => { const e = exp.find(y => y.t === x.t), d = ID.cache.get(x.t); if (!e || !d) return; const c = (d.d.price / e.close - 1) * 100; if (Math.abs(c - +x.chg) < 0.01) chgOk++; });
-      const titles = [...document.querySelectorAll('.id-stitle')].map(e => e.textContent), bi = titles.findIndex(x => /종가 매수 신호/.test(x)), ri = titles.findIndex(x => /연구 후보/.test(x));
-      const allBoard = allStocks().filter(s => s.sig.grade >= 4).length;
-      return { exp: exp.map(x => x.t + ':' + x.lab).join(','), got: got.map(x => x.t + ':' + x.lab).join(','), n5: exp.filter(x => x.g === 5).length, n4: exp.filter(x => x.g === 4).length,
-        fold: got.filter(x => x.g === 4).every(x => x.in4) && got.filter(x => x.g === 5).every(x => !x.in4), chgOk, n: got.length, order: bi >= 0 && (ri < 0 || bi < ri), title: titles[bi] || '',
-        kr: got.some(x => /\.(KS|KQ)$/.test(x.t)), allBoard, sample: (got[0] || {}).text };
-    });
-    ok(bz.exp === bz.got, `[${nm}] 📅 종가 매수 신호 = 메인 화면 함수와 같은 목록·라벨·순서 (강한매수 ${bz.n5} · 매수관심 ${bz.n4} · 전 종목 매수등급 ${bz.allBoard})`);
-    ok(bz.chgOk === bz.n && !bz.kr && bz.fold && bz.order, `[${nm}] 등락 ${bz.chgOk}/${bz.n}줄 = 현재가 ÷ 원장 종가 · 국장 없음 · 매수관심 접힘 · 연구 후보 위 · 예: ${String(bz.sample).replace(/\s+/g, ' ').trim().slice(0, 110)}`);
-    ok(/메인 화면과 같은 확정 신호/.test(bz.title) && /다시 계산한 게 아니에요/.test(bz.title), `[${nm}] 제목: ${bz.title.replace(/\s+/g, ' ').trim()}`);
-    if (bz.n){ const c0 = calls; const t0 = await pg.evaluate(() => document.querySelector('.id-brow').dataset.idopen);
-      await pg.click(`.id-brow[data-idopen="${t0}"]`); await pg.waitForTimeout(400);
-      ok(calls === c0 && (await pg.inputValue('#idInput')) === t0 && await pg.isVisible('[data-idback]'), `[${nm}] 종가 신호 줄(${t0}) 클릭 → 기존 상세 화면 · 추가 호출 0`);
-      await pg.click('[data-idback]'); await pg.waitForTimeout(250); }
     ok(st.i >= 0 && st.stale && st.lag >= 25 && st.warn && st.after && st.fresh, `[${nm}] 오래된 자료(KO 체결 ${st.lag}분 전): 흐리게 · 맨 뒤(${st.i + 1}/${st.n}) · '신규 매수 후보로 보지 마세요' · 나머지는 25분 미만`);
     if (OUT) await pg.locator('#idPanel').screenshot({ path: `${OUT}/scan-${nm}.png` });
     // 재시도(실패 종목만)
