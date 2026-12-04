@@ -1246,6 +1246,14 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .id-sev{color:var(--muted);font-size:11.5px}
 .id-sfail{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6}
 .id-srow.stale{opacity:.6}
+.id-brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--buy);background:var(--surface);border-radius:10px;padding:8px 10px;margin-top:6px;font:inherit;color:var(--ink);cursor:pointer}
+.id-brow.g4{border-left-color:#5cc08c}
+.id-brow:hover{border-color:#2f6fed}
+.id-brow.stale{opacity:.6}
+.id-brow .id-spat,.id-brow .id-sev{grid-column:1 / -1}
+.id-brow .badge.mini{margin-left:0;vertical-align:1px}
+.id-b4{margin-top:8px}
+.id-b4 summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)}
 .id-s52 small{color:var(--faint)}
 .id-slag.old,.id-sev.old{color:var(--sell);border-color:var(--sell)}
 .id-pill.old{background:var(--sell-soft);color:var(--sell)}
@@ -1413,7 +1421,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
       <div class="id-mode" role="group" aria-label="보기 방식"><button type="button" data-mode="easy" class="on" aria-pressed="true">🟢 초보자</button><button type="button" data-mode="pro" aria-pressed="false">🔵 전문가</button></div>
       <button type="button" class="id-x" id="idClose" aria-label="전체종목 장중 모니터링(실험실) 닫기">✕</button>
     </div>
-    <div class="id-sub"><span class="id-note">ⓘ 실시간이 아닌 지연 데이터예요 · 미장 약 1분 · 국장 약 20분</span> <b>버튼을 눌렀을 때만</b> 불러와요(자동 조회 없음). 연구 후보는 매매 신호가 아니에요.</div>
+    <div class="id-sub"><span class="id-note">ⓘ 실시간이 아닌 지연 데이터예요 · 미장 약 1분 · 국장 약 20분</span> <b>버튼을 눌렀을 때만</b> 불러와요(자동 조회 없음). 📅 종가 매수 신호는 메인 화면과 같은 확정 신호이고, 연구 후보(⭐·⚠️·▲)는 매매 신호가 아니에요.</div>
     <!-- 2026-11-10 사용자 지시: 새 메뉴 없이 기존 수동 조회 자리를 전체종목 모니터링으로 재구성. 큰 버튼 = 전체 조회, 개별 종목 검색은 같은 줄의 작은 검색창으로 유지 -->
     <div class="id-row">
       <button type="button" class="id-go id-scan" id="idScan">📡 전체종목 신호 조회</button>
@@ -10475,12 +10483,27 @@ function idPriorNote(t, lastDay){
   return `<div class="id-prior">📅 전날 일봉 종가(${esc(idMD(prev.last_date))}) 등급 <b>${esc(lab)}</b> · 이 등급으로 장중 신호에 가산점·감점을 주는 보정은 <b>검증 진행 중</b>이에요 — 아직 위 판정에는 반영하지 않았어요.</div>`;
 }
 function idEvidenceAt(d, ts){ const tau = ts + 300, At = idMtf({ ...d, bars: d.bars.filter(b => b[0] + 300 <= tau), lastTrade: tau }, tau); return At ? idUpEvidence(At) : []; }
+/* 2026-12-04 사용자 지시 "장중 모니터링(실험실)에서 매수 신호도 확인" — 실험실 전용 표시.
+   메인 화면과 같은 '종가 확정 신호'를 그대로 읽는다: s.sig(evaluate) · stockGradeLabel(실적·이벤트 보류) · 💡 단계(currentMultiRanked — idPriorNote와 같은 읽기).
+   장중 가격으로 다시 계산하지 않는다: 브라우저에는 일봉 지표(200일선·RSI·MACD·주봉·월봉 …)를 만들 1년치 일봉이 없어
+   근사 재구현이 되고, 그건 화면 신호와 어긋난다(산식 하나 원칙). 장중 정보는 '신호 종가 대비 지금 몇 %'와 기존 장중 상태만 덧붙인다
+   — 새 판정·문턱 없음, 점수·등급·원장과 무관. 순서 = 강한매수(💡 강한다중 → 다중신호 → 강한매수) → 매수관심, 같은 층은 메인 화면 종합순위 순. */
+function idScanBuys(mkt){
+  let list = []; try { list = allStocks(); } catch(e){ return []; }
+  let tier = new Map(); try { tier = new Map(currentMultiRanked().map(m => [m.ticker, m._multiTier])); } catch(e){}
+  let rk = {}; try { rk = overallRankMap(); } catch(e){}
+  return list.filter(s => s.sig && s.sig.grade >= 4 && (!mkt || (mkt === "kr") === idIsKr(String(s.ticker).toUpperCase())) && stockGradeLabel(s) !== "보류")
+    .map(s => { const tr = s.sig.grade === 5 ? tier.get(s.ticker) : null;
+      return { t: String(s.ticker).toUpperCase(), name: s.name || "", grade: s.sig.grade, tier: tr || 0,
+        label: tr === 1 ? "💡 강한다중" : tr ? "다중신호" : gradeLabel(s.sig), date: s.last_date || "", close: num(s.price), rank: rk[s.ticker] || 9999 }; })
+    .sort((a, b) => b.grade - a.grade || (a.tier || 9) - (b.tier || 9) || a.rank - b.rank);
+}
 /* 한 종목 → 목록 한 줄(없으면 장중 아님/신호 없음). 계산만 — DOM 없음 */
 function idScanRow(t, name, d, now){
   const A = idMtf(d, now); if (!A) return { t, name, kind: "nodata" };
   const reg = d.reg || {}, lg = idLag(t, d, A, now), lag = lg.trade;
   const wait = !A.open && !A.settling && !!reg.start && now >= reg.start && now <= (A.regEnd || reg.end || 0) && A.lastTrade < reg.start;
-  const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, w52: id52w(t, typeof d.price === "number" ? d.price : null) };
+  const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, price: typeof d.price === "number" ? d.price : null, w52: id52w(t, typeof d.price === "number" ? d.price : null) };
   if (!A.open) return { ...base, kind: wait ? "wait" : "closed" };
   const D5 = A.tf[5].filter(r => r.done && r.day === A.lastDay), from = D5.length ? D5[Math.max(0, D5.length - ID_SCAN_BARS)].ts : 0;
   const stars = idStarEvents(d, now, null, ID_SCAN_BARS), rb = (A.E.bars || []).filter(z => z.ts >= from);
@@ -10524,7 +10547,27 @@ function idScanRender(){
     ? `<div class="id-stitle">최근 60분 안에 발생한 연구 후보 ${hits.length}종목 <span>· 매매 신호 아님 · 순위는 승률이 아니라 종류(⭐·⚠️ → ▲)와 최근 발생 순</span></div>${hits.map(row).join("")}`
     : `<div class="id-stitle">${openN ? "지금 장중인 종목에서 최근 60분 안에 ⭐·⚠️·▲가 없어요" : waitN ? "장은 열렸지만 오늘 시세가 아직 안 왔어요 (국장은 약 20분 뒤부터)" : "지금 장중인 시장이 없어요"} <span>· 개별 종목은 위 검색창에서 열 수 있어요</span></div>`;
   const fail = !S.running && S.fail.length ? `<div class="id-sfail">⚠️ 조회 실패 ${S.fail.length}종목: ${esc(S.fail.slice(0, 12).map(f => f.t).join(", "))}${S.fail.length > 12 ? " …" : ""} <button type="button" class="id-re" data-idretry>실패 종목만 다시 조회</button></div>` : "";
-  idOut.innerHTML = `<div class="id-slist">${prog}${head}${body}${fail}</div>`;
+  /* 📅 종가 매수 신호(메인 화면과 같은 확정 신호) — 조회가 끝난 뒤에만 그린다 */
+  let buyHtml = "";
+  if (!S.running && S.buys){
+    const byT = new Map(S.rows.map(r => [r.t, r])), b5 = S.buys.filter(b => b.grade === 5), b4 = S.buys.filter(b => b.grade === 4);
+    const ds = [...new Set(S.buys.map(b => b.date).filter(Boolean))], dTxt = ds.length === 1 ? `${idMD(ds[0])} 종가` : "각 종목 마지막 종가";
+    const bRow = b => {
+      const r = byT.get(b.t), p = r && typeof r.price === "number" ? r.price : null, ch = p != null && b.close > 0 ? (p / b.close - 1) * 100 : null, lg = r && r.lg;
+      const icon = r && r.kind === "hit" ? (r.dir === "up" ? "⭐" : r.dir === "down" ? "⚠️" : r.dir === "mixed" ? "⭐⚠️" : "▲") : "";
+      const now = !r ? "장중 시세를 못 받았어요" : r.kind === "nodata" ? "장중 시세가 없어요" : !r.open ? (r.kind === "wait" ? "장은 열렸지만 오늘 시세가 아직 안 왔어요" : "지금은 장중이 아니에요")
+        : `지금 상태 ${st(r.state)}${icon ? ` · ${icon} ${r.dir === "rb" ? "5분 재돌파" : "연구 후보"} ${r.age}분 전(매매 신호 아님)` : ""}`;
+      return `<button type="button" class="id-brow g${b.grade}${lg && lg.stale ? " stale" : ""}" data-idopen="${esc(b.t)}" data-grade="${b.grade}" data-chg="${ch == null ? "" : ch.toFixed(2)}">
+      <span class="id-stk"><span class="badge mini g${b.grade}">${esc(b.label)}</span> ${esc(b.t)}<small>${esc(b.name)}</small></span>
+      ${lg ? `<span class="id-slag${r.kr ? " kr" : ""}${lg.stale ? " old" : ""}">체결 ${lg.trade < 1 ? "1분 미만" : lg.trade + "분"} 전</span>` : "<span></span>"}
+      <span class="id-spat">${esc(idMD(b.date))} 종가 ${idPx(b.t, b.close)} → 지금 ${idPx(b.t, p)}${ch != null ? ` <b class="${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(1)}%</b>` : ""}</span>
+      <span class="id-sev">${now}</span>
+    </button>`; };
+    buyHtml = `<div class="id-stitle" data-buy-n="${b5.length}" data-buy4-n="${b4.length}">📅 종가 매수 신호 ${b5.length}종목 <span>· 메인 화면과 같은 확정 신호(${esc(dTxt)}) · 장중 가격으로 다시 계산한 게 아니에요 · 등락은 그 종가 대비</span></div>`
+      + (b5.length ? b5.map(bRow).join("") : `<div class="id-shead">강한매수 종목이 없어요 (메인 화면과 같음)</div>`)
+      + (b4.length ? `<details class="id-b4"><summary>매수관심 ${b4.length}종목 보기</summary>${b4.map(bRow).join("")}</details>` : "");
+  }
+  idOut.innerHTML = `<div class="id-slist">${prog}${head}${buyHtml}${body}${fail}</div>`;
 }
 async function idScan(retryOnly){
   const S = ID.scan; if (S.running || ID.busy) return;
@@ -10533,7 +10576,7 @@ async function idScan(retryOnly){
     idMsg("🌙 지금 열린 시장이 없어서 조회하지 않았어요 — 국장 09:00~15:30 · 미장 23:30~06:00(서머타임 22:30~05:00, 한국 시각). 개별 종목은 아래 검색창에서 열 수 있어요."); return; }
   const all = idScanTickers(mkt), list = retryOnly ? all.filter(x => S.fail.some(f => f.t === x.t)) : all;
   if (!list.length){ idMsg("⚠️ 관심종목 목록을 아직 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.", true); return; }
-  S.mkt = mkt;
+  S.mkt = mkt; S.buys = idScanBuys(mkt);
   const my = ++S.seq; ID.seq++; ID.t = null; idIvShow(); idMsg("");
   if (!retryOnly){ S.rows = []; S.fail = []; S.total = list.length; S.done = 0; } else { S.fail = []; S.total = S.rows.length + list.length; S.done = S.rows.length; }
   S.running = true; S.t0 = Date.now()/1000; idScanBtn(); idScanRender();
