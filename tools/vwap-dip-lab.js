@@ -98,7 +98,7 @@ for (const [t, D] of Object.entries(data)){
     run(0); if (kr) run(4);
   }
 }
-if (SINCE || UNTIL) for (const A of [EN, EP]){ const keep = A.filter(e => (!SINCE || e.day >= SINCE) && (!UNTIL || e.day <= UNTIL)); A.length = 0; A.push(...keep); }
+if (SINCE || UNTIL) for (const A of [EN, EP]){ let j = 0; for (const e of A) if ((!SINCE || e.day >= SINCE) && (!UNTIL || e.day <= UNTIL)) A[j++] = e; A.length = j; }   // 제자리 압축(전개 연산자는 수십만 건에서 호출 스택 초과)
 /* ---------- 통계 도우미 ---------- */
 const S = (xs, h = 15) => { const z = xs.map(e => e.r[h]).filter(v => v != null); const g = z.filter(v => v > 0), l = z.filter(v => v < 0);
   return { n: z.length, hit: z.length ? g.length/z.length : NaN, avg: z.length ? z.reduce((a, b) => a + b, 0)/z.length : NaN,
