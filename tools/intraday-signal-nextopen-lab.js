@@ -2,13 +2,17 @@
  * 장중 신호 적중률(+5·+15·+30분) · 마지막 신호 → 다음 날 시가(장중 매수/종가 매수) · 최근 20거래일 황금신호 장중 확인.
  * 정의: docs/2026-11-11-intraday-signal-nextopen.md (결과 전 고정). 연구 전용.
  * 판정은 index.html idMtf()·idLastSignalOn()을 문자열로 꺼내 쓴다(재구현 없음).
- * 사용: node tools/intraday-signal-nextopen-lab.js /tmp/i5.json [backtest/gold-cands.json]
+ * 사용: node tools/intraday-signal-nextopen-lab.js /tmp/i5.json [backtest/gold-cands.json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+ *   --since/--until(2026-12-04): 집계할 날짜만 고른다. 재생(idMtf 문맥)은 그 앞 날짜까지 그대로 쓴다 — 처음 보는 날 재검증용
+ *   (docs/2026-12-04-intraday-fresh-check.md). 장중 시간은 +5·+15·+30·+60분·장 마감(그날 마지막 정규봉 종가).
  */
 const fs = require('fs'), vm = require('vm'), H = require('./_harness');
 const ctx = vm.createContext({ Math, Date, Number, Array, Object, Set, Map, String, Infinity, isFinite });
 vm.runInContext(['idLocal', 'idEma', 'idAgg', 'idMtf', 'idLastSignalOn'].map(H.extractFunction).join('\n') + '\nthis.mtf = idMtf; this.last = idLastSignalOn;', ctx);
-const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const GC = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : null;
+const ARG = process.argv.slice(2), opt = k => { const i = ARG.indexOf(k); if (i < 0) return null; const v = ARG[i+1]; ARG.splice(i, 2); return v; };
+const SINCE = opt('--since'), UNTIL = opt('--until');
+const data = JSON.parse(fs.readFileSync(ARG[0], 'utf8'));
+const GC = ARG[1] ? JSON.parse(fs.readFileSync(ARG[1], 'utf8')) : null;
 const SIG = JSON.parse(fs.readFileSync('signals.json', 'utf8'));
 const HF = SIG.hist_fields, iD = HF.indexOf('date'), iP = HF.indexOf('price');
 const CLOSE = {}; for (const s of SIG.stocks) for (const h of (s.hist || [])) CLOSE[s.ticker.toUpperCase() + '|' + h[iD]] = h[iP];
@@ -45,6 +49,7 @@ for (const t of Object.keys(data)){
   }
   DAYS[t] = out;
 }
+if (SINCE || UNTIL) for (const t of Object.keys(DAYS)) DAYS[t] = DAYS[t].filter(x => (!SINCE || x.day >= SINCE) && (!UNTIL || x.day <= UNTIL));
 const allDays = [...new Set(Object.values(DAYS).flat().map(x => x.day))].sort(), MID = allDays[Math.floor(allDays.length/2)];
 
 /* ── 집계 ── */
@@ -62,19 +67,19 @@ const fmt = (s, dir) => !s.n ? 'n 0' : `n ${String(s.n).padStart(5)} · 상승 $
 
 const MK = [['미장', t => !isKR(t), 0], ['국장 D20', isKR, 20], ['국장 D0(참고)', isKR, 0]];
 const KINDS = [['기준선(무작위)', z => z.late], ['▲ 5분 재돌파 전부', z => z.late && z.rb], ['🟢 ▲ + 5·15·30 세 조건', z => z.late && z.rb && z.st === 'go']];
-console.log(`=== 장중 신호 적중률 · 다음 날 시가 — ${Object.keys(DAYS).length}종목 · ${allDays[0]}~${allDays[allDays.length-1]} (${allDays.length}거래일) · 반쪽 경계 ${MID} ===`);
+console.log(`=== 장중 신호 적중률 · 다음 날 시가 — 집계 ${SINCE || '처음'}~${UNTIL || '끝'} · ${Object.keys(DAYS).length}종목 · ${allDays[0]}~${allDays[allDays.length-1]} (${allDays.length}거래일) · 반쪽 경계 ${MID} ===`);
 console.log('판정: 상승 = 수익 > 0 · 보합(정확히 0)은 실패 · ±1% 밴드 없음(장중). 다음 날 시가는 ±1% 방향 비율도 참고로.');
 for (const [mn, mf, D] of MK){
   const T = Object.keys(DAYS).filter(mf);
   console.log(`\n■ ${mn} (${T.length}종목${D ? ` · 신호 뒤 ${D}분 지연 진입` : ''})`);
   console.log('  [1] 장중: 진입 = 신호 봉 끝+지연 뒤 첫 5분봉 시가');
   for (const [kn, kf] of KINDS){
-    for (const h of [5, 15, 30]){
+    for (const h of [5, 15, 30, 60, 'eod']){
       const rows = [];
       for (const t of T) for (const X of DAYS[t]) for (const z of X.ev){ if (!z || !kf(z)) continue;
-        const k0 = X.B.findIndex(b => b[0] >= z.tau + D*60); if (k0 < 0) continue; const ke = k0 + h/5 - 1; if (ke >= X.B.length) continue;
+        const k0 = X.B.findIndex(b => b[0] >= z.tau + D*60); if (k0 < 0) continue; const ke = h === 'eod' ? X.B.length - 1 : k0 + h/5 - 1; if (ke >= X.B.length || ke < k0) continue;
         const p0 = X.B[k0][1], pe = X.B[ke][4]; rows.push({ raw: (pe/p0 - 1)*100, net: netOf(t, p0, pe), day: X.day }); }
-      console.log(`    ${kn.padEnd(18)} +${String(h).padStart(2)}분 ${fmt(summ(rows))}`);
+      console.log(`    ${kn.padEnd(18)} ${h === 'eod' ? '장마감' : '+' + String(h).padStart(2) + '분'} ${fmt(summ(rows))}`);
     }
   }
   console.log('  [2] 그날 마지막 신호 → 다음 거래일 시가 (데이마켓 아님 — 야후에 없음 · 정규장 첫 5분봉 시가)');

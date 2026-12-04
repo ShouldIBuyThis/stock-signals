@@ -1,12 +1,15 @@
 /**
  * 장중 VWAP 아래 눌림 깊이·반등 연구 — docs/2026-11-09-vwap-dip.md (결과 전 고정).
- * idMtf()·idCandleFeat()는 index.html에서 추출(재구현 금지). 사용: node tools/vwap-dip-lab.js i5.json
+ * idMtf()·idCandleFeat()는 index.html에서 추출(재구현 금지). 사용: node tools/vwap-dip-lab.js i5.json [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+ *   --since/--until(2026-12-04): 집계할 날짜만 고른다(재생 문맥은 그대로) — docs/2026-12-04-intraday-fresh-check.md
  */
 const fs = require('fs'), vm = require('vm'), H = require('./_harness');
 const ctx = { Math, Date, Number, Array, Object, Set, Map, String, Infinity, isFinite };
 vm.createContext(ctx);
 vm.runInContext(['idLocal','idEma','idAgg','idMtf','idCandleFeat'].map(H.extractFunction).join('\n') + '\nthis.idMtf = idMtf; this.feat = idCandleFeat;', ctx);
-const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const ARG = process.argv.slice(2), opt = k => { const i = ARG.indexOf(k); if (i < 0) return null; const v = ARG[i+1]; ARG.splice(i, 2); return v; };
+const SINCE = opt('--since'), UNTIL = opt('--until');
+const data = JSON.parse(fs.readFileSync(ARG[0], 'utf8'));
 let CAT = {}; try { JSON.parse(fs.readFileSync('signals.json', 'utf8')).stocks.forEach(s => CAT[s.ticker] = s.category || '기타'); } catch(e){}
 const HZ = [5, 15, 30, 60], COST = [0.05, 0.10], STOP = -0.5;
 const DEFS = { 'p': [0.1, 0.3, 0.5, 1, 2], 'atr': [0.25, 0.5, 1, 1.5], 'rng': [1, 2, 3] };
@@ -43,7 +46,7 @@ for (const [t, D] of Object.entries(data)){
     }
     const tod = k => (B[k][0] - t0 < 3600 ? '장초반' : end - B[k][0] <= 3600 ? '마감전' : '장중');
     const run = lag => {
-      let ep = null, prev = null; const filled = {};
+      let ep = null, prev = null; const filled = {}, pend = [];
       const push = (method, def, val, thr, k, px, s) => {
         if (k >= B.length) return;
         EN.push({ t, cat, kr, day: today.day, lag, method, def, val, thr, k, px, tod: tod(k), T30: s.T, tr15: s.tr15, reg5, single: s.single, primary: s.primary, vr: s.vr, ...outcome(B, k, px) });
@@ -52,6 +55,12 @@ for (const [t, D] of Object.entries(data)){
         const s = snaps[k - 1 - lag]; if (!s || s.L.vw == null) { prev = s; continue; }
         const L = s.L, below = L.c < L.vw, dep = (L.vw - L.l)/L.vw*100;
         if (k % 3 === 0) push('기준:모든시점', '-', 0, 0, k, B[k][1], s);
+        /* 플라시보(2026-12-04 · docs/2026-12-04-intraday-fresh-check.md): M1과 같은 체결 가정(저가가 닿으면 min(지정가, 시가))을
+           VWAP 대신 '아무 시점의 직전 종가 −x%'에 걸어 둔다(최대 60분). M1의 체결 가정은 무작위 시세에서도 적중률을 부풀린다 —
+           M1은 기준:모든시점(시가 진입)이 아니라 이것과 비교해야 VWAP 기준의 몫만 남는다. */
+        if (k % 3 === 0) for (const val of DEFS.p) pend.push({ val, lvl: L.c*(1 - val/100), until: k + 11, s });
+        for (let i = pend.length - 1; i >= 0; i--){ const P = pend[i]; if (k > P.until){ pend.splice(i, 1); continue; }
+          if (B[k][3] <= P.lvl){ push('P0 무작위지정가', 'p', P.val, P.val, k, Math.min(P.lvl, B[k][1]), P.s); pend.splice(i, 1); } }
         if (s.isE) push('기준:E전체', '-', 0, 0, k, B[k][1], s);
         if (below && (!ep) && (!prev || !(prev.L.c < prev.L.vw) || s.firstOfDay)){
           ep = { startK: k, startTs: L.ts, max: 0, atr: s.atr, medR: s.medR, px: L.c, T: s.T, tod: tod(k), hit: {} };
@@ -89,6 +98,7 @@ for (const [t, D] of Object.entries(data)){
     run(0); if (kr) run(4);
   }
 }
+if (SINCE || UNTIL) for (const A of [EN, EP]){ const keep = A.filter(e => (!SINCE || e.day >= SINCE) && (!UNTIL || e.day <= UNTIL)); A.length = 0; A.push(...keep); }
 /* ---------- 통계 도우미 ---------- */
 const S = (xs, h = 15) => { const z = xs.map(e => e.r[h]).filter(v => v != null); const g = z.filter(v => v > 0), l = z.filter(v => v < 0);
   return { n: z.length, hit: z.length ? g.length/z.length : NaN, avg: z.length ? z.reduce((a, b) => a + b, 0)/z.length : NaN,
@@ -116,6 +126,7 @@ for (const [lab, get, cuts, labs] of [['고정 % 구간', e => e.max, [0.1, 0.3,
 }
 console.log('\n[2] 진입 방식 비교 (전체 · 봉 시각 기준)');
 for (const b of ['기준:모든시점', '기준:에피소드시작', '기준:E전체']) console.log(line(b, L0.filter(e => e.method === b)));
+for (const val of DEFS.p) console.log(line(`P0 무작위지정가 ${val}%`, L0.filter(e => e.method === 'P0 무작위지정가' && e.val === val)));
 for (const c of combos) console.log(line(c.lab, pick(L0, c)));
 console.log('\n[3] 시간대 · 국면 (15분 적중 / 평균 / n) — E 전체와 고정 0.5% 방식');
 const sub = (lab, xs, key, vals) => console.log(`  ${lab.padEnd(18)} ` + vals.map(v => { const z = xs.filter(e => e[key] === v), s = S(z); return `${v} ${pct(s.hit)} ${sg(s.avg)} n${s.n}`; }).join(' · '));
@@ -163,4 +174,15 @@ console.log('  분류별: ' + Object.entries(byCat).sort((a, b) => b[1].length -
 console.log('\n[7] 국장 — ① 봉 시각 vs ② 20분 늦게 확인 (국장 종목만)');
 for (const [lab, f] of [['E 전체', e => e.method === '기준:E전체'], ...['M1 지정가', 'M2 반등캔들', 'M3 VWAP회복'].flatMap(m => [0.5, 1].map(v => [`${m} ${v}%`, e => e.method === m && e.def === 'p' && e.val === v]))]){
   for (const lag of [0, 4]) console.log(line(`${lab} ${lag ? '②+20분' : '①'}`, EN.filter(e => e.kr && e.lag === lag && f(e))));
+}
+/* [8] 신선 검증 판정표(2026-12-04 · docs/2026-12-04-intraday-fresh-check.md) — 시장을 나눈다(위 [2]는 미장·국장이 섞여 있다).
+   미장 = 봉 시각(지연 0) · 국장 = 20분 늦게 확인(야후 지연, 현실). M1은 같은 체결 가정의 P0과 비교한다. */
+console.log('\n[8] 신선 검증 판정표 — 미장 = 봉 시각 · 국장 = 20분 늦게 확인 · 끝의 반쪽 = 앞/뒤 날짜 반쪽의 15분/30분 적중(n)');
+for (const [mn, kr, lag] of [['미장', false, 0], ['국장', true, 4]]){
+  const X = EN.filter(e => e.kr === kr && e.lag === lag), ds = [...new Set(X.map(e => e.day))].sort(), mid = ds[Math.floor(ds.length/2)];
+  console.log(`  ■ ${mn} · ${ds[0] || '—'}~${ds[ds.length-1] || '—'} (${ds.length}일) · 반쪽 경계 ${mid || '—'}`);
+  for (const [lab, g] of [['기준:모든시점', e => e.method === '기준:모든시점'], ...[0.5, 1, 2].flatMap(v => [[`P0 무작위지정가 ${v}%`, e => e.method === 'P0 무작위지정가' && e.val === v], [`M1 지정가 ${v}%`, e => e.method === 'M1 지정가' && e.def === 'p' && e.val === v]])]){
+    const z = X.filter(g), hs = [z.filter(e => e.day < mid), z.filter(e => e.day >= mid)];
+    console.log(line(`${mn} ${lab}`, z) + ' · 반쪽 ' + hs.map(h => `${pct(S(h, 15).hit)}/${pct(S(h, 30).hit)}(${h.length})`).join(' | '));
+  }
 }
