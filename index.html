@@ -1595,7 +1595,7 @@ const NAME_MAP = {
   CRDO:"크레도테크놀로지", COHR:"코히런트",
   TSLA:"테슬라",
   CEG:"컨스텔레이션에너지", BE:"블룸에너지",
-  GDXU:"금광주 3x", GLD:"금 현물 ETF", XOM:"엑슨모빌", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스",
+  GDXU:"금광주 3x", GLD:"금 현물 ETF", XOM:"엑슨모빌", CVX:"셰브론", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스",
   MA:"마스터카드",
   BMNR:"비트마인", CIFR:"사이퍼마이닝", WULF:"테라울프", HUT:"허트8",
   WELL:"웰타워(헬스케어 리츠)",
@@ -1631,7 +1631,7 @@ const CAT_MAP = {
   TSLA:"전기차·자율주행",
   CEG:"에너지·원전", BE:"에너지·원전", "0123G0.KS":"에너지·원전",
   GDXU:"원자재·금", GLD:"원자재·금",
-  XOM:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류",
+  XOM:"원자재·유가", CVX:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류",
   BMNR:"암호화폐", CIFR:"암호화폐", WULF:"암호화폐", HUT:"암호화폐",
   WELL:"리츠",
   NANC:"정치·의회 거래", GOP:"정치·의회 거래", MAGA:"정치·의회 거래",
@@ -7126,7 +7126,7 @@ function closeDateLabel(d){
 function externalRiskInfo(s){
   const cat=String(s?.category||"");
   const tk=String(s?.ticker||"").toUpperCase();
-  if(cat.includes("원자재·유가") || ["XOM","USO"].includes(tk))
+  if(cat.includes("원자재·유가") || ["XOM","CVX","USO"].includes(tk))
     return {title:"원유 관련 종목 안내",text:"원유주는 유가·OPEC·지정학적 변수의 영향이 커 기술적 신호와 다르게 움직일 수 있어요."};
   if(cat.includes("암호화폐"))
     return {title:"코인 관련 종목 안내",text:"코인 관련주는 BTC 가격과 24시간 코인시장 영향을 크게 받아 일봉 기술신호와 다르게 움직일 수 있어요."};
