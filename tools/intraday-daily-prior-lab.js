@@ -3,13 +3,16 @@
  * 장중 사건(▲·🟢·무작위)을 '전날 일봉 종가 등급'(장 시작 전에 이미 아는 값 — 미래 참조 없음)으로 나눠 성적 비교.
  * 종가 매수 → 다음 날 시가는 '그날 일봉 등급'(종가에 사는 시점에 아는 값)으로 나눈다.
  * 재생·비용은 tools/intraday-signal-nextopen-lab.js와 같다(idMtf 문자열 추출). 적중 = 보합 제외 상승 비율(사용자 기준 2026-11-11), 보합 비율은 따로.
- * 사용: node tools/intraday-daily-prior-lab.js /tmp/i5.json backtest/daily-grades.json
+ * 사용: node tools/intraday-daily-prior-lab.js /tmp/i5.json backtest/daily-grades.json [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+ *   --since/--until(2026-12-05): 집계할 날짜만 고른다(재생 문맥은 그대로) · +60분 추가 — docs/2026-12-05-intraday-x-daily.md
  */
 const fs = require('fs'), vm = require('vm'), H = require('./_harness');
 const ctx = vm.createContext({ Math, Date, Number, Array, Object, Set, Map, String, Infinity, isFinite });
 vm.runInContext(['idLocal', 'idEma', 'idAgg', 'idMtf', 'idLastSignalOn'].map(H.extractFunction).join('\n') + '\nthis.mtf = idMtf; this.last = idLastSignalOn;', ctx);
-const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const DG = JSON.parse(fs.readFileSync(process.argv[3] || 'backtest/daily-grades.json', 'utf8'));
+const ARG = process.argv.slice(2), opt = k => { const i = ARG.indexOf(k); if (i < 0) return null; const v = ARG[i+1]; ARG.splice(i, 2); return v; };
+const SINCE = opt('--since'), UNTIL = opt('--until');
+const data = JSON.parse(fs.readFileSync(ARG[0], 'utf8'));
+const DG = JSON.parse(fs.readFileSync(ARG[1] || 'backtest/daily-grades.json', 'utf8'));
 const SIG = JSON.parse(fs.readFileSync('signals.json', 'utf8'));
 const HF = SIG.hist_fields, iD = HF.indexOf('date'), iP = HF.indexOf('price');
 const CLOSE = {}; for (const s of SIG.stocks) for (const h of (s.hist || [])) CLOSE[s.ticker.toUpperCase() + '|' + h[iD]] = h[iP];
@@ -46,6 +49,7 @@ for (const t of Object.keys(data)){
   }
   DAYS[t] = out;
 }
+if (SINCE || UNTIL) for (const t of Object.keys(DAYS)) DAYS[t] = DAYS[t].filter(x => (!SINCE || x.day >= SINCE) && (!UNTIL || x.day <= UNTIL));
 
 
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0)/a.length : null;
@@ -62,12 +66,12 @@ const gradePrev = (t, day) => { const ds = GD[t.toUpperCase()]; if (!ds) return 
 const BK = [['💡 강한다중', g => g && g[0] === 5 && g[1] === 1], ['다중(💡 제외)', g => g && g[0] === 5 && g[1] === 2], ['강한매수 전체', g => g && g[0] === 5],
   ['매수관심', g => g && g[0] === 4], ['중립 이하', g => g && g[0] != null && g[0] <= 3]];
 const KINDS = [['무작위', z => z.late], ['▲ 전부', z => z.late && z.rb], ['🟢 셋 다', z => z.late && z.rb && z.st === 'go']];
-console.log(`=== 장중 신호 × 전날 일봉 등급 — ${Object.keys(DAYS).length}종목 · ${allDays[0]}~${allDays[allDays.length-1]} · 반쪽 ${MID} ===`);
+console.log(`=== 장중 신호 × 전날 일봉 등급 — 집계 ${SINCE || '처음'}~${UNTIL || '끝'} · ${Object.keys(DAYS).length}종목 · ${allDays[0]}~${allDays[allDays.length-1]} · 반쪽 ${MID} ===`);
 console.log('상승 = 보합 제외 비율 · 등급은 전날 원장 종가 기준(장 시작 전에 아는 값)');
 for (const [mn, mf, D] of [['미장 D0', t => !isKR(t), 0], ['국장 D20', isKR, 20]]){
   const T = Object.keys(DAYS).filter(mf);
   console.log(`\n■ ${mn}`);
-  for (const h of [5, 15, 30]){
+  for (const h of [5, 15, 30, 60]){
     console.log(`  +${h}분`);
     for (const [kn, kf] of KINDS) for (const [bn, bf] of [['(등급 무관)', () => true], ...BK]){
       const rows = [];
