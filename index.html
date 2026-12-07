@@ -236,6 +236,12 @@ html[data-theme="dark"] .c-badge.g2{background:#33240f;color:#ffb968}
 .stock.g3{border-left-color:#d1d5db} .stock.g2{border-left-color:var(--sell)}
 .stock.g1{border-left-color:var(--up)}
 .stock.focus{outline:2px solid var(--navy);outline-offset:2px}
+.hk-stock .hk-flag{font-size:15px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.hk-facts{font-size:12px;color:var(--muted);line-height:1.65;margin:-2px 0 8px}
+.hk-facts b{color:var(--ink);font-weight:700}
+.hk-note{margin-top:10px;font-size:11px;line-height:1.65;color:var(--muted)}
+/* 🇭🇰가 붙어 시장 버튼이 4개가 됐다 — 휴대폰 제목줄(TOP5 머리)이 전처럼 한 줄에 들어가게 버튼만 좁힌다 */
+@media (max-width:640px){ .section-h .mkswitch.sm{gap:1px;padding:2px} .section-h .mkswitch.sm button{width:26px} }
 .s-top{display:flex;align-items:center;gap:7px}
 .s-rank{font-size:13px;font-weight:800;color:var(--faint);min-width:17px}
 .s-rank.medal{font-size:15px}
@@ -1475,6 +1481,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
       <button class="sheet-btn" data-market="all">🌐 전체시장</button>
       <button class="sheet-btn" data-market="us">🇺🇸 미국장</button>
       <button class="sheet-btn" data-market="kr">🇰🇷 한국장</button>
+      <button class="sheet-btn" data-market="hk">🇭🇰 홍콩</button>
       <button class="sheet-btn" id="sheetHold">⭐ 보유만</button>
     </div>
   </div>
@@ -2893,7 +2900,7 @@ function signalUniverse(){
 }
 function visible(){
   return signalUniverse()
-    .filter(s => state.market==="all" || (state.market==="kr" ? s._kr : !s._kr))
+    .filter(s => state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr))
     .filter(s => !state.hidden.includes(s.ticker))
     .filter(s => !state.showHoldings || s._hold)
     .filter(s => !state.themeFilter || s.category===state.themeFilter);
@@ -4286,9 +4293,66 @@ function hkWatchHtml(){
     <summary><b>🇭🇰 홍콩 따로 보기</b><span class="market-bench-summary-main">${sum}</span></summary>
     <div class="market-bench-body">
       ${list.length ? rows : `<div class="market-bench-reason" style="margin-top:10px">아직 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
+      <button class="chip" data-market="hk" style="margin-top:10px">🇭🇰 홍콩 화면으로 크게 보기 (차트 포함)</button>
       <div style="margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--muted)">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</div>
     </div>
   </details>`;
+}
+/* 🇭🇰 시장 버튼(🌐·🇺🇸·🇰🇷 옆) — 2026-12-07 사용자 요청 "홍콩 파트를 확인할수 있게 홍콩 국기로 시장파트에 넣으면 내가 클릭하면서 볼수 있게".
+   state.market==="hk"이면 테마랭킹·전체순위 두 탭 모두 이 화면만 그린다. 시장 필터가 'hk'에서 일반 종목을 하나도 통과시키지 않으므로
+   홍콩 종목은 여전히 랭킹·다중신호·통계·원장·검증 밖이다(hkStocks()가 hk_cards만 읽는다 — 위 hkWatchHtml()과 같은 자료·같은 판정).
+   카드는 일반 카드 모양을 따르되 보유·담기·숨기기·순위 줄은 넣지 않는다(일반 종목 목록 전용 기능이라 홍콩 티커가 섞이면 안 된다). */
+function hkCardId(tk){ return "hk-" + String(tk).replace(/[^0-9A-Za-z]/g, "-"); }
+function hkCard(s){
+  const px = v => has(v) ? "HK$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}) : "—";
+  const pc = v => has(v) ? `${v>=0?"+":""}${Number(v).toFixed(1)}%` : "—";
+  const pos = (n, ma) => has(ma) && has(s.price) ? `${n}일선 ${s.price >= ma ? "위" : "아래"}` : "";
+  const mas = [pos(5, s.ma5), pos(20, s.ma20), pos(50, s.ma50), pos(200, s.ma200)].filter(Boolean).join(" · ");
+  const svg = realChartSvg(s, false);
+  return `<div class="stock g${s.sig ? s.sig.grade : 3} hk-stock" id="${hkCardId(s.ticker)}">
+    <div class="s-top">
+      <span class="s-tk">${esc(s.ticker)}</span>
+      <span class="s-nm">${esc(s.name || "")}</span>
+      <span class="s-tools"><span class="hk-flag" title="홍콩 상장 · 따로 보기">🇭🇰</span></span>
+    </div>
+    <div class="s-price">
+      <span class="p num">${px(s.price)}</span>${s.last_date ? `<span class="close-date">${esc(closeDateLabel(s.last_date))}</span>` : ""}
+      <span class="c num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span>
+      ${s.sig ? `<span class="badge ${gradeCls(s.sig)}" title="같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증">${gradeLabel(s.sig)} · 참고</span>` : ""}
+    </div>
+    ${s.sig && s.sig.line ? `<div class="s-reason">${esc(s.sig.line)}</div>` : ""}
+    <div class="hk-facts">20일 <b>${pc(s.ret20)}</b> · 52주 고점 대비 <b>${pc(s.pct_from_high)}</b> · 저점 대비 <b>${pc(s.pct_from_low)}</b>${mas ? `<br>${mas}` : ""}</div>
+    ${svg ? `<details class="sb-sec2" open><summary>📈 실제 차트 <small>최근 40거래일 · 누르면 크게</small></summary>
+      <button class="rc-big" data-rcbig="${esc(s.ticker)}" title="눌러서 크게">${svg}</button>
+      <div class="rc-legend"><span style="color:#e5484d">▮ 양봉</span> <span style="color:#3b82f6">▮ 음봉</span> <span style="color:#f59e0b">━ 볼린저(20, 2σ)</span> <span>▼ 마지막 거래일</span> · 아래 막대 = 거래량</div>
+    </details>` : ""}
+    <details class="rawind"><summary>기술지표 자세히</summary>
+      <div class="gauges">
+        ${gauge("RSI", s.rsi??0, r1(s.rsi), {color: has(s.rsi)&&s.rsi>=70?"#e5484d":has(s.rsi)&&s.rsi<=30?"#0f9d58":"#9aa4b2", ticks:[30,70]})}
+        ${gauge("볼린저", s.bb_pos??0, r1(s.bb_pos), {color: has(s.bb_pos)&&s.bb_pos>=90?"#e5484d":has(s.bb_pos)&&s.bb_pos<=10?"#0f9d58":"#9aa4b2", ticks:[10,90]})}
+        ${gauge("스토캐스틱", s.stoch_k??0, `${r1(s.stoch_k)}/${r1(s.stoch_d)}`, {ticks:[20,80], dot:s.stoch_d})}
+        ${gauge("거래량비", has(s.vol_ratio)?clamp(s.vol_ratio/3*100,0,100):0, has(s.vol_ratio)?r1(s.vol_ratio)+"배":"—", {color: has(s.vol_ratio)&&s.vol_ratio>=1.5?"#f0872b":"#9aa4b2", ticks:[33]})}
+      </div>
+      <div class="minor num">MA5 ${r1(s.ma5)} · MA20 ${r1(s.ma20)} · MA50 ${r1(s.ma50)} · MA200 ${r1(s.ma200)}${has(s.atr_pct)?` · 변동성 ${r1(s.atr_pct)}%`:""}${s.last_date?" · "+esc(s.last_date):""}</div>
+    </details>
+  </div>`;
+}
+function hkMarketHtml(withSwitch){
+  const list = hkStocks();
+  const on = v => state.market===v ? "on" : "";
+  const sw = withSwitch ? `<span class="mkswitch sm">
+        <button class="${on("all")}" data-market="all" title="전체">🌐</button>
+        <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
+        <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
+        <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
+      </span>` : "";
+  const last = list.map(s => s.last_date || "").sort().pop();
+  return `<div class="section hk-market">
+    <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span></div>
+    ${list.length ? `<div class="grid">${list.map(hkCard).join("")}</div>`
+      : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
+    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
+  </div>`;
 }
 function marketBar(){
   const mk=(state.data&&state.data.market)||{};
@@ -4390,7 +4454,7 @@ function recentEarningsCalendar(){
 
 function earningsHoldStocks(){
   return allStocks().filter(s=>s.earnings_hold)
-    .filter(s => state.market==="all" || (state.market==="kr" ? s._kr : !s._kr));
+    .filter(s => state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr));
 }
 function earningsHoldSection(title="실적발표 보류"){
   const xs=earningsHoldStocks(); if(!xs.length) return "";
@@ -4573,6 +4637,7 @@ function themeHoldBar(){
       <button class="${on("all")}" data-market="all" title="전체">🌐</button>
       <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
       <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
+      <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
     </span>
     <button class="chip tgl mini2 ${state.showHoldings?"on":""}" data-hold="1">⭐ 보유종목</button>
   </div>`;
@@ -5574,7 +5639,7 @@ function researchFooterHtml(){
       ${R.period ? `전체 ${R.te} · ${R.period}` : `학습 ${R.tr}${R.va!=="—"?` · 검증 ${R.va} · 테스트 ${R.te}`:` · 시험 ${R.te}`}`} · 평소 ${R.base}(${R.lift}) · 평균 ${R.avg} · 최대 하락 중간 ${R.maeMed}/최악 ${R.maeWorst}${R.p!=="—"?` · p=${R.p}`:""} — 유의성·수익성 확정 아님</div>`).join("")}</details>
     <details class="sb-sec2"><summary>🕯 캔들 모양 예시 (교육용 그림)</summary><div style="font-size:12.5px;margin:6px 2px">${basicLegend()}<br>${candleLightLegend()}</div><div class="edu-gal">${Object.keys(CANDLE_EDU).filter(n=>!CANDLE_BASIC.has(n)).map(n=>`<button class="edu-big edu-card" data-edubig="${esc(n)}">${eduGlyph(n,1.4)}<b>${candleLight(n)}${esc(n)}</b><small>${esc(CANDLE_EDU[n].d.split(" — ")[0])}</small></button>`).join("")}</div></details>
     <details class="sb-sec2"><summary>캔들 연구 자료</summary>
-      ${todayCandleHtml(allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : !s._kr)) && !state.hidden.includes(s.ticker)))}
+      ${todayCandleHtml(allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr)) && !state.hidden.includes(s.ticker)))}
       ${themeCandleRankHtml()}</details>
     <div class="sb-note">${src}. 관심종목을 지금 골랐으므로 과거 성적이 좋아 보일 수 있어요(생존 편향).</div>
   </details>`;
@@ -6120,6 +6185,7 @@ function themeForecastHtml0(){
   </div>`;
 }
 function renderTheme(){
+  if (state.market === "hk") return hkMarketHtml(true);   // 🇭🇰 시장 버튼 = 홍콩 따로 보기 화면(일반 목록·랭킹 밖)
   const list = visible();
   if (!list.length){
     return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + marketBar() + hkWatchHtml();
@@ -6152,6 +6218,7 @@ function renderTheme(){
         <button class="${state.market==="all"?"on":""}" data-market="all" title="전체">🌐</button>
         <button class="${state.market==="us"?"on":""}" data-market="us" title="미국장">🇺🇸</button>
         <button class="${state.market==="kr"?"on":""}" data-market="kr" title="한국장">🇰🇷</button>
+        <button class="${state.market==="hk"?"on":""}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
       </span>
       <button class="chip tgl mini2 ${state.showHoldings?"on":""}" data-hold="1">⭐ 보유종목</button>
       ${basisNote()}</div>
@@ -6172,7 +6239,7 @@ function renderTheme(){
     ${earningsHoldSection()}
   </div>
 
-  ${sbBoardHtml(allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : !s._kr)) && !state.hidden.includes(s.ticker)))}
+  ${sbBoardHtml(allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr)) && !state.hidden.includes(s.ticker)))}
 
   <div class="section">
     <div class="section-h"><h2>테마 흐름</h2><span class="pill">전일 종가 기준</span><span class="sub">레버리지 1배 환산 · 상승=빨강, 하락=파랑</span></div>
@@ -7647,6 +7714,7 @@ function showStrictMultiToast(){
 
 function renderAll(){
   if(state.sort==="break") state.sort="pull";
+  if (state.market === "hk") return filterBar() + hkMarketHtml(false);   // 🇭🇰 — 정렬·뱃지와 무관한 따로 보기
   if (state.badge) return filterBar() + badgeList();
   const holds = earningsHoldStocks().filter(s=>!state.hidden.includes(s.ticker)).filter(s=>!state.showHoldings || s._hold);
   const compact = state.view === "compact";
@@ -7714,6 +7782,7 @@ function filterBar(){
         <button class="${on("all")}" data-market="all" title="전체">🌐</button>
         <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
         <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
+        <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
       </span>
       <button class="chip tgl ${state.badge?"on":""}" data-badgeopen="1">🏷️ 뱃지${state.badge?" ✓":""}</button>
       ${state.view==="cards" ? `<button class="chip tgl" data-foldall="1">${allExpanded ? "📕 모두 접기" : "📖 모두 펼치기"}</button>` : ""}
@@ -8509,6 +8578,7 @@ function load(){
     const p = JSON.parse(localStorage.getItem(LS)||"null");
     if (!p) return;
     ["sort","market","theme","view"].forEach(k=>{ if(p[k]) state[k]=p[k]; });
+    if (!["all","us","kr","hk"].includes(state.market)) state.market = "all";
     state.showHoldings = !!p.showHoldings;
     ["holdings","favorites","hidden","expanded","placeholders","cart"].forEach(k=>{ if(Array.isArray(p[k])) state[k]=p[k]; });
     state.themeFilter = typeof p.themeFilter==="string" ? p.themeFilter : "";
@@ -8662,7 +8732,7 @@ function openCandleModal(n, tk){ const st = tk ? allStocks().find(z=>z.ticker===
       ${st ? signalHistory20(st) : ""}
       <div class="modal-actions md-sticky"><button class="primary" onclick="closeModal()">닫기</button></div>`);
 }
-function openRealChartModal(tk){ const st = allStocks().find(z=>z.ticker===tk); if(st) openModal(`<h3>📈 ${esc(st.name||st.ticker)} (${esc(st.ticker)}) <small style="font-size:12px;color:var(--muted)">실제 발생 사례 · 최근 40거래일</small></h3>${realChartSvg(st, true)}<div class="modal-actions"><button class="primary" onclick="closeModal()">닫기</button></div>`); }
+function openRealChartModal(tk){ const st = allStocks().find(z=>z.ticker===tk) || (/\.HK$/.test(tk) ? hkStocks().find(z=>z.ticker===tk) : null); if(st) openModal(`<h3>📈 ${esc(st.name||st.ticker)} (${esc(st.ticker)}) <small style="font-size:12px;color:var(--muted)">실제 발생 사례 · 최근 40거래일</small></h3>${realChartSvg(st, true)}<div class="modal-actions"><button class="primary" onclick="closeModal()">닫기</button></div>`); }
 function openModal(html){ modalBox.innerHTML = html; modal.classList.add("on"); }
 function closeModal(){ modal.classList.remove("on"); }
 modal.addEventListener("click", e=>{
@@ -10040,13 +10110,14 @@ function preferredDestination(s, sort){
 }
 function gotoStock(tk, preferredSort=null){
   if(/\.HK$/.test(tk)){
-    state.tab="theme";
+    /* 홍콩 종목은 시장 버튼 🇭🇰 화면(홍콩 따로 보기)의 그 카드로 보낸다 — 일반 목록·랭킹에는 없다. */
+    state.tab="theme"; state.market="hk";
     state.badge=null; state._badgeOpen=false;
     save(); render(); qRes.classList.add("hidden"); qEl.value="";
     setTimeout(()=>{
-      const card=document.getElementById("hkWatch");
+      const card=document.getElementById(hkCardId(tk));
       if(!card) return;
-      card.open=true; card.classList.add("focus");
+      card.classList.add("focus");
       setTimeout(()=>card.classList.remove("focus"),2000);
       try{card.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){card.scrollIntoView();}
       toast("🇭🇰 홍콩 따로 보기로 이동했어요");
