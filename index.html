@@ -4239,8 +4239,9 @@ function qqqBenchmarkStock(){
 /* ══════════ 🇭🇰 홍콩 따로 보기 ══════════
    2026-12-07 사용자 요청 "호라이즌 로보틱스 홍콩 섹터만 따로 추가 · 다른 데에는 영향 안 가게 별도로 확인할 수 있게".
    state.data.stocks·allStocks()·랭킹·다중신호·원장·검증 어디에도 섞지 않는다. 이 칸과 검색에서만 쓴다.
-   일반 종목과 같은 normalize()·evaluate()를 그대로 쓰되, 미국 시장 입력(QQQ 국면·VXN·시장폭·나스닥 연속하락·
-   미국 시장 이벤트)은 비워 둔다 — QQQ 기준카드(qqqBenchmarkStock)처럼 자기 차트만으로 본 참고 등급이다. */
+   일반 종목과 같은 normalize()·evaluate()를 그대로 쓰고, 시장 입력은 **국장 종목과 같은 규칙**으로 둔다
+   (main.py market_inputs_for: 비미국 종목은 QQQ 국면 필터 미적용 = neutral·약세 아님, 20일 시장수익률은 QQQ 값).
+   VXN·관심종목 시장폭·나스닥 연속하락·미국 시장 이벤트는 미국 장 기준이라 비워 둔다(국장 당일 행도 VXN이 비어 있다). */
 function hkStocks(){
   const raw = (state.data && state.data.hk_cards) || [];
   if (!raw.length) return [];
@@ -4248,7 +4249,8 @@ function hkStocks(){
   try { rows = normalize({ stocks: raw }).stocks; } catch(e) { return []; }
   return rows.map(decorate).map(s => {
     Object.assign(s, { category: "홍콩", currency: "HKD",
-      market_level: "neutral", market_weak: false, market_vxn: null, market_ret20: num(s.ret20),
+      market_level: "neutral", market_weak: false, market_vxn: null,
+      market_ret20: num(((state.data && state.data.market) || {}).ret20),
       market_breadth: null, qqq_streak: null, market_events: [], mkt_regime: null,
       earnings: null, earnings_hold: false, validation_blocked_dates: [], validation_affected_dates: [] });
     if (s._hist && s._hist.length >= 2){
@@ -4276,7 +4278,7 @@ function hkWatchHtml(){
       <div class="market-bench-main"><b style="color:var(--ink)">${esc(s.name)}</b><span class="sub">${esc(s.ticker)}</span>
         <b class="num">${px(s.price)}</b><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span>
         <span class="sub">${md(s.last_date)} 종가</span>
-        ${s.sig ? `<span class="tlg ${gradeCls(s.sig)}">${gradeLabel(s.sig)}</span><span class="sub">참고 등급</span>` : ""}</div>
+        ${s.sig ? `<span class="badge ${gradeCls(s.sig)}" title="같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증">${gradeLabel(s.sig)} · 참고</span>` : ""}</div>
       <div class="market-bench-reason">20일 ${pc(s.ret20)} · 52주 고점 대비 ${pc(s.pct_from_high)}${ma ? " · " + ma : ""}${s.sig && s.sig.line ? `<br>${esc(s.sig.line)}` : ""}</div>
     </div>`;
   }).join("");
@@ -4284,7 +4286,7 @@ function hkWatchHtml(){
     <summary><b>🇭🇰 홍콩 따로 보기</b><span class="market-bench-summary-main">${sum}</span></summary>
     <div class="market-bench-body">
       ${list.length ? rows : `<div class="market-bench-reason" style="margin-top:10px">아직 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
-      <div class="market-bench-h" style="margin-top:9px"><span class="sub">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식으로 계산한 <b>참고값</b>이고 홍콩 종목으로 승률을 검증한 적은 없어요 · 미국 시장 국면(QQQ)·VXN 가점·시장폭은 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</span></div>
+      <div style="margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--muted)">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</div>
     </div>
   </details>`;
 }
