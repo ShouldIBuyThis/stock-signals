@@ -663,7 +663,8 @@ WATCHLIST = {
     "광통신":        {"AAOI":"어플라이드옵토", "GLW":"코닝", "LITE":"루멘텀", "CIEN":"시에나", "POET":"포엣테크놀로지",
                       "CRDO":"크레도테크놀로지", "COHR":"코히런트",
                       "0173Y0.KS":"KODEX 미국AI광통신네트워크"},
-    "전기차·자율주행":{"TSLA":"테슬라"},
+    # PONY: 2026-08-18 일괄 정리로 제외(승률 실측 근거 없음) → 2026-12-07 사용자 요청 "Pony ai 추가해줘"로 재편입(나스닥 ADS, 로보택시)
+    "전기차·자율주행":{"TSLA":"테슬라", "PONY":"포니AI"},
     "에너지·원전":   {"CEG":"컨스텔레이션에너지", "BE":"블룸에너지", "GEV":"GE버노바",
                       "0123G0.KS":"TIGER 미국AI전력SMR"},
     "원자재·금":     {"GDXU":"금광주 3x", "GLD":"금 현물 ETF"},
@@ -714,7 +715,7 @@ WATCHLIST = {
 RETIRED_TICKERS = {"PFE", "0144M0.KS",  # 미국드론UAM — 승률 낮아 2026-09-03 사용자 지시로 제외(테마 입력에도 안 씀)
     
     "MCD", "CURE", "RXL", "000660.KS", "HXSCL", "ANET",
-    "VST", "SMR", "OKLO", "RCAT", "LHX", "HIMS", "PONY",
+    "VST", "SMR", "OKLO", "RCAT", "LHX", "HIMS",
     "RDDT", "LUNR", "COIN", "MSTR", "ETHU",
     "497570.KS", "0127R0.KS", "453630.KS", "474800.KS",
     "494840.KS", "458730.KS",
@@ -894,8 +895,11 @@ def drop_unclosed(df, ticker):
     if df is None or len(df) == 0:
         return df
     is_kr = ticker.endswith(".KS") or ticker.endswith(".KQ")
-    tz = ZoneInfo("Asia/Seoul") if is_kr else ZoneInfo("America/New_York")
-    close_t = dtime(15, 30) if is_kr else dtime(16, 0)     # 한국 15:30, 미국 16:00(현지)
+    # .HK는 '홍콩 따로 보기'(HK_WATCH) 전용이다 — 관심종목에는 없어 기존 종목의 판정은 그대로다.
+    # 홍콩은 16:00 마감 + 종가 동시호가 10분 → 현지 16:10이 지나야 오늘 봉을 확정으로 본다.
+    is_hk = ticker.endswith(".HK")
+    tz = ZoneInfo("Asia/Seoul") if is_kr else ZoneInfo("Asia/Hong_Kong") if is_hk else ZoneInfo("America/New_York")
+    close_t = dtime(15, 30) if is_kr else dtime(16, 10) if is_hk else dtime(16, 0)     # 한국 15:30, 홍콩 16:10, 미국 16:00(현지)
     now = datetime.now(tz)
     last_date = df.index[-1].date()
     if last_date < now.date():
@@ -2251,6 +2255,32 @@ def attach_historical_market(results, mkt, vxn_series=None):
             if h[iwk] is None: h[iwk] = wk
             if h[irt] is None: h[irt] = rt
 
+# ── 🇭🇰 홍콩 따로 보기 ──────────────────────────────────────────────
+# 2026-12-07 사용자 요청: "호라이즌 로보틱스 홍콩 섹터만 따로 추가 · 다른 데에는 영향 안 가게 별도로 확인할 수 있게".
+# WATCHLIST가 아니다 — 랭킹·다중신호·원장(hist·history/)·검증(validate_signals)·시장 판정 어디에도 넣지 않는다.
+# 공개 payload의 hk_cards에만 싣고, 화면은 테마 탭 '홍콩 따로 보기' 칸에서만 보여 준다(index.html hkStocks()).
+# 장중 봉은 drop_unclosed()가 홍콩 시간 기준으로 잘라 확정 종가만 남긴다.
+# 받기에 실패하면 직전 payload 값을 그대로 넘기고, 실행은 절대 멈추지 않는다.
+# 같은 날 사용자 요청 "화홍 반도체도 넣어줘" → 1347.HK(화홍반도체, 홍콩 상장분)를 같은 칸에 추가.
+HK_WATCH = {"9660.HK": "호라이즌 로보틱스", "1347.HK": "화홍반도체"}
+
+def build_hk_cards(prev_payload):
+    prev = {c.get("ticker"): c for c in ((prev_payload or {}).get("hk_cards") or []) if isinstance(c, dict)}
+    out = []
+    for tk, nm in HK_WATCH.items():
+        card = None
+        try:
+            row = analyze(tk, nm, "홍콩")
+            card = {k: v for k, v in row.items() if not str(k).startswith("_")}   # _ohlc_full 등 내부 필드 제외
+            card["currency"] = "HKD"
+            print(f"홍콩 따로 보기: {tk} {card.get('last_date')} 종가 · 랭킹·원장 제외")
+        except Exception as e:
+            card = prev.get(tk)
+            print(f"홍콩 따로 보기 수집 실패(무시 · 직전 값 {'유지' if card else '없음'}): {tk} — {e}")
+        if card:
+            out.append(card)
+    return out
+
 def prepare_qqq_card(row, market_events, market_events_ok):
     """QQQ를 일반 evaluate() 입력 모양으로 만들되 자기 자신에 QQQ 시장필터는 적용하지 않는다. 랭킹에는 넣지 않는다."""
     if not row:
@@ -2360,6 +2390,11 @@ def main():
         print("SPY 보조카드 생성 실패:", e)
     if RUN_SCOPE in ('us', 'all') and str((spy_card or {}).get('last_date') or '') < expected_us:
         raise RuntimeError(f"미국 종가 지연: SPY {(spy_card or {}).get('last_date')}, 필요 {expected_us}")
+    try:
+        hk_cards = build_hk_cards(prev_payload)   # 🇭🇰 표시 전용 — 실패해도 실행을 멈추지 않는다
+    except Exception as e:
+        print("홍콩 따로 보기 전체 실패(무시):", e)
+        hk_cards = list((prev_payload or {}).get("hk_cards") or [])
     if stale_feed:
         spy_card = (prev_payload or {}).get("spy_card") or spy_card
 
@@ -2548,6 +2583,7 @@ def main():
         "qqq_card": qqq_card,
         "qqq_signal_hist": qqq_signal_hist,
         "spy_card": spy_card,
+        "hk_cards": hk_cards,   # 🇭🇰 홍콩 따로 보기 — 표시 전용(랭킹·원장·검증 제외)
         # series(일자별 이력)는 hist에 얼려 넣는 용도라 payload에서는 뺀다.
         "market_extra": {k: {kk: vv for kk, vv in (v or {}).items() if kk != "series"}
                          for k, v in (market_extra or {}).items()},

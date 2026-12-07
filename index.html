@@ -1593,7 +1593,7 @@ const NAME_MAP = {
   MSFT:"마이크로소프트", NOW:"서비스나우", PLTR:"팔란티어", CRWD:"크라우드스트라이크", SNOW:"스노우플레이크", NET:"클라우드플레어", ANT:"앤트로픽",
   AAOI:"어플라이드옵토", GLW:"코닝", LITE:"루멘텀", CIEN:"시에나", POET:"포엣테크놀로지",
   CRDO:"크레도테크놀로지", COHR:"코히런트",
-  TSLA:"테슬라",
+  TSLA:"테슬라", PONY:"포니AI",
   CEG:"컨스텔레이션에너지", BE:"블룸에너지", GEV:"GE버노바",
   GDXU:"금광주 3x", GLD:"금 현물 ETF", XOM:"엑슨모빌", CVX:"셰브론", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스",
   MA:"마스터카드",
@@ -1629,7 +1629,7 @@ const CAT_MAP = {
   APLD:"데이터센터", NBIS:"데이터센터", CRWV:"데이터센터", IREN:"데이터센터",
   MSFT:"소프트웨어", NOW:"소프트웨어", PLTR:"소프트웨어", CRWD:"소프트웨어", SNOW:"소프트웨어", NET:"소프트웨어", ANT:"소프트웨어",
   AAOI:"광통신", GLW:"광통신", LITE:"광통신", CIEN:"광통신", POET:"광통신", CRDO:"광통신", COHR:"광통신", "0173Y0.KS":"광통신",
-  TSLA:"전기차·자율주행",
+  TSLA:"전기차·자율주행", PONY:"전기차·자율주행",
   CEG:"에너지·원전", BE:"에너지·원전", GEV:"에너지·원전", "0123G0.KS":"에너지·원전",
   GDXU:"원자재·금", GLD:"원자재·금",
   XOM:"원자재·유가", CVX:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류",
@@ -1769,6 +1769,7 @@ function normalize(raw){
            congress_holdings: raw.congress_holdings || null,   /* 의회 거래 ETF 상위 보유 10종·비중 — 표시 전용 */
            market_extra: raw.market_extra || null,
            spy_card: raw.spy_card || null,
+           hk_cards: Array.isArray(raw.hk_cards) ? raw.hk_cards : [],   /* 🇭🇰 홍콩 따로 보기 — 표시 전용(stocks·랭킹·원장 밖) */
            market_events: Array.isArray(raw.market_events) ? raw.market_events : [],
            calendar_status: raw.calendar_status || null,
            generation_status: raw.generation_status || null,
@@ -4235,6 +4236,60 @@ function qqqBenchmarkStock(){
   const sig=evaluate(s), pv=prevStock(s);
   return Object.assign(s,{sig,prevSig:pv?evaluate(pv):null,_prev:pv,_benchmark:true});
 }
+/* ══════════ 🇭🇰 홍콩 따로 보기 ══════════
+   2026-12-07 사용자 요청 "호라이즌 로보틱스 홍콩 섹터만 따로 추가 · 다른 데에는 영향 안 가게 별도로 확인할 수 있게".
+   state.data.stocks·allStocks()·랭킹·다중신호·원장·검증 어디에도 섞지 않는다. 이 칸과 검색에서만 쓴다.
+   일반 종목과 같은 normalize()·evaluate()를 그대로 쓰고, 시장 입력은 **국장 종목과 같은 규칙**으로 둔다
+   (main.py market_inputs_for: 비미국 종목은 QQQ 국면 필터 미적용 = neutral·약세 아님, 20일 시장수익률은 QQQ 값).
+   VXN·관심종목 시장폭·나스닥 연속하락·미국 시장 이벤트는 미국 장 기준이라 비워 둔다(국장 당일 행도 VXN이 비어 있다). */
+function hkStocks(){
+  const raw = (state.data && state.data.hk_cards) || [];
+  if (!raw.length) return [];
+  let rows = [];
+  try { rows = normalize({ stocks: raw }).stocks; } catch(e) { return []; }
+  return rows.map(decorate).map(s => {
+    Object.assign(s, { category: "홍콩", currency: "HKD",
+      market_level: "neutral", market_weak: false, market_vxn: null,
+      market_ret20: num(((state.data && state.data.market) || {}).ret20),
+      market_breadth: null, qqq_streak: null, market_events: [], mkt_regime: null,
+      earnings: null, earnings_hold: false, validation_blocked_dates: [], validation_affected_dates: [] });
+    if (s._hist && s._hist.length >= 2){
+      const F = histFields(), y = s._hist[s._hist.length-2];
+      s.prev_change_1d = y[F.indexOf("change_1d")]; s.prev_vol_ratio = y[F.indexOf("vol_ratio")];
+      s.prev_macd_hist = y[F.indexOf("macd_hist")]; s.prev_price = y[F.indexOf("price")];
+      s.prev_ma5 = y[F.indexOf("ma5")]; s.prev_ma20 = y[F.indexOf("ma20")];
+    }
+    let sig = null; try { sig = evaluate(s); } catch(e) { sig = null; }
+    return Object.assign(s, { sig, _hk: true });
+  });
+}
+function hkWatchHtml(){
+  const list = hkStocks();
+  const px = v => has(v) ? "HK$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}) : "—";
+  const pc = v => has(v) ? `${v>=0?"+":""}${Number(v).toFixed(1)}%` : "—";
+  const md = iso => iso ? `${+iso.slice(5,7)}/${+iso.slice(8,10)}` : "";
+  const sum = list.length
+    ? list.map(s => `${esc(s.name)}${list.length > 1 ? "" : " " + px(s.price)} ${fmtChg(s.change_1d)}${s.sig ? ` ${gradeLabel(s.sig)}(참고)` : ""}`).join(" · ")
+    : "다음 갱신부터 표시";
+  const rows = list.map((s, i) => {
+    const ma = [has(s.ma20) && has(s.price) ? `20일선 ${s.price >= s.ma20 ? "위" : "아래"}` : "",
+                has(s.ma50) && has(s.price) ? `50일선 ${s.price >= s.ma50 ? "위" : "아래"}` : ""].filter(Boolean).join(" · ");
+    return `<div class="hk-row" style="margin-top:10px${i ? ";padding-top:10px;border-top:1px solid var(--line)" : ""}">
+      <div class="market-bench-main"><b style="color:var(--ink)">${esc(s.name)}</b><span class="sub">${esc(s.ticker)}</span>
+        <b class="num">${px(s.price)}</b><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span>
+        <span class="sub">${md(s.last_date)} 종가</span>
+        ${s.sig ? `<span class="badge ${gradeCls(s.sig)}" title="같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증">${gradeLabel(s.sig)} · 참고</span>` : ""}</div>
+      <div class="market-bench-reason">20일 ${pc(s.ret20)} · 52주 고점 대비 ${pc(s.pct_from_high)}${ma ? " · " + ma : ""}${s.sig && s.sig.line ? `<br>${esc(s.sig.line)}` : ""}</div>
+    </div>`;
+  }).join("");
+  return `<details class="market-bench hk-watch" id="hkWatch">
+    <summary><b>🇭🇰 홍콩 따로 보기</b><span class="market-bench-summary-main">${sum}</span></summary>
+    <div class="market-bench-body">
+      ${list.length ? rows : `<div class="market-bench-reason" style="margin-top:10px">아직 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
+      <div style="margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--muted)">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</div>
+    </div>
+  </details>`;
+}
 function marketBar(){
   const mk=(state.data&&state.data.market)||{};
   const levelLabel={strong:"강세",neutral:"중립",caution:"주의",weak:"약세"}[mk.level]||"중립";
@@ -6067,7 +6122,7 @@ function themeForecastHtml0(){
 function renderTheme(){
   const list = visible();
   if (!list.length){
-    return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + marketBar();
+    return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + marketBar() + hkWatchHtml();
   }
   const secs = sectorStats(list);
   const hot = secs.filter(x=>has(x.avg)&&x.avg>0).slice(0,3);
@@ -6135,6 +6190,7 @@ function renderTheme(){
     ${themeForecastHtml()}
   </div>
   ${marketBar()}
+  ${hkWatchHtml()}
   ${hlPanelHtml()}
   ${researchFooterHtml()}`;
 }
@@ -9915,8 +9971,10 @@ function runSearch(){
     if (hits.length >= 8) hits.length = 7;
     if ("qqq".startsWith(v)) hits.unshift(qqq); else hits.push(qqq);
   }
+  /* 🇭🇰 홍콩 따로 보기 종목도 검색에만 붙인다(누르면 그 칸으로 이동). */
+  for (const h of hkStocks()) if (match(h)){ if (hits.length >= 8) hits.length = 7; hits.push(h); }
   qRes.innerHTML = hits.length
-    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}${s.ticker==="QQQ"?" · 시장 기준카드":""}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
+    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}${s.ticker==="QQQ"?" · 시장 기준카드":s._hk?" · 🇭🇰 홍콩 따로 보기":""}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
     : `<div class="empty">검색 결과가 없어요</div>`;
   qRes.classList.remove("hidden");
 }
@@ -9981,6 +10039,20 @@ function preferredDestination(s, sort){
   return null;
 }
 function gotoStock(tk, preferredSort=null){
+  if(/\.HK$/.test(tk)){
+    state.tab="theme";
+    state.badge=null; state._badgeOpen=false;
+    save(); render(); qRes.classList.add("hidden"); qEl.value="";
+    setTimeout(()=>{
+      const card=document.getElementById("hkWatch");
+      if(!card) return;
+      card.open=true; card.classList.add("focus");
+      setTimeout(()=>card.classList.remove("focus"),2000);
+      try{card.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){card.scrollIntoView();}
+      toast("🇭🇰 홍콩 따로 보기로 이동했어요");
+    },60);
+    return;
+  }
   if(tk==="QQQ"){
     state.tab="theme";
     state.badge=null; state._badgeOpen=false;
