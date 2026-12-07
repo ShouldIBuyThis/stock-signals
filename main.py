@@ -2295,7 +2295,9 @@ def attach_historical_market(results, mkt, vxn_series=None):
 # 장중 봉은 drop_unclosed()가 홍콩 시간 기준으로 잘라 확정 종가만 남긴다.
 # 받기에 실패하면 직전 payload 값을 그대로 넘기고, 실행은 절대 멈추지 않는다.
 # 같은 날 사용자 요청 "화홍 반도체도 넣어줘" → 1347.HK(화홍반도체, 홍콩 상장분)를 같은 칸에 추가.
-HK_WATCH = {"9660.HK": "호라이즌 로보틱스", "1347.HK": "화홍반도체"}
+# 같은 날 사용자 요청 "홍콩장에 smic 중국 국제 반도체 추가해줘" → 0981.HK(SMIC 中芯国际, 홍콩 상장분)를 같은 칸에 추가.
+#   야후 확인 lab-quick run 47802472813: 일봉 5,615개(2004~), HKD, 최근 1년 분할·배당 없음, 52주 고점 HK$93.0(5/26)은 실제 거래가.
+HK_WATCH = {"9660.HK": "호라이즌 로보틱스", "1347.HK": "화홍반도체", "0981.HK": "SMIC(중신궈지)"}
 
 def build_hk_cards(prev_payload):
     prev = {c.get("ticker"): c for c in ((prev_payload or {}).get("hk_cards") or []) if isinstance(c, dict)}
