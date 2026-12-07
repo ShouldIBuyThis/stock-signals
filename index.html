@@ -4254,6 +4254,7 @@ function hkStocks(){
   if (!raw.length) return [];
   let rows = [];
   try { rows = normalize({ stocks: raw }).stocks; } catch(e) { return []; }
+  const rawBy = {}; raw.forEach(c => { if (c && c.ticker) rawBy[c.ticker] = c; });
   return rows.map(decorate).map(s => {
     Object.assign(s, { category: "홍콩", currency: "HKD",
       market_level: "neutral", market_weak: false, market_vxn: null,
@@ -4267,7 +4268,10 @@ function hkStocks(){
       s.prev_ma5 = y[F.indexOf("ma5")]; s.prev_ma20 = y[F.indexOf("ma20")];
     }
     let sig = null; try { sig = evaluate(s); } catch(e) { sig = null; }
-    return Object.assign(s, { sig, _hk: true });
+    /* 200일선: normalize()는 장기 필드(ma200)를 종목 최상위로 옮기지 않는다(hist 행에만 있다 — histRow 화이트리스트).
+       홍콩 카드의 '200일선 위·아래'·MA200 표시용으로만 payload 값을 붙인다. evaluate()가 끝난 뒤라 등급에는 영향이 없다.
+       2026-12-07 SMIC 추가 점검 중 발견 — 그전까지 홍콩 카드에 200일선이 빠져 있었다. */
+    return Object.assign(s, { sig, _hk: true, ma200: num((rawBy[s.ticker] || {}).ma200) });
   });
 }
 function hkWatchHtml(){
