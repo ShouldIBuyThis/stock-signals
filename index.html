@@ -4269,12 +4269,12 @@ function hkWatchHtml(){
   const pc = v => has(v) ? `${v>=0?"+":""}${Number(v).toFixed(1)}%` : "—";
   const md = iso => iso ? `${+iso.slice(5,7)}/${+iso.slice(8,10)}` : "";
   const sum = list.length
-    ? list.map(s => `${esc(s.name)} ${px(s.price)} ${fmtChg(s.change_1d)}${s.sig ? ` · ${gradeLabel(s.sig)}(참고)` : ""}`).join(" · ")
+    ? list.map(s => `${esc(s.name)}${list.length > 1 ? "" : " " + px(s.price)} ${fmtChg(s.change_1d)}${s.sig ? ` ${gradeLabel(s.sig)}(참고)` : ""}`).join(" · ")
     : "다음 갱신부터 표시";
-  const rows = list.map(s => {
+  const rows = list.map((s, i) => {
     const ma = [has(s.ma20) && has(s.price) ? `20일선 ${s.price >= s.ma20 ? "위" : "아래"}` : "",
                 has(s.ma50) && has(s.price) ? `50일선 ${s.price >= s.ma50 ? "위" : "아래"}` : ""].filter(Boolean).join(" · ");
-    return `<div class="hk-row" style="margin-top:10px">
+    return `<div class="hk-row" style="margin-top:10px${i ? ";padding-top:10px;border-top:1px solid var(--line)" : ""}">
       <div class="market-bench-main"><b style="color:var(--ink)">${esc(s.name)}</b><span class="sub">${esc(s.ticker)}</span>
         <b class="num">${px(s.price)}</b><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span>
         <span class="sub">${md(s.last_date)} 종가</span>

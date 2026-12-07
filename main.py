@@ -2256,7 +2256,8 @@ def attach_historical_market(results, mkt, vxn_series=None):
 # 공개 payload의 hk_cards에만 싣고, 화면은 테마 탭 '홍콩 따로 보기' 칸에서만 보여 준다(index.html hkStocks()).
 # 장중 봉은 drop_unclosed()가 홍콩 시간 기준으로 잘라 확정 종가만 남긴다.
 # 받기에 실패하면 직전 payload 값을 그대로 넘기고, 실행은 절대 멈추지 않는다.
-HK_WATCH = {"9660.HK": "호라이즌 로보틱스"}
+# 같은 날 사용자 요청 "화홍 반도체도 넣어줘" → 1347.HK(화홍반도체, 홍콩 상장분)를 같은 칸에 추가.
+HK_WATCH = {"9660.HK": "호라이즌 로보틱스", "1347.HK": "화홍반도체"}
 
 def build_hk_cards(prev_payload):
     prev = {c.get("ticker"): c for c in ((prev_payload or {}).get("hk_cards") or []) if isinstance(c, dict)}
