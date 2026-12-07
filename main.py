@@ -663,7 +663,8 @@ WATCHLIST = {
     "광통신":        {"AAOI":"어플라이드옵토", "GLW":"코닝", "LITE":"루멘텀", "CIEN":"시에나", "POET":"포엣테크놀로지",
                       "CRDO":"크레도테크놀로지", "COHR":"코히런트",
                       "0173Y0.KS":"KODEX 미국AI광통신네트워크"},
-    "전기차·자율주행":{"TSLA":"테슬라"},
+    # PONY: 2026-08-18 일괄 정리로 제외(승률 실측 근거 없음) → 2026-12-07 사용자 요청 "Pony ai 추가해줘"로 재편입(나스닥 ADS, 로보택시)
+    "전기차·자율주행":{"TSLA":"테슬라", "PONY":"포니AI"},
     "에너지·원전":   {"CEG":"컨스텔레이션에너지", "BE":"블룸에너지", "GEV":"GE버노바",
                       "0123G0.KS":"TIGER 미국AI전력SMR"},
     "원자재·금":     {"GDXU":"금광주 3x", "GLD":"금 현물 ETF"},
@@ -709,7 +710,7 @@ WATCHLIST = {
 RETIRED_TICKERS = {"PFE", "0144M0.KS",  # 미국드론UAM — 승률 낮아 2026-09-03 사용자 지시로 제외(테마 입력에도 안 씀)
     
     "MCD", "CURE", "RXL", "000660.KS", "HXSCL", "ANET",
-    "VST", "SMR", "OKLO", "RCAT", "LHX", "HIMS", "PONY",
+    "VST", "SMR", "OKLO", "RCAT", "LHX", "HIMS",
     "RDDT", "LUNR", "COIN", "MSTR", "ETHU",
     "497570.KS", "0127R0.KS", "453630.KS", "474800.KS",
     "494840.KS", "458730.KS",
