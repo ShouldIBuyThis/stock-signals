@@ -9906,10 +9906,17 @@ const qEl = document.getElementById("q"), qRes = document.getElementById("qres")
 function runSearch(){
   const v = qEl.value.trim().toLowerCase();
   if (!v){ qRes.classList.add("hidden"); return; }
-  const hits = allStocks().filter(s =>
-    s.ticker.toLowerCase().includes(v) || (s.name||"").toLowerCase().includes(v)).slice(0,8);
+  const match = s => s.ticker.toLowerCase().includes(v) || (s.name||"").toLowerCase().includes(v);
+  const hits = allStocks().filter(match).slice(0,8);
+  /* QQQ는 랭킹 유니버스 밖의 시장 기준카드라 allStocks()에 없다 — 2026-12-07 "Qqq 검색이 안 되는 것 같아".
+     검색 결과에만 따로 붙인다. 누르면 gotoStock("QQQ")가 테마 탭의 QQQ 기준카드를 연다. 랭킹·산식은 그대로다. */
+  const qqq = qqqBenchmarkStock();
+  if (qqq && match(qqq)){
+    if (hits.length >= 8) hits.length = 7;
+    if ("qqq".startsWith(v)) hits.unshift(qqq); else hits.push(qqq);
+  }
   qRes.innerHTML = hits.length
-    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
+    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}${s.ticker==="QQQ"?" · 시장 기준카드":""}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
     : `<div class="empty">검색 결과가 없어요</div>`;
   qRes.classList.remove("hidden");
 }
