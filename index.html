@@ -240,6 +240,9 @@ html[data-theme="dark"] .c-badge.g2{background:#33240f;color:#ffb968}
 .hk-facts{font-size:12px;color:var(--muted);line-height:1.65;margin:-2px 0 8px}
 .hk-facts b{color:var(--ink);font-weight:700}
 .hk-note{margin-top:10px;font-size:11px;line-height:1.65;color:var(--muted)}
+.hk-ranks{margin:2px 0 4px}
+.hk-sort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 8px;font-size:12px;color:var(--muted)}
+.hk-sort-note{font-size:11px;color:var(--faint)}
 /* 🇭🇰가 붙어 시장 버튼이 4개가 됐다 — 휴대폰 제목줄(TOP5 머리)이 전처럼 한 줄에 들어가게 버튼만 좁힌다 */
 @media (max-width:640px){ .section-h .mkswitch.sm{gap:1px;padding:2px} .section-h .mkswitch.sm button{width:26px} }
 .s-top{display:flex;align-items:center;gap:7px}
@@ -4310,6 +4313,9 @@ function hkWatchHtml(){
    홍콩 종목은 여전히 랭킹·다중신호·통계·원장·검증 밖이다(hkStocks()가 hk_cards만 읽는다 — 위 hkWatchHtml()과 같은 자료·같은 판정).
    카드는 일반 카드 모양을 따르되 보유·담기·숨기기·순위 줄은 넣지 않는다(일반 종목 목록 전용 기능이라 홍콩 티커가 섞이면 안 된다).
    2026-12-08 사용자 요청 "홍콩 중만 순위는 만들어줘" — 순위 줄은 홍콩 종목끼리만 매긴 번호로 되살렸다(아래 hkCard·hkMarketHtml).
+   2026-12-08 사용자 요청 "홍콩장에 순위가 안나와서 순위나오게 해줘" — 미장·국장의 '핵심 시그널 TOP 5'·전체순위 정렬처럼
+   홍콩끼리 추세·반등·거래량 순위 목록(hkRankWidgetsHtml)을 카드 위에 두고, 카드도 고른 축의 순위 순서로 나열한다(hkOrdered).
+   번호는 카드 순위 줄과 같은 rankMapsFor(홍콩 종목만)의 순서 그대로다 — 순위를 새로 만들지 않는다.
    2026-12-08 상세화: 변화 칩·태그·흐름 뱃지·신호 흐름·자세히 보기를 붙였다(hkCard 주석). 펼침 상태는 일반 카드와 같은 state.expanded를 쓴다
    (data-tk 클릭 핸들러가 공용) — 담기·숨기기 버튼이 없으니 홍콩 티커가 보유·장바구니·숨김 목록에 들어갈 길은 여전히 없다. */
 function hkCardId(tk){ return "hk-" + String(tk).replace(/[^0-9A-Za-z]/g, "-"); }
@@ -4377,6 +4383,46 @@ function hkCard(s, R){
     ${timelineCta}${detail}${expandBtn}
   </div>`;
 }
+/* 🇭🇰 홍콩끼리 순위 목록 — 미장·국장 '핵심 시그널 TOP 5'(widget)와 같은 모양. 순서는 카드 순위 줄과 같은
+   strategyOrdinalRank·volumeOrdinalRank(rankMapsFor의 재료)를 홍콩 종목에만 돌린 결과 그대로다.
+   추세·반등·거래량 세 축만 둔다 — 종합·다중 순위는 국장·미장 원장으로 잰 적중률·연구 관문을 써서 홍콩에는 넣지 않는다(hkCard 주석).
+   widget()을 그대로 쓰지 않는 이유: 그 행에는 관심★·장바구니🛒 버튼과 일반 목록 이동(data-rankgoto)이 붙는데,
+   홍콩 티커가 일반 목록·보유·장바구니에 섞이면 안 된다. 행을 누르면 같은 화면의 홍콩 카드로 내려간다(data-hkgoto). */
+function hkRankWidgetsHtml(list){
+  const gl = g => GRADES[g] || GRADES[3];
+  const row = (s, i, val) => `<button class="wrow" data-hkgoto="${esc(s.ticker)}">
+      <span class="rk ${i === 0 ? "top" : ""}">${i + 1}</span>
+      <span class="tk">${esc(s.ticker)}</span>
+      <span class="nm">${esc(s.name || "")}</span>
+      ${val ? `<span class="val">${esc(val)}</span>` : ""}
+    </button>`;
+  const w = (title, sub, rows, empty) => `<div class="widget">
+      <div class="widget-h"><span class="wt">${title}</span><span class="ws">${sub}</span></div>
+      ${rows.length ? rows.join("") : `<div class="widget-empty">${empty}</div>`}
+    </div>`;
+  const pull = strategyOrdinalRank(list, "pull").ordered.map((s, i) => row(s, i, s.sig ? gl(s.sig.pullGrade) : ""));
+  const rev = strategyOrdinalRank(list, "reversal").ordered.map((s, i) => row(s, i, s.sig ? gl(s.sig.revGrade) : ""));
+  const vol = volumeOrdinalRank(list).ordered.map((s, i) => row(s, i, `${r1(s.vol_ratio)}배`));
+  return `<div class="widgets hk-ranks">
+      ${w("📈 추세 순위", `홍콩 ${list.length}종목끼리 · 상승추세 중 눌림목`, pull, "—")}
+      ${w("🔄 반등 순위", `홍콩 ${list.length}종목끼리 · 바닥권 전환`, rev, "—")}
+      ${w("⚡ 거래량 순위", "홍콩끼리 · 20일 평균 대비", vol, "거래량 자료 없음")}
+    </div>`;
+}
+/* 카드 나열 순서 — 고른 정렬(state.sort)이 추세·반등·거래량이면 그 축, 아니면(다중·종합·테마·보류) 추세 순. */
+function hkSortAxis(){ return state.sort === "reversal" ? "reversal" : state.sort === "volume" ? "volume" : "pull"; }
+function hkOrdered(list){
+  const ax = hkSortAxis();
+  if (ax === "volume"){ const o = volumeOrdinalRank(list).ordered, seen = new Set(o.map(s => s.ticker));
+    return o.concat(list.filter(s => !seen.has(s.ticker))); }   // 거래량 없는 종목은 맨 뒤(일반 거래량 순과 같다)
+  return strategyOrdinalRank(list, ax).ordered;
+}
+function hkSortBar(){
+  const ax = hkSortAxis(), known = ["pull", "trend", "reversal", "volume"].includes(state.sort);
+  const b = (v, l) => `<button class="chip ${ax === v ? "on" : ""}" data-sort="${v}">${l}</button>`;
+  return `<div class="hk-sort">카드 순서 ${b("pull", "📈 추세 순")}${b("reversal", "🔄 반등 순")}${b("volume", "⚡ 거래량 순")}${known ? "" :
+    `<span class="hk-sort-note">홍콩은 추세·반등·거래량 순위만 있어서 추세 순으로 보여요</span>`}</div>`;
+}
 function hkMarketHtml(withSwitch){
   const list = hkStocks();
   const on = v => state.market===v ? "on" : "";
@@ -4389,9 +4435,9 @@ function hkMarketHtml(withSwitch){
   const last = list.map(s => s.last_date || "").sort().pop();
   return `<div class="section hk-market">
     <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span></div>
-    ${list.length ? `<div class="grid">${(R => list.map(s => hkCard(s, R)).join(""))(rankMapsFor(list))}</div>`
+    ${list.length ? hkRankWidgetsHtml(list) + hkSortBar() + `<div class="grid">${(R => hkOrdered(list).map(s => hkCard(s, R)).join(""))(rankMapsFor(list))}</div>`
       : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
-    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
+    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 순위 목록과 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개 · 종합·다중 순위는 국장·미장 원장으로 잰 적중률을 써서 홍콩에는 없어요) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
   </div>`;
 }
 function marketBar(){
@@ -10345,6 +10391,8 @@ document.getElementById("main").addEventListener("click", e=>{
         <button ${sh ? `data-edubig="${esc(sh)}" data-edutk="${esc(st.ticker)}"` : `data-rcbig="${esc(st.ticker)}"`}>🕯 캔들 분석 보기</button>
         <button onclick="closeModal()">닫기</button></div>`);
     return; }
+  const hkGo = e.target.closest("[data-hkgoto]");   // 🇭🇰 홍콩 순위 목록 행 → 같은 화면의 홍콩 카드(gotoStock()은 일반 목록 전용이라 홍콩 티커를 모른다)
+  if (hkGo){ const el = document.getElementById(hkCardId(hkGo.dataset.hkgoto)); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const rankGoto = e.target.closest("[data-rankgoto]");
   if (rankGoto){
     gotoStock(rankGoto.dataset.rankgoto, rankGoto.dataset.rankSort || "overall");
