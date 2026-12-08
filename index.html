@@ -4308,13 +4308,16 @@ function hkWatchHtml(){
    state.market==="hk"이면 테마랭킹·전체순위 두 탭 모두 이 화면만 그린다. 시장 필터가 'hk'에서 일반 종목을 하나도 통과시키지 않으므로
    홍콩 종목은 여전히 랭킹·다중신호·통계·원장·검증 밖이다(hkStocks()가 hk_cards만 읽는다 — 위 hkWatchHtml()과 같은 자료·같은 판정).
    카드는 일반 카드 모양을 따르되 보유·담기·숨기기·순위 줄은 넣지 않는다(일반 종목 목록 전용 기능이라 홍콩 티커가 섞이면 안 된다).
+   2026-12-08 사용자 요청 "홍콩 중만 순위는 만들어줘" — 순위 줄은 홍콩 종목끼리만 매긴 번호로 되살렸다(아래 hkCard·hkMarketHtml).
    2026-12-08 상세화: 변화 칩·태그·흐름 뱃지·신호 흐름·자세히 보기를 붙였다(hkCard 주석). 펼침 상태는 일반 카드와 같은 state.expanded를 쓴다
    (data-tk 클릭 핸들러가 공용) — 담기·숨기기 버튼이 없으니 홍콩 티커가 보유·장바구니·숨김 목록에 들어갈 길은 여전히 없다. */
 function hkCardId(tk){ return "hk-" + String(tk).replace(/[^0-9A-Za-z]/g, "-"); }
-function hkCard(s){
+function hkCard(s, R){
   /* 2026-12-08 사용자 요청 "홍콩장 주식도 한국장 미장 처럼 개별종목 세세하게 보여줘" — stockCard()와 같은 순서로
      등급(참고)·변화 칩·태그·흐름 뱃지·신호 흐름·자세히 보기(기술 상태·가격 위치·지표 5종)를 붙였다. 판정은 그대로 evaluate() 하나다.
-     넣지 않는 것: 보유·담기·숨기기(일반 목록 전용), 순위(랭킹 밖), 사이트 판정·연구 박스(sbStockBlock·trimBoost·mtf·
+     순위: 홍콩 종목끼리만 매긴다 — 같은 rankMapsFor()에 hkStocks()만 넣는다(2026-12-08 "홍콩 중만 순위는 만들어줘").
+     국장·미장 순위 유니버스(signalUniverse)에는 넣지 않으므로 그쪽 번호는 한 칸도 움직이지 않는다.
+     넣지 않는 것: 보유·담기·숨기기(일반 목록 전용), 전체 순위·다중 순위, 사이트 판정·연구 박스(sbStockBlock·trimBoost·mtf·
      cautionAux·sbRsi35 — 국장·미장 원장·백테스트로 잰 승률이라 홍콩 종목에 붙이면 검증된 숫자처럼 보인다). */
   const g = s.sig ? s.sig.grade : 3, open = state.expanded.includes(s.ticker);
   const pc = v => has(v) ? `${v>=0?"+":""}${Number(v).toFixed(1)}%` : "—";
@@ -4344,6 +4347,10 @@ function hkCard(s){
     </details>
     <button class="expand" data-act="collapse">▴ 접기</button>` : "";
   const expandBtn = open ? "" : `<button class="expand" data-act="expand">▾ 자세히 보기 (기술 상태·가격 위치)</button>`;
+  /* 홍콩끼리 순위 — 4종목뿐이라 강조(top)는 1위에만 준다(일반 카드는 3위까지). 점수가 같으면 일반 순위와 똑같이 목록 순서로 번호가 갈린다. */
+  const rk = R || rankMapsFor(hkStocks());
+  const hkRk = (icon, label, m) => { const v = m && m[s.ticker], ok = Number.isFinite(Number(v));
+    return `<span class="rkitem${ok && Number(v) === 1 ? " top" : ""}">${icon} ${label} <b>${ok ? v : "—"}위</b></span>`; };
   return `<div class="stock g${g} hk-stock" id="${hkCardId(s.ticker)}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       <span class="s-tk">${esc(s.ticker)}</span>
@@ -4362,7 +4369,10 @@ function hkCard(s){
       <button class="rc-big" data-rcbig="${esc(s.ticker)}" title="눌러서 크게">${svg}</button>
       <div class="rc-legend"><span style="color:#e5484d">▮ 양봉</span> <span style="color:#3b82f6">▮ 음봉</span> <span style="color:#f59e0b">━ 볼린저(20, 2σ)</span> <span>▼ 마지막 거래일</span> · 아래 막대 = 거래량</div>
     </details>` : ""}
-    <div class="rankline${open?"":" mini"}"><span class="rkitem">🇭🇰 따로 보기 <b>순위 산정 안 함</b></span><span class="rktot">랭킹·통계·원장 밖</span></div>
+    <div class="rankline${open?"":" mini"}" title="홍콩 따로 보기 종목끼리만 매긴 순위예요 — 국장·미장 순위에는 들어가지 않고, 그쪽 순위도 바뀌지 않아요">
+      <span class="rkitem">🇭🇰 홍콩 ${rk.n}종목 중</span>${hkRk("📈", "추세", rk.pull)}${hkRk("🔄", "반등", rk.rev)}${hkRk("⚡", "거래량", rk.vol)}
+      <span class="rktot">홍콩끼리만 · 국장·미장 순위와 별개</span>
+    </div>
     ${timelineCta}${detail}${expandBtn}
   </div>`;
 }
@@ -4378,9 +4388,9 @@ function hkMarketHtml(withSwitch){
   const last = list.map(s => s.last_date || "").sort().pop();
   return `<div class="section hk-market">
     <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span></div>
-    ${list.length ? `<div class="grid">${list.map(hkCard).join("")}</div>`
+    ${list.length ? `<div class="grid">${(R => list.map(s => hkCard(s, R)).join(""))(rankMapsFor(list))}</div>`
       : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
-    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
+    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
   </div>`;
 }
 function marketBar(){
