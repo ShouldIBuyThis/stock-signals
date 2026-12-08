@@ -725,6 +725,10 @@ WATCHLIST = {
     # 2026-12-07 사용자 요청 "spy도 넣어줄수 있어? 지금 확인할수 있게" — S&P500 ETF를 일반 종목(랭킹 포함)으로 추가.
     # 아래 spy_card(시장 보조카드 · 랭킹 제외)는 그대로 둔다. 시장 국면 판정은 여전히 QQQ 기준이다.
     "미국 지수":     {"SPY":"S&P500 ETF"},
+    # KORU: 2026-12-08 사용자 요청 "미장에 koru 추가해줘"(18:05 KST) — Direxion MSCI 한국 3배 레버리지 ETF(미국 상장).
+    #       미국 상장이라 미장 탭에 뜬다(국장 판별은 .KS/.KQ 접미사). SPY의 '미국 지수'처럼 한 종목짜리 분류 '한국 지수'를 새로 둔다.
+    #       레버리지라 FNGU·BULZ처럼 LEVERAGED·NO_EARNINGS_TICKERS와 index.html LEVERAGED·HL_LEV에도 등록한다.
+    "한국 지수":     {"KORU":"한국 3x"},
     "국장":          {
         "069500.KS":"코스피", "229200.KS":"코스닥",
     },
@@ -909,7 +913,7 @@ MIN_BARS_OVERRIDE = {"SKHY": 10, "CBRS": 10, "ANT": 10}
 LONG_REF_BARS = 60
 
 # ── 레버리지(배수) 상품 — 대시보드에서 ❗ 경고 표시 ──────────
-LEVERAGED = {"SOXL", "GDXU", "NAIL", "UYG", "DUSL", "FNGU", "BULZ"}
+LEVERAGED = {"SOXL", "GDXU", "NAIL", "UYG", "DUSL", "FNGU", "BULZ", "KORU"}
 LEV_X = {"UYG": 2}   # 배수(없으면 3배) — 고점판독기 이격 조건을 1배로 환산할 때만 쓴다
 
 # ── 기업 실적발표가 없는 상품(ETF·지수) ────────────────────
@@ -918,7 +922,7 @@ LEV_X = {"UYG": 2}   # 배수(없으면 3배) — 고점판독기 이격 조건�
 NO_EARNINGS_TICKERS = {
     "SOXL", "GDXU", "GLD", "USO", "ITB", "NAIL",
     "UYG", "FXO", "HQH", "DBA", "DUSL", "SCHD", "SPY", "DRAM",
-    "NANC", "GOP", "MAGA", "FNGU", "BULZ",
+    "NANC", "GOP", "MAGA", "FNGU", "BULZ", "KORU",
     "069500.KS", "229200.KS", "0173Y0.KS", "0123G0.KS",
     "453650.KS", "0183J0.KS",
 }
