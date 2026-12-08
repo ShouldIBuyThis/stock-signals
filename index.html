@@ -2791,20 +2791,22 @@ function histRow(s, row, i, total){
     gap20_ago: num(o.gap20_ago), gap20_vol: num(o.gap20_vol), gap20_fill: num(o.gap20_fill),
     w_rsi: num(o.w_rsi), w_ma20_pos: num(o.w_ma20_pos), w_streak: num(o.w_streak),
     m_ma6_pos: num(o.m_ma6_pos), m_streak: num(o.m_streak),
-    market_vxn: num(o.market_vxn),   /* 그날의 VXN — 화이트리스트에 꼭 있어야 보인다 */
+    market_vxn: s._hk ? null : num(o.market_vxn),   /* 그날의 VXN — 화이트리스트에 꼭 있어야 보인다 */
     upw: num(o.upw), loww: num(o.loww), body: num(o.body), bb_hi_pos: num(o.bb_hi_pos),   /* 2026-11-05 캔들 모양 */
     pat: (typeof o.pat === "string") ? o.pat : null,   /* 2026-11-05 표시 전용 패턴 뱃지 코드(pattern_flags.py) */
     open: num(o.open),   /* 2026-11-06 그날 시가 — 원장 신호 추적(다음 날 시가 체결) */
     /* v21 — 저장 필드가 아니라 같은 hist에서 날짜로 센 값. 구형 도구(함수만 추출)에서는 null → 규칙이 꺼진다 */
-    market_breadth: (typeof marketBreadthOn === "function") ? marketBreadthOn(o.date) : null,
-    qqq_streak: (typeof qqqStreakOn === "function") ? qqqStreakOn(o.date) : null,
+    /* 🇭🇰 홍콩 따로 보기(s._hk)는 hkStocks()의 오늘 판정과 같은 규칙으로 — 미국 시장 입력(국면·약세·VXN·시장폭·QQQ 연속)을 지운다.
+       2026-12-08 홍콩 카드에 변화 칩·신호 흐름을 붙이면서 추가. 일반 종목(_hk 없음)은 한 글자도 달라지지 않는다. */
+    market_breadth: s._hk ? null : (typeof marketBreadthOn === "function") ? marketBreadthOn(o.date) : null,
+    qqq_streak: s._hk ? null : (typeof qqqStreakOn === "function") ? qqqStreakOn(o.date) : null,
     ext_pair: num(o.ext_pair), ext_root: num(o.ext_root),
     market_ret20: marketRet20,
     range3: num(o.range3), range10: num(o.range10), vol3_ratio: num(o.vol3_ratio),
     /* QQQ 자체 히스토리는 시장필터를 자기 자신에게 다시 감점하지 않는다.
        washoutLevel: 항복 바닥(K2) 해제 — weak이 neutral이 되면 weak 플래그도 함께 푼다. */
-    market_level: (s._kr || s._benchmark) ? "neutral" : washoutLevel(lvl, o.date),
-    market_weak: s._benchmark ? false :
+    market_level: (s._kr || s._benchmark || s._hk) ? "neutral" : washoutLevel(lvl, o.date),
+    market_weak: (s._benchmark || s._hk) ? false :
       (washoutLevel(lvl, o.date) !== lvl ? false :
         (frozenWeak !== null ? frozenWeak : (!s._kr && (lvl === "weak" || lvl === "caution")))),
     /* 과거 행의 빈 배열도 '그날 이벤트 없음'으로 확정된 값이다.
@@ -2972,7 +2974,7 @@ function volumeRankOf(){
 function fmtPrice(s){
   if (!has(s.price)) return "—";
   return s.currency==="KRW" ? "₩"+Math.round(s.price).toLocaleString("ko-KR")
-    : "$"+s.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+    : (s.currency==="HKD" ? "HK$" : "$")+s.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function fmtChg(v){
   if (!has(v)) return "";
@@ -4256,7 +4258,7 @@ function hkStocks(){
   try { rows = normalize({ stocks: raw }).stocks; } catch(e) { return []; }
   const rawBy = {}; raw.forEach(c => { if (c && c.ticker) rawBy[c.ticker] = c; });
   return rows.map(decorate).map(s => {
-    Object.assign(s, { category: "홍콩", currency: "HKD",
+    Object.assign(s, { category: "홍콩", currency: "HKD", _hk: true,
       market_level: "neutral", market_weak: false, market_vxn: null,
       market_ret20: num(((state.data && state.data.market) || {}).ret20),
       market_breadth: null, qqq_streak: null, market_events: [], mkt_regime: null,
@@ -4305,40 +4307,63 @@ function hkWatchHtml(){
 /* 🇭🇰 시장 버튼(🌐·🇺🇸·🇰🇷 옆) — 2026-12-07 사용자 요청 "홍콩 파트를 확인할수 있게 홍콩 국기로 시장파트에 넣으면 내가 클릭하면서 볼수 있게".
    state.market==="hk"이면 테마랭킹·전체순위 두 탭 모두 이 화면만 그린다. 시장 필터가 'hk'에서 일반 종목을 하나도 통과시키지 않으므로
    홍콩 종목은 여전히 랭킹·다중신호·통계·원장·검증 밖이다(hkStocks()가 hk_cards만 읽는다 — 위 hkWatchHtml()과 같은 자료·같은 판정).
-   카드는 일반 카드 모양을 따르되 보유·담기·숨기기·순위 줄은 넣지 않는다(일반 종목 목록 전용 기능이라 홍콩 티커가 섞이면 안 된다). */
+   카드는 일반 카드 모양을 따르되 보유·담기·숨기기·순위 줄은 넣지 않는다(일반 종목 목록 전용 기능이라 홍콩 티커가 섞이면 안 된다).
+   2026-12-08 상세화: 변화 칩·태그·흐름 뱃지·신호 흐름·자세히 보기를 붙였다(hkCard 주석). 펼침 상태는 일반 카드와 같은 state.expanded를 쓴다
+   (data-tk 클릭 핸들러가 공용) — 담기·숨기기 버튼이 없으니 홍콩 티커가 보유·장바구니·숨김 목록에 들어갈 길은 여전히 없다. */
 function hkCardId(tk){ return "hk-" + String(tk).replace(/[^0-9A-Za-z]/g, "-"); }
 function hkCard(s){
-  const px = v => has(v) ? "HK$" + Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}) : "—";
+  /* 2026-12-08 사용자 요청 "홍콩장 주식도 한국장 미장 처럼 개별종목 세세하게 보여줘" — stockCard()와 같은 순서로
+     등급(참고)·변화 칩·태그·흐름 뱃지·신호 흐름·자세히 보기(기술 상태·가격 위치·지표 5종)를 붙였다. 판정은 그대로 evaluate() 하나다.
+     넣지 않는 것: 보유·담기·숨기기(일반 목록 전용), 순위(랭킹 밖), 사이트 판정·연구 박스(sbStockBlock·trimBoost·mtf·
+     cautionAux·sbRsi35 — 국장·미장 원장·백테스트로 잰 승률이라 홍콩 종목에 붙이면 검증된 숫자처럼 보인다). */
+  const g = s.sig ? s.sig.grade : 3, open = state.expanded.includes(s.ticker);
   const pc = v => has(v) ? `${v>=0?"+":""}${Number(v).toFixed(1)}%` : "—";
   const pos = (n, ma) => has(ma) && has(s.price) ? `${n}일선 ${s.price >= ma ? "위" : "아래"}` : "";
   const mas = [pos(5, s.ma5), pos(20, s.ma20), pos(50, s.ma50), pos(200, s.ma200)].filter(Boolean).join(" · ");
   const svg = realChartSvg(s, false);
-  return `<div class="stock g${s.sig ? s.sig.grade : 3} hk-stock" id="${hkCardId(s.ticker)}">
+  const tags = s.sig ? displayTags(s.sig.tags, open ? 5 : 3).map(t =>
+    `<span class="tag ${t.c} ${t.click?"clickable":""}" ${t.click?`data-explain="${t.click}"`:""}>${t.t}</span>`).join("") : "";
+  let flow = "", chip = "";
+  try { flow = flowTagsHtml(s); } catch(e){}
+  try { chip = s.sig ? trendChip(s) : ""; } catch(e){}
+  const nh = (s._hist || []).length;
+  const timelineCta = nh >= 2
+    ? `<button class="timeline-cta" data-timeline="${esc(s.ticker)}"><span>📈 최근 ${nh}거래일 신호 흐름<small>중립 → 매수 전환 시점을 한눈에</small></span><b>›</b></button>`
+    : `<button class="timeline-cta disabled" type="button"><span>📈 신호 흐름<small>히스토리가 쌓이는 중이에요</small></span><b>·</b></button>`;
+  const detail = open ? techStars(s) + `
+    <details class="rawind"><summary>기술지표 자세히</summary>
+    <div class="gauges">
+      ${gauge("RSI", s.rsi??0, r1(s.rsi), {color: has(s.rsi)&&s.rsi>=70?"#e5484d":has(s.rsi)&&s.rsi<=30?"#0f9d58":"#9aa4b2", ticks:[30,70]})}
+      ${gauge("볼린저", s.bb_pos??0, r1(s.bb_pos), {color: has(s.bb_pos)&&s.bb_pos>=90?"#e5484d":has(s.bb_pos)&&s.bb_pos<=10?"#0f9d58":"#9aa4b2", ticks:[10,90]})}
+      ${gauge("스토캐스틱", s.stoch_k??0, `${r1(s.stoch_k)}/${r1(s.stoch_d)}`, {ticks:[20,80], dot:s.stoch_d})}
+      ${gauge("거래량비", has(s.vol_ratio)?clamp(s.vol_ratio/3*100,0,100):0, has(s.vol_ratio)?r1(s.vol_ratio)+"배":"—", {color: has(s.vol_ratio)&&s.vol_ratio>=1.5?"#f0872b":"#9aa4b2", ticks:[33]})}
+      ${gauge("5일 누적 거래량비", has(s.vol5_ratio20)?clamp(s.vol5_ratio20/3*100,0,100):0, has(s.vol5_ratio20)?(Math.round(s.vol5_ratio20*100)/100).toFixed(2)+"배"+(has(s.vol5_ratio60)?` <small>(60일 기준 ${(Math.round(s.vol5_ratio60*100)/100).toFixed(2)}배)</small>`:""):"—", {color: has(s.vol5_ratio20)&&s.vol5_ratio20>=1.5?"#f0872b":"#9aa4b2", ticks:[33]})}
+    </div>
+    <div class="minor">5일 누적 거래량비 = 최근 5거래일 거래량 합 ÷ (그 5일을 뺀 앞 20일 일평균 × 5) · 표시 전용(판정에 안 씀)</div>
+    <div class="minor num">MA5 ${r1(s.ma5)} · MA20 ${r1(s.ma20)} · MA50 ${r1(s.ma50)} · MA60 ${r1(s.ma60)} · MA200 ${r1(s.ma200)}${has(s.atr_pct)?` · 변동성 ${r1(s.atr_pct)}%`:""}${s.last_date?" · "+esc(s.last_date):""}</div>
+    </details>
+    <button class="expand" data-act="collapse">▴ 접기</button>` : "";
+  const expandBtn = open ? "" : `<button class="expand" data-act="expand">▾ 자세히 보기 (기술 상태·가격 위치)</button>`;
+  return `<div class="stock g${g} hk-stock" id="${hkCardId(s.ticker)}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       <span class="s-tk">${esc(s.ticker)}</span>
       <span class="s-nm">${esc(s.name || "")}</span>
       <span class="s-tools"><span class="hk-flag" title="홍콩 상장 · 따로 보기">🇭🇰</span></span>
     </div>
     <div class="s-price">
-      <span class="p num">${px(s.price)}</span>${s.last_date ? `<span class="close-date">${esc(closeDateLabel(s.last_date))}</span>` : ""}
+      <span class="p num">${fmtPrice(s)}</span>${s.last_date ? `<span class="close-date">${esc(closeDateLabel(s.last_date))}</span>` : ""}
       <span class="c num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span>
-      ${s.sig ? `<span class="badge ${gradeCls(s.sig)}" title="같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증">${gradeLabel(s.sig)} · 참고</span>` : ""}
+      ${s.sig ? `<span class="badge ${gradeCls(s.sig)}" title="같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증">${gradeLabel(s.sig)} · 참고</span>${chip}` : ""}
     </div>
     ${s.sig && s.sig.line ? `<div class="s-reason">${esc(s.sig.line)}</div>` : ""}
+    ${tags || flow ? `<div class="tags">${tags}${flow}</div>` : ""}
     <div class="hk-facts">20일 <b>${pc(s.ret20)}</b> · 52주 고점 대비 <b>${pc(s.pct_from_high)}</b> · 저점 대비 <b>${pc(s.pct_from_low)}</b>${mas ? `<br>${mas}` : ""}</div>
     ${svg ? `<details class="sb-sec2" open><summary>📈 실제 차트 <small>최근 40거래일 · 누르면 크게</small></summary>
       <button class="rc-big" data-rcbig="${esc(s.ticker)}" title="눌러서 크게">${svg}</button>
       <div class="rc-legend"><span style="color:#e5484d">▮ 양봉</span> <span style="color:#3b82f6">▮ 음봉</span> <span style="color:#f59e0b">━ 볼린저(20, 2σ)</span> <span>▼ 마지막 거래일</span> · 아래 막대 = 거래량</div>
     </details>` : ""}
-    <details class="rawind"><summary>기술지표 자세히</summary>
-      <div class="gauges">
-        ${gauge("RSI", s.rsi??0, r1(s.rsi), {color: has(s.rsi)&&s.rsi>=70?"#e5484d":has(s.rsi)&&s.rsi<=30?"#0f9d58":"#9aa4b2", ticks:[30,70]})}
-        ${gauge("볼린저", s.bb_pos??0, r1(s.bb_pos), {color: has(s.bb_pos)&&s.bb_pos>=90?"#e5484d":has(s.bb_pos)&&s.bb_pos<=10?"#0f9d58":"#9aa4b2", ticks:[10,90]})}
-        ${gauge("스토캐스틱", s.stoch_k??0, `${r1(s.stoch_k)}/${r1(s.stoch_d)}`, {ticks:[20,80], dot:s.stoch_d})}
-        ${gauge("거래량비", has(s.vol_ratio)?clamp(s.vol_ratio/3*100,0,100):0, has(s.vol_ratio)?r1(s.vol_ratio)+"배":"—", {color: has(s.vol_ratio)&&s.vol_ratio>=1.5?"#f0872b":"#9aa4b2", ticks:[33]})}
-      </div>
-      <div class="minor num">MA5 ${r1(s.ma5)} · MA20 ${r1(s.ma20)} · MA50 ${r1(s.ma50)} · MA200 ${r1(s.ma200)}${has(s.atr_pct)?` · 변동성 ${r1(s.atr_pct)}%`:""}${s.last_date?" · "+esc(s.last_date):""}</div>
-    </details>
+    <div class="rankline${open?"":" mini"}"><span class="rkitem">🇭🇰 따로 보기 <b>순위 산정 안 함</b></span><span class="rktot">랭킹·통계·원장 밖</span></div>
+    ${timelineCta}${detail}${expandBtn}
   </div>`;
 }
 function hkMarketHtml(withSwitch){
@@ -4355,7 +4380,7 @@ function hkMarketHtml(withSwitch){
     <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span></div>
     ${list.length ? `<div class="grid">${list.map(hkCard).join("")}</div>`
       : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
-    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
+    <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
   </div>`;
 }
 function marketBar(){
@@ -7135,7 +7160,8 @@ function openQqqTimeline(s){
 }
 
 function openTimeline(tk){
-  const s = tk==="QQQ" ? qqqBenchmarkStock() : allStocks().find(x=>x.ticker===tk); if(!s) return;
+  /* 🇭🇰 홍콩 따로 보기 종목은 allStocks()(랭킹 유니버스)에 없다 — hkStocks()에서 찾는다(2026-12-08 홍콩 카드 상세화). */
+  const s = tk==="QQQ" ? qqqBenchmarkStock() : (allStocks().find(x=>x.ticker===tk) || (/\.HK$/.test(tk) ? hkStocks().find(x=>x.ticker===tk) : null)); if(!s) return;
   if(tk==="QQQ"){ openQqqTimeline(s); return; }
   const hs = histStocks(s);
   if (!hs || hs.length < 2){ toast("아직 이력이 충분하지 않아요"); return; }
@@ -7177,11 +7203,11 @@ function openTimeline(tk){
       <span style="color:var(--faint)">과거 원시지표를 <b>현재 산식으로 재평가</b>합니다. 산식이 바뀌면 과거 신호와 등급도 함께 바뀔 수 있어요.<br>
       💤 실적 영향권 날짜는 기술점수는 그대로 보여주되 <b>신규진입·신뢰도 검증에서는 제외</b>합니다.<br>
       ⚠ FOMC·CPI·PCE·주요 고용지표 같은 <b>시장 이벤트 날짜는 기술신호가 평소보다 빗나갈 수 있어 경고만 표시</b>하며, 점수·랭킹은 바꾸지 않습니다.</span></p>
-    ${tickerRecordTable(s)}
+    ${s._hk ? `<div class="tkrec"><div class="tkrec-h">🇭🇰 홍콩 따로 보기</div><div class="tkrec-none">홍콩 종목은 원장에 쌓지 않아요 — 위 흐름은 그날 실제로 본 기록이 아니라 <b>갱신 때마다 야후 일봉으로 다시 계산한 값</b>이에요. 미국 시장 국면 필터 없이 국장 종목과 같은 규칙으로 계산했고, 실적 일정은 반영하지 않아요. 개별 적중률은 세지 않아요(홍콩 승률 미검증).</div></div>` : tickerRecordTable(s)}
     <div class="modal-actions perf-sticky"><button class="primary" onclick="document.getElementById('modal').classList.remove('on')">닫기</button></div>`);
 }
 function openTrendModal(tk){
-  const s = tk==="QQQ" ? qqqBenchmarkStock() : allStocks().find(x=>x.ticker===tk); if(!s) return;
+  const s = tk==="QQQ" ? qqqBenchmarkStock() : (allStocks().find(x=>x.ticker===tk) || (/\.HK$/.test(tk) ? hkStocks().find(x=>x.ticker===tk) : null)); if(!s) return;
   const fp=frozenTrendPair(s);
   const prevSig=fp ? fp.prevSig : s.prevSig;
   const curSig=fp ? fp.curSig : s.sig;
@@ -7206,7 +7232,7 @@ function openTrendModal(tk){
       등급 <b>${gradeLabel(prevSig)}</b> → <b>${gradeLabel(curSig)}</b><br><br>
       <b>매수강도</b>는 추세·반등 중 높은 쪽이며, 카드의 변화 칩이 보여주는 값입니다.
       돌파 점수는 보조 뱃지 전용이라 여기에 포함되지 않습니다.<br><br>
-      카드의 변화 칩과 신호 히스토리는 같은 고정 스냅샷 기준입니다.</p>
+      ${s._hk ? "카드의 변화 칩과 신호 히스토리는 같은 자료 기준이에요. 🇭🇰 홍콩 종목은 원장에 쌓지 않아 고정 스냅샷이 아니라, 갱신 때마다 야후 일봉으로 다시 계산한 값이에요." : "카드의 변화 칩과 신호 히스토리는 같은 고정 스냅샷 기준입니다."}</p>
     <div class="modal-actions"><button class="primary" onclick="document.getElementById('modal').classList.remove('on')">닫기</button></div>`);
 }
 
@@ -7417,7 +7443,7 @@ const PEAK_TXT = {
   2: "🔴 하락 반전 경고 — 볼밴 상단에서 석별형이 확인됐어요.",
   3: "🔴 단기 지지 붕괴 — 단기 지지선 아래로 내려가 하방이 열려 있어요. 추가 하락에 주의하세요."
 };
-function peakPx(s, v){ return !has(v) ? "—" : s.currency === "KRW" ? "₩" + Math.round(v).toLocaleString("ko-KR") : "$" + v.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function peakPx(s, v){ return !has(v) ? "—" : s.currency === "KRW" ? "₩" + Math.round(v).toLocaleString("ko-KR") : (s.currency === "HKD" ? "HK$" : "$") + v.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function peakRiskBadges(s){
   const p = s && s.peak_risk; if (!p || !PEAK_TXT[p.stage]) return [];
   const when = p.ago ? ` (${p.date.slice(5)} · ${p.ago}거래일 전 확정 일봉)` : ` (${p.date.slice(5)} 확정 일봉)`;
@@ -10116,6 +10142,7 @@ function gotoStock(tk, preferredSort=null){
   if(/\.HK$/.test(tk)){
     /* 홍콩 종목은 시장 버튼 🇭🇰 화면(홍콩 따로 보기)의 그 카드로 보낸다 — 일반 목록·랭킹에는 없다. */
     state.tab="theme"; state.market="hk";
+    if (!state.expanded.includes(tk)) state.expanded.push(tk);   /* 일반 종목 검색처럼 그 카드를 펼쳐 둔다(2026-12-08) */
     state.badge=null; state._badgeOpen=false;
     save(); render(); qRes.classList.add("hidden"); qEl.value="";
     setTimeout(()=>{
