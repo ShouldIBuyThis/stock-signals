@@ -63,7 +63,7 @@ def same_value(a, b) -> bool:
     return a == b
 
 
-def validate_current(payload: dict, scope: str) -> None:
+def validate_current(payload: dict, scope: str, previous: dict | None = None) -> None:
     fields = payload.get("hist_fields")
     if fields != HIST_FIELDS:
         fail("hist_fields 순서가 main.py 정의와 다릅니다.")
@@ -79,10 +79,22 @@ def validate_current(payload: dict, scope: str) -> None:
     # PENDING_TICKERS에 올라온 종목만 그 기간 동안 빠져 있어도 통과시킨다.
     # 반대로 '있으면 안 되는 종목이 있는 것'은 면제하지 않는다.
     missing = expected - actual - PENDING_TICKERS
+    # scope=kr/us 실행은 반대쪽 시장 종목을 직전 데이터에서 그대로 옮겨 온다. 그래서 반대쪽에
+    # 방금 추가돼 아직 한 번도 수집되지 않은 종목은 옮겨 올 행이 없어 빠질 수밖에 없다
+    # (2026-12-08 PANW 추가 직후 지연된 국장 cron 3회가 이걸로 실패). 직전 데이터에도
+    # 없었던 반대쪽 종목만 면제한다 — 직전에 있던 종목이 사라지면 여전히 실패한다.
+    not_yet = set()
+    if scope != "all" and previous is not None:
+        before = set(rows_by_ticker(previous))
+        not_yet = {t for t in missing
+                   if is_kr_ticker(t) != (scope == "kr") and t not in before}
+        missing -= not_yet
     if missing or (actual - expected):
         fail(f"WATCHLIST 불일치 — 누락 {sorted(missing)} / 추가 {sorted(actual-expected)}")
     for ticker in sorted(PENDING_TICKERS & (expected - actual)):
         print(f"[대기] {ticker} 아직 30봉 미만 — 쌓이면 자동 합류 (PENDING_TICKERS)")
+    for ticker in sorted(not_yet):
+        print(f"[대기] {ticker} 반대쪽 시장 신규 종목 — 다음 해당 scope 실행에서 합류")
     if MARKET_TICKER in actual:
         fail(f"{MARKET_TICKER}가 일반 stocks 랭킹 유니버스에 섞였습니다.")
     if "ETHU" not in actual:
@@ -187,9 +199,10 @@ def main() -> None:
     args = parser.parse_args()
 
     payload = load(args.path)
-    validate_current(payload, args.scope)
-    if args.previous:
-        validate_append_only(load(args.previous), payload, args.force_resnap, args.scope)
+    previous = load(args.previous) if args.previous else None
+    validate_current(payload, args.scope, previous)
+    if previous is not None:
+        validate_append_only(previous, payload, args.force_resnap, args.scope)
     print(f"signals 정합성 PASS — {len(payload.get('stocks') or [])}종목 · scope={args.scope} · frozen append-only 확인")
 
 
