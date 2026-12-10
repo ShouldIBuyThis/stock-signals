@@ -3,5 +3,18 @@
     "allow": [
       "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches *)"
     ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
