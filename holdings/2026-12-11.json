@@ -1,0 +1,207 @@
+{
+ "NANC": {
+  "label": "민주당 의원 거래",
+  "top": [
+   {
+    "ticker": "MSFT",
+    "name": "Microsoft Corp",
+    "weight": 6.97
+   },
+   {
+    "ticker": "NVDA",
+    "name": "NVIDIA Corp",
+    "weight": 6.38
+   },
+   {
+    "ticker": "GOOG",
+    "name": "Alphabet Inc Class C",
+    "weight": 5.49
+   },
+   {
+    "ticker": "AMZN",
+    "name": "Amazon.com Inc",
+    "weight": 5.38
+   },
+   {
+    "ticker": "AAPL",
+    "name": "Apple Inc",
+    "weight": 5.2
+   },
+   {
+    "ticker": "CRWD",
+    "name": "CrowdStrike Holdings Inc Class A",
+    "weight": 4.47
+   },
+   {
+    "ticker": "LLY",
+    "name": "Eli Lilly and Co",
+    "weight": 3.28
+   },
+   {
+    "ticker": "PM",
+    "name": "Philip Morris International Inc",
+    "weight": 3.15
+   },
+   {
+    "ticker": "AMAT",
+    "name": "Applied Materials Inc",
+    "weight": 3.12
+   },
+   {
+    "ticker": "COST",
+    "name": "Costco Wholesale Corp",
+    "weight": 2.79
+   }
+  ],
+  "sectors": {
+   "realestate": 0.0,
+   "consumer_cyclical": 7.7,
+   "basic_materials": 2.1,
+   "consumer_defensive": 7.6,
+   "technology": 43.8,
+   "communication_services": 11.8,
+   "financial_services": 7.2,
+   "utilities": 0.5,
+   "industrials": 6.9,
+   "energy": 0.0,
+   "healthcare": 12.5
+  }
+ },
+ "GOP": {
+  "label": "공화당 의원 거래",
+  "top": [
+   {
+    "ticker": "FIX",
+    "name": "Comfort Systems USA Inc",
+    "weight": 5.13
+   },
+   {
+    "ticker": "JPM",
+    "name": "JPMorgan Chase & Co",
+    "weight": 4.45
+   },
+   {
+    "ticker": "ANET",
+    "name": "Arista Networks Inc",
+    "weight": 3.59
+   },
+   {
+    "ticker": "FGXXX",
+    "name": "First American Government Obligs X",
+    "weight": 3.54
+   },
+   {
+    "ticker": "IBIT",
+    "name": "iShares Bitcoin Trust ETF",
+    "weight": 2.91
+   },
+   {
+    "ticker": "NVDA",
+    "name": "NVIDIA Corp",
+    "weight": 2.54
+   },
+   {
+    "ticker": "AMD",
+    "name": "Advanced Micro Devices Inc",
+    "weight": 2.52
+   },
+   {
+    "ticker": "INTC",
+    "name": "Intel Corp",
+    "weight": 2.41
+   },
+   {
+    "ticker": "ALL",
+    "name": "Allstate Corp",
+    "weight": 2.39
+   },
+   {
+    "ticker": "UTHR",
+    "name": "United Therapeutics Corp",
+    "weight": 2.35
+   }
+  ],
+  "sectors": {
+   "realestate": 1.7,
+   "consumer_cyclical": 5.7,
+   "basic_materials": 2.4,
+   "consumer_defensive": 4.2,
+   "technology": 26.4,
+   "communication_services": 3.1,
+   "financial_services": 18.1,
+   "utilities": 1.5,
+   "industrials": 19.2,
+   "energy": 10.8,
+   "healthcare": 6.9
+  }
+ },
+ "MAGA": {
+  "label": "공화당 후원기업",
+  "top": [
+   {
+    "ticker": "INSM",
+    "name": "Insmed Inc",
+    "weight": 1.06
+   },
+   {
+    "ticker": "ROIV",
+    "name": "Roivant Sciences Ltd Ordinary Shares",
+    "weight": 0.8
+   },
+   {
+    "ticker": "TSCO",
+    "name": "Tractor Supply Co",
+    "weight": 0.77
+   },
+   {
+    "ticker": "ZBH",
+    "name": "Zimmer Biomet Holdings Inc",
+    "weight": 0.77
+   },
+   {
+    "ticker": "RKT",
+    "name": "Rocket Companies Inc Ordinary Shares Cla",
+    "weight": 0.76
+   },
+   {
+    "ticker": "DLTR",
+    "name": "Dollar Tree Inc",
+    "weight": 0.76
+   },
+   {
+    "ticker": "SHW",
+    "name": "Sherwin-Williams Co",
+    "weight": 0.75
+   },
+   {
+    "ticker": "LUV",
+    "name": "Southwest Airlines Co",
+    "weight": 0.74
+   },
+   {
+    "ticker": "MSI",
+    "name": "Motorola Solutions Inc",
+    "weight": 0.74
+   },
+   {
+    "ticker": "TSN",
+    "name": "Tyson Foods Inc Class A",
+    "weight": 0.74
+   }
+  ],
+  "sectors": {
+   "realestate": 6.1,
+   "consumer_cyclical": 11.0,
+   "basic_materials": 6.6,
+   "consumer_defensive": 7.6,
+   "technology": 2.7,
+   "communication_services": 0.3,
+   "financial_services": 15.2,
+   "utilities": 10.7,
+   "industrials": 22.8,
+   "energy": 10.3,
+   "healthcare": 6.6
+  }
+ },
+ "date": "2026-12-11"
+}
