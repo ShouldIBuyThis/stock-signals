@@ -77,7 +77,10 @@ jobs:
           PY
       - name: 기존 테마 순위 혼입 검증 (화면 함수 그대로)
         if: steps.gate.outputs.run == '1'
-        run: node tools/us-theme-audit.js --json "$RUNNER_TEMP/audit.json" | tail -30
+        run: |
+          # 실패해도 분석은 진행하되(사이트 순위 비교만 빠짐) 경고를 남긴다 — 파이프 뒤 tail이 실패를 숨기던 것(12/15)
+          if node tools/us-theme-audit.js --json "$RUNNER_TEMP/audit.json" > "$RUNNER_TEMP/audit.log" 2>&1; then tail -30 "$RUNNER_TEMP/audit.log"
+          else tail -30 "$RUNNER_TEMP/audit.log"; echo "::warning::기존 테마 순위 검증 실패 — 사이트 순위 비교 없이 진행"; rm -f "$RUNNER_TEMP/audit.json"; fi
       - name: 분석 (가격·옵션·FRED 수집 → 통계 → 순위)
         if: steps.gate.outputs.run == '1'
         run: python tools/opex-study.py --out "$RUNNER_TEMP/opex" --audit "$RUNNER_TEMP/audit.json"

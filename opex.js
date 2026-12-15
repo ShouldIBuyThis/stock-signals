@@ -107,6 +107,7 @@
     return a.length ? "M" + a.join("L") + "L" + b.reverse().join("L") + "Z" : "";
   }
   const hatch = id => `<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="ox-hl"/></pattern></defs>`;
+  const tw = t => [...String(t)].reduce((s, ch) => s + (/[\u3131-\uD79D]/.test(ch) ? 9.2 : /[·()\s.,]/.test(ch) ? 3.4 : 5.6), 0);   // 9.5px 글꼴 기준 글자 폭 추정
   const fmtT = (v, u) => (v > 0 ? "+" : "") + (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(Math.abs(v) < 1 && v !== 0 ? 1 : 0)) + (u || "");
 
   /* ══ 패널 ══ */
@@ -689,11 +690,25 @@
       <text x="${W - R - 2}" y="${T + 9}" text-anchor="end">모멘텀↑·민감도↑</text><text x="${L + 2}" y="${T + 9}">모멘텀↓·민감도↑</text>
       <text x="${W - R - 2}" y="${H - Bm - 4}" text-anchor="end">모멘텀↑·민감도↓</text><text x="${L + 2}" y="${H - Bm - 4}">모멘텀↓·민감도↓</text>
       <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">B 상승 모멘텀 강화 점수 →</text><text x="10" y="${(T + H - Bm) / 2}" transform="rotate(-90 10 ${(T + H - Bm) / 2})" text-anchor="middle">D 옵션 만기 민감도 →</text>`;
-    const far = pts.map(p => [p, Math.hypot(p[1] - 50, p[2] - 50)]).sort((a, b) => b[1] - a[1]).slice(0, 10).map(a => a[0][0].key);
-    pts.forEach(([f, b, d]) => { g += `<circle cx="${X(b).toFixed(1)}" cy="${Y(d).toFixed(1)}" r="3.5" class="ox-pt2" data-ox="pick:${esc(f.key)}"><title>${esc(f.name + " · B " + b.toFixed(0) + " · D " + d.toFixed(0))}</title></circle>`;
-      if (far.includes(f.key)) g += `<text x="${(X(b) + 5).toFixed(1)}" y="${(Y(d) + 3).toFixed(1)}" class="ox-lbl">${esc(f.name)}</text>`; });
+    pts.forEach(([f, b, d]) => { g += `<circle cx="${X(b).toFixed(1)}" cy="${Y(d).toFixed(1)}" r="3.5" class="ox-pt2" data-ox="pick:${esc(f.key)}"><title>${esc(f.name + " · B " + b.toFixed(0) + " · D " + d.toFixed(0))}</title></circle>`; });
+    // 이름표: 중심에서 먼 점부터, 다른 이름표·점과 겹치면 반대쪽·위·아래로 옮기고 그래도 겹치면 생략(점에 마우스를 올리면 이름이 나온다)
+    const boxes = pts.map(([, b, d]) => [X(b) - 4, Y(d) - 4, X(b) + 4, Y(d) + 4]), hit = q => boxes.some(r => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]);
+    const cw = tw("모멘텀↑·민감도↑");
+    boxes.push([W - R - 2 - cw, T, W - R, T + 11], [L, T, L + 2 + cw, T + 11], [W - R - 2 - cw, H - Bm - 13, W - R, H - Bm], [L, H - Bm - 13, L + 2 + cw, H - Bm]);
+    let shown = 0;
+    pts.map(p => [p, Math.hypot(p[1] - 50, p[2] - 50)]).sort((a, b) => b[1] - a[1]).forEach(([[f, b, d]]) => {
+      if (shown >= 12) return;
+      const w = tw(f.name), cx = X(b), cy = Y(d);
+      for (const [dx, dy, an] of [[5, 3, "start"], [-5, 3, "end"], [-w / 2, -7, "start"], [-w / 2, 13, "start"]]) {
+        const x0 = an === "end" ? cx + dx - w : cx + dx, q = [x0, cy + dy - 9, x0 + w, cy + dy + 2];
+        if (q[0] < L || q[2] > W - R || q[1] < T || q[3] > H - Bm || hit(q)) continue;
+        boxes.push(q); shown++;
+        g += `<text x="${(an === "end" ? cx + dx : x0).toFixed(1)}" y="${(cy + dy).toFixed(1)}" text-anchor="${an}" class="ox-lbl">${esc(f.name)}</text>`;
+        break;
+      }
+    });
     return `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="모멘텀·옵션 민감도 4분면">${g}</svg>
-      <div class="ox-cap">두 점수 모두 0~100 백분위(설명용, 미래 예측 아님) · 이름은 중심에서 먼 10개만 표시(점에 마우스를 올리면 전체) · n=${pts.length} · 옵션 ${esc(c.meta.options_fetched_et || "")} · 가격 ${esc(c.meta.price_asof)}</div>`;
+      <div class="ox-cap">두 점수 모두 0~100 백분위(설명용, 미래 예측 아님) · 이름은 중심에서 먼 점부터 겹치지 않게 최대 12개(점에 마우스를 올리면 전체) · n=${pts.length} · 옵션 ${esc(c.meta.options_fetched_et || "")} · 가격 ${esc(c.meta.price_asof)}</div>`;
   }
   /* ⑫ 가격(10일 수익) vs 내부 강도(신고가−신저가) 다이버전스 — 최근 60거래일 */
   function vDiv(c) {
@@ -849,8 +864,7 @@ html[data-theme="dark"] .ox-avg2{stroke:var(--muted)}
 .ox-bu{fill:var(--up)} .ox-bd{fill:var(--down)} .ox-win{fill:var(--sell);opacity:.1}
 .ox-gA{fill:none;stroke:var(--ink);stroke-width:2} .ox-gB{fill:none;stroke:var(--down);stroke-width:1.6;stroke-dasharray:5 3} .ox-gD{fill:none;stroke:var(--sell);stroke-width:1.6;stroke-dasharray:2 2}
 .ox-flip{stroke:var(--sell);stroke-width:1;stroke-dasharray:2 2}
-.ox-pt{fill:var(--ink);fill-opacity:.28} .ox-pt2{fill:var(--navy);stroke:var(--surface);stroke-width:1.5;cursor:pointer}
-html[data-theme="dark"] .ox-pt2{fill:var(--ink)}
+.ox-pt{fill:var(--ink);fill-opacity:.28} .ox-pt2{fill:var(--ink);fill-opacity:.85;stroke:var(--surface);stroke-width:1.2;cursor:pointer}
 .ox-base{fill:var(--muted)} .ox-neg{fill:var(--sell);opacity:.2} .ox-pos{fill:var(--buy);opacity:.2}
 .ox-c3h,.ox-c3r,.ox-fir,.ox-fih{display:grid;grid-template-columns:minmax(74px,120px) 1fr minmax(64px,.55fr);gap:8px;align-items:center}
 .ox-c3h,.ox-fih{font-size:10.5px;color:var(--muted);margin:4px 0 2px}
@@ -891,7 +905,7 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
 .ox-kv>div>span:first-child{color:var(--muted)}
 .ox-x{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;padding:0 4px}
 .ox .ox-sub{font-size:11.5px;color:var(--muted);line-height:1.6}
-.ox .cr-box{margin-top:10px}
+.ox .cr-box{margin-top:10px;background:var(--surface)}
 .ox-rk{border-top:1px solid var(--line);padding:6px 0}
 .ox-rkl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .ox-rkl button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:11.5px;padding:2px 7px;border-radius:7px;cursor:pointer}
