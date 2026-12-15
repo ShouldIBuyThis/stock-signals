@@ -822,6 +822,9 @@ def collect_econ(repo, out_dir, today, synth=False):
         s = st.setdefault(src, {"ok": [], "fail": []})
         try:
             r = fn()
+            if r is None or (hasattr(r, "__len__") and len(r) == 0):     # 받았는데 비었으면(파일 형식 변경 등) 실패로 센다
+                s["fail"].append(f"{label}: 빈 결과(파일 형식이 바뀌었을 수 있음)")
+                return None
             s["ok"].append(label)
             return r
         except Exception as e:

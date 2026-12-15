@@ -138,7 +138,8 @@ def census_mrts(years=11):
             m = re.match(r"([A-Za-z]{3})\.? (\d{4})", str(x))
             if m and m.group(1).lower() in MON:
                 mcols[j] = pd.Timestamp(int(m.group(2)), MON[m.group(1).lower()], 1)
-        adj = next((i for i in range(len(df)) if str(df.iloc[i, 1]).strip().upper() == "ADJUSTED"), None)
+        # 계절조정 구역 제목은 'ADJUSTED(2)'처럼 각주 번호가 붙는다(비조정 구역은 'NOT ADJUSTED') — 2026-12-15 첫 실행에서 못 찾음
+        adj = next((i for i in range(len(df)) if str(df.iloc[i, 1]).strip().upper().startswith("ADJUSTED")), None)
         if adj is None:
             continue
         for i in range(adj + 1, len(df)):
