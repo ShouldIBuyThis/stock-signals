@@ -1063,7 +1063,7 @@ def live_lists(M, R_, S, cal_objs, last_models, X, reps, names, live_date):
             rows.append({"rank": rank, "key": k, "name": names.get(k, k), "reps": (reps.get(k) or [])[:3],
                          "score": rnd(pct[j], 0), "p_up": pa, "p_exc": pe, "hit": t.get("hit_abs"), "hit_exc": t.get("hit_exc"),
                          "n": n_t, "lead": h, "exc": t.get("exc"), "why": why, "risk": risk[:3], "fresh": fresh, "grade": grade,
-                         "th": {kk: (pth.get(k) or {}).get(kk) for kk in ("n", "hit_abs", "hit_exc", "exc", "mdd", "ci")}})
+                         "th": {kk: (pth.get(k) or {}).get(kk) for kk in ("n", "hit_abs", "hit_exc", "mean", "exc", "payoff", "mdd", "ci")}})
         lists[fam] = {"h": h, "model": nm, "model_ko": MODEL_KO[nm], "q": d["q"], "adopted": adopted, "eligible": d["eligible"],
                       "why": sel.get("why", []), "rows": rows}
     return lists

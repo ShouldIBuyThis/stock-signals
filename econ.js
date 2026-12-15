@@ -10,7 +10,7 @@
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
   const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json" };
   const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
-              mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null };
+              mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null, lt: null };
 
   /* ── 작은 도우미 ── */
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -621,7 +621,7 @@
       const rows = L.rows.map(r => { const th = r.th || {}, tn = th.n || 0; return `<tr>
         <td class="num">${r.rank}</td><td><b>${esc(r.name)}</b>${reps(r.reps)}</td><td class="num">${fx(r.score, 0)}</td>
         <td>${L.adopted && ok(r.p_up) ? `<b class="num">${r.p_up.toFixed(0)}%</b><div class="ec-mut">초과 ${fx(r.p_exc, 0, "%")}</div>` : `<span class="ec-mut" title="검증 미통과 모형은 확률을 내지 않아요">—</span>`}</td>
-        <td>${tn ? `${fx(th.hit_abs, 0, "%")}<div class="ec-mut">${esc(nGrade(tn).replace(" · ", "") || "사용 가능")}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td>
+        <td>${tn ? `${fx(th.hit_abs, 0, "%")}<div class="ec-mut">${esc(nGrade(tn).replace(" · ", "") || "사용 가능")}${th.ci ? ` · 단순 95% ${th.ci[0]}~${th.ci[1]}%` : ""}${ok(th.mdd) ? ` · MDD ${sn(th.mdd, 1, "%")}` : ""}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td>
         <td class="num">${tn}</td><td class="num">${L.h}거래일</td><td>${tn ? sg(th.exc, 2, "%") : "—"}</td>
         <td>${(r.why || []).map(esc).join(" · ") || "—"}</td><td>${(r.risk || []).map(esc).join(" · ") || "—"}</td>
         <td><span class="ec-mut">가격 ${esc(md((r.fresh || {}).px))}${(r.fresh || {}).econ ? ` · 실물 ${esc(r.fresh.econ)}(${r.fresh.econ_age}일)` : ""}</span></td><td>${grade(r.grade)}</td></tr>`; }).join("");
@@ -640,6 +640,15 @@
         <tr><td><b>기준: 벤치마크(${esc(mk === "us" ? "SPY" : "KODEX 200")})</b></td><td></td><td>${fx(bv.bench_hit_abs, 1, "%")} · 평균 ${sg(bv.bench_mean, 2, "%")}</td><td>${fx(bt.bench_hit_abs, 1, "%")}</td><td>평균 ${sg(bt.bench_mean, 2, "%")}</td><td></td></tr>
         </tbody></table></div><div class="ec-mut ec-unit">기준(모멘텀·모든 테마 평균·벤치마크)보다 나은지 같이 보세요. 모형마다 검증에서 가장 좋은 지평이 달라 이 표 하나로 고르지 않아요.</div>`;
     };
+    const thStats = () => { const PT = R.per_theme || {}, fs = fams.filter(f => (PT[f] || []).length), lt = fs.includes(S.lt) ? S.lt : fs[0];
+      if (!lt) return `<div class="ec-note">테마별 성적이 없어요.</div>`;
+      const NMT = Object.fromEntries((R.themes || []).map(x => [x.key, x.name])), D = R.display[lt] || {};
+      const rows = (PT[lt] || []).slice().sort((x, y) => (y.n || 0) - (x.n || 0) || (y.exc || -99) - (x.exc || -99));
+      return `${seg(fs.map(f => btn("lt:" + f, LF[f] || f, lt === f)))}
+        <div class="ec-mut ec-unit">${esc(LF[lt] || lt)} 표시 설정(${esc(NM[D.model] || D.model || "")} · ${D.h}거래일${D.q != null ? ` · 관망 q${D.q}` : ""})으로 시험 구간(${esc(String(meta.test_start || "").slice(0, 4))}~)에 그 테마가 뽑혔을 때의 성적 · 비용 차감 · 구간 = 단순 윌슨 95%${D.h > 5 ? ` — ${D.h}거래일 보유가 매주 겹쳐 실제 불확실성보다 좁아요` : ""} · MDD = 겹치지 않게 ${Math.max(1, Math.ceil((D.h || 5) / 5))}주 간격 복리</div>
+        <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마</th><th>픽</th><th>절대 적중</th><th>95% 구간</th><th>초과 적중</th><th>평균 수익</th><th>초과수익</th><th>손익비</th><th>MDD</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td><b>${esc(NMT[r.key] || r.key)}</b></td><td class="num">${r.n || 0}<div class="ec-mut">${esc(nGrade(r.n || 0).replace(" · ", "") || "사용 가능")}</div></td><td>${fx(r.hit_abs, 1, "%")}</td><td class="ec-mut">${r.ci ? `${r.ci[0]}~${r.ci[1]}%` : "—"}</td><td>${fx(r.hit_exc, 1, "%")}</td><td>${sg(r.mean, 2, "%")}</td><td>${sg(r.exc, 2, "%")}</td><td>${fx(r.payoff, 2)}</td><td>${sn(r.mdd, 1, "%")}</td></tr>`).join("")}
+        </tbody></table></div><div class="ec-mut ec-unit">표본 등급: 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가. 테마를 여럿 보면 우연히 좋은 테마가 섞여요(다중 비교) — 한 테마 숫자로 고르지 마세요.</div>`; };
     const regimes = () => `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족(표시 설정)</th><th>상승장</th><th>하락장</th><th>횡보</th><th>고변동(20일 변동성 25%↑)</th><th>시험 전반 · 후반</th></tr></thead><tbody>
       ${fams.map(f => { const t = sel(f).test || {}, g = t.regime || {}; const c = k => g[k] ? `${fx(g[k].hit_abs, 0, "%")} · ${sg(g[k].exc, 2, "%")}<div class="ec-mut">픽 ${g[k].n}${nGrade(g[k].n)}</div>` : "—"; return `<tr><td><b>${esc(LF[f])}</b></td><td>${c("bull")}</td><td>${c("bear")}</td><td>${c("side")}</td><td>${c("hivol")}</td><td>${fx(t.h1_abs, 0, "%")} · ${fx(t.h2_abs, 0, "%")}</td></tr>`; }).join("")}
       </tbody></table></div><div class="ec-mut ec-unit">칸 = 절대 적중 · 비용 차감 초과수익(시험). 국면 = 벤치마크 200일선과 그 기울기.</div>`;
@@ -669,6 +678,7 @@
       ${(mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"]).map(liveTbl).join("")}
       ${mk === "kr" ? `<div class="ec-note">${esc((d.data || {}).kr_econ_note || "")}</div>` : ""}
       ${sub("lr-cmp", "모형 비교 (지평별)", "모멘텀·기술·옵션·실물경제·지정학·종합 · 고정·동적 가중 · 로지스틱 · 조건부 확률 · 트리 · 앙상블", cmp, false)}
+      ${sub("lr-th", "테마별 시험 성적", "픽 · 적중 · 95% 구간 · 평균 · 초과수익 · 손익비 · MDD", thStats, false)}
       ${sub("lr-reg", "국면별 · 전후반", "상승·하락·횡보·고변동 · 시험 구간", regimes, false)}
       ${sub("lr-pre", "오르기 전에 잡았나 (큰 상승 사전 포착)", "상위 10% 상승 중 미리 뽑은 비율", prerise, false)}
       ${sub("lr-lead", "선행 기간 (지평별 순위 상관)", "1·3·5·10·20·60거래일", leads, false)}
@@ -785,6 +795,7 @@
     else if (a === "vh") S.vh = v;
     else if (a === "lm") S.lm = v;
     else if (a === "lh") S.lh = v;
+    else if (a === "lt") S.lt = v;
     else if (a === "more") S.more[v] = !S.more[v];
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {
