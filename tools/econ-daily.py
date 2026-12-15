@@ -534,7 +534,8 @@ BLOCKED = [  # 시도했지만 키 없이·약관 안에서 못 받는 것 — �
     dict(name="관세청 수출입무역통계(data.go.kr)", why="무료 서비스 키 필요(SERVICE_KEY_IS_NULL) — 키가 GitHub 비밀값에 들어오면 자동으로 수집 시작", alt="키 등록 전까지 한국 수출 지표는 '키 필요·준비 중'"),
     dict(name="NRC 원전 출력 일일 보고", src="nrc", why="옛 주소는 2026 개편으로 이동, 새 주소도 GitHub 실행 서버에 자주 403(접근 거부) — 우회하지 않고 하루 한 번만 시도", alt="연준 G.17 원자력·전력 생산지수로 대체"),
     dict(name="Redfin 데이터 센터", why="접근 거부(403)", alt="Realtor.com 매물 자료"),
-    dict(name="연준 H.8 은행 대출", why="공개 묶음이 80MB XML — 매일 받기에 과함", alt="준비 중(금융 테마 근거 약함으로 표시)"),
+    dict(name="펜타곤 피자 지수(PizzINT·Pentagon Pizza Alert·pentagon.pizza)", why="문서화된 공개 API·재사용 허락 없음 + 원자료가 구글 지도 혼잡도(구글 약관이 추출·재배포 금지) — 주문량 자료도 아님",
+         alt="재무부 DTS 국방부 일일 현금 지출(⑦·지정학 카드) · GPR · GDELT 보도량"),
     dict(name="IMF PortWatch 항만별 자료", why="원자료 680MB — 매일 받기에 과함, 질의 API는 사용량 한도 초과가 잦음", alt="해협·운하 통과 자료만 사용"),
     dict(name="해외 마트 재고·품절·할인", why="허가된 공개 상품 API 없음(크롤링은 약관 위반)", alt="미국 소매판매 공식 통계 + 한국 K-푸드·K-뷰티 수출(관세청 · 키 등록 시)"),
     dict(name="위성사진(Copernicus Sentinel·NASA)", why="계정·키 필요 + 생산·가동률 추정은 검증 전 금지", alt="방법론만 정리(준비 중)"),
@@ -1199,10 +1200,32 @@ PIZZA = {
               {"name": "pentagon.pizza", "url": "https://pentagon.pizza/"},
               {"name": "Pentagon Pizza Alert", "url": "https://pentagonpizzaalert.com/"},
               {"name": "조선일보 해설 기사(2026-03-02)", "url": "https://www.chosun.com/international/international_general/2026/03/02/52YH5I2VOJF5HGAHOPXFWCQJPE/"}],
-    "notes": ["펜타곤 주변 피자 가게의 '붐빔' 표시(지도 서비스의 혼잡도)를 모아 보여 주는 비공식 사이트들이다. 주문량이 아니라 혼잡도 추정치다.",
+    # 2026-12-16 원호스트 허락 요청 — 공개 API·약관·robots.txt를 직접 확인한 결과(확인일 2026-12-16). 자동 수집·재게시하지 않는 이유를 그대로 적는다.
+    "checked": "2026-12-16",
+    "basis": "실제 피자 주문량을 공개하는 출처는 없다(가게·배달 앱 내부 자료). 세 사이트 모두 구글 지도의 '붐빔'(인기 시간대·실시간 혼잡도) "
+             "추정치를 모아 보여 준다 — 주문량이 아니라 지도 서비스가 추정한 방문 혼잡도다.",
+    "sources": [
+        {"name": "PizzINT (pizzint.watch)", "basis": "지도 서비스 혼잡도 추정 — 약관에 '제3자 API를 통한 Google Maps Popular Times'라고 적음",
+         "update": "실시간(대시보드)",
+         "api": "소개 글은 'API 제공'이라 하지만 문서화된 공개 엔드포인트 없음(/api·/api/docs·/docs·/developers 모두 404) — 화면은 비공개 백엔드에서 받음",
+         "terms": "스스로 '오락용, 정식 정보원 아님'이라 밝힘 · 공개 API를 적당한 빈도로 쓰는 것만 허용하고 그 밖의 수집 금지 · 이 자료만으로 금융·전략 결정 금지 · "
+                  "저작권 보유 · robots.txt는 AI 학습 금지(ai-train=no)·AI 수집기 차단",
+         "verdict": "자동 수집·재게시 안 함(허용된 공개 엔드포인트 없음 + 원자료가 구글 지도)"},
+        {"name": "Pentagon Pizza Alert (pentagonpizzaalert.com)",
+         "basis": "지도 서비스 실시간 혼잡도를 평소 같은 요일·시각과 비교(30분 간격 · 피자 70% + 심야 술집 반전 30% · 1.5~4σ 단계) — 스스로 '정답 자료 없음'이라 밝힘",
+         "update": "30분", "api": "공개 자료 API 없음(지도 타일만) · 이용약관 페이지 없음",
+         "terms": "재사용·재배포 허락 문구 없음", "verdict": "자동 수집·재게시 안 함(허락 없음)"},
+        {"name": "pentagon.pizza", "basis": "지도 서비스 혼잡도(앱 화면)", "update": "앱 화면 기준",
+         "api": "공개 API·robots.txt·약관 없음(단일 페이지 앱)", "terms": "재사용 허락 문구 없음", "verdict": "자동 수집·재게시 안 함(허락 없음)"},
+        {"name": "구글 지도(세 사이트의 원자료)", "basis": "'붐빔' 혼잡도 추정 — 주문량 아님", "update": "—",
+         "api": "공식 Places API 필드 목록에 혼잡도(인기 시간대) 항목 없음",
+         "terms": "Google Maps Platform 약관 3.2.3: 지도 콘텐츠의 추출·스크래핑·저장(캐싱)·재배포 금지", "verdict": "수집 불가"},
+    ],
+    "notes": ["실제 주문량과 혼잡도는 다르다 — 위 사이트들은 모두 구글 지도 '붐빔' 추정치(혼잡도)이고, 피자 주문량 공개 자료는 없다.",
               "전쟁·군사 행동 확률로 바꾸지 않는다. 군사 활동을 추정하는 데 쓰지 않는다.",
-              "검증된 지표가 아니어서 종합 점수·판정·순위 어디에도 넣지 않는다. 링크와 설명만 둔다.",
-              "공개 API·자동 수집 허가 조건을 찾지 못해 자동 수집하지 않는다(사이트 이용 조건 확인 전까지 링크만)."]}
+              "검증된 지표가 아니어서 종합 점수·판정·순위 어디에도 넣지 않는다.",
+              "공식 대체 자료: 미 재무부 일일 현금표(DTS)의 국방부 현금 지출 — 실제 집행액(급여·연금·의료·조달 대금)이라 군사 활동 예측 지표가 아니다. "
+              "⑦ 미국 유동성 추적기와 같은 자료이고, 지정학 위험은 GPR·GDELT 보도량을 함께 본다."]}
 
 GDELT_Q = [("conflict", "군사 충돌·공습", '(airstrike OR "missile attack" OR "military strike")'),
            ("sanction", "제재·금수", "(sanctions OR embargo)"),

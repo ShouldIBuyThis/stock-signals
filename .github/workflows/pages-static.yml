@@ -28,6 +28,8 @@ on:
       - "네 마녀의 날 · 미국 테마 만기 분석"
       - "옵션·경제 일일 갱신"
       - "선행 테마 연구 (실물경제·옵션 · 주간)"
+      - "미국 유동성 추적기 갱신"
+      - "유동성 국면·복합 모형 연구 (주간)"
       # backtest/*.json을 main에 커밋하는 워크플로를 새로 만들면 여기에 넣는다 — tools/check-pages-routes.py가 빠진 것을 잡는다(site-check).
     types: [completed]
   workflow_dispatch:

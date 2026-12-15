@@ -1,0 +1,60 @@
+name: 유동성 국면·복합 모형 연구 (주간)
+
+# 연구 자료(원장 아님) — backtest/liquidity-research.json과 backtest/liquidity-forward.json만 커밋한다.
+# signals.json·history/·index.html은 건드리지 않는다. 2026-12-16 원호스트 허락 요청.
+# 사전 등록: docs/2026-12-16-liquidity-research.md (tools/liquidity-research.py의 PREREG2와 같다).
+# 규칙(분할·선택·채택 기준)은 결과를 본 뒤 바꾸지 않는다. 주 1회 같은 규칙으로 다시 돈다.
+# 전진 기록(liquidity-forward.json)은 그 주 마지막 거래일 신호만 덧붙이고, 이미 있는 줄은 고치지 않는다(청산일이 지나면 결과만 한 번 채움).
+# 유동성 자료는 재무부 Fiscal Data·연준(H.4.1·H.6)·뉴욕 연은에서 직접 받는다. 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다.
+on:
+  workflow_dispatch:
+  schedule:
+    # 토요일 뉴욕 11:00 — 금요일 종가가 확정되고 선행 테마 연구(10:00)와 겹치지 않게
+    - cron: '0 11 * * 6'
+      timezone: 'America/New_York'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: liquidity-research
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 연구 실행 (가격 2010~ · 국면 연구 2012~ · 워크포워드 · 시험 2021~)
+        run: |
+          python tools/liquidity-research.py --repo . \
+            --out "$RUNNER_TEMP/liquidity-research.json" \
+            --forward-out "$RUNNER_TEMP/liquidity-forward.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          O="$RUNNER_TEMP/liquidity-research.json"
+          F="$RUNNER_TEMP/liquidity-forward.json"
+          if [ ! -s "$O" ]; then echo "결과 파일 없음"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C liq-research-out "origin/$BR"
+            cp "$O" backtest/liquidity-research.json
+            git add backtest/liquidity-research.json
+            if [ -s "$F" ]; then cp "$F" backtest/liquidity-forward.json; git add backtest/liquidity-forward.json; fi
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 유동성 국면·복합 모형 연구 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
