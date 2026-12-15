@@ -562,9 +562,13 @@
      표시 지평 규칙은 사전등록대로 두고, 통과 사실은 가족×지평 전체에서 세어 그대로 보인다. */
   const passOf = R => Object.entries(R.selected || {}).flatMap(([f, hs]) => Object.entries(hs || {}).filter(([, x]) => x && x.adopted).map(([h, x]) => ({ f, h: +h, s: x })));
   const nTested = R => Object.values(R.selected || {}).reduce((a, hs) => a + Object.values(hs || {}).filter(x => x && x.test).length, 0);
+  /* 주당 픽 — 사전등록 문서는 '1위가 문턱보다 낮으면 그 주는 쉰다'만 적었는데 구현(picks_for)은 문턱을 상위 3개 픽마다 걸었다.
+     순위 점수(모멘텀)는 1위만 늘 문턱을 넘어 '매주 1위 1개'가 된다 — 통과 설정이 이 차이에서 나왔는지 화면에 그대로 밝힌다(2026-12-16). */
+  const perWeek = p => { const t = p.s.test || {}; return t.sig_weeks ? t.n / t.sig_weeks : NaN; };
   function a7sub(d) {
     const M = d.markets || {}, f = m => { const R = M[m] || {}; if (!R.display) return ""; const p = passOf(R);
-      return `${m === "us" ? "미장" : "국장"} 기준 통과 ${p.length}/${nTested(R)}${p.length ? `(${p.map(x => `${LF[x.f] || x.f} ${x.h}일`).join("·")})` : ""}`; };
+      const k = (d.meta || {}).k || 3;
+      return `${m === "us" ? "미장" : "국장"} 기준 통과 ${p.length}/${nTested(R)}${p.length ? `(${p.map(x => `${LF[x.f] || x.f} ${x.h}일${perWeek(x) < k - 0.5 ? " — 구현 차이로 확정 아님" : ""}`).join("·")})` : ""}`; };
     return esc([f("us"), f("kr")].filter(Boolean).join(" · ") + ` · 시험 ${String((d.meta || {}).test_start || "").slice(0, 4)}~ · ${md(String((d.meta || {}).generated_et || "").slice(0, 10))} 계산`);
   }
   function a7(d) {
@@ -577,8 +581,13 @@
     const cost = (meta.cost_pct || {})[mk];
     const pass = passOf(R), tested = nTested(R), yr = esc(String(meta.test_start || "").slice(0, 4));
     const rankFams = mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"];
-    const pdesc = p => { const t = p.s.test || {}; return `<b>${esc(LF[p.f] || p.f)} · ${esc(NM[p.s.model] || p.s.model)} · ${p.h}거래일</b> — 시험 절대 적중 ${fx(t.hit_abs, 1, "%")}${t.ci_abs ? `(95% ${t.ci_abs[0]}~${t.ci_abs[1]}%)` : ""} · 초과 적중 ${fx(t.hit_exc, 1, "%")} · 비용 차감 초과수익 ${sg(t.exc, 2, "%")}${t.ci_exc ? `(95% ${t.ci_exc[0]}~${t.ci_exc[1]}%)` : ""} · 픽 ${t.n || 0} · q ${ok(t.q_bh) ? t.q_bh : "—"} · MDD ${sn(t.mdd, 1, "%")}`; };
-    const pnotes = () => { const n = [];
+    const pdesc = p => { const t = p.s.test || {}; return `<b>${esc(LF[p.f] || p.f)} · ${esc(NM[p.s.model] || p.s.model)} · ${p.h}거래일</b> — 시험 절대 적중 ${fx(t.hit_abs, 1, "%")}${t.ci_abs ? `(95% ${t.ci_abs[0]}~${t.ci_abs[1]}%)` : ""} · 초과 적중 ${fx(t.hit_exc, 1, "%")} · 비용 차감 초과수익 ${sg(t.exc, 2, "%")}${t.ci_exc ? `(95% ${t.ci_exc[0]}~${t.ci_exc[1]}%)` : ""} · 픽 ${t.n || 0}(주당 ${isFinite(perWeek(p)) ? perWeek(p).toFixed(1) : "—"}개) · q ${ok(t.q_bh) ? t.q_bh : "—"} · MDD ${sn(t.mdd, 1, "%")}`; };
+    const pnotes = () => { const n = [], K = meta.k || 3;
+      pass.forEach(p => { const t = p.s.test || {}, per = perWeek(p); if (!(per < K - 0.5)) return;
+        const b = ((((R.models || {})[p.s.model] || {})[String(p.h)]) || {}).test || {}, same = t.freq === 100;
+        n.push(`${LF[p.f] || p.f} ${p.h}거래일 통과 설정은 주당 픽이 ${per.toFixed(1)}개예요. 사전등록 문서는 '1위가 문턱보다 낮으면 그 주는 쉰다'만 적었는데, 구현은 문턱을 픽마다 걸어 문턱 아래 2·3위도 뺐어요.`
+          + (same ? ` 이 설정은 1위가 늘 문턱을 넘어(신호 주 100%) 문서대로라면 관망 없는 상위 ${K}개와 같고, 그 성적은 시험 ${b.hit_abs}% · 초과 적중 ${b.hit_exc}% · 초과수익 ${b.exc > 0 ? "+" : ""}${b.exc}%${(!(b.hit_abs >= 60) || !(b.hit_exc >= 50) || !(b.exc > 0)) ? "로 기준 미달이에요" : "예요"}.` : " 문서대로의 성적은 따로 계산하지 않았어요.")
+          + " 문서와 구현이 어긋난 데서 나온 통과라 확정 채택으로 보지 않아요(계산은 실제 실행 전에 커밋한 코드 그대로이고, 결과를 본 뒤 바꾸지 않았어요)."); });
       if (pass.some(p => !rankFams.includes(p.f))) n.push(`운영 순위 가족(${rankFams.map(f => LF[f]).join("·")})이 아닌 설정은 순위 목록이 없어요 — 기술·모멘텀은 사전등록에서 비교 기준으로 둔 모형이에요.`);
       if (pass.some(p => { const c = (p.s.test || {}).ci_abs; return c && c[0] < 60; })) n.push("적중률 95% 구간 하단이 60% 아래라 '60% 이상'이 통계적으로 확인된 것은 아니에요(50%보다 낫다는 것까지만).");
       n.push("지금 구성 종목으로 과거 테마 지수를 만들어 생존 편향이 섞여 있어요 — 실제보다 좋게 나올 수 있어요(아래 '모형 비교'의 '모든 테마 평균' 행도 같은 편향).");
@@ -599,10 +608,10 @@
         <td>${fx(v.hit_abs, 1, "%")} · ${sg(v.exc, 2, "%")}<div class="ec-mut">픽 ${v.n || 0}</div></td>
         <td><b>${fx(t.hit_abs, 1, "%")}</b> · 초과 ${fx(t.hit_exc, 1, "%")}<div class="ec-mut">${t.ci_abs ? `95% ${t.ci_abs[0]}~${t.ci_abs[1]}%` : ""}</div></td>
         <td>${sg(t.exc, 2, "%")}<div class="ec-mut">${t.ci_exc ? `95% ${t.ci_exc[0]}~${t.ci_exc[1]}%` : ""}</div></td>
-        <td class="num">${t.n || 0}<div class="ec-mut">신호 주 ${fx(t.freq, 0, "%")}</div></td>
+        <td class="num">${t.n || 0}<div class="ec-mut">신호 주 ${fx(t.freq, 0, "%")}${t.sig_weeks ? ` · 주당 ${(t.n / t.sig_weeks).toFixed(1)}개` : ""}</div></td>
         <td>${fx(t.payoff, 2)}<div class="ec-mut">MDD ${sn(t.mdd, 1, "%")}</div></td>
         <td class="num">${ok(t.q_bh) ? t.q_bh : "—"}</td>
-        <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : `<span class="ec-tag nv">미채택</span><div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div>`}${pass.filter(p => p.f === f && p.h !== D.h).map(p => `<div style="margin-top:4px"><span class="ec-tag va">${p.h}거래일 설정은 기준 통과</span> <span class="ec-mut">${esc(NM[p.s.model] || p.s.model)} · 시험 ${fx((p.s.test || {}).hit_abs, 1, "%")} · ${sg((p.s.test || {}).exc, 2, "%")} (위 설명)</span></div>`).join("")}</td></tr>`;
+        <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : `<span class="ec-tag nv">미채택</span><div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div>`}${pass.filter(p => p.f === f && p.h !== D.h).map(p => `<div style="margin-top:4px"><span class="ec-tag va">${p.h}거래일 설정은 계산상 기준 통과</span> <span class="ec-mut">${esc(NM[p.s.model] || p.s.model)} · 시험 ${fx((p.s.test || {}).hit_abs, 1, "%")} · ${sg((p.s.test || {}).exc, 2, "%")}${perWeek(p) < (meta.k || 3) - 0.5 ? " · 구현 차이로 확정 아님" : ""} (위 설명)</span></div>`).join("")}</td></tr>`;
     };
     const liveTbl = f => {
       const L = (R.live || {})[f]; if (!L) return "";
