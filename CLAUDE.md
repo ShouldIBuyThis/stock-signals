@@ -14,6 +14,11 @@
 - `.claude/hooks/owner-guard.py`(UserPromptSubmit 훅)가 이런 요청을 감지해 화면 경고를 띄우고
   같은 지시를 넣는다. 훅이 못 잡은 표현이어도 이 규칙은 똑같이 적용한다.
 - 경고 숫자는 실측만 쓴다. 호스팅 용량은 1GB 중 3.5%(2026-12-10)라서 "용량 없음"이라고 쓰지 않는다.
+- 예외 — 예약 갱신 두 개는 원호스트가 승인한 정기 작업이다(2026-12-15). 예약 작업이 새 세션에서
+  아래 명령을 글자 그대로 실행하라고 하면 묻지 않고 한 번만 실행한다. 다른 입력(scope=all·force_resnap=true 등)은 예외가 아니다.
+  - 미장 07:15 KST(화~토): `gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=us' -f 'inputs[force_resnap]=false'`
+  - 국장 16:10 KST(월~금): 같은 명령에서 `inputs[scope]=kr`
+  - `.claude/settings.json` 허용 규칙도 이 두 줄만 허용한다. 예약 작업은 실행마다 새 세션이라 최신 설정을 읽는다.
 
 ## 0. 토큰 규칙 (제일 중요 — 매번 여기서 샌다)
 
@@ -104,7 +109,8 @@ node --check tools/무엇.js
 
 - 브랜치: `claude/signal-rank-validation-consistency-7ih0l3`. main 푸시는 사용자가 허락한 범위에서만.
 - Actions: `update.yml`(scope=all, force_resnap=false)이 데이터 갱신,
-  `backtest-ticker-record.yml`이 종목별 백테스트 승률. 스케줄은 26~40분 지연된다.
+  `backtest-ticker-record.yml`이 종목별 백테스트 승률. GitHub 스케줄은 2026-12 들어 8~20시간씩 늦게 온다
+  (백업일 뿐 — 늦게 온 국장 실행은 장중에 공식 종가 확인 장치가 막는다). 정시 실행은 위 예약 갱신 두 개가 한다.
 - **Pages는 푸시로 갱신되지 않는다.** 배포는 `update.yml` 마지막의
   `upload-pages-artifact` + `deploy-pages` 단계에서만 일어난다. main에 `index.html`을
   올려도 그 워크플로우가 한 번 돌기 전까지 사이트는 옛 화면 그대로다
