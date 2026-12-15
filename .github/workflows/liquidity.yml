@@ -1,0 +1,80 @@
+name: 미국 유동성 추적기 갱신
+
+# 표시·연구 자료(원장 아님) — backtest/liquidity.json 과 backtest/liquidity_history/ 만 커밋한다.
+# signals.json·history/·index.html은 건드리지 않는다. 2026-12-16 원호스트 허락 요청.
+# 자료: 미 재무부 Fiscal Data(DTS 현금 잔액·입출금·국채 발행/상환·바이백), 연준 이사회 DDP(H.4.1·H.6 M2·H.8 은행 대출),
+#       뉴욕 연은 Markets API(ON RRP·SOFR). 모두 키 없는 공식 공개 API이고 이용 조건(출처 표기·고지 문구)을 화면에 적는다.
+#       403/404 등 거절은 우회하지 않는다 — 그 출처만 '실패'로 적고 나머지로 만든다. 핵심(TGA·H.4.1·ON RRP)이 실패하면 이전 파일 유지.
+# 실패해도 update.yml과 사이트에는 영향이 없다. 화면(econ.js)은 raw.githubusercontent의 main 자료를 먼저 읽어 Pages 재배포 없이 바뀐다.
+on:
+  workflow_dispatch:
+  schedule:
+    # 백업: 뉴욕 17:20 평일 — 재무부 일일 현금표(DTS)가 16:00 ET에 나온 뒤
+    - cron: '20 17 * * 1-5'
+      timezone: 'America/New_York'
+  # 정시 실행: 예약 갱신(update.yml — 미장 07:15 KST ≈ 17:15 ET)이 끝나면 이어서 돈다.
+  # 국장 갱신 뒤에도 깨어나지만 새 발표가 없으면 아래 비교에서 '변경 없음'으로 끝난다(커밋하지 않음).
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: liquidity-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q pandas numpy requests exchange_calendars
+      - name: 수집 (재무부·연준·뉴욕 연은 공식 API)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/liq"
+          cp backtest/liquidity_history/dts_flows.json "$RUNNER_TEMP/liq/dts_flows.json" 2>/dev/null || true
+          python tools/liquidity.py --repo . --out "$RUNNER_TEMP/liq/liquidity.json" --cache "$RUNNER_TEMP/liq/dts_flows.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          O="$RUNNER_TEMP/liq"
+          if [ ! -s "$O/liquidity.json" ]; then echo "결과 파일 없음"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C liq-out "origin/$BR"
+            # 실행 시각·소요 시간만 다르면 커밋하지 않는다(새 발표가 없을 때)
+            if python - "$O/liquidity.json" backtest/liquidity.json <<'PY'
+          import json, sys
+          def norm(p):
+              try:
+                  d = json.load(open(p))
+              except Exception:
+                  return None
+              d.get("meta", {}).pop("generated_et", None)
+              d.pop("status", None)
+              return d
+          sys.exit(0 if norm(sys.argv[1]) == norm(sys.argv[2]) else 1)
+          PY
+            then echo "새 발표 없음 — 변경 없음"; exit 0; fi
+            mkdir -p backtest/liquidity_history
+            cp "$O/liquidity.json" backtest/liquidity.json
+            cp "$O/dts_flows.json" backtest/liquidity_history/dts_flows.json
+            git add backtest/liquidity.json backtest/liquidity_history/dts_flows.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 미국 유동성 추적기 자료 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
