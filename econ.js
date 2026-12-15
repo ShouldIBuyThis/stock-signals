@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
-  const FILES = { opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json" };
+  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json" };
   const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
               mk: null, sort: "tech", vm: "C", vh: "20", ith: null };
 
@@ -31,8 +31,15 @@
   const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(esc).join(" · ")}</span>` : "";
   const md = s => { const t = String(s || ""); return t.length >= 10 ? `${+t.slice(5, 7)}/${+t.slice(8, 10)}` : t; };
 
-  /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 사이트 배포 뒤에 자료를 갱신한다) → 실패하면 사이트 사본 */
+  /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 사이트 배포 뒤에 자료를 갱신한다) → 실패하면 사이트 사본.
+     2026-12-16 원호스트 허락 요청 — 지연 로딩: 탭을 열면 요약(econ_summary.json, 수 KB)만 받고, 큰 파일 셋은 해당 아코디언을 펼칠 때 받는다.
+     실패는 굳지 않는다(30초 뒤 다시 그릴 때 자동 재시도 + '다시 불러오기'). 받은 자료는 모양을 확인한다.
+     캐시는 'no-cache' = 서버에 바뀌었는지 묻고 같은 버전이면(304) 받아 둔 사본을 그대로 쓴다. */
+  const SHAPE = { sum: d => d && (d.summary || d.opt || d.alt || d.cx), opt: d => d && d.meta && d.meta.session && d.rank,
+                  alt: d => d && d.meta && d.meta.updated && d.us, cx: d => d && Array.isArray(d.rows) && d.lists };
+  const ERRAT = {};
   function load(k) {
+    if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
     if (S.st[k]) return;
     S.st[k] = "loading";
     const urls = [RAW + FILES[k]];
@@ -40,18 +47,24 @@
     (async () => {
       for (const u of urls) {
         try {
-          const r = await fetch(u, { cache: "no-store" });
-          if (r.ok) { S.data[k] = await r.json(); S.st[k] = "ok"; rerender(); return; }
+          const r = await fetch(u, { cache: "no-cache" });
+          if (!r.ok) continue;
+          const d = await r.json();
+          if (!SHAPE[k](d)) continue;                 // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
+          S.data[k] = d; S.st[k] = "ok"; rerender(); return;
         } catch (e) { /* 다음 주소 */ }
       }
-      S.st[k] = "err";
+      S.st[k] = "err"; ERRAT[k] = Date.now();
       rerender();
     })();
   }
   const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
   const wait = k => S.st[k] === "err"
-    ? `<div class="ec-note">자료(backtest/${esc(FILES[k])})를 아직 불러올 수 없어요 — 첫 갱신 전이거나 네트워크 문제예요. <b>준비 중</b></div>`
+    ? `<div class="ec-note">자료(backtest/${esc(FILES[k])})를 아직 불러올 수 없어요 — 첫 갱신 전이거나 네트워크 문제예요. <button type="button" class="ec-link" data-ec="retry:${k}">다시 불러오기</button></div>`
     : `<div class="ec-note">불러오는 중…</div>`;
+  /* 첫 화면용 가벼운 사본: 큰 파일이 이미 있으면 그것을, 아니면 요약 파일의 같은 모양 부분을 쓴다.
+     요약 파일을 못 받으면(첫 갱신 전 등) 예전처럼 큰 파일을 받는다. */
+  const lite = k => S.data[k] || (S.st.sum === "err" ? need(k) : ((need("sum") || {})[k] || null));
   function rerender() {
     const el = document.getElementById("ecTab");
     if (el) el.outerHTML = tab();
@@ -148,26 +161,26 @@
 
   /* ══ 탭 ══ */
   function tab() {
-    const opt = need("opt"), alt = need("alt"), cx = need("cx");
+    const opt = lite("opt"), alt = lite("alt"), cx = lite("cx");      // 첫 화면은 요약 사본으로 — 큰 파일은 아래 아코디언을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     const ph = typeof window.opexPhaseInfo === "function" ? window.opexPhaseInfo() : { active: false };
-    const summ = (opt && opt.summary) || (alt && alt.summary) || (cx && cx.summary) || null;
+    const summ = (S.data.sum && S.data.sum.summary) || (opt && opt.summary) || (alt && alt.summary) || (cx && cx.summary) || null;
     return `<section class="section ec" id="ecTab">
       <div class="section-h"><h2>옵션·경제</h2><span class="pill">관찰 자료</span><span class="sub">기존 판정·테마 점수·전체순위와 별개 · 미국 거래일마다 미장 마감 뒤 갱신</span></div>
       ${sumLine(summ)}
       ${acc("a1", "🧭", "① 시장 종합 요약", "TOP5 한눈에 · 자료 기준일", () => a1(opt, alt, cx), true)}
       ${acc("a2", "🧙", "② 네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
             () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">네 마녀의 날 패널을 불러오지 못했어요.</div>`, ph.active)}
-      ${acc("a3", "🧩", "③ 일일 옵션 수급 추적기", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))}` : "불러오는 중", () => opt ? a3(opt) : wait("opt"))}
-      ${acc("a4", "🏭", "④ 실물경제 추적기 (LEVEL 4)", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => alt ? a4(alt) : wait("alt"))}
-      ${acc("a5", "🔀", "⑤ 옵션·경제 교차 분석", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제` : "불러오는 중", () => cx ? a5(cx) : wait("cx"))}
-      ${acc("a6", "🧪", "⑥ 과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => cx ? a6(cx, alt) : wait("cx"))}
+      ${acc("a3", "🧩", "③ 일일 옵션 수급 추적기", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))}` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))}
+      ${acc("a4", "🏭", "④ 실물경제 추적기 (LEVEL 4)", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
+      ${acc("a5", "🔀", "⑤ 옵션·경제 교차 분석", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제` : "불러오는 중", () => need("cx") ? a5(S.data.cx) : wait("cx"))}
+      ${acc("a6", "🧪", "⑥ 과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"))}
       <div class="ec-foot">연구 자료(원장 아님) · 사이트 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>
     </section>`;
   }
 
   function sumLine(s) {
-    if (!s) return `<div class="ec-sumline"><div><span class="k">요약</span><b>${S.st.opt === "err" && S.st.alt === "err" ? "준비 중" : "불러오는 중…"}</b></div></div>`;
+    if (!s) return `<div class="ec-sumline"><div><span class="k">요약</span><b>${S.st.sum === "err" && S.st.opt === "err" && S.st.alt === "err" ? "준비 중" : "불러오는 중…"}</b></div></div>`;
     const u = s.updated || {};
     const cell = (k, o) => `<div><span class="k">${k}</span><b>${esc((o || {}).label || "자료 없음")}</b><small>${esc((o || {}).text || "")}</small></div>`;
     return `<div class="ec-sumline">
@@ -623,6 +636,7 @@
     else if (a === "vm") S.vm = v;
     else if (a === "vh") S.vh = v;
     else if (a === "more") S.more[v] = !S.more[v];
+    else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {
       openAcc(v);
       if (p[2] === "ol") S.ol = p[3];

@@ -62,7 +62,13 @@
   }
 
   /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 배포 뒤에 자료를 갱신하므로 사이트 사본이 한 번 늦다) → 실패하면 사이트 사본 */
+  /* 2026-12-16 원호스트 허락 요청(감사 12번) — 실패가 영구히 굳지 않게: 실패 30초 뒤 다시 그릴 때 자동 재시도 + '다시 불러오기' 버튼.
+     받은 자료는 모양을 확인한다(옛 형식·깨진 파일이면 다음 주소로). 캐시는 'no-cache' = 서버에 바뀌었는지 묻고 같으면(304) 받은 사본을 재사용. */
+  const SHAPE = { core: d => d && d.meta && Array.isArray(d.themes) && d.core, es: d => d && d.meta && d.es,
+                  det: d => d && d.meta && d.reg, opt: d => d && d.meta && d.tickers };
+  const ERRAT = {};
   function load(k) {
+    if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
     if (S.st[k]) return;
     S.st[k] = "loading";
     const urls = [RAW + FILES[k]];
@@ -70,17 +76,20 @@
     (async () => {
       for (const u of urls) {
         try {
-          const r = await fetch(u, { cache: "no-store" });
-          if (r.ok) { S.data[k] = await r.json(); S.st[k] = "ok"; rerender(); return; }
+          const r = await fetch(u, { cache: "no-cache" });
+          if (!r.ok) continue;
+          const d = await r.json();
+          if (!SHAPE[k](d)) continue;                 // 형식이 다르면 다음 주소
+          S.data[k] = d; S.st[k] = "ok"; rerender(); return;
         } catch (e) { /* 다음 주소 */ }
       }
-      S.st[k] = "err";
+      S.st[k] = "err"; ERRAT[k] = Date.now();
       rerender();
     })();
   }
   const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
   const waiting = k => S.st[k] === "err"
-    ? `<div class="ox-note">자료(backtest/${esc(FILES[k])})를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>`
+    ? `<div class="ox-note">자료(backtest/${esc(FILES[k])})를 불러오지 못했습니다. <button type="button" class="ox-btn" data-ox="retry:${k}">다시 불러오기</button></div>`
     : `<div class="ox-note">불러오는 중…</div>`;
 
   function rerender() {
@@ -826,6 +835,7 @@
 .ox-na{color:var(--faint)} .ox-sig{color:var(--ink);font-weight:800} .ox-caut{color:var(--sell);font-weight:700}
 .ox-fac{display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;text-align:left}
 .ox-note{font-size:12.5px;color:var(--muted);padding:8px 2px;line-height:1.6}
+.ox-btn{margin-left:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer}
 .ox-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 10px 10px}
 .ox-seg{margin-bottom:8px}
 .ox-pick{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin:0 0 4px}
@@ -934,6 +944,7 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
     else if (a === "per") S.per = v;
     else if (a === "heat") S.heat = v;
     else if (a === "es") S.es = v;
+    else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else return;
     rerender();
   });

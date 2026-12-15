@@ -1,6 +1,6 @@
 name: 옵션·경제 일일 갱신
 
-# 연구 자료(원장 아님). backtest/의 option_daily·alternative_data·cross_analysis·econ_rank_history.json과
+# 연구 자료(원장 아님). backtest/의 option_daily·alternative_data·cross_analysis·econ_rank_history·econ_summary.json과
 # option_history/·economic_history/ 만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
 # 2026-12-15 원호스트 허락 요청 — 미국 거래일마다 미장 갱신(07:15 KST 예약 실행) 직후 이어서 돈다.
 # 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(별도 워크플로우 · 실패한 부분은 이전 자료 유지).
@@ -98,12 +98,12 @@ jobs:
             git fetch origin "$BR"
             git switch -C econ-out "origin/$BR"
             mkdir -p backtest/option_history backtest/economic_history
-            for f in option_daily alternative_data cross_analysis econ_rank_history; do
+            for f in option_daily alternative_data cross_analysis econ_rank_history econ_summary; do
               if [ -f "$O/$f.json" ]; then cp "$O/$f.json" "backtest/$f.json"; fi
             done
             cp -r "$O/option_history/." backtest/option_history/ 2>/dev/null || true
             cp -r "$O/economic_history/." backtest/economic_history/ 2>/dev/null || true
-            for f in option_daily alternative_data cross_analysis econ_rank_history; do
+            for f in option_daily alternative_data cross_analysis econ_rank_history econ_summary; do
               if [ -f "backtest/$f.json" ]; then git add "backtest/$f.json"; fi
             done
             git add -A backtest/option_history backtest/economic_history

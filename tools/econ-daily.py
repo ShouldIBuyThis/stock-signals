@@ -2013,6 +2013,47 @@ def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
                                           "수요 때문인 품절과 공급 때문인 품절은 매장 자료만으로 구분할 수 없다."]}}
     return alt, Z, raw_copy
 
+def lite_summary(opt, econ, cross, summ=None):
+    """econ_summary.json — 옵션·경제 탭 첫 화면(요약줄·① 시장 종합 요약·아코디언 제목·⑥의 지정학 안정성)에 필요한 부분만.
+    큰 파일 셋과 '같은 모양'의 부분 사본이라 econ.js가 같은 코드로 그린다. 새 계산 없음(값은 큰 파일 그대로 복사).
+    2026-12-16 원호스트 허락 요청 — 탭을 열 때 수백 KB 대신 이것만 받고, 큰 파일은 해당 아코디언을 펼칠 때 받는다."""
+    def pick(d, keys):
+        return {k: d[k] for k in keys if isinstance(d, dict) and k in d}
+    o_l = a_l = c_l = None
+    if opt:
+        st = (opt.get("rank") or {}).get("strong") or {}
+        o_l = {"meta": pick(opt.get("meta") or {}, ("session", "oi_asof", "intraday", "stale", "fetched_et")),
+               "rank": {"strong": {**pick(st, ("title", "status", "note", "top")),
+                                   "rows": [pick(r, ("key", "name", "rank", "prev", "val")) for r in (st.get("rows") or [])[:5]]}}}
+    if econ:
+        A = (((econ.get("us") or {}).get("lists") or {}).get("A")) or {}
+        g = econ.get("geo") or {}
+        sh = (g.get("lists") or {}).get("safehaven") or {}
+        gpr = (g.get("state") or {}).get("gpr") or {}
+        a_l = {"meta": pick(econ.get("meta") or {}, ("updated", "stale", "generated_et", "label")),
+               "us": {"lists": {"A": {**pick(A, ("title", "status", "note", "top")),
+                                      "rows": [pick(r, ("key", "name", "rank", "prev", "score", "acc_lab")) for r in (A.get("rows") or [])[:5]]}}},
+               "geo": {"asof": g.get("asof"),
+                       "state": {"gpr": pick(gpr, ("last", "ma30", "pctl10y"))} if gpr else {},
+                       "lists": {"safehaven": {**pick(sh, ("riskoff_share", "status")),
+                                               "rows": [pick(r, ("key", "name", "rs20")) for r in (sh.get("rows") or [])]}} if sh else {},
+                       "validation": g.get("validation")}}
+    if cross:
+        L = cross.get("lists") or {}
+        keep = {}
+        for code in ("triple", "lead"):
+            keep[code] = {"keys": list(((L.get(code) or {}).get("keys") or [])[:5])}
+        want = {k for v in keep.values() for k in v["keys"]}
+        c_l = {"asof": cross.get("asof"), "lists": keep,
+               "rows": [pick(r, ("key", "name", "tech", "opt", "econ", "econ_score")) for r in (cross.get("rows") or []) if r.get("key") in want]}
+        if isinstance(cross.get("meta"), dict):
+            c_l["meta"] = pick(cross["meta"], ("stale",))
+    summ = summ or (opt or {}).get("summary") or (econ or {}).get("summary") or (cross or {}).get("summary")
+    return {"note": "옵션·경제 탭 첫 화면용 부분 사본(option_daily·alternative_data·cross_analysis에서 그대로 복사) — 연구 자료, 원장 아님",
+            "summary": summ, "opt": o_l, "alt": a_l, "cx": c_l,
+            "ver": {"options": (o_l or {}).get("meta", {}).get("session"), "econ": (a_l or {}).get("meta", {}).get("updated"),
+                    "cross": (c_l or {}).get("asof")}}
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=os.path.dirname(HERE))
@@ -2020,9 +2061,18 @@ def main():
     ap.add_argument("--parts", default="options,econ,geo,cross")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--summary-only", action="store_true", help="저장된 세 파일에서 econ_summary.json만 다시 만든다(수집 없음)")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
     out = os.path.abspath(a.out or os.path.join(repo, "backtest"))
+    if a.summary_only:
+        bt = os.path.join(repo, "backtest")
+        lo = lite_summary(jload(os.path.join(bt, "option_daily.json"), None), jload(os.path.join(bt, "alternative_data.json"), None),
+                          jload(os.path.join(bt, "cross_analysis.json"), None))
+        os.makedirs(out, exist_ok=True)
+        jsave(os.path.join(out, "econ_summary.json"), lo)
+        log(f"econ_summary.json만 다시 만듦 · {lo['ver']}")
+        return 0
     synth = a.selftest
     parts = set(a.parts.split(","))
     os.makedirs(os.path.join(out, "option_history"), exist_ok=True)
@@ -2123,6 +2173,12 @@ def main():
         cross["summary"] = summ
         jsave(os.path.join(out, "cross_analysis.json"), cross)
     jsave(os.path.join(out, "econ_rank_history.json"), rank_hist)
+    # 첫 화면용 요약 — 이번에 못 만든 부분은 저장소의 직전 파일로 채운다(새 계산 없음)
+    bt = os.path.join(repo, "backtest")
+    jsave(os.path.join(out, "econ_summary.json"), lite_summary(
+        opt or jload(os.path.join(bt, "option_daily.json"), None),
+        econ or jload(os.path.join(bt, "alternative_data.json"), None),
+        cross or jload(os.path.join(bt, "cross_analysis.json"), None), summ))
     log(f"완료 · 오류 {len(ERR)}건", "; ".join(f"{e['part']}: {e['error'][:80]}" for e in ERR))
     return 0
 

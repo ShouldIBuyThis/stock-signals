@@ -669,6 +669,7 @@ html[data-theme="dark"] .pr-hl{background:#2a1a1c;border-color:#6b2a2e} html[dat
 .cx-hl{border-color:#b9c7f0;background:#f5f8ff} .cx-hl b.t{color:#3346a8} details.cx-hl>summary{cursor:pointer;list-style:none;font-size:12.5px}
 html[data-theme="dark"] .cx-hl{background:#18203a;border-color:#34477a} html[data-theme="dark"] .cx-hl b.t{color:#a9b8ff}
 html[data-theme="dark"] .tb-hl{background:#2a2114;border-color:#7a4f1d} html[data-theme="dark"] .tb-hl b.t{color:#f6b56b}
+.pr-scanp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12.5px;color:var(--muted)} .pr-scanp progress{width:140px;height:8px;accent-color:var(--navy)}
 .pr-hlscan{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px} .pr-hlscan button{border:1px solid #f3b4b4;background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer}
 .pr-trim{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 7px;background:#fdf6e3;color:#946200;white-space:nowrap}
 .pr-ct{margin-top:8px;font-size:11.5px} .pr-ct summary{cursor:pointer;color:var(--muted)}
@@ -1499,8 +1500,6 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="opex.js"></script>
-<script src="econ.js"></script>
 <script>
 "use strict";
 /* ══════════ 상태 ══════════ */
@@ -5213,8 +5212,8 @@ async function loadBoardData(){
   mtfLoad().then(ok => { if (ok && state.data && typeof render === "function") { try { render(); } catch(e){} } }).catch(() => {});
   /* 황금 × 국면별 고적중 조합(표시 전용 · 미장·국장) */
   loadJsonFromRepo("gold-theme-apply.json").then(g => { if (g && Array.isArray(g.apply)) { GOLD_TH = g; try { sbGoldPaint(); } catch(e){} } }).catch(() => {});
-  /* 고점판독기 검증 통과 조합(장바구니 모의점검의 같은 테마 알림에도 쓴다) — 작은 파일이라 미리 받아 둔다 */
-  if (!PR_HL) prHlLoad(false);
+  /* 고점판독기 검증 통과 조합(peak-highlights.json)은 2026-12-16부터 첫 접속에서 받지 않는다(원호스트 허락 요청 — #3 온디맨드).
+     장바구니 점검을 열 때 없으면 그때 받고, 못 받으면 '확인하지 못함'을 알린다(openCartReview). */
 }
 const SB_KIND = {
   green:  {icon:"🟢", title:"반등 신호", head:"반등 신호 발생", pill:"pl-green"},
@@ -6794,8 +6793,17 @@ async function cartIdFill(){
     el.innerHTML = `${head}: ${v.ok ? "🟢 " : ""}${sbIdText(v.r ? v.r : v)}`; } };
   try { await Promise.all([0, 1, 2].map(work)); } catch(e){}
 }
-function openCartReview(){
+let CART_REVIEW_BUSY = false;
+async function openCartReview(){
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
+  /* 2026-12-16 원호스트 허락 요청 — 고점판독기 조합 자료는 첫 접속에서 미리 받지 않는다. 점검을 열 때 없으면 받는다(최대 6초).
+     못 받으면 조용히 빼지 않고 '확인하지 못함'을 적는다(감사 4번). 판정 함수·문구는 그대로. */
+  if (!PR_HL){
+    if (CART_REVIEW_BUSY) return;
+    CART_REVIEW_BUSY = true; toast("점검 자료를 불러오는 중…");
+    try { await Promise.race([prHlLoad(true), new Promise(r => setTimeout(r, 6000))]); } finally { CART_REVIEW_BUSY = false; }
+    if (!state.cart.length) return;
+  }
   const F = cartFacts(); const B = cartBubbles(F);
   try {
     const kindsOf = s => new Set(sbItemsFor(s).map(x => x.kind));
@@ -6815,7 +6823,7 @@ function openCartReview(){
       cats.forEach(c => { const mates = all.filter(x => x.category === c && lit.has(x.ticker) && !F.mine.some(m => m.ticker === x.ticker)); if (!mates.length) return;
         const mine = F.mine.filter(s => s.category === c).map(s => esc(s.ticker)).join(" · ");
         B.care.push(`🔴 같은 테마(<b>${esc(c)}</b>)의 <b>${mates.map(x => `${esc(x.ticker)} ${esc(idMDsafe(lit.get(x.ticker)[0].d))}`).join(" · ")}</b>에서 고점판독기 과거 연구(Q) 조합이 켜졌어요 — 장바구니 <b>${mine}</b>와 같은 테마예요. 테마가 함께 흔들릴 수 있다는 참고이고, 같은 테마로 번지는지는 아직 검증하지 않았어요.`); });
-    }
+    } else B.care.push(`⚠ 고점판독기 과거 연구(Q) 조합 자료(peak-highlights.json)를 받지 못해 이 항목은 확인하지 못했어요 — 잠시 뒤 다시 열어 주세요.`);
     if (nh.length) B.good.push(`📈 52주 신고가 근처: <b>${nh.map(esc).join(" · ")}</b> — 1년 중 가장 비싼 자리에서도 버티는 강한 종목입니다(과열 여부는 따로 확인).`);
   } catch(e) {}
   const n = F.mine.length, activeN=F.activeMine.length;
@@ -8661,6 +8669,36 @@ function renderHelp(){
 }
 
 /* ══════════ 렌더 ══════════ */
+/* 2026-12-16 원호스트 허락 요청 — 옵션·경제 탭 지연 로딩.
+   첫 접속에서는 opex.js·econ.js와 그 자료를 하나도 받지 않는다. 탭을 처음 누를 때 두 파일을 받아 실행하고(순서 유지),
+   그 뒤 econ.js가 요약 파일만 받고, 상세 자료는 아코디언을 펼칠 때 받는다. 실패하면 '다시 불러오기'. */
+let ECON_MOD = "";   // "" 아직 · "loading" · "ok" · "err"
+function econModuleLoad(){
+  if (ECON_MOD === "loading" || ECON_MOD === "ok") return;
+  ECON_MOD = "loading";
+  document.querySelectorAll("script[data-econmod]").forEach(el => el.remove());   // 실패한 이전 시도 정리
+  const add = src => new Promise((ok, no) => {
+    const el = document.createElement("script");
+    el.src = src; el.async = false; el.dataset.econmod = "1";
+    el.onload = ok; el.onerror = () => no(new Error(src));
+    document.head.appendChild(el);
+  });
+  Promise.all([add("opex.js"), add("econ.js")])
+    .then(() => { ECON_MOD = typeof econTabHtml === "function" ? "ok" : "err"; })
+    .catch(() => { ECON_MOD = "err"; })
+    .then(() => { if (state.tab === "econ") render(); });
+}
+function econModuleHtml(){
+  if (ECON_MOD === "err") return `<div class="empty-state">옵션·경제 화면 파일을 불러오지 못했어요. <button type="button" class="pr-btn" data-econretry="1">다시 불러오기</button><br><small>다른 탭은 그대로 쓸 수 있어요.</small></div>`;
+  econModuleLoad();
+  return `<div class="empty-state">옵션·경제 화면을 불러오는 중이에요…</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest ? e.target.closest("[data-econretry]") : null;
+  if (!b) return;
+  ECON_MOD = ""; econModuleLoad(); render();
+});
+
 function render(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===state.tab));
   document.querySelectorAll("#sheetTabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===state.tab));
@@ -8693,7 +8731,7 @@ function render(){
   state._ranks = state.data ? computeRanks() : null;
   /* 2026-12-15 원호스트 허락 요청 — 4번째 탭 '옵션·경제'(econ.js). 기존 세 탭의 계산·판정은 그대로다. */
   main.innerHTML = state.tab==="theme" ? renderTheme() : state.tab==="all" ? renderAll()
-    : state.tab==="econ" ? (typeof econTabHtml === "function" ? econTabHtml() : `<div class="empty-state">옵션·경제 화면을 불러오는 중이에요…</div>`) : renderHelp();
+    : state.tab==="econ" ? (typeof econTabHtml === "function" ? econTabHtml() : econModuleHtml()) : renderHelp();
   if (state.tab==="help") loadHearts();
 }
 
@@ -9522,20 +9560,27 @@ async function openPeakReader(){
   if (!PR_OPEN) await prToggle();
   const w = holdPanel.querySelector(".pr-wrap"); if (w){ holdPanel.scrollTop = w.offsetTop - 8; holdPanel.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
-/* 검증 조합 파일은 연구 자료와 따로 받는다 — 하나가 실패해도 다른 쪽을 막지 않고, 실패하면 다시 시도할 수 있다. */
-async function prHlLoad(force){
-  if (PR_HL || PR_HL_STATE === "loading") return PR_HL;
-  if (PR_HL_STATE === "fail" && !force) return null;
+/* 검증 조합 파일은 연구 자료와 따로 받는다 — 하나가 실패해도 다른 쪽을 막지 않고, 실패하면 다시 시도할 수 있다.
+   2026-12-16 원호스트 허락 요청(감사 4번) — 받는 중에 다른 곳이 부르면 null을 돌려주던 것을, 같은 요청(약속)을 함께 기다리게 고쳤다(중복 요청·판정 누락 방지).
+   첫 접속에서는 받지 않는다: 장바구니 점검을 열 때 · 보유종목이 있는 상태로 고점판독기를 열 때 · #3 '분석하기'를 누를 때만. */
+let PR_HL_P = null;
+function prHlLoad(force){
+  if (PR_HL) return Promise.resolve(PR_HL);
+  if (PR_HL_P) return PR_HL_P;
+  if (PR_HL_STATE === "fail" && !force) return Promise.resolve(null);
   PR_HL_STATE = "loading";
-  try { const h = await loadJsonFromRepo("peak-highlights.json"); if (h && Array.isArray(h.highlights)) { PR_HL = h; PR_HL_STATE = "ok"; } else PR_HL_STATE = "fail"; }
-  catch(e){ PR_HL_STATE = "fail"; }
-  return PR_HL;
+  PR_HL_P = loadJsonFromRepo("peak-highlights.json")
+    .then(h => { if (h && Array.isArray(h.highlights)) { PR_HL = h; PR_HL_STATE = "ok"; } else PR_HL_STATE = "fail"; return PR_HL; })
+    .catch(() => { PR_HL_STATE = "fail"; return null; })
+    .finally(() => { PR_HL_P = null; });
+  return PR_HL_P;
 }
 async function prToggle(){
   PR_OPEN = !PR_OPEN;
   if (PR_OPEN && !PR_DATA && !PR_LOADING){ PR_LOADING = true; try { [PR_DATA, PR2, PR_TRIM, PR_TF] = await Promise.all([loadJsonFromRepo("peak-reader.json"), loadJsonFromRepo("peak-reader2.json").catch(() => null), loadJsonFromRepo("trim-stats.json").catch(() => null), loadJsonFromRepo("theme-flow.json").catch(() => null)]); } catch(e){} PR_LOADING = false; }
   if (PR_OPEN && !PR_EX) PR_EX = await loadJsonFromRepo("peak-examples.json").catch(() => null);
-  if (PR_OPEN && !PR_HL) await prHlLoad(true);   /* 연구 자료가 이미 있어도 검증 조합 파일이 없으면 다시 시도 */
+  /* 보유종목 카드의 📁 조합 확인(경량)용 — 보유 표시 종목이 있을 때만, 기다리지 않고 받는다. 관심종목 전체 #3은 '분석하기'에서만. */
+  if (PR_OPEN && !PR_HL && (state.holdings || []).length) prHlLoad(true).then(() => { if (PR_OPEN && holdPanel.dataset.mode === "hold") renderHoldPanel(); });
   if (holdPanel.dataset.mode === "hold") renderHoldPanel();
   if (PR_OPEN){ const w = holdPanel.querySelector(".pr-wrap"); if (w) w.scrollIntoView({ block: "nearest" }); }
 }
@@ -9644,7 +9689,7 @@ function prItemHtml(s){
   const HM = prHlMatch(s), P20 = prP20Match(s), VS3 = prVs3Match(s);
   const onRows = J.on.map(c => c === "EXT" && PR2 && PR2.A ? `<li><b>🌪 변동성 과열(이격 25%↑)</b> <small>${esc(idMDsafe(pr.on[c]))}</small><br><small class="pr-dim">참고 — 아래 🌪 블록에 상승·하락 경험 비율이 있어요</small></li>` : `<li><b>${esc(prName(c))}</b> <small>${esc(idMDsafe(pr.on[c]))}</small><br><small class="pr-dim">${valid.includes(c) ? "검증 통과" : "단독 조건 · 참고(검증 미통과)"} — 승률은 단독이 아니라 아래 '조합(교집합)' 성적으로 봐요</small></li>`).join("");
   return `<details class="pr-item"><summary><span class="pr-tk">${esc(s.ticker)}</span><span class="pr-nm">${esc(s.name || "")}</span><span class="pr-badges"><span class="pr-badge ${J.cls}">${esc(J.label)}</span>${HM.length ? `<span class="pr-badge" title="과거 연구 · 다른 성공 기준(신호 뒤 고점 대비 −10% 조정)">📁 과거 연구(Q) 조합</span>` : ""}${P20 && !P20.held ? `<span class="pr-hlb" title="20거래일 뒤 종가 하락 연구 후보 · 소표본">🔴 고점 경계 · 20일 하락 66~68%(소표본)</span>` : ""}${VS3 && !VS3.held ? `<span class="pr-hlb" title="대형 안정주 · 거래량 조합 연구 후보 · 소표본">📘 거래량 조합(OR 75%·소표본)</span>` : ""}${trimBoostMatch(s) ? `<span class="pr-trim" title="일부익절 강화 신호 · 연구 후보(표시 전용)">🔶 일부익절 강화</span>` : ""}${prTrim(s).length ? `<span class="pr-trim" title="사이트 기존 익절 신호(참고)">🟡 일부익절</span>` : ""}</span><span class="pr-why">${esc(J.why)}</span></summary>
-    <div class="pr-body">${prHlCard(HM)}${prP20Html(P20)}${prVs3Html(VS3)}${trimBoostHtml(trimBoostMatch(s))}${mtfHtml(mtfMatch(s))}
+    <div class="pr-body">${PR_HL ? prHlCard(HM) : prHlPending()}${prP20Html(P20)}${prVs3Html(VS3)}${trimBoostHtml(trimBoostMatch(s))}${mtfHtml(mtfMatch(s))}
       <div class="pr-kv"><div><small>120일 저점 대비</small><b>${pct(pr.up120)}</b></div><div><small>52주 고점 대비</small><b>${pct(hi52)}</b></div><div><small>RSI</small><b>${pr.rsi ?? "—"}</b></div></div>
       ${J.on.length ? `<div class="pr-sub">최근 5거래일에 켜진 조건</div><ul class="pr-on">${onRows}</ul>` : `<div class="pr-sub">최근 5거래일에 켜진 조건이 없어요</div>`}
       ${(() => { const T = prTrimSrc(s); return T.length ? `<div class="pr-ref"><div class="pr-ref-h">🟡 일부익절 가능성 <small>참고 · 고점 위험과 별개</small></div><ul class="pr-on">${T.map(x => `<li>${esc(x.t)}<br><small class="pr-dim">${esc(prTrimLine(x.k))}</small></li>`).join("")}</ul>${PR_TRIM ? `<small class="pr-dim">3년 백테스트(${esc((PR_TRIM.period || []).join("~"))}) · 같은 종목 3거래일 안 재발생 제외 · 생존 편향 있음. </small>` : ""}<small class="pr-dim">사이트가 이미 띄우는 과열·익절 신호(오늘의 신호·캔들 신호등·과열 뱃지)를 그대로 모은 거예요. 새 판정이 아니고, 매도 지시가 아니에요.</small></div>` : ""; })()}
@@ -9933,6 +9978,12 @@ function prHlMatch(s, opt){
     const d = days.slice().reverse().find(x => h.combo.every(b => ((B.days[x] || [])).includes(b))); if (d) out.push({ h, d }); });
   return out;
 }
+/* 조합 자료가 아직 없을 때 '켜진 조합 없음'처럼 보이지 않게 상태를 적는다(감사 11번 — 자료 부족을 신호 없음으로 보이지 않기) */
+function prHlPending(){
+  if (PR_HL_STATE === "fail") return `<div class="pr-ref pr-dim">📁 과거 연구(Q) 조합 자료를 받지 못해 이 종목은 확인하지 못했어요. <button type="button" class="pr-btn" data-prhlretry="1">다시 불러오기</button></div>`;
+  if (PR_HL_STATE === "loading") return `<div class="pr-ref pr-dim">📁 과거 연구(Q) 조합 확인 중…</div>`;
+  return "";
+}
 function prHlCard(ms){
   if (!ms.length) return "";
   const pc = v => v == null ? "—" : Math.round(v * 100) + "%", m = ms[0], q = m.h.readers.Q, f = m.h.readers.F, dg = m.h.diag || {};
@@ -10060,6 +10111,99 @@ function prExHtml(){
     <details class="pr-ct"><summary>📁 과거 연구(Q · 고점 대비 −10% 조정) 22개 조합 — 실제 사례 <small>다른 성공 기준 · 20일 종가 하락과 섞지 않음</small></summary><div>
     <small class="pr-dim">적중 = ${esc(X.q_def || "")} · 미사용 자료(ZB) 사건만 저장돼 있어요(관심종목 사건은 연구 도구가 저장하지 않았어요) · 22개 모두 '20일선 이격 25%↑'가 들어 있어 사건이 서로 많이 겹쳐요.</small>${q}</div></details>`;
 }
+/* 2026-12-16 원호스트 허락 요청 — 고점판독기 맨 위 블록 재구성(감사 2·3번).
+   #2(🔴 20일 종가 하락)는 패널을 열면 바로 계산한다(가벼움 · 그대로).
+   #1(📘 대형 안정주·거래량)·#3(📁 과거 연구 Q 조합)은 '분석하기'를 눌러야 관심종목 전체를 몇 종목씩 나눠 계산한다
+   (진행률 · 취소 · 패널을 닫으면 조용히 멈춤 · 같은 자료 버전이면 결과를 재사용). 판정 함수는 그대로(prVs3Match·prHlMatch).
+   예전에는 세 블록이 모두 peak-highlights.json 도착에 묶여 있어, 그 파일이 늦거나 실패하면 #1·#2까지 사라졌다 — 이제 서로 독립. */
+const PR_SCAN_V = "2026-12-16";   // 판정 함수가 바뀌면 올린다 → 저장해 둔 결과를 쓰지 않는다
+const PR_SCAN = { vs3: { st: "" }, hl: { st: "" } };
+const prDataVer = () => { const d = state.data || {}; return `${d.generated_at || ""}|${(d.stocks || []).length}`; };
+const prScanKey = kind => `prScan:${PR_SCAN_V}:${kind}:${prDataVer()}`;
+const prPanelLive = () => PR_OPEN && !holdPanel.classList.contains("hidden") && holdPanel.dataset.mode === "hold";
+function prScanRestore(kind){
+  const S = PR_SCAN[kind], ver = prDataVer();
+  if (S.st === "load" || S.st === "run") return;
+  if (S.st === "done" && S.ver === ver) return;
+  if (S.st === "done"){ S.st = "stale"; S.res = []; }          // 자료가 새로 갱신됐다 → 이전 결과는 버린다
+  try { const j = JSON.parse(sessionStorage.getItem(prScanKey(kind)) || "null");
+        if (j && Array.isArray(j.res)) Object.assign(S, j, { st: "done", ver, cached: true }); } catch(e){}
+}
+function prScanSave(kind){
+  const S = PR_SCAN[kind], k = prScanKey(kind);
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--){ const x = sessionStorage.key(i); if (x && x.indexOf("prScan:") === 0 && x.indexOf(`:${kind}:`) > 0 && x !== k) sessionStorage.removeItem(x); }
+    sessionStorage.setItem(k, JSON.stringify({ res: S.res, n: S.n, ms: S.ms, nHeld: S.nHeld, nH: S.nH, nVol: S.nVol, cmp: S.cmp }));
+  } catch(e){}
+}
+const prScanBtn = (kind, lab) => `<button type="button" class="pr-btn" data-prscan="${kind}">${lab}</button>`;
+function prScanBody(kind){
+  prScanRestore(kind);
+  const S = PR_SCAN[kind];
+  const chips = r => `<div class="pr-hlscan">${r.map(x => `<button data-goto="${esc(x.t)}">${esc(x.t)} <small>${esc(idMDsafe(x.d))}</small></button>`).join("")}</div>`;
+  if (S.st === "load") return `<div class="pr-empty">필요한 자료를 받는 중… <button type="button" class="pr-btn" data-prscan-cancel="${kind}">취소</button></div>`;
+  if (S.st === "run") return `<div class="pr-scanp"><progress max="${S.n}" value="${S.i}"></progress> <span class="pr-scanp-t">${S.i}/${S.n}종목 분석 중</span> <button type="button" class="pr-btn" data-prscan-cancel="${kind}">취소</button></div>`;
+  if (S.st === "err") return `<div class="pr-empty">${esc(S.msg || "분석하지 못했어요.")} ${prScanBtn(kind, "다시 시도")}</div>`;
+  if (S.st !== "done") return `<div class="pr-empty">${S.st === "cancel" ? "분석을 취소했어요. " : S.st === "stale" ? "자료가 새로 갱신돼 이전 결과를 지웠어요. " : ""}관심종목 전체를 확인하려면 눌러 주세요(누를 때만 계산해요). ${prScanBtn(kind, kind === "hl" ? "📁 #3 분석하기" : "📘 #1 분석하기")}</div>`;
+  const foot = `<small class="pr-dim">${S.cached ? "같은 자료로 이미 분석한 결과예요" : `분석 ${S.ms}ms`} · ${S.n}종목 · 자료 ${esc(String((state.data || {}).generated_at || ""))} ${prScanBtn(kind, "다시 분석")}</small>`;
+  if (kind === "vs3") return (S.res.length ? chips(S.res) : `<div class="pr-empty">지금 켜진 대형 안정주가 없어요.</div>`) + foot;
+  return `${S.nHeld ? `<small class="pr-dim">52주 고가가 들어간 ${S.nHeld}개 조합은 화면 자료(야후 1년치)로는 연구와 같은 값을 낼 수 없어 판정 보류예요.</small>` : ""}
+    ${S.res.length ? `${chips(S.res)}<small class="pr-dim">누르면 종목 카드로 가요. 보유 표시한 종목은 아래 목록에 자세한 근거가 나와요.</small>` : `<div class="pr-empty">지금 켜진 종목이 없어요. 이 조합들은 20일선보다 25% 넘게 오른 종목에서만 켜져서 드물어요.</div>`}${foot}`;
+}
+function prHlHead(){
+  const S = PR_SCAN.hl, H = PR_HL ? (PR_HL.highlights || []) : null;
+  const nH = H ? H.length : S.nH, nVol = H ? H.filter(h => h.diag && (h.diag.beyond_vol || []).includes("Q20")).length : S.nVol, cmp = PR_HL ? !!PR_HL.diag_comparable : S.cmp;
+  return `<div class="pr-h">📁 과거 연구 결과 · 고점 대비 조정(Q) 조합 <small>다른 성공 기준(신호 뒤 고점 대비 −10%)${nH != null ? ` · 사전등록 검증 통과 ${nH}개(변동성 추가 검증 ${cmp ? `통과 ${nVol}개` : "비교 불가 — 재실행 필요"})` : ""} · 관심종목 전체 · 각 종목의 최근 3거래일</small></div>`;
+}
+function prTopBlocksHtml(){
+  let p20 = null, p20err = "";
+  try { p20 = allStocks().map(s => ({ s, m: prP20Match(s) })).filter(x => x.m && !x.m.held); } catch(e){ p20err = String(e && e.message || e); }
+  return `<div class="pr-h">📘 대형 안정주 · 거래량 조합 연구 후보 <small>OR 미사용 9/12 · 소표본 · 대형 안정주만</small></div>
+    <div id="prScan-vs3">${prScanBody("vs3")}</div>
+    <div class="pr-h">🔴 고점 경계 · 20일 종가 하락 연구 후보 <small>미사용 자료 13/19건 하락 · 소표본</small></div>
+    ${p20 == null ? `<div class="pr-empty">계산하지 못했어요(${esc(p20err)}).</div>` : p20.length ? `<div class="pr-hlscan">${p20.map(x => `<button data-goto="${esc(x.s.ticker)}">${esc(x.s.ticker)} <small>${esc(idMDsafe(x.m.d))}</small></button>`).join("")}</div>` : `<div class="pr-empty">지금 켜진 종목이 없어요.</div>`}
+    <div id="prHlHead">${prHlHead()}</div>
+    <div id="prScan-hl">${prScanBody("hl")}</div>`;
+}
+function prScanPaint(kind){
+  const el = document.getElementById("prScan-" + kind); if (el) el.innerHTML = prScanBody(kind);
+  if (kind === "hl"){ const h = document.getElementById("prHlHead"); if (h) h.innerHTML = prHlHead(); }
+}
+function prScanProg(kind){
+  const S = PR_SCAN[kind], el = document.getElementById("prScan-" + kind); if (!el) return;
+  const p = el.querySelector("progress"), t = el.querySelector(".pr-scanp-t");
+  if (p && t){ p.value = S.i; t.textContent = `${S.i}/${S.n}종목 분석 중`; } else el.innerHTML = prScanBody(kind);
+}
+async function prScanRun(kind){
+  const S = PR_SCAN[kind];
+  if (!S || S.st === "load" || S.st === "run") return;
+  const token = {}, ver = prDataVer(); S.token = token;
+  if (kind === "hl" && !PR_HL){
+    S.st = "load"; prScanPaint(kind);
+    await prHlLoad(true);
+    if (S.token !== token) return;                                    // 그사이 취소
+    if (!PR_HL){ S.st = "err"; S.msg = "검증 조합 자료(peak-highlights.json)를 받지 못했어요."; S.token = null; prScanPaint(kind); return; }
+  }
+  const list = allStocks(), CH = 12, held = [], t0 = performance.now();
+  Object.assign(S, { st: "run", i: 0, n: list.length, res: [], cached: false });
+  prScanPaint(kind);
+  for (let i = 0; i < list.length; i += CH){
+    await new Promise(r => setTimeout(r, 0));                         // 한 묶음마다 화면에 양보 — 멈춤 없음
+    if (S.token !== token) return;                                    // 취소·다시 시작
+    if (!prPanelLive()){ S.st = ""; S.token = null; return; }          // 패널을 닫았다 → 조용히 멈춤(다음에 다시)
+    if (prDataVer() !== ver){ S.st = "stale"; S.res = []; S.token = null; prScanPaint(kind); return; }   // 도중에 자료 갱신
+    for (const s of list.slice(i, i + CH)){
+      if (kind === "vs3"){ const m = prVs3Match(s); if (m && !m.held) S.res.push({ t: s.ticker, d: m.d }); }
+      else { const m = prHlMatch(s, { held }); if (m.length) S.res.push({ t: s.ticker, d: m[0].d }); }
+    }
+    S.i = Math.min(list.length, i + CH); prScanProg(kind);
+  }
+  if (kind === "hl"){ const H = PR_HL.highlights || []; Object.assign(S, { nHeld: new Set(held.map(h => h.name)).size, nH: H.length,
+    nVol: H.filter(h => h.diag && (h.diag.beyond_vol || []).includes("Q20")).length, cmp: !!PR_HL.diag_comparable }); }
+  Object.assign(S, { st: "done", ver, ms: Math.round(performance.now() - t0), token: null });
+  prScanSave(kind); prScanPaint(kind);
+}
+function prScanCancel(kind){ const S = PR_SCAN[kind]; if (S && (S.st === "load" || S.st === "run")){ S.token = null; S.st = "cancel"; prScanPaint(kind); } }
 function prPanelHtml(mine){
   if (!PR_DATA) return `<div class="pr-empty">${PR_LOADING ? "연구 자료를 불러오는 중…" : "연구 자료(backtest/peak-reader.json)를 불러오지 못했어요."}</div>`;
   const D = PR_DATA, valid = prValid(), b = prBase() || {}, cst = D.cases_stats || {}, n = Object.keys(D.names || {}).length;
@@ -10068,19 +10212,7 @@ function prPanelHtml(mine){
   const rows = Object.keys(D.names || {}).map(c => { const h = prHold(c), k = cst[c]; return `<tr><td>${esc(prName(c))}</td>${[3, 5, 7].map(q => `<td>${h && h["dn" + q] != null ? Math.round(h["dn" + q]) + "%" : "—"}</td>`).join("")}<td>${rate(k)} / ${far(k)}</td><td>${h ? h.dates : "—"}</td><td>${valid.includes(c) ? "통과" : "미통과"}</td></tr>`; }).join("");
   return `<p class="pr-lead">과거 급등 뒤 급락한 사례에서 반복된 기술적 신호와 지금 보유종목을 비교하는 실험실이에요. 미래 고점을 맞히는 기능이 아니에요.</p>
     <div class="pr-note">${valid.length ? `<b>검증을 통과한 조건은 ${valid.map(prName).join(" · ")} ${valid.length}개예요.</b> 이것으로 🟡 고점 경계만 판정해요(흔들림이 커지는 구간 — 하락 방향 예측 아님). 🟠 상승세 약화 · 🔴 하락 전환 위험은 통과한 조건이 없어 내지 않아요. 나머지 켜진 신호는 참고용이에요.` : `<b>검증 결과: 조건 ${n}개 모두 사전 기준을 통과하지 못했어요.</b> 그래서 🟡🟠🔴 단계는 내지 않고 '판정 보류'로만 보여 줘요. 켜진 신호는 참고용이에요.`}</div>
-    ${(() => { if (!PR_HL) return PR_HL_STATE === "fail" ? `<div class="pr-empty">검증 조합 자료(peak-highlights.json)를 불러오지 못했어요. <button class="pr-btn" data-prhlretry="1">다시 불러오기</button></div>` : "";
-      const held = []; const hit = allStocks().map(s => ({ s, m: prHlMatch(s, { held }) })).filter(x => x.m.length);
-      const p20 = allStocks().map(s => ({ s, m: prP20Match(s) })).filter(x => x.m && !x.m.held);
-      const vs3 = allStocks().map(s => ({ s, m: prVs3Match(s) })).filter(x => x.m && !x.m.held);
-      const nHeld = new Set(held.map(h => h.name)).size, H = PR_HL.highlights || [], nVol = H.filter(h => h.diag && (h.diag.beyond_vol || []).includes("Q20")).length;
-      return `<div class="pr-h">📘 대형 안정주 · 거래량 조합 연구 후보 <small>OR 미사용 9/12 · 소표본 · 대형 안정주만</small></div>
-      ${vs3.length ? `<div class="pr-hlscan">${vs3.map(x => `<button data-goto="${esc(x.s.ticker)}">${esc(x.s.ticker)} <small>${esc(idMDsafe(x.m.d))}</small></button>`).join("")}</div>` : `<div class="pr-empty">지금 켜진 대형 안정주가 없어요.</div>`}
-      <div class="pr-h">🔴 고점 경계 · 20일 종가 하락 연구 후보 <small>미사용 자료 13/19건 하락 · 소표본</small></div>
-      ${p20.length ? `<div class="pr-hlscan">${p20.map(x => `<button data-goto="${esc(x.s.ticker)}">${esc(x.s.ticker)} <small>${esc(idMDsafe(x.m.d))}</small></button>`).join("")}</div>` : `<div class="pr-empty">지금 켜진 종목이 없어요.</div>`}
-      <div class="pr-h">📁 과거 연구 결과 · 고점 대비 조정(Q) 조합 <small>다른 성공 기준(신호 뒤 고점 대비 −10%) · 사전등록 검증 통과 ${H.length}개(변동성 추가 검증 ${PR_HL.diag_comparable ? `통과 ${nVol}개` : "비교 불가 — 재실행 필요"}) · 관심종목 전체 · 각 종목의 최근 3거래일</small></div>
-      ${nHeld ? `<small class="pr-dim">52주 고가가 들어간 ${nHeld}개 조합은 화면 자료(야후 1년치)로는 연구와 같은 값을 낼 수 없어 판정 보류예요.</small>` : ""}
-      ${hit.length ? `<div class="pr-hlscan">${hit.map(x => `<button data-goto="${esc(x.s.ticker)}">${esc(x.s.ticker)} <small>${esc(idMDsafe(x.m[0].d))}</small></button>`).join("")}</div><small class="pr-dim">누르면 종목 카드로 가요. 보유 표시한 종목은 아래 목록에 자세한 근거가 나와요.</small>`
-        : `<div class="pr-empty">지금 켜진 종목이 없어요. 이 조합들은 20일선보다 25% 넘게 오른 종목에서만 켜져서 드물어요.</div>`}`; })()}
+    ${prTopBlocksHtml()}
     <div class="pr-h">① 보유종목 고점 위험 현황</div>
     ${mine.length ? `<div class="pr-list">${mine.map(prItemHtml).join("")}</div>` : `<div class="pr-empty">보유 표시한 종목이 없어요.</div>`}
     <div class="pr-h">② 과거 고점 사례 연구실 <small>승률 산식별 실제 사례 · 최근 고점 차트</small></div>
@@ -10152,6 +10284,8 @@ holdPanel.addEventListener("click", e=>{
   }
   if (e.target.closest("[data-peakreader]")){ e.stopPropagation(); prToggle(); return; }
   if (e.target.closest("[data-prhlretry]")){ e.stopPropagation(); prHlLoad(true).then(() => { if (holdPanel.dataset.mode === "hold") renderHoldPanel(); }); return; }
+  const psc = e.target.closest("[data-prscan-cancel]"); if (psc){ e.stopPropagation(); prScanCancel(psc.dataset.prscanCancel); return; }
+  const psr = e.target.closest("[data-prscan]"); if (psr){ e.stopPropagation(); prScanRun(psr.dataset.prscan); return; }
   const pc = e.target.closest("[data-prcase]");
   if (pc){ e.stopPropagation(); PR_CASE = +pc.dataset.prcase; const box = holdPanel.querySelector(".pr-lab"); if (box) box.outerHTML = prLabHtml(); return; }
   if (e.target.closest("[data-review]")){
