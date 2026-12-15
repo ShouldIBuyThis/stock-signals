@@ -532,11 +532,11 @@ BLOCKED = [  # 시도했지만 키 없이·약관 안에서 못 받는 것 — �
     dict(name="인구조사국 API(EITS)", why="키 요구(Missing Key)", alt="인구조사국 공개 엑셀 파일로 대체(주택·건설·소매)"),
     dict(name="UN Comtrade", why="라이선스가 자동 내려받기·재배포·공표를 제한(comtradeplus.un.org/LicenseAgreement) — 공개 사이트 게시 보류", alt="관세청 API(무료 키) 경로로 대체"),
     dict(name="관세청 수출입무역통계(data.go.kr)", why="무료 서비스 키 필요(SERVICE_KEY_IS_NULL) — 키가 GitHub 비밀값에 들어오면 자동으로 수집 시작", alt="키 등록 전까지 한국 수출 지표는 '키 필요·준비 중'"),
-    dict(name="NRC 옛 주소", why="2026 사이트 개편으로 이동(403)", alt="새 주소로 수집 + 연준 G.17 원자력 생산지수"),
+    dict(name="NRC 원전 출력 일일 보고", why="옛 주소는 2026 개편으로 이동, 새 주소도 GitHub 실행 서버에 403(접근 거부) — 우회하지 않고 하루 한 번만 시도", alt="연준 G.17 원자력·전력 생산지수로 대체"),
     dict(name="Redfin 데이터 센터", why="접근 거부(403)", alt="Realtor.com 매물 자료"),
     dict(name="연준 H.8 은행 대출", why="공개 묶음이 80MB XML — 매일 받기에 과함", alt="준비 중(금융 테마 근거 약함으로 표시)"),
     dict(name="IMF PortWatch 항만별 자료", why="원자료 680MB — 매일 받기에 과함, 질의 API는 사용량 한도 초과가 잦음", alt="해협·운하 통과 자료만 사용"),
-    dict(name="해외 마트 재고·품절·할인", why="허가된 공개 상품 API 없음(크롤링은 약관 위반)", alt="미국 소매판매 공식 통계 + 한국 K-푸드·K-뷰티 수출(Comtrade)"),
+    dict(name="해외 마트 재고·품절·할인", why="허가된 공개 상품 API 없음(크롤링은 약관 위반)", alt="미국 소매판매 공식 통계 + 한국 K-푸드·K-뷰티 수출(관세청 · 키 등록 시)"),
     dict(name="위성사진(Copernicus Sentinel·NASA)", why="계정·키 필요 + 생산·가동률 추정은 검증 전 금지", alt="방법론만 정리(준비 중)"),
 ]
 
@@ -1288,30 +1288,42 @@ def collect_geo_daily(repo, out_dir, today, synth):
     """GDELT 주제별 보도량·TSA 통과 인원은 원천이 짧은 창만 주므로 날짜별로 쌓는다(economic_history/_daily.json)."""
     p = os.path.join(repo, "backtest", "economic_history", "_daily.json")
     st = jload(p, None) or {"gdelt": {}, "tsa": {}, "since": today}
-    fails = []
+    fails, oks = [], []
     if not synth:
-        for i, (k, _, q) in enumerate(GDELT_Q):
+        # GitHub 실행 서버는 IP를 여럿이 같이 써서 GDELT가 429(요청 과다)를 자주 낸다(2026-12-15 첫 실행: 8개 중 5개).
+        # → 오래된 주제부터 받고, 429가 두 번 이어지면 그날은 멈춘다. 못 받은 주제는 쌓아 둔 자료를 '마지막 날짜'와 함께 보여 준다.
+        order = sorted(GDELT_Q, key=lambda t: max(st["gdelt"].get(t[0]) or {"": 0}))
+        n429 = 0
+        for i, (k, _, q) in enumerate(order):
+            if n429 >= 2:
+                fails.append(f"GDELT {k}: 요청 한도(429) — 다음 실행에서 먼저 받음")
+                continue
             try:
                 if i:
-                    time.sleep(6)                      # GDELT 안내: 5초에 1회 이하
+                    time.sleep(8)                      # GDELT 안내: 5초에 1회 이하(공유 IP라 여유를 둔다)
                 ser = ES.gdelt_volume(q, "6m")
                 d = st["gdelt"].setdefault(k, {})
                 for x, v in ser.items():
                     d[str(x.date())] = rnd(v, 4)
                 st["gdelt"][k] = dict(sorted(d.items())[-1200:])
+                oks.append(f"GDELT {k}")
+                n429 = 0
             except Exception as e:
+                n429 = n429 + 1 if "429" in str(e) else 0
                 fails.append(f"GDELT {k}: {type(e).__name__} {str(e)[:80]}")
         for yr in (None, int(today[:4]) - 1):
             try:
                 ser = ES.tsa_throughput(yr)
                 for x, v in ser.items():
                     st["tsa"][str(x.date())] = int(v)
+                if yr is None:
+                    oks.append("TSA")
             except Exception as e:
                 if yr is None:
                     fails.append(f"TSA: {type(e).__name__} {str(e)[:80]}")
         st["tsa"] = dict(sorted(st["tsa"].items())[-1200:])
     jsave(os.path.join(out_dir, "economic_history", "_daily.json"), st)
-    return st, fails
+    return st, fails, oks
 
 def run_geo(repo, out_dir, C, asof, reps, raw_econ, rank_hist, today, synth):
     src = {"ok": [], "fail": []}
@@ -1337,9 +1349,10 @@ def run_geo(repo, out_dir, C, asof, reps, raw_econ, rank_hist, today, synth):
         gd = get("GPR 일별", ES.gpr_daily) or {}
         gm = get("GPR 월별", ES.gpr_monthly) or {}
         gs = get("GSCPI", ES.nyfed_gscpi)
-        pw = get("PortWatch 해협", ES.portwatch_chokepoints) or {}
-    daily, dfail = collect_geo_daily(repo, out_dir, today, synth)
+        pw = get("PortWatch 해협", lambda: retry_later(ES.portwatch_chokepoints, (0, 45))) or {}
+    daily, dfail, dok = collect_geo_daily(repo, out_dir, today, synth)
     src["fail"] += dfail
+    src["ok"] += dok
     last_fri = asof - pd.Timedelta(days=(asof.weekday() - 4) % 7)
     mkt = wk_ret(C["SPY"], last_fri)
     U = geo_universe(C, reps)
@@ -1373,6 +1386,12 @@ def run_geo(repo, out_dir, C, asof, reps, raw_econ, rank_hist, today, synth):
                     "tanker7": rnd(d["n_tanker"].tail(7).mean(), 1) if "n_tanker" in d else None,
                     "container7": rnd(d["n_container"].tail(7).mean(), 1) if "n_container" in d else None})
     cps.sort(key=lambda x: -(x["n7"] or 0))
+    if not cps and not synth:      # 오늘 못 받으면 이전 실행의 정리된 표를 그대로(날짜 표시) — 지어내지 않는다
+        pg = ((jload(os.path.join(repo, "backtest", "alternative_data.json"), {}) or {}).get("geo") or {})
+        prev = (pg.get("state") or {}).get("chokepoints") or []
+        if prev:
+            cps = prev
+            out["state"]["chokepoints_stale"] = (pg.get("state") or {}).get("chokepoints_stale") or pg.get("asof")
     out["state"]["chokepoints"] = cps
     gdl = []
     for k, nm, _ in GDELT_Q:
@@ -1854,6 +1873,50 @@ def summary_line(opt, econ, geo, cross):
                     "geo": (geo or {}).get("asof"), "cross": (cross or {}).get("asof")}
     return s
 
+def src_status(k, ok, fail):
+    if ok and not fail:
+        return "정상"
+    if ok:
+        return "일부 실패"
+    if k == "customs":
+        return "키 필요"
+    return "실패" if fail else "이번 실행에서 안 받음"
+
+def retry_later(fn, waits=(0, 45)):
+    """일시 거부(403·429·시간 초과)에 한 번 더 — 그래도 안 되면 예외를 그대로 올린다."""
+    last = None
+    for w in waits:
+        if w:
+            time.sleep(w)
+        try:
+            return fn()
+        except Exception as e:
+            last = e
+    raise last
+
+def merge_src_status(econ, geo, px_n, px_want, opt):
+    """지정학(GPR·GSCPI·PortWatch·GDELT·TSA)과 야후는 run_econ 뒤에 받으므로 여기서 출처 상태를 채운다.
+    (이전엔 이 다섯 곳과 야후가 받았는데도 '실패'로 찍혔다 — 2026-12-15 첫 실제 실행에서 발견)"""
+    S = econ.get("sources") or {}
+    if (econ.get("meta") or {}).get("synthetic"):
+        return
+    G = (geo or {}).get("src") or {}
+    for k, pref in (("gpr", ("GPR",)), ("nyfed", ("GSCPI",)), ("portwatch", ("PortWatch",)), ("gdelt", ("GDELT",)), ("tsa", ("TSA",))):
+        if k in S and geo is not None:
+            ok = [x for x in G.get("ok", []) if x.startswith(pref)]
+            fl = [x for x in G.get("fail", []) if x.startswith(pref)]
+            S[k].update(ok=ok, fail=fl, status=src_status(k, ok, fl))
+    if "yahoo" in S:
+        ok = [f"가격 {px_n}/{px_want}종목"] if px_n else []
+        fl = [f"가격 미수신 {px_want - px_n}종목"] if px_want - px_n > 0 else []
+        if opt and opt.get("meta"):
+            m = opt["meta"]
+            if not m.get("stale"):
+                ok.append(f"옵션 {m.get('n_ok')}/{m.get('n_tickers')}종목")
+            if m.get("failed"):
+                fl.append(f"옵션 실패 {len(m['failed'])}종목")
+        S["yahoo"].update(ok=ok, fail=fl, status=src_status("yahoo", ok, fl))
+
 def keep_prev(repo, name, err):
     """실패한 부분은 이전 결과를 그대로 두고 '이전 자료'로 표시한다(기존 갱신을 막지 않는다)."""
     prev = jload(os.path.join(repo, "backtest", name), None)
@@ -1887,10 +1950,12 @@ def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
     for k, v in us_detail.items():
         v["q"] = next((r["q"] for L in us_lists.values() for r in L["rows"] if r["key"] == k), None)
         v["acc_lab"] = None if v.get("accel") is None else ("가속" if v["accel"] > 0.25 else "둔화" if v["accel"] < -0.25 else "보합")
+    if not synth:
+        st["jobs"] = {"ok": [f"{len(jobs)}개 회사 게시판"] if jobs else [], "fail": list(jfail)}
     srcs = {}
     for k, v in SRC.items():
         s_ = st.get(k, {"ok": [], "fail": []})
-        srcs[k] = dict(v, ok=s_["ok"], fail=s_["fail"], status="정상" if s_["ok"] and not s_["fail"] else ("일부 실패" if s_["ok"] else ("키 필요" if k == "customs" else "실패")))
+        srcs[k] = dict(v, ok=s_["ok"], fail=s_["fail"], status=src_status(k, s_["ok"], s_["fail"]))
     jobs_out = {"rows": jobs, "fail": jfail, "status": "누적 중" if not any((r.get("days") or 0) >= 28 for r in jobs) else "ok",
                 "notes": ["회사 채용 페이지가 공개한 공고 목록(Greenhouse·Lever 공개 게시판 API)에서 공고 '수'만 센다. 본문·지원자 정보는 저장하지 않는다.",
                           "같은 제목·근무지 공고는 하나로 센다(중복 제거). 30일 안에 닫혔다 다시 열린 공고는 '재게시', 90일 넘게 열린 공고는 '상시 공고'로 따로 센다.",
@@ -2003,6 +2068,8 @@ def main():
             cross = keep_prev(repo, "cross_analysis.json", str(e))
     if econ is not None and geo is not None:
         econ["geo"] = geo
+    if econ is not None:
+        merge_src_status(econ, geo, len(px), len(tickers), opt)
     if econ and cross and cross.get("validation"):
         mv = cross["validation"]["models"].get("C", {})
         best = [h for h, r in mv.items() if isinstance(r, dict) and r.get("verdict", "").startswith("예측력 확인")]

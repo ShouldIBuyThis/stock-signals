@@ -24,12 +24,14 @@ def http(url, timeout=60, tries=3, pause=3.0, data=None, headers=None):
         except urllib.error.HTTPError as e:
             last = e
             if e.code in (429, 500, 502, 503, 504):
-                time.sleep(pause * (a + 1) * (4 if e.code == 429 else 1))
+                if a < tries - 1:       # 마지막 시도 뒤에는 기다리지 않는다
+                    time.sleep(pause * (a + 1) * (4 if e.code == 429 else 1))
                 continue
             raise
         except Exception as e:      # 연결 끊김·시간 초과는 재시도
             last = e
-            time.sleep(pause * (a + 1))
+            if a < tries - 1:
+                time.sleep(pause * (a + 1))
     raise last
 
 def _num(v):
@@ -45,8 +47,15 @@ def _ser(d):
 
 # ───────────── 미국 인구조사국(Census) — 공개 엑셀 파일 ─────────────
 def census_cust(url, sheet="Seasonally Adjusted", col=1):
-    """starts_cust.xlsx·permits_cust.xlsx — 1959~ 월별(계절조정 연율, 천 호). 1열 = 미국 전체."""
-    df = pd.read_excel(io.BytesIO(http(url)), sheet_name=sheet, header=None)
+    """starts_cust.xlsx·permits_cust.xlsx — 1959~ 월별(계절조정 연율, 천 호). 1열 = 미국 전체.
+    sold_cust.xlsx처럼 시트 이름이 다른 파일은 '계절조정' 시트를 이름으로 찾는다(없으면 시트 목록을 담아 실패)."""
+    xl = pd.ExcelFile(io.BytesIO(http(url)))
+    names = xl.sheet_names
+    pick = sheet if sheet in names else next((n for n in names if "seasonally adj" in n.lower() and "not" not in n.lower()), None) \
+        or next((n for n in names if n.strip().upper() in ("SA", "SAAR")), None)
+    if pick is None:
+        raise ValueError(f"계절조정 시트 없음 — 시트 {names[:8]}")
+    df = xl.parse(pick, header=None)
     out = {}
     for _, r in df.iterrows():
         d = pd.to_datetime(r.iloc[0], errors="coerce")
@@ -268,7 +277,7 @@ def portwatch_chokepoints(since="2022-01-01"):
 def gdelt_volume(query, timespan="6m"):
     from urllib.parse import quote
     u = f"https://api.gdeltproject.org/api/v2/doc/doc?query={quote(query)}&mode=timelinevol&format=json&timespan={timespan}"
-    j = json.loads(http(u, timeout=60, tries=3, pause=6))
+    j = json.loads(http(u, timeout=60, tries=2, pause=6))
     ser = (j.get("timeline") or [{}])[0].get("data", [])
     return _ser({pd.to_datetime(x["date"][:8], format="%Y%m%d"): float(x["value"]) for x in ser})
 

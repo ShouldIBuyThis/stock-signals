@@ -330,6 +330,7 @@
   function logistics(alt) {
     const st = (alt.geo || {}).state || {}, cps = st.chokepoints || [], gs = st.gscpi, px = st.prices || {};
     return `<div class="ec-h4">해협·운하 하루 평균 통과 선박(최근 7일) ${TAG.ob}</div>
+      ${st.chokepoints_stale && cps.length ? `<div class="ec-mut ec-unit">⚠ 오늘 PortWatch 수집 실패 — ${esc(md(st.chokepoints_stale))} 자료를 그대로 보여 줘요.</div>` : ""}
       ${cps.length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>해협·운하</th><th>최근 관측</th><th>7일 평균</th><th>1년 전 대비</th><th>2023년 평균 대비</th><th>유조선</th><th>컨테이너선</th></tr></thead><tbody>
         ${cps.slice(0, S.more.cp ? 40 : 10).map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(md(c.last))}</td><td>${fx(c.n7, 1)}</td><td>${sg(c.yoy, 1, "%")}</td><td>${sg(c.vs2023, 1, "%")}</td><td>${fx(c.tanker7, 1)}</td><td>${fx(c.container7, 1)}</td></tr>`).join("")}
         </tbody></table></div>${moreBtn("cp", cps.length, 10)}` : NA("PortWatch 수집 실패")}
@@ -351,6 +352,7 @@
   const GL = [["georisk", "지정학적 위험 민감"], ["commodity", "원자재 공급 변화 민감"], ["safehaven", "안전자산 상대강도"], ["supply", "공급망 악화 영향"], ["global", "글로벌 경제환경 개선"]];
   function geoBlock(alt) {
     const geo = alt.geo || {}, st = geo.state || {}, g = st.gpr, px = st.prices || {};
+    const gdLast = (st.gdelt || []).reduce((m, x) => x.last && x.last > m ? x.last : m, "");
     const L = (geo.lists || {})[S.gl];
     const sensCols = [["테마", r => `<b>${esc(r.name)}</b>${r.extra ? ` <span class="ec-tag nv">보조 업종</span>` : ""}${r.link ? ` <span class="ec-tag ob">${esc(r.link)}</span>` : ""}`],
       ["민감도", r => `${sn(r.eff, 2, "%")}${r.factor ? `<div class="ec-mut">${esc(r.factor)}</div>` : ""}`], ["t값", r => fx(r.t, 1)], ["유의성", r => `<span class="ec-mut">${esc(r.sig || "")}${ok(r.q) ? ` (q ${r.q})` : ""}</span>`],
@@ -367,7 +369,7 @@
           ${px.ratios ? `<tr><td>금/은 비율</td><td class="num">${fx(px.ratios.gold_silver, 1)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.gold_silver_d60, 1, "%")}</td></tr><tr><td>구리/금 ×1000</td><td class="num">${fx(px.ratios.copper_gold_x1000, 3)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.copper_gold_d60, 1, "%")}</td></tr>` : ""}
           </tbody></table></div><div class="ec-mut ec-unit">EIA 원유·가스 재고는 ⑥ 산업 지표 '에너지'에. 선물은 근월물 기준(만기 교체 잡음 있음).</div></div>
         <div class="ec-card"><div class="ec-ct">공개 뉴스 보도량(GDELT) ${TAG.ob}</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><tbody>
-          ${(st.gdelt || []).map(x => x.status ? `<tr><td>${esc(x.name)}</td><td colspan="2">${NA(x.status)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td>${ok(x.ratio) ? `<b class="num ${x.ratio >= 1.5 ? "ec-warn" : ""}">${x.ratio.toFixed(2)}배</b>` : "—"}</td><td>${spark(x.spark, 70, 18)}</td></tr>`).join("")}
+          ${(st.gdelt || []).map(x => x.status ? `<tr><td>${esc(x.name)}</td><td colspan="2">${NA(x.status)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td>${ok(x.ratio) ? `<b class="num ${x.ratio >= 1.5 ? "ec-warn" : ""}">${x.ratio.toFixed(2)}배</b>` : "—"}${x.last && x.last < gdLast ? ` <span class="ec-mut">(${esc(md(x.last))} 자료)</span>` : ""}</td><td>${spark(x.spark, 70, 18)}</td></tr>`).join("")}
           </tbody></table></div><div class="ec-mut ec-unit">최근 7일 보도 비중 ÷ 그 전 180일 평균. 기사 본문은 저장하지 않아요. 출처 GDELT Project(gdeltproject.org).</div></div>
         <div class="ec-card"><div class="ec-ct">항공 여객(TSA 검색대 통과) ${TAG.ob}</div>${st.tsa ? `<div class="ec-kv"><b class="num">${big(st.tsa.v7)}</b> <span class="ec-mut">명/일(7일 평균, ${esc(md(st.tsa.last))})</span></div>
           <div class="ec-mut">1년 전 같은 주 대비 ${ok(st.tsa.yoy) ? sg(st.tsa.yoy, 1, "%") : "누적 중"} · 저장 ${st.tsa.days}일</div>` : NA("TSA 수집 실패")}
