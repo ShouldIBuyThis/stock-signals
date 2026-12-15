@@ -104,6 +104,7 @@ html[data-theme="dark"] .sresult .tk{color:#eef2f8} .sresult .nm{color:var(--mut
 .section-h h2{font-size:15px;font-weight:800;letter-spacing:-.2px}
 .section-h .sub{font-size:11.5px;color:var(--muted)}
 .section-h .pill{font-size:10.5px;font-weight:700;color:var(--navy);background:var(--navy-soft);border-radius:999px;padding:2px 9px}
+html[data-theme="dark"] .section-h .pill{color:#dbe3f5}   /* 다크에서 --navy(#111823) 글자가 배경(#233045)에 묻히던 것 (2026-12-16 운영 화면 확인) */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .up{color:var(--up)} .down{color:var(--down)}
 
@@ -671,6 +672,9 @@ html[data-theme="dark"] .cx-hl{background:#18203a;border-color:#34477a} html[dat
 html[data-theme="dark"] .tb-hl{background:#2a2114;border-color:#7a4f1d} html[data-theme="dark"] .tb-hl b.t{color:#f6b56b}
 .pr-scanp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12.5px;color:var(--muted)} .pr-scanp progress{width:140px;height:8px;accent-color:var(--navy)}
 .pr-hlscan{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px} .pr-hlscan button{border:1px solid #f3b4b4;background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer}
+/* 보유 패널(.sresult) 안에서는 '.sresult button{width:100%}'에 눌려 칩이 한 줄씩 늘어나던 것 — 칩·분석 버튼을 제 크기로 (2026-12-16 운영 화면 확인) */
+.sresult .pr-hlscan button{display:inline-flex;width:auto;border-bottom:1px solid #f3b4b4}
+.holdpanel .pr-wrap .pr-btn.pr-scanbtn{display:inline-flex;width:auto;padding:6px 12px;font-size:12.5px;border-radius:999px;margin:4px 0 2px}
 .pr-trim{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 7px;background:#fdf6e3;color:#946200;white-space:nowrap}
 .pr-ct{margin-top:8px;font-size:11.5px} .pr-ct summary{cursor:pointer;color:var(--muted)}
 .pr-ref .pr-t td,.pr-ref .pr-t th{padding:4px 2px}
@@ -8705,7 +8709,10 @@ function econModuleLoad(){
     el.onload = ok; el.onerror = () => no(new Error(src));
     document.head.appendChild(el);
   });
-  Promise.all([add("opex.js"), add("econ.js")])
+  /* 2026-12-16 — 배포마다 바뀌는 index.html의 Last-Modified로 주소를 나눈다. 새 index.html이 CDN·브라우저에 남은
+     옛 opex.js·econ.js(max-age 600)를 최대 10분 섞어 쓰던 틈을 막는다. 헤더가 없으면 현재 시각이 와서 캐시만 안 쓸 뿐 동작은 같다. */
+  const v = (() => { const t = Date.parse(document.lastModified || ""); return isFinite(t) ? "?v=" + Math.floor(t / 1000) : ""; })();
+  Promise.all([add("opex.js" + v), add("econ.js" + v)])
     .then(() => { ECON_MOD = typeof econTabHtml === "function" ? "ok" : "err"; })
     .catch(() => { ECON_MOD = "err"; })
     .then(() => { if (state.tab === "econ") render(); });
@@ -9973,7 +9980,9 @@ function mtfExpect(d){   /* 신호일 d에 '완성'돼 있어야 할 마지막 �
 function mtfFresh(f, d){
   const e = mtfExpect(d); if (!f || !e) return false;
   const lag = (new Date(e.fri) - new Date(f.w_last)) / 864e5;
-  return lag >= 0 && lag <= 1 && String(f.m_last).slice(0, 7) === e.month;
+  /* 감사 D6(2026-12-16): 그 주 목·금이 휴장이면 주봉이 수·화요일에 끝나 lag가 2~4가 된다(국장 2026-09-28~10-01, 2027-01-04~07 '보류' 8일).
+     같은 W-FRI 주 안(0~4일)이면 완성 주봉으로 본다 — 지난주 봉(7일↑)은 여전히 막는다. XNYS·XKRX 2023-12~2027-12 재현: 보류 8→0, 불일치 증가 0. */
+  return lag >= 0 && lag <= 4 && String(f.m_last).slice(0, 7) === e.month;
 }
 function mtfPrv(s){   /* 연구 앵커 PRV = 최근 5거래일 급등 국면 ∩ 고점판독 조건 1개↑ ∩ (대량 음봉 ∨ 거래량 폭증 뒤 정체 · 5일 안 ∨ 5일 누적 거래량 1.6배↑) */
   const pr = s && s.peak_reader; if (!pr || String(pr.date) !== String(s.last_date) || !(pr.run || pr.run_recent)) return false;
@@ -10193,13 +10202,13 @@ function prScanSave(kind){
     sessionStorage.setItem(k, JSON.stringify({ res: S.res, n: S.n, ms: S.ms, nHeld: S.nHeld, nH: S.nH, nVol: S.nVol, cmp: S.cmp }));
   } catch(e){}
 }
-const prScanBtn = (kind, lab) => `<button type="button" class="pr-btn" data-prscan="${kind}">${lab}</button>`;
+const prScanBtn = (kind, lab) => `<button type="button" class="pr-btn pr-scanbtn" data-prscan="${kind}">${lab}</button>`;
 function prScanBody(kind){
   prScanRestore(kind);
   const S = PR_SCAN[kind];
   const chips = r => `<div class="pr-hlscan">${r.map(x => `<button data-goto="${esc(x.t)}">${esc(x.t)} <small>${esc(idMDsafe(x.d))}</small></button>`).join("")}</div>`;
-  if (S.st === "load") return `<div class="pr-empty">필요한 자료를 받는 중… <button type="button" class="pr-btn" data-prscan-cancel="${kind}">취소</button></div>`;
-  if (S.st === "run") return `<div class="pr-scanp"><progress max="${S.n}" value="${S.i}"></progress> <span class="pr-scanp-t">${S.i}/${S.n}종목 분석 중</span> <button type="button" class="pr-btn" data-prscan-cancel="${kind}">취소</button></div>`;
+  if (S.st === "load") return `<div class="pr-empty">필요한 자료를 받는 중… <button type="button" class="pr-btn pr-scanbtn" data-prscan-cancel="${kind}">취소</button></div>`;
+  if (S.st === "run") return `<div class="pr-scanp"><progress max="${S.n}" value="${S.i}"></progress> <span class="pr-scanp-t">${S.i}/${S.n}종목 분석 중</span> <button type="button" class="pr-btn pr-scanbtn" data-prscan-cancel="${kind}">취소</button></div>`;
   if (S.st === "err") return `<div class="pr-empty">${esc(S.msg || "분석하지 못했어요.")} ${prScanBtn(kind, "다시 시도")}</div>`;
   if (S.st !== "done") return `<div class="pr-empty">${S.st === "cancel" ? "분석을 취소했어요. " : S.st === "stale" ? "자료가 새로 갱신돼 이전 결과를 지웠어요. " : ""}관심종목 전체를 확인하려면 눌러 주세요(누를 때만 계산해요). ${prScanBtn(kind, kind === "hl" ? "📁 #3 분석하기" : "📘 #1 분석하기")}</div>`;
   const foot = `<small class="pr-dim">${S.cached ? "같은 자료로 이미 분석한 결과예요" : `분석 ${S.ms}ms`} · ${S.n}종목 · 자료 ${esc(String((state.data || {}).generated_at || ""))} ${prScanBtn(kind, "다시 분석")}</small>`;
