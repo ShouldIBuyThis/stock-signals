@@ -1129,7 +1129,7 @@ def main():
               "data": {"econ_lags": lag_rows, "econ_check": chk,
                        "options_note": "개별 테마 옵션 체인 이력은 2거래일뿐(누적 중)이라 검증할 수 없다. 이 연구의 '옵션' 축은 공개 변동성 지수 이력"
                                        "(VIX·VIX3M·VVIX·SKEW·VXN·RVX·GVZ·OVX)과 테마 실현변동성·베타의 상호작용이다.",
-                       "kr_econ_note": "국장 실물경제(관세청 품목 수출)는 무료 키(DATA_GO_KR_KEY)가 없어 받지 못했다 — 국장 실물경제 순위는 내지 않는다."},
+                       "kr_econ_note": "국장 실물경제(관세청 품목 수출)는 이 연구(v1)에 넣지 않았다 — 무료 키(DATA_GO_KR_KEY)가 아직 없고, 생겨도 과거 이력이 쌓여야 검증할 수 있다. 국장 실물경제 순위는 내지 않는다."},
               "markets": {}}
     for m in mk:
         try:
