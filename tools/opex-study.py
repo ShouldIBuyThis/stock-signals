@@ -327,7 +327,9 @@ def fetch_fred(synthetic=False, tnx=None):
             src[sid] = f"인구조사국 EITS {prog}/{cat}(계절조정) — FRED 대체"
         except Exception as e:
             log("  인구조사국 대체 실패", sid, e)
-    log("거시 자료:", {k: (v, len(out.get(k, []))) for k, v in src.items()})
+            src.setdefault("_fail", {})[sid] = ("FRED 응답 없음 · 인구조사국 API가 키를 요구(Missing Key)" if "Missing Key" in str(e)
+                                                else "FRED 응답 없음 · 인구조사국 대체 실패")
+    log("거시 자료:", {k: (v, len(out.get(k, []))) for k, v in src.items() if k != "_fail"})
     return out, src
 
 def fetch_options(tickers, target, spot, synthetic=False, budget=1500):
@@ -1781,7 +1783,8 @@ def main():
                                chg_3m=rnd(s.iloc[-1] - s.asof(last - pd.Timedelta(days=92)), 3),
                                recent=[[str(d.date()), rnd(v, 3)] for d, v in s.iloc[-8:].items()])
         HS["fred"] = fr
-        HS["fred_missing"] = [x for x in FRED if x not in fr] + ["NAHB 주택시장지수(FRED 미제공 — 미수집)"]
+        _why = fred_src.get("_fail", {})
+        HS["fred_missing"] = [f"{FRED[x]} — {_why.get(x, 'FRED 응답 없음')} → 미수집" for x in FRED if x not in fr] + ["NAHB 주택시장지수 — FRED 미제공 → 미수집"]
         # 판단(설명용 규칙)
         rt = HS.get("rates", {})
         ow = HS.get("opex_window", {})
@@ -1809,7 +1812,7 @@ def main():
                              win=[str(x.date()) for x in sess_all[max(0, i - 5):i + 6]] if q else None))
     meta = dict(generated_utc=now_utc.strftime("%Y-%m-%dT%H:%MZ"), generated_et=now_et.strftime("%Y-%m-%d %H:%M ET"),
                 price_asof=str(asof.date()), price_kind="정규장 종가(야후 일봉 · 수정주가) — 장중 실행이면 당일 봉 제외",
-                options_kind="야후 옵션 체인 지연 스냅샷 — OI = 직전 거래일 OCC 집계, 거래량 = 직전/진행 중 정규장, IV = 야후 계산값",
+                options_kind="야후 옵션 체인 지연 스냅샷 — OI = 직전 거래일 OCC 집계, 거래량 = 직전/진행 중 정규장, IV = 옵션 가격(호가 중간값, 없으면 마지막 완결 거래일 체결가)에서 블랙-숄즈로 역산 — 야후 표시 IV는 쓰지 않음",
                 options_fetched_et=now_et.strftime("%Y-%m-%d %H:%M ET"), market_open_at_fetch=bool(today in sess_all and dt.time(9, 30) <= now_et.time() < dt.time(16, 0)),
                 target=str(target.date()) if target is not None else None, cur_exp=str(cur_exp.date()) if cur_exp is not None else None, d_offset_asof=d_off,
                 period_ext=f"{EXT0[:4]}~{asof.year}", period_main=f"{MAIN0[:4]}~{asof.year}",
@@ -1819,6 +1822,7 @@ def main():
                 limits=["과거 옵션 OI·감마·IV 이력은 무료 출처가 없어 가설 ④·⑦과 옵션 변수의 과거 예측력은 검증하지 않았다(현재 스냅샷만).",
                         "IV Rank·Percentile은 변동성 지수가 있는 SPY(VIX)·QQQ(VXN)·IWM(RVX)·GLD(GVZ)만 산출. 나머지는 오늘부터 일지에 쌓인다.",
                         "딜러 실제 포지션은 공개 OI로 확정할 수 없다 — 감마는 시나리오 A(딜러 콜 롱·풋 숏)·B(딜러 전부 숏)·D(OTM만 딜러 숏)로 비교.",
+                        "IV는 옵션 가격에서 직접 역산한다. 장이 닫혀 호가가 비면 마지막 완결 거래일 체결가를 쓰는데, 체결 시각이 제각각이라 하루 변동이 큰 날에는 스큐·기간구조가 한쪽으로 기울 수 있다(티커별 'IV 출처'에 표시).",
                         "구성 종목은 현재 상장 종목을 과거에 소급(생존 편향). ETF 가격 시계열은 생존 편향이 없다.",
                         "분기 만기일은 S&P·나스닥 지수 리밸런싱 적용일과 같은 날이라 두 효과를 분리할 수 없다.",
                         "12월 분기 만기 주간은 대부분 FOMC 주간과 겹친다(통제 변수 fomc로만 보정).",
@@ -1828,7 +1832,13 @@ def main():
     core = dict(meta=meta, calendar=calendar, themes=[{kk: t[kk] for kk in ("key", "name", "src", "etf", "top", "n_members", "adr", "foreign", "flags", "note", "hist_start", "cwew_gap", "opt", "members")} for t in themes_out],
                 final=final, rank={c: {kk: r_[kk] for kk in ("title", "kind", "formula", "order") if kk in r_} | {"score": r_["score"], "validation": r_.get("validation")} for c, r_ in RANK.items()},
                 core=dict(dates40=dates40, themes=core_th), adr_cmp=adr_cmp, discovery=disc,
-                housing=HS, hyp=H, wf=WF)
+                housing=HS, hyp=H, wf=WF,
+                # 화면 첫 줄 요약용(큰 opex-es.json을 받지 않고도 '시장 전체로 만기 효과가 있었나'를 보여 준다)
+                summary={key[1:]: {w: {ty: {kk: (ES[key]["ext"][ty].get(w) or {}).get(kk) for kk in ("n", "mean", "up", "lo", "hi")}
+                                        for ty in ("Q", "N")} for w in ("D-5", "D", "D+1", "D+5", "D+20")} for key in ("@SPY", "@QQQ", "@IWM")},
+                sig=dict(n_tests=len(tests), mkt=len(sig_mkt), theme=len(sig_th),
+                         theme_total=sum(1 for x in tests if not x["key"].startswith("@")),
+                         top=sorted(sig_th + sig_mkt, key=lambda x: x["q"])[:12]))
     def clean(o):
         if isinstance(o, dict):
             return {str(k): clean(v) for k, v in o.items() if k not in ("se", "raw_mean")}

@@ -1494,6 +1494,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="opex.js"></script>
 <script>
 "use strict";
 /* ══════════ 상태 ══════════ */
@@ -6367,6 +6368,7 @@ function renderTheme(){
     </div>
     ${themeForecastHtml()}
   </div>
+  ${typeof opexSlotHtml === "function" ? opexSlotHtml() : ""}
   ${marketBar()}
   ${hkWatchHtml()}
   ${hlPanelHtml()}
