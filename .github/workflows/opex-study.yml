@@ -39,7 +39,7 @@ jobs:
           ev = os.environ.get("GITHUB_EVENT_NAME", "")
           today = pd.Timestamp(dt.datetime.now(ZoneInfo("America/New_York")).date())
           cal = xc.get_calendar("XNYS", start="2024-01-01", end="2031-12-31")
-          ss = cal.sessions_in_range("2024-01-01", "2031-12-31")
+          ss = cal.sessions
           ss = pd.DatetimeIndex(ss.tz_localize(None) if ss.tz is not None else ss)
           run = ev != "schedule" or today.weekday() == 4
           for y in range(2024, 2032):

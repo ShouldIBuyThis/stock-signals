@@ -126,7 +126,7 @@ def pct(x, d=2):
 def nyse_sessions(a, b):
     import exchange_calendars as xc
     cal = xc.get_calendar("XNYS", start=a, end=b)
-    s = cal.sessions_in_range(pd.Timestamp(a), pd.Timestamp(b))
+    s = cal.sessions   # sessions_in_range는 시작일이 휴장이면 DateOutOfBounds를 낸다
     if getattr(s, "tz", None) is not None:
         s = s.tz_localize(None)
     return pd.DatetimeIndex(s).normalize()
