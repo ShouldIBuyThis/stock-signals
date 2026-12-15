@@ -35,7 +35,7 @@ jobs:
           node-version: '22'
       - name: 의존성
         run: |
-          pip install -q pandas numpy yfinance requests lxml pyyaml   # pyyaml: check-pages-routes.py · 연구 도구가 모듈 첫머리에서 import한다(네트워크는 쓰지 않음)
+          pip install -q pandas numpy yfinance requests lxml pyyaml exchange_calendars   # pyyaml: check-pages-routes.py · exchange_calendars: main.py · 연구 도구가 모듈 첫머리에서 import한다(네트워크는 쓰지 않음)
           npm install --no-save --silent playwright@1.48.2
           # 24.04 이미지의 packages.microsoft.com 저장소가 403(서명 만료)을 내 apt-get update가 실패한다(2026-12-15 실측).
           # 이 점검에 필요 없는 저장소라 목록에서만 뺀다.
