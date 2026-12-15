@@ -553,6 +553,7 @@
 .ec-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .ec-cards-w{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 .ec-tbl.ec-tight td{white-space:nowrap}
+.ec-tbl td.num,.ec-tbl td .num{white-space:nowrap}
 .ec-tbl.ec-wide{min-width:880px}
 .ec-card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2);min-width:0}
 .ec-ct{font-size:12.5px;font-weight:800;margin-bottom:4px}
@@ -634,17 +635,22 @@
     } else return;
     rerender();
   });
+  document.addEventListener("click", e => {          // 펼침 상태를 클릭 순간에 먼저 기록 — 토글 이벤트 전에 자료가 도착해 다시 그려져도 펼친 것이 유지된다
+    const sm = e.target && e.target.closest ? e.target.closest("#ecTab details > summary") : null;
+    if (!sm || sm.closest("#oxPanel")) return;
+    const d = sm.parentElement;
+    if (d.matches("details[data-ecd]")) S.open[d.dataset.ecd] = !d.open;
+    else if (d.matches("details[data-ecs]")) S.sub[d.dataset.ecs] = !d.open;
+  }, true);
   document.addEventListener("toggle", e => {
     const d = e.target;
     if (!d || !d.matches || !d.closest("#ecTab") || d.closest("#oxPanel")) return;
     if (d.matches("details[data-ecd]")) {
-      const k = d.dataset.ecd, was = !!S.open[k];
-      S.open[k] = d.open;
-      if (d.open && !was) rerender();             // 펼칠 때만 내용을 만든다(접힌 동안은 비용 0)
+      S.open[d.dataset.ecd] = d.open;
+      if (d.open && !d.querySelector(":scope > .ec-body")) rerender();    // 펼쳤는데 내용이 없을 때만 만든다(접힌 동안은 비용 0 · 처음부터 펼쳐 그린 것은 다시 안 그림)
     } else if (d.matches("details[data-ecs]")) {
-      const k = d.dataset.ecs, was = !!S.sub[k];
-      S.sub[k] = d.open;
-      if (d.open && !was) rerender();
+      S.sub[d.dataset.ecs] = d.open;
+      if (d.open && !d.querySelector(":scope > .ec-sbody")) rerender();
     }
   }, true);
 
