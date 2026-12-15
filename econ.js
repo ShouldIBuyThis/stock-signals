@@ -1,0 +1,699 @@
+/* econ.js — '옵션·경제' 탭 (2026-12-15 원호스트 허락 요청으로 추가)
+   이 파일은 계산하지 않고 보여 주기만 한다. 수치는 전부 CI(.github/workflows/econ-daily.yml → tools/econ-daily.py)가 만든
+   backtest/option_daily.json · alternative_data.json · cross_analysis.json 그대로다.
+   - 기존 판정(evaluate)·매수/매도·테마 점수·전체순위·과거 승률·원장에 아무것도 더하지 않는다.
+   - 순위는 전부 '서술형 관찰 순위'다. 검증(⑥)을 통과하기 전에는 상승 확률이라고 쓰지 않는다.
+   - 값이 없으면 0이 아니라 '수집 불가'·'준비 중'·'누적 중'·'순위 산출 불가'로 쓴다(아래로 밀지 않는다).
+   - 미국·한국은 따로 보여 준다. 네 마녀의 날 패널(opex.js)은 ② 아코디언 안에서만 그린다(중복 렌더링 없음). */
+(function () {
+  "use strict";
+  const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
+  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json" };
+  const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
+              mk: null, sort: "tech", vm: "C", vh: "20", ith: null };
+
+  /* ── 작은 도우미 ── */
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ok = v => typeof v === "number" && isFinite(v);
+  const NA = t => `<span class="ec-na">${esc(t || "자료 없음")}</span>`;
+  const fx = (v, d = 1, u = "") => ok(v) ? `<span class="num">${v.toFixed(d)}${u}</span>` : NA("—");
+  const sg = (v, d = 1, u = "") => ok(v) ? `<span class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
+  const sn = (v, d = 1, u = "") => ok(v) ? `<span class="num">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
+  const big = v => !ok(v) ? "—" : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(1) + "십억" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "백만" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "천" : v.toFixed(v % 1 ? 2 : 0);
+  const mv = (prev, rank) => prev == null ? `<span class="ec-flat" title="전 거래일 순위 없음(첫 기록 또는 전일 미산출)">·</span>`
+    : prev === rank ? `<span class="ec-flat" title="변화 없음">–</span>` : prev > rank ? `<span class="up num" title="전일 ${prev}위">▲${prev - rank}</span>` : `<span class="down num" title="전일 ${prev}위">▼${rank - prev}</span>`;
+  const TAG = { ob: `<span class="ec-tag ob" title="실제 관측값(실시간·일별 자료)">관측</span>`,
+                es: `<span class="ec-tag es" title="가정에 따른 추정(예: 딜러 포지션 가정 감마)">가정</span>`,
+                va: `<span class="ec-tag va" title="과거 자료로 검증한 통계">검증</span>`,
+                nv: `<span class="ec-tag nv" title="아직 검증되지 않음 — 예측이 아니라 서술">미검증</span>` };
+  const qcls = q => q === "높음" ? "hi" : q === "보통" ? "mid" : "lo";
+  const Q = q => q ? `<span class="ec-q ${qcls(String(q).slice(0, 2))}">${esc(q)}</span>` : NA("—");
+  const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(esc).join(" · ")}</span>` : "";
+  const md = s => { const t = String(s || ""); return t.length >= 10 ? `${+t.slice(5, 7)}/${+t.slice(8, 10)}` : t; };
+  /* 다음 발표 추정(감사 D, 2026-12-16) — 예전 release_est는 '이미 받은 달'의 발표 추정일이라 지난 날짜(10/20 등)가 '다음 발표'로 보였다.
+     다음 달 = (관측 달 + 1)의 말일 + 같은 지연. 새 파일은 release_next를 직접 준다. 예정일이 지났는데 아직 없으면 지연으로 적는다. */
+  const relNext = x => {
+    if (x.release_next) return x.release_next;
+    if (!x.release_est || !/^\d{4}-\d{2}$/.test(String(x.obs || ""))) return null;
+    const y = +x.obs.slice(0, 4), m = +x.obs.slice(5, 7);
+    const lag = Math.round((Date.parse(x.release_est + "T00:00:00Z") - Date.UTC(y, m, 0)) / 864e5);
+    return isFinite(lag) ? new Date(Date.UTC(y, m + 1, 0) + lag * 864e5).toISOString().slice(0, 10) : null;
+  };
+  const relNextHtml = x => {
+    const n = relNext(x); if (!n) return "";
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+    return n < today ? `다음 발표 추정 ${esc(md(n))} <span class="ec-warn">지났는데 아직 수집 안 됨(발표·수집 지연)</span>` : `다음 발표 추정 ${esc(md(n))}`;
+  };
+
+  /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 사이트 배포 뒤에 자료를 갱신한다) → 실패하면 사이트 사본.
+     2026-12-16 원호스트 허락 요청 — 지연 로딩: 탭을 열면 요약(econ_summary.json, 수 KB)만 받고, 큰 파일 셋은 해당 아코디언을 펼칠 때 받는다.
+     실패는 굳지 않는다(30초 뒤 다시 그릴 때 자동 재시도 + '다시 불러오기'). 받은 자료는 모양을 확인한다.
+     캐시는 'no-cache' = 서버에 바뀌었는지 묻고 같은 버전이면(304) 받아 둔 사본을 그대로 쓴다. */
+  const SHAPE = { sum: d => d && (d.summary || d.opt || d.alt || d.cx), opt: d => d && d.meta && d.meta.session && d.rank,
+                  alt: d => d && d.meta && d.meta.updated && d.us, cx: d => d && Array.isArray(d.rows) && d.lists };
+  const ERRAT = {};
+  function load(k) {
+    if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
+    if (S.st[k]) return;
+    S.st[k] = "loading";
+    const urls = [RAW + FILES[k]];
+    if (location.protocol.indexOf("http") === 0) urls.push(location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "backtest/" + FILES[k]);
+    (async () => {
+      /* 받기와 그리기를 나눈다(감사 B, 2026-12-16): 예전에는 그리기 오류가 '받기 실패'로 잡혀 같은 파일을 다른 주소에서
+         또 받고 끝내 'err'로 굳었다. 주소마다 20초 시간 제한 — 응답이 멎은 주소 하나가 다음 후보를 막지 않게. */
+      let got = null, gotAt = -1;
+      for (let i = 0; i < urls.length && !got; i++) {
+        const ctl = typeof AbortController === "function" ? new AbortController() : null;
+        const tm = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
+        try {
+          const r = await fetch(urls[i], ctl ? { cache: "no-cache", signal: ctl.signal } : { cache: "no-cache" });
+          if (!r.ok) continue;
+          const d = await r.json();
+          if (SHAPE[k](d)) { got = d; gotAt = i; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
+        } catch (e) { /* 다음 주소 */ } finally { if (tm) clearTimeout(tm); }
+      }
+      if (got) { S.data[k] = got; S.st[k] = "ok"; }
+      else { S.st[k] = "err"; ERRAT[k] = Date.now(); }
+      try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); }
+    })();
+  }
+  const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
+  const wait = k => S.st[k] === "err"
+    ? `<div class="ec-note">자료(backtest/${esc(FILES[k])})를 아직 불러올 수 없어요 — 첫 갱신 전이거나 네트워크 문제예요. <button type="button" class="ec-link" data-ec="retry:${k}">다시 불러오기</button></div>`
+    : `<div class="ec-note">불러오는 중…</div>`;
+  /* 첫 화면용 가벼운 사본: 큰 파일이 이미 있으면 그것을, 아니면 요약 파일의 같은 모양 부분을 쓴다.
+     요약 파일을 못 받으면(첫 갱신 전 등) 예전처럼 큰 파일을 받는다. */
+  const lite = k => S.data[k] || (S.st.sum === "err" ? need(k) : ((need("sum") || {})[k] || null));
+  function rerender() {
+    const el = document.getElementById("ecTab");
+    if (el) el.outerHTML = tab();
+  }
+
+  /* ── 아코디언 ── */
+  function acc(id, icon, title, sub, inner, defOpen) {
+    const open = S.open[id] != null ? S.open[id] : !!defOpen;
+    return `<details class="ec-acc" data-ecd="${id}" id="ec-${id}"${open ? " open" : ""}>
+      <summary><span class="ec-ic">${icon}</span><b>${esc(title)}</b><span class="sub">${sub || ""}</span></summary>
+      ${open ? `<div class="ec-body">${safe(inner)}</div>` : ""}</details>`;
+  }
+  function sub(id, title, subt, inner, defOpen) {
+    const open = S.sub[id] != null ? S.sub[id] : !!defOpen;
+    return `<details class="ec-sub" data-ecs="${id}"${open ? " open" : ""}><summary><b>${esc(title)}</b><span class="sub">${subt || ""}</span></summary>
+      ${open ? `<div class="ec-sbody">${safe(inner)}</div>` : ""}</details>`;
+  }
+  function safe(fn) {
+    try { return fn(); } catch (e) { return `<div class="ec-note">이 부분을 그리지 못했어요(${esc(e && e.message || e)}). 다른 부분은 그대로 볼 수 있어요.</div>`; }
+  }
+  const btn = (act, lab, on, title) => `<button class="ec-btn${on ? " on" : ""}" data-ec="${esc(act)}"${title ? ` title="${esc(title)}"` : ""}>${lab}</button>`;
+  const seg = items => `<div class="ec-seg" role="tablist">${items.join("")}</div>`;
+  const moreBtn = (id, n, shown) => n > shown || S.more[id] ? `<button class="ec-more" data-ec="more:${esc(id)}">${S.more[id] ? "접기 ▲" : `전체 보기 (${n}) ▼`}</button>` : "";
+
+  /* ── SVG ── */
+  function spark(arr, w = 86, h = 22) {
+    const pts = (arr || []).filter(p => ok(p[1]));
+    if (pts.length < 3) return NA("—");
+    const vs = pts.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), sp = hi - lo || 1;
+    const X = i => 2 + i * (w - 4) / (pts.length - 1), Y = v => h - 3 - (v - lo) / sp * (h - 6);
+    const d = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("");
+    const z = lo < 0 && hi > 0 ? `<line x1="0" x2="${w}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="ec-zero"/>` : "";
+    return `<svg class="ec-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(pts[0][0])}~${esc(pts[pts.length - 1][0])} 추이">
+      <title>${esc(pts[0][0])} ${vs[0]} → ${esc(pts[pts.length - 1][0])} ${vs[vs.length - 1]}</title>${z}<path d="${d}" class="ec-ln"/>
+      <circle cx="${X(pts.length - 1).toFixed(1)}" cy="${Y(vs[vs.length - 1]).toFixed(1)}" r="2.2" class="ec-dot"/></svg>`;
+  }
+  function ticks(lo, hi, n) {
+    const span = hi - lo || 1, raw = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const st = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw) || p * 10;
+    const out = [];
+    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6));
+    return out;
+  }
+  /* 사분면 산점도 — 축은 0에서 교차. 이름표는 바깥쪽 몇 개만(겹침 방지), 나머지는 마우스를 올리면 보인다. */
+  function quad(pts, xl, yl, qlab, xu) {
+    pts = (pts || []).filter(p => ok(p.x) && ok(p.y));
+    if (pts.length < 3) return `<div class="ec-note">점이 3개 미만이라 그리지 않아요(자료 누적 중 또는 산출 불가).</div>`;
+    const W = 340, H = 250, L = 34, R = 10, T = 12, B = 30;
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const xa = Math.max(Math.abs(Math.min(...xs)), Math.abs(Math.max(...xs))) * 1.1 || 1, ya = Math.max(Math.abs(Math.min(...ys)), Math.abs(Math.max(...ys))) * 1.1 || 1;
+    const X = v => L + (v + xa) / (2 * xa) * (W - L - R), Y = v => T + (ya - v) / (2 * ya) * (H - T - B);
+    const lab = new Set();
+    [...pts].sort((a, b) => (Math.abs(b.x) / xa + Math.abs(b.y) / ya) - (Math.abs(a.x) / xa + Math.abs(a.y) / ya)).slice(0, 7).forEach(p => lab.add(p.key));
+    const g = ticks(-xa, xa, 4).map(v => `<text x="${X(v).toFixed(1)}" y="${H - B + 13}" class="ec-ax" text-anchor="middle">${v}</text>`).join("") +
+              ticks(-ya, ya, 4).map(v => `<text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" class="ec-ax" text-anchor="end">${v}</text>`).join("");
+    const q = qlab || ["", "", "", ""];
+    return `<svg class="ec-quad" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(xl)} 대 ${esc(yl)} 사분면">
+      <line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B}" class="ec-axis"/><line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" class="ec-axis"/>
+      <text x="${W - R - 2}" y="${T + 10}" text-anchor="end" class="ec-ql">${esc(q[0])}</text><text x="${L + 3}" y="${T + 10}" class="ec-ql">${esc(q[1])}</text>
+      <text x="${L + 3}" y="${H - B - 4}" class="ec-ql">${esc(q[2])}</text><text x="${W - R - 2}" y="${H - B - 4}" text-anchor="end" class="ec-ql">${esc(q[3])}</text>
+      ${g}<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" class="ec-axl">${esc(xl)}</text>
+      <text x="10" y="${(T + H - B) / 2}" text-anchor="middle" class="ec-axl" transform="rotate(-90 10 ${(T + H - B) / 2})">${esc(yl)}</text>
+      ${pts.map(p => `<g><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4.5" class="ec-pt"/><title>${esc(p.name)} · ${esc(xl)} ${p.x}${xu || ""} · ${esc(yl)} ${p.y}</title>
+        ${lab.has(p.key) ? `<text x="${(X(p.x) + 6).toFixed(1)}" y="${(Y(p.y) + 3).toFixed(1)}" class="ec-pl">${esc(p.name)}</text>` : ""}</g>`).join("")}</svg>`;
+  }
+  function lagBars(rows) {
+    rows = (rows || []).filter(r => ok(r.rho));
+    if (!rows.length) return NA("산출 불가");
+    const W = 340, H = 150, L = 30, R = 8, T = 10, B = 28;
+    const a = Math.max(0.05, ...rows.map(r => Math.abs(r.rho))) * 1.15;
+    const bw = (W - L - R) / rows.length;
+    const Y = v => T + (a - v) / (2 * a) * (H - T - B);
+    return `<svg class="ec-quad" viewBox="0 0 ${W} ${H}" role="img" aria-label="시차별 상관">
+      <line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" class="ec-axis"/>
+      ${ticks(-a, a, 4).map(v => `<text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" class="ec-ax" text-anchor="end">${v}</text>`).join("")}
+      ${rows.map((r, i) => { const x = L + i * bw + 2, y0 = Y(0), y1 = Y(r.rho);
+        return `<g><rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="2"
+          class="${r.p < 0.05 ? "ec-bar" : "ec-bar2"}"/><title>${r.lag > 0 ? `점수 ${r.lag}개월 뒤 수익` : r.lag < 0 ? `점수 ${-r.lag}개월 전 수익` : "같은 달"} · 상관 ${r.rho} · p ${r.p} · n ${r.n}</title>
+          <text x="${(x + (bw - 4) / 2).toFixed(1)}" y="${H - B + 12}" text-anchor="middle" class="ec-ax">${r.lag > 0 ? "+" + r.lag : r.lag}</text></g>`; }).join("")}
+      <text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" class="ec-axl">시차(개월) — 양수 = 실물경제 점수가 수익보다 먼저</text></svg>`;
+  }
+  function divLines(div) {
+    if (!(div || []).length) return `<div class="ec-note">괴리 추세를 그릴 자료가 없어요(실물경제 이력 부족).</div>`;
+    return `<div class="ec-mult">${div.map(d => {
+      const pts = d.pts.filter(p => ok(p[1]));
+      if (pts.length < 3) return "";
+      const W = 160, H = 64, X = i => 4 + i * (W - 8) / (pts.length - 1), Y = v => 6 + (100 - v) / 200 * (H - 12);
+      const path = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("");
+      const last = pts[pts.length - 1][1];
+      return `<div class="ec-mc"><div class="ec-mt">${esc(d.name)} <span class="num ${last > 0 ? "up" : last < 0 ? "down" : ""}">${last > 0 ? "+" : ""}${last}</span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="ec-mini" role="img" aria-label="${esc(d.name)} 가격-실물경제 괴리"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="ec-axis"/>
+        <path d="${path}" class="ec-ln"/><title>${esc(pts[0][0])} ${pts[0][1]} → ${esc(pts[pts.length - 1][0])} ${last}</title></svg></div>`; }).join("")}</div>`;
+  }
+
+  /* ══ 탭 ══ */
+  function tab() {
+    const opt = lite("opt"), alt = lite("alt"), cx = lite("cx");      // 첫 화면은 요약 사본으로 — 큰 파일은 아래 아코디언을 펼칠 때
+    if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
+    const ph = typeof window.opexPhaseInfo === "function" ? window.opexPhaseInfo() : { active: false };
+    const summ = (S.data.sum && S.data.sum.summary) || (opt && opt.summary) || (alt && alt.summary) || (cx && cx.summary) || null;
+    return `<section class="section ec" id="ecTab">
+      <div class="section-h"><h2>옵션·경제</h2><span class="pill">관찰 자료</span><span class="sub">기존 판정·테마 점수·전체순위와 별개 · 미국 거래일마다 미장 마감 뒤 갱신</span></div>
+      ${sumLine(summ)}
+      ${acc("a1", "🧭", "① 시장 종합 요약", "TOP5 한눈에 · 자료 기준일", () => a1(opt, alt, cx), true)}
+      ${acc("a2", "🧙", "② 네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
+            () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">네 마녀의 날 패널을 불러오지 못했어요.</div>`, ph.active)}
+      ${acc("a3", "🧩", "③ 일일 옵션 수급 추적기", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))}` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))}
+      ${acc("a4", "🏭", "④ 실물경제 추적기 (LEVEL 4)", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
+      ${acc("a5", "🔀", "⑤ 옵션·경제 교차 분석", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제` : "불러오는 중", () => need("cx") ? a5(S.data.cx) : wait("cx"))}
+      ${acc("a6", "🧪", "⑥ 과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"))}
+      <div class="ec-foot">연구 자료(원장 아님) · 사이트 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>
+    </section>`;
+  }
+
+  function sumLine(s) {
+    if (!s) return `<div class="ec-sumline"><div><span class="k">요약</span><b>${S.st.sum === "err" && S.st.opt === "err" && S.st.alt === "err" ? "준비 중" : "불러오는 중…"}</b></div></div>`;
+    const u = s.updated || {};
+    const cell = (k, o) => `<div><span class="k">${k}</span><b>${esc((o || {}).label || "자료 없음")}</b><small>${esc((o || {}).text || "")}</small></div>`;
+    return `<div class="ec-sumline">
+      ${cell("시장 수급 환경", s.flow)}${cell("변동성 위험", s.vol)}${cell("실물경제 환경", s.econ)}
+      <div><span class="k">주요 변화</span>${(s.changes || []).map(x => `<small class="ec-chg">${esc(x)}</small>`).join("")}</div>
+      <div><span class="k">마지막 갱신일</span><small>옵션 ${esc(u.options || "—")} · 실물경제 ${esc(u.econ || "—")}<br>지정학 ${esc(u.geo || "—")} · 교차 ${esc(u.cross || "—")}</small></div>
+    </div>`;
+  }
+
+  /* ── ① 시장 종합 요약 ── */
+  function a1(opt, alt, cx) {
+    const card = (title, tag, rows, go, foot) => `<div class="ec-card"><div class="ec-ct">${title} ${tag || ""}</div>
+      ${rows.length ? `<ol class="ec-top">${rows.join("")}</ol>` : NA("순위 산출 불가 · 누적 중")}${foot || ""}
+      ${go ? `<button class="ec-link" data-ec="${go}">전체 보기 →</button>` : ""}</div>`;
+    const oRows = opt ? ((opt.rank || {}).strong || {}).rows || [] : [];
+    const eRows = alt ? (((alt.us || {}).lists || {}).A || {}).rows || [] : [];
+    const xRow = code => cx ? (((cx.lists || {})[code] || {}).keys || []).slice(0, 5).map(k => (cx.rows || []).find(r => r.key === k)).filter(Boolean) : [];
+    const geo = alt && alt.geo, g = geo && geo.state && geo.state.gpr, sh = geo && geo.lists && geo.lists.safehaven;
+    return `<div class="ec-legend">${TAG.ob} 실제 관측값 · ${TAG.es} 가정에 따른 추정(딜러 포지션 가정 감마 등) · ${TAG.va} 과거 자료로 검증한 통계 · ${TAG.nv} 검증 전 서술형 관찰</div>
+      <div class="ec-cards">
+      ${card("옵션 수급 강세 TOP5", TAG.nv, oRows.slice(0, 5).map(r => `<li><b>${esc(r.name)}</b> ${mv(r.prev, r.rank)} <span class="num ec-mut">${fx(r.val, 2)}</span></li>`), "go:a3:ol:strong",
+             opt ? `<div class="ec-mini-n">기준 ${esc(opt.meta.session)} 마감 · 상승 확률 아님</div>` : wait("opt"))}
+      ${card("실물경제 강세 TOP5 (미국)", TAG.nv, eRows.slice(0, 5).map(r => `<li><b>${esc(r.name)}</b> ${mv(r.prev, r.rank)} <span class="num ec-mut">${fx(r.score, 0)}점</span> <span class="ec-mut">${esc(r.acc_lab || "")}</span></li>`), "go:a4:el:A",
+             alt ? `<div class="ec-mini-n">0~100 = 자기 역사 대비 위치(50 = 평균)</div>` : wait("alt"))}
+      ${card("① 삼중 교차 강세", TAG.nv, xRow("triple").map(r => `<li><b>${esc(r.name)}</b> <span class="ec-mut">기술 ${r.tech || "—"} · 옵션 ${r.opt || "—"} · 경제 ${r.econ || "—"}위</span></li>`), "go:a5:cl:triple", cx ? "" : wait("cx"))}
+      ${card("② 선행 발굴 후보", TAG.nv, xRow("lead").map(r => `<li><b>${esc(r.name)}</b> <span class="ec-mut">경제 ${fx(r.econ_score, 0)}점 · 기술 ${r.tech || "—"}위</span></li>`), "go:a5:cl:lead", "")}
+      ${card("지정학·안전자산", TAG.ob, [
+        g ? `<li>지정학 위험(GPR) 30일 평균 <b class="num">${fx(g.ma30, 0)}</b> · 10년 중 <b>${fx(g.pctl10y, 0)}</b>백분위 <span class="ec-mut">(${esc(md(g.last))})</span></li>` : `<li>${NA("GPR 수집 실패")}</li>`,
+        ...(sh && sh.rows || []).slice(0, 3).map(r => `<li>${esc(r.name)} <span class="ec-mut">20일 상대강도</span> ${sg(r.rs20, 1, "%p")}</li>`),
+        sh && ok(sh.riskoff_share) ? `<li class="ec-mut">안전자산 ${(sh.rows || []).length}개 중 ${Math.round(sh.riskoff_share * (sh.rows || []).length / 100)}개가 S&P500보다 강함(20일)</li>` : ""].filter(Boolean),
+        "go:a4:geo", "")}
+      </div>
+      <div class="ec-fresh"><b>자료 기준일</b> · 옵션: ${opt ? `${esc(opt.meta.session)} 마감(미결제약정 ${esc(opt.meta.oi_asof)} — OCC가 다음 날 아침 공개)` : "—"}
+        · 실물경제: ${alt ? `${esc(alt.meta.updated)} 수집(지표마다 발표 시차가 다름 — ④ 표의 '관측 월')` : "—"}
+        · 지정학: ${alt && alt.geo ? esc(alt.geo.asof) : "—"} · 교차: ${cx ? esc(cx.asof) : "—"}
+        ${opt && opt.meta && opt.meta.intraday ? `<br><b class="ec-warn">⚠ 이번 옵션 자료는 장중에 수집됐어요(가격·호가가 마감값이 아님).</b>` : ""}
+        ${[opt, alt, cx].some(x => x && x.meta && x.meta.stale) ? `<br><b class="ec-warn">⚠ 일부 자료는 이번 갱신에 실패해 이전 자료를 보여 줘요.</b>` : ""}</div>`;
+  }
+
+  /* ── ③ 일일 옵션 수급 추적기 ── */
+  const OL = [["strong", "옵션 수급 강세"], ["improve", "개선"], ["worsen", "악화"], ["volrisk", "변동성 위험"], ["flip", "감마 전환 가격 접근"]];
+  function rankRows(id, L, cols, topN) {
+    if (!L) return NA("순위 산출 불가");
+    if (L.status && L.status !== "ok" && !(L.rows || []).length) return `<div class="ec-note">${esc(L.status)} — ${esc(L.note || "")}</div>`;
+    const rows = L.rows || [], n = S.more[id] ? Math.min(rows.length, L.top || 10) : Math.min(rows.length, topN || 5);
+    return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>전일</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
+      ${rows.slice(0, n).map(r => `<tr><td class="num"><b>${r.rank}</b></td><td>${mv(r.prev, r.rank)}</td>${cols.map(c => `<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      ${moreBtn(id, Math.min(rows.length, L.top || 10), topN || 5)}
+      ${S.more[id] && (L.na || []).length ? `<div class="ec-na-list"><b>순위 산출 불가</b>(자료 부족 — 아래로 밀지 않고 따로 표시): ${L.na.map(esc).join(", ")}</div>` : ""}`;
+  }
+  function a3(o) {
+    const m = o.meta || {}, q = m.quality || {};
+    const L = (o.rank || {})[S.ol];
+    const idx = o.index || {};
+    const IDX = ["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", "TLT", "USO"];
+    const g = (x, f, d, u) => x && ok(x[f]) ? fx(x[f], d, u) : NA("—");
+    return `<div class="ec-meta">기준 거래일 <b>${esc(m.session)}</b> · 미결제약정 기준 <b>${esc(m.oi_asof)}</b> · 수집 ${esc(m.fetched_et || "")} · 근월 만기 ${esc(m.front_exp || "")}
+        · 옵션 ${m.n_ok || 0}/${m.n_tickers || 0}종목 · 이력 ${m.history_days || 1}거래일째 ${TAG.nv}
+        ${m.intraday ? `<br><b class="ec-warn">⚠ 장중 수집분 — 마감값이 아니에요.</b>` : ""}${m.stale ? `<br><b class="ec-warn">⚠ ${esc(m.stale)}</b>` : ""}</div>
+      <div class="ec-h3">지수·안전자산 옵션 ${TAG.ob} ${TAG.es}</div>
+      <div class="ec-scroll"><table class="ec-tbl ec-idx"><thead><tr><th>종목</th><th>종가</th><th>PCR<br>(OI)</th><th>PCR<br>(거래량)</th><th>감마/거래대금 ${TAG.es}</th>
+        <th>감마 전환가<br>거리 ${TAG.es}</th><th>콜 벽<br>거리</th><th>풋 벽<br>거리</th><th>IV30</th><th>IV90</th><th>RV20</th><th>IV−RV</th><th>스큐30</th><th title="다음 월물 만기(표 위 '근월 만기')에 몰린 미결제약정 비중 — 당일 만기(0DTE)가 아님">근월물<br>비중</th><th>변동성 지수<br>(1년 백분위)</th></tr></thead><tbody>
+      ${IDX.filter(t => idx[t]).map(t => { const x = idx[t];
+        return `<tr><td><b>${t}</b></td><td>${g(x, "spot", 2)}</td><td>${g(x, "pcr_oi", 2)}</td><td>${g(x, "pcr_vol", 2)}</td><td>${sn(x.gexA_adv, 1, "%")}</td>
+          <td>${ok(x.flipA) ? `${fx(x.flipA, 0)} <span class="ec-mut">(${sn(x.flipA_gap, 1, "%")})</span>` : NA("산출 불가")}</td>
+          <td>${ok(x.call_wall) ? `${fx(x.call_wall, 0)} <span class="ec-mut">(${sn(x.call_wall_gap, 1, "%")})</span>` : "—"}</td>
+          <td>${ok(x.put_wall) ? `${fx(x.put_wall, 0)} <span class="ec-mut">(${sn(x.put_wall_gap, 1, "%")})</span>` : "—"}</td>
+          <td>${g(x, "iv30", 1, "%")}</td><td>${g(x, "iv90", 1, "%")}</td><td>${g(x, "rv20", 1, "%")}</td><td>${sn(x.iv_rv, 1, "%p")}</td><td>${g(x, "skew30", 1, "%p")}</td><td>${g(x, "t0_share", 1, "%")}</td>
+          <td>${x.vix_name ? `${esc(x.vix_name)} ${fx(x.vix, 1)} <span class="ec-mut">(${fx(x.vix_pctl, 0)})</span>` : "—"}</td></tr>`; }).join("") || `<tr><td colspan="15">${NA("지수 옵션 자료 없음")}</td></tr>`}
+      </tbody></table></div>
+      <div class="ec-h3">테마 순위 TOP10 <span class="ec-mut">— ${esc(o.label || "서술형 관찰 순위 — 상승 확률 아님")}</span></div>
+      ${seg(OL.map(([k, lab]) => btn("ol:" + k, lab, S.ol === k)))}
+      ${L ? `<div class="ec-mut ec-unit">단위: ${esc(L.unit || "")}${L.status && L.status !== "ok" ? ` · ${esc(L.status)}` : ""}</div>` : ""}
+      ${rankRows("o-" + S.ol, L, [["테마", r => `<b>${esc(r.name)}</b>`], ["값", r => fx(r.val, 2)],
+        ["이유", r => (r.why || []).length ? (r.why || []).map(esc).join("<br>") : NA("—")], ["대표 종목", r => reps(r.rep)],
+        ["신선도", r => `<span class="ec-mut">${esc(r.fresh || "")}</span>`], ["신뢰도", r => Q(r.q) + ((r.flags || []).length ? `<div class="ec-flag">${r.flags.map(esc).join("<br>")}</div>` : "")]])}
+      ${sub("o-all", "테마별 전체 값", `${Object.keys(o.themes || {}).length}개 테마 · 1·5·20거래일 변화`, () => themeOptTable(o))}
+      ${sub("o-q", "자료 품질·주의", `계약 ${big(q.contracts)}개 · 호가 중간값 비중 ${ok(q.mid_share) ? Math.round(q.mid_share * 100) + "%" : "—"}`, () => `
+        <ul class="ec-ul">
+          <li><b>미결제약정(OI) 발표 지연</b>: OCC가 장 마감 뒤 집계해 다음 날 아침 공개 → 이번 OI는 ${esc(m.oi_asof)} 기준(가격·거래량·IV는 ${esc(m.session)}).</li>
+          <li><b>장외 호가 공백</b>: 호가가 비면 그 거래일 체결가를 쓴다. 호가 중간값 비중 ${ok(q.mid_share) ? Math.round(q.mid_share * 100) + "%" : "—"}.</li>
+          <li><b>오래된 체결</b>(그 거래일 체결 없음 → 제외): ${big(q.stale)}개 · <b>비정상 IV</b>(역산 실패·범위 밖 → 제외): ${big(q.ivbad)}개</li>
+          <li><b>그릭스 산출 실패</b>(IV 표면 부족): ${(q.greeks_fail || []).length ? q.greeks_fail.map(esc).join(", ") : "없음"}</li>
+          <li><b>빠진 월물 만기</b>: ${Object.keys(q.missing_monthly || {}).length ? Object.entries(q.missing_monthly).map(([t, v]) => `${esc(t)}(${(v || []).map(esc).join(", ")})`).join(" · ") : "없음"}</li>
+          <li><b>수집 실패 종목</b>: ${(m.failed || []).length ? m.failed.map(f => `${esc(f[0])}(${esc(f[1])})`).join(" · ") : "없음"}</li>
+          <li>만기 선택: ${esc(m.rule || "")} · 무위험 금리 ${ok(m.r_free) ? (m.r_free * 100).toFixed(2) + "%" : "—"}(13주 국채)</li>
+        </ul><ul class="ec-ul ec-mut">${(m.notes || []).map(n => `<li>${esc(n)}</li>`).join("")}</ul>`)}`;
+  }
+  function themeOptTable(o) {
+    const th = Object.entries(o.themes || {}).sort((a, b) => (b[1].strong ?? -9) - (a[1].strong ?? -9));
+    const ch = (x, h, f, d) => { const v = ((x.chg || {})[h] || {})[f]; return ok(v) ? sn(v, d || 2) : NA("—"); };
+    return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마</th><th>종목</th><th>PCR(OI)</th><th>PCR(거래량)</th><th>감마/거래대금 ${TAG.es}</th><th>전환가 거리</th>
+      <th>IV30</th><th>RV20</th><th>스큐</th><th title="다음 월물 만기에 몰린 미결제약정 비중">근월물</th><th>강세 점수</th><th>1일 Δ</th><th>5일 Δ</th><th>20일 Δ</th><th>OI 1일 Δ</th><th>신뢰도</th></tr></thead><tbody>
+      ${th.map(([k, x]) => `<tr><td><b>${esc(x.name)}</b>${reps(x.rep)}</td><td class="num">${x.n}/${x.n_need}</td><td>${fx(x.pcr_oi, 2)}</td><td>${fx(x.pcr_vol, 2)}</td>
+        <td>${sn(x.gexA_adv, 1, "%")}</td><td>${sn(x.flip_gap, 1, "%")}</td><td>${fx(x.iv30, 1, "%")}</td><td>${fx(x.rv20, 1, "%")}</td><td>${fx(x.skew30, 1)}</td><td>${fx(x.t0_share, 1, "%")}</td>
+        <td>${fx(x.strong, 2)}</td><td>${ch(x, "1", "strong")}</td><td>${ch(x, "5", "strong")}</td><td>${ch(x, "20", "strong")}</td><td>${ch(x, "oi1", "oi", 1)}</td>
+        <td>${Q(x.q)}${(x.flags || []).length ? `<div class="ec-flag">${x.flags.map(esc).join("<br>")}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">변화(Δ)는 전 거래일 스냅샷 대비. OI 기반 값은 OI 기준일끼리 비교한다(발표 지연 반영). 이력이 쌓이기 전에는 '—'.</div>`;
+  }
+
+  /* ── ④ 실물경제 추적기 ── */
+  const EL = [["A", "실물경제 강세"], ["B", "성장 가속"], ["C", "둔화"], ["D", "수출·생산 개선"], ["E", "채용·설비투자 개선"], ["F", "수요·판매 개선"]];
+  function indTable(alt, ids, note) {
+    const I = alt.indicators || {};
+    const rows = ids.filter(i => I[i]);
+    if (!rows.length) return NA("해당 지표 없음");
+    return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>지표</th><th>관측 월</th><th>최근값</th><th>변환값</th><th>표준점수</th><th>전년 대비</th><th>2년 연율</th><th>최근 36개월</th><th>발표·개정</th><th>상태</th></tr></thead><tbody>
+      ${rows.map(i => { const x = I[i];
+        const st = x.status === "ok" ? `<span class="ec-q hi">정상</span>` : `<span class="ec-q lo">${esc(x.status)}</span>`;
+        return `<tr><td><b>${esc(x.name)}</b><div class="ec-mut">${esc((alt.sources[x.src] || {}).org || x.src)} · ${esc(x.unit)}</div></td>
+          <td class="num">${esc(x.obs || "—")}</td><td>${ok(x.value) ? `<span class="num">${big(x.value)}</span>` : NA("—")}</td>
+          <td>${ok(x.tval) ? `${sn(x.tval, 1, /^diff/.test(x.tf) ? (x.unit === "%" ? "%p" : " " + x.unit) : "%")}<div class="ec-mut">${esc(x.tfname)}</div>` : NA("—")}</td>
+          <td>${sg(x.z, 2)}</td><td>${sg(x.yoy, 1, "%")}</td><td>${sg(x.cagr2, 1, "%")}</td><td>${spark(x.spark)}</td>
+          <td class="ec-mut">${relNextHtml(x)}${x.first_seen ? `<br>최초 수집 ${esc(x.first_seen)}` : ""}${(x.revised || []).length ? `<br>개정 ${x.revised.map(esc).join(", ")}` : ""}</td>
+          <td>${st}${(x.flags || []).length ? `<div class="ec-flag">${x.flags.map(esc).join("<br>")}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>${note ? `<div class="ec-mut ec-unit">${note}</div>` : ""}`;
+  }
+  function econRank(alt) {
+    const M = alt[S.mk] || {};
+    const L = (M.lists || {})[S.el];
+    const cols = [["테마", r => `<b>${esc(r.name)}</b>`], ["점수(0~100)", r => `<span class="ec-barw"><span class="ec-barf" style="width:${ok(r.score) ? r.score : 0}%"></span></span> <span class="num">${fx(r.score, 0)}</span>`],
+      ["전주", r => mv(r.prevw, r.rank)], ["가속도", r => `${sn(r.accel, 2)} <span class="ec-mut">${esc(r.acc_lab || "")}</span>`],
+      ["가장 큰 +요인", r => r.up ? `${esc(r.up.name)} <span class="ec-mut">${sn(r.up.c, 2)}</span>` : NA("—")],
+      ["가장 큰 −요인", r => r.down ? `${esc(r.down.name)} <span class="ec-mut">${sn(r.down.c, 2)}</span>` : NA("—")],
+      ["대표 종목", r => reps(r.rep)], ["지표·적용률", r => `<span class="num">${r.n}/${r.n_map}</span> <span class="ec-mut">(${fx(r.cov, 0)}%)</span>`],
+      ["최근 발표·출처", r => `<span class="num">${esc(r.latest || "—")}</span><div class="ec-mut">${(r.src || []).map(esc).join(", ")}</div>`],
+      ["품질", r => Q(r.q)], ["검증", r => `<span title="${esc(r.valid || "")}">${String(r.valid || "").indexOf("확인 지평") >= 0 ? TAG.va : TAG.nv}</span>`]];
+    return `${seg([btn("mk:us", "🇺🇸 미국", S.mk === "us"), btn("mk:kr", "🇰🇷 한국", S.mk === "kr")])}
+      ${seg(EL.map(([k, lab]) => btn("el:" + k, lab, S.el === k)))}
+      <div class="ec-mut ec-unit">${esc(L ? L.title : "")} · 서술형 관찰 순위 ${TAG.nv} — 점수는 상승 확률이 아니에요. 50 = 그 테마 지표들의 자기 역사 평균.</div>
+      ${L && (L.rows || []).length ? rankRows(`e-${S.mk}-${S.el}`, L, cols) : `<div class="ec-note">${S.mk === "kr" ? "한국 실물경제 순위: <b>순위 산출 불가</b> — 관세청 수출입 자료(무료 서비스 키 필요)가 아직 없어요. 키가 GitHub 비밀값에 들어오면 다음 갱신부터 채워져요(준비 중)." : "순위 산출 불가 — 근거 지표 부족"}</div>
+        ${L && (L.na || []).length ? `<div class="ec-na-list"><b>순위 산출 불가</b>: ${L.na.map(esc).join(", ")}</div>` : ""}`}`;
+  }
+  function a4(alt) {
+    const I = alt.indicators || {};
+    const ids = f => Object.keys(I).filter(i => f(I[i]));
+    const geo = alt.geo || {};
+    const subs = ["주택", "에너지", "반도체", "전력·데이터센터", "원전", "산업·설비", "조선·방산"];
+    return `${alt.meta && alt.meta.stale ? `<div class="ec-warn">⚠ ${esc(alt.meta.stale)}</div>` : ""}
+      <div class="ec-h3">테마별 실물경제 순위 TOP10</div>${safe(() => econRank(alt))}
+      ${sub("s1", "① 무역(수출입)", "한국 품목별 수출 · 금액 vs 물량 · 근무일 보정", () => `
+        <div class="ec-note">한국 관세청 품목별 수출입(공공데이터포털)은 <b>무료 서비스 키</b>가 있어야 받을 수 있어요. 키가 없을 때는 <b>키 필요 · 준비 중</b>으로 두고 숫자를 만들지 않아요.
+          UN Comtrade는 라이선스가 자동 수집·재배포·공표를 제한해 쓰지 않아요.</div>
+        ${indTable(alt, ids(x => x.cat === "trade"), "HS 품목 통계는 '품목' 기준이다 — 특정 기업·업종 실적으로 바꿔 부르지 않는다(품목 기준 추정). 금액은 달러, 근무일 = 한국거래소 개장일(근사). 물량(중량)은 단가 변화를 가려내는 데만 쓴다.")}`)}
+      ${sub("s2", "② 위성 자료", "방법만 공개 · 생산량 추정은 검증 전까지 없음", () => `<div class="ec-note"><b>${esc((alt.satellite || {}).status || "준비 중")}</b></div>
+        <ul class="ec-ul">${((alt.satellite || {}).methods || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`)}
+      ${sub("s3", "③ 항만·물류", "해협·운하 통과량(IMF PortWatch) · 공급망 압력(뉴욕 연준)", () => logistics(alt))}
+      ${sub("s4", "④ 해외 소매·재고", "공식 소매판매 · 매장 재고 자동 수집은 하지 않음", () => `<div class="ec-note"><b>${esc((alt.retail_inventory || {}).status || "")}</b></div>
+        <ul class="ec-ul ec-mut">${((alt.retail_inventory || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        ${indTable(alt, ids(x => x.cat === "retail"), alt.meta && alt.meta.retail_real === false ? "⚠ 물가 자료를 못 받아 소매판매 전체는 명목 금액이에요." : "소매판매(전체)는 소비자물가지수로 나눈 실질값. 업종별은 명목.")}`)}
+      ${sub("s5", "⑤ 채용", "고용 통계(BLS) · 기업 공개 채용 게시판 공고 수", () => hiring(alt, ids))}
+      ${sub("s6", "⑥ 산업 지표", "주택·에너지·반도체·전력·원전·산업·방산", () => subs.map(sb => {
+        const xs = ids(x => x.cat === "industry" && x.sub === sb);
+        return xs.length ? `<div class="ec-h4">${esc(sb)}${sb === "주택" ? ` <span class="ec-mut">— 우선 과제: FRED 대신 인구조사국·Freddie Mac·Realtor.com 공식 경로</span>` : ""}</div>${indTable(alt, xs)}` : "";
+      }).join("") + `<div class="ec-h4">금융</div><div class="ec-note">연준 H.8(은행 대출)은 80MB XML만 제공돼 매일 받기 어려워 <b>수집 불가</b>로 두었어요. 모기지 금리는 '주택'에, 금융 고용은 '채용'에 있어요.</div>
+        <div class="ec-h4">소비</div><div class="ec-note">소매판매는 ④ 해외 소매·재고에 있어요.</div>`)}
+      ${sub("s7", "🌐 지정학적 위험·이색 대체지표", geo.asof ? `기준 ${esc(md(geo.asof))} · GPR·뉴스 보도량·안전자산·운임` : "자료 없음", () => geoBlock(alt))}
+      ${sub("s8", "산식·가중치 공개", "방향 통일 · 계절성·기저효과·이상치 처리 · 상관 지표 이중 반영 방지", () => method(alt))}
+      ${sub("s9", "출처·이용 조건·수집 상태", `${Object.values(alt.sources || {}).filter(s => s.status === "정상").length}/${Object.keys(alt.sources || {}).length} 정상`, () => sources(alt))}`;
+  }
+  function logistics(alt) {
+    const st = (alt.geo || {}).state || {}, cps = st.chokepoints || [], gs = st.gscpi, px = st.prices || {};
+    return `<div class="ec-h4">해협·운하 하루 평균 통과 선박(최근 7일) ${TAG.ob}</div>
+      ${st.chokepoints_stale && cps.length ? `<div class="ec-mut ec-unit">⚠ 오늘 PortWatch 수집 실패 — ${esc(md(st.chokepoints_stale))} 자료를 그대로 보여 줘요.</div>` : ""}
+      ${cps.length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>해협·운하</th><th>최근 관측</th><th>7일 평균</th><th>1년 전 대비</th><th>2023년 평균 대비</th><th>유조선</th><th>컨테이너선</th></tr></thead><tbody>
+        ${cps.slice(0, S.more.cp ? 40 : 10).map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(md(c.last))}</td><td>${fx(c.n7, 1)}</td><td>${sg(c.yoy, 1, "%")}</td><td>${sg(c.vs2023, 1, "%")}</td><td>${fx(c.tanker7, 1)}</td><td>${fx(c.container7, 1)}</td></tr>`).join("")}
+        </tbody></table></div>${moreBtn("cp", cps.length, 10)}` : NA("PortWatch 수집 실패")}
+      <div class="ec-h4">공급망 압력지수(GSCPI) ${TAG.ob}</div>
+      ${gs ? `<div class="ec-kv"><span>${esc(gs.last)}</span><b class="num">${fx(gs.v, 2)}</b> <span class="ec-mut">표준편차 단위(0 = 평균, 높을수록 압력) · 3개월 변화 ${sn(gs.d3, 2)}</span> ${spark(gs.spark, 120, 26)}</div>` : NA("GSCPI 수집 실패")}
+      <div class="ec-h4">운임</div>${px.BDRY ? `<div class="ec-kv">건화물 운임 ETF(BDRY) 20일 ${sg(px.BDRY.d20, 1, "%")} · 60일 ${sg(px.BDRY.d60, 1, "%")} <span class="ec-mut">(${esc(md(px.BDRY.last))})</span></div>` : NA("—")}
+      <div class="ec-mut ec-unit">출처: IMF PortWatch(portwatch.imf.org, 통계 자료 — IMF 출처 표기) · © ${new Date().getFullYear()} Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org. 항만별 원자료(약 680MB)는 받지 않아요.</div>`;
+  }
+  function hiring(alt, ids) {
+    const j = alt.jobs || {};
+    return `${indTable(alt, ids(x => x.cat === "hiring"))}
+      <div class="ec-h4">기업 공개 채용 게시판 공고 수 ${TAG.ob} <span class="ec-mut">— ${esc(j.status || "")}</span></div>
+      ${(j.rows || []).length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>기업</th><th>테마</th><th>공고(중복 제거)</th><th>생산·제조</th><th>시설·건설</th><th>연구개발</th><th>신규</th><th>마감</th><th>상시(90일+)</th><th>재게시</th><th>28일 변화</th><th>누적</th></tr></thead><tbody>
+        ${j.rows.map(r => `<tr><td><b>${esc(r.ticker)}</b></td><td class="ec-mut">${esc(r.theme)}</td><td class="num">${r.n}</td><td class="num">${r.prod}</td><td class="num">${r.fac}</td><td class="num">${r.rnd}</td>
+          <td class="num">${r.new == null ? "—" : r.new}</td><td class="num">${r.closed == null ? "—" : r.closed}</td><td class="num">${r.evergreen}</td><td class="num">${r.repost}</td><td>${sg(r.chg28, 1, "%")}</td><td class="num">${r.days}일</td></tr>`).join("")}</tbody></table></div>` : NA("수집 실패")}
+      ${(j.fail || []).length ? `<div class="ec-flag">수집 실패: ${j.fail.map(esc).join(" · ")}</div>` : ""}
+      <ul class="ec-ul ec-mut">${(j.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  }
+  const GL = [["georisk", "지정학적 위험 민감"], ["commodity", "원자재 공급 변화 민감"], ["safehaven", "안전자산 상대강도"], ["supply", "공급망 악화 영향"], ["global", "글로벌 경제환경 개선"]];
+  function geoBlock(alt) {
+    const geo = alt.geo || {}, st = geo.state || {}, g = st.gpr, px = st.prices || {};
+    const gdLast = (st.gdelt || []).reduce((m, x) => x.last && x.last > m ? x.last : m, "");
+    const L = (geo.lists || {})[S.gl];
+    const sensCols = [["테마", r => `<b>${esc(r.name)}</b>${r.extra ? ` <span class="ec-tag nv">보조 업종</span>` : ""}${r.link ? ` <span class="ec-tag ob">${esc(r.link)}</span>` : ""}`],
+      ["민감도", r => `${sn(r.eff, 2, "%")}${r.factor ? `<div class="ec-mut">${esc(r.factor)}</div>` : ""}`], ["t값", r => fx(r.t, 1)], ["유의성", r => `<span class="ec-mut">${esc(r.sig || "")}${ok(r.q) ? ` (q ${r.q})` : ""}</span>`],
+      ["전후반", r => r.stable ? `<span class="ec-q hi">안정</span>` : `<span class="ec-q lo">불안정</span>`], ["표본", r => `<span class="num">${r.n}</span><div class="ec-mut">${esc(r.since || "")}~</div>`],
+      ["대표 종목", r => reps(r.rep)]];
+    if (S.gl === "commodity") sensCols.splice(2, 0, ["최근 20일 시나리오", r => ok(r.scen) ? `${sn(r.scen, 2, "%")}<div class="ec-mut">${esc(r.factor)} ${sn(r.ch20, 1, "%")} 가정</div>` : NA("—")]);
+    const shCols = [["자산", r => `<b>${esc(r.name)}</b>`], ["20일 상대강도", r => sg(r.rs20, 1, "%p")], ["60일 상대강도", r => sg(r.rs60, 1, "%p")], ["20일 수익률", r => sg(r.r20, 1, "%")], ["기준", r => `<span class="ec-mut">${esc(md(r.last))}</span>`]];
+    return `<div class="ec-cards ec-cards-w">
+        <div class="ec-card"><div class="ec-ct">지정학 위험 지수(GPR) ${TAG.ob}</div>${g ? `<div class="ec-kv"><b class="num">${fx(g.v, 0)}</b> <span class="ec-mut">${esc(g.last)} 일별</span></div>
+          <div class="ec-mut">7일 ${fx(g.ma7, 0)} · 30일 ${fx(g.ma30, 0)} · 10년 중 ${fx(g.pctl10y, 0)}백분위<br>실제 행위(ACT) 30일 ${fx(g.act30, 0)} · 위협(THREAT) 30일 ${fx(g.threat30, 0)}</div>${spark(g.spark, 150, 30)}` : NA("GPR 수집 실패")}
+          <div class="ec-mut ec-unit">Caldara & Iacoviello(2022, AER) 신문 기사 기반 지수 · matteoiacoviello.com/gpr.htm · 수집 ${esc(geo.asof || "")}</div></div>
+        <div class="ec-card"><div class="ec-ct">원자재·달러 ${TAG.ob}</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>자산</th><th>값</th><th>20일</th><th>60일</th></tr></thead><tbody>
+          ${["CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F", "DX-Y.NYB", "^OVX", "^GVZ"].filter(t => px[t]).map(t => `<tr><td>${esc(px[t].name)}</td><td class="num">${fx(px[t].v, 2)}</td><td>${sg(px[t].d20, 1, "%")}</td><td>${sg(px[t].d60, 1, "%")}</td></tr>`).join("")}
+          ${px.ratios ? `<tr><td>금/은 비율</td><td class="num">${fx(px.ratios.gold_silver, 1)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.gold_silver_d60, 1, "%")}</td></tr><tr><td>구리/금 ×1000</td><td class="num">${fx(px.ratios.copper_gold_x1000, 3)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.copper_gold_d60, 1, "%")}</td></tr>` : ""}
+          </tbody></table></div><div class="ec-mut ec-unit">EIA 원유·가스 재고는 ⑥ 산업 지표 '에너지'에. 선물은 근월물 기준(만기 교체 잡음 있음).</div></div>
+        <div class="ec-card"><div class="ec-ct">공개 뉴스 보도량(GDELT) ${TAG.ob}</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><tbody>
+          ${(st.gdelt || []).map(x => x.status ? `<tr><td>${esc(x.name)}</td><td colspan="2">${NA(x.status)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td>${ok(x.ratio) ? `<b class="num ${x.ratio >= 1.5 ? "ec-warn" : ""}">${x.ratio.toFixed(2)}배</b>` : "—"}${x.last && x.last < gdLast ? ` <span class="ec-mut">(${esc(md(x.last))} 자료)</span>` : ""}</td><td>${spark(x.spark, 70, 18)}</td></tr>`).join("")}
+          </tbody></table></div><div class="ec-mut ec-unit">최근 7일 보도 비중 ÷ 그 전 180일 평균. 기사 본문은 저장하지 않아요. 출처 GDELT Project(gdeltproject.org).</div></div>
+        <div class="ec-card"><div class="ec-ct">항공 여객(TSA 검색대 통과) ${TAG.ob}</div>${st.tsa ? `<div class="ec-kv"><b class="num">${big(st.tsa.v7)}</b> <span class="ec-mut">명/일(7일 평균, ${esc(md(st.tsa.last))})</span></div>
+          <div class="ec-mut">1년 전 같은 주 대비 ${ok(st.tsa.yoy) ? sg(st.tsa.yoy, 1, "%") : "누적 중"} · 저장 ${st.tsa.days}일</div>` : NA("TSA 수집 실패")}
+          <div class="ec-mut ec-unit">미국 교통안전청 공개 자료. 해협·운하 통과량은 ③ 항만·물류에.</div></div>
+      </div>
+      <div class="ec-h3">지정학·원자재 순위 TOP10 ${(() => { const gv = (geo.validation || {})[S.gl];
+        return gv && gv.verdict === "순위가 표본 밖에서도 유지됨" ? `<span class="ec-tag va" title="민감도 순위가 표본 밖(${esc(gv.split || "")}~)에서도 유지됨(스피어만 ${sn(gv.rho, 2)}) — 수익 예측력 검증은 아님">검증 · 민감도 안정</span>` : TAG.nv; })()}</div>
+      ${seg(GL.map(([k, lab]) => btn("gl:" + k, lab, S.gl === k)))}
+      ${L ? `<div class="ec-mut ec-unit">${esc(L.unit || "")}${L.state ? ` · 현재 글로벌 요인 4주 합 ${sn(L.state.sum4, 2)} (${esc(L.state.read)}, ${fx(L.state.pctl, 0)}백분위)` : ""}${L.riskoff_share != null ? ` · 안전자산 중 S&P500보다 강한 비율 ${fx(L.riskoff_share, 0)}%` : ""}</div>` : ""}
+      ${rankRows("g-" + S.gl, L, S.gl === "safehaven" ? shCols : sensCols)}
+      ${S.gl !== "safehaven" && (geo.validation || {})[S.gl] ? `<div class="ec-mut ec-unit">표본 외 안정성: 2016~2020년 민감도 순위와 2021년~ 순위의 스피어만 상관 ${fx(geo.validation[S.gl].rho, 2)} (p ${esc(geo.validation[S.gl].p)}, 테마 ${geo.validation[S.gl].n}개) → <b>${esc(geo.validation[S.gl].verdict || geo.validation[S.gl].status || "")}</b></div>` : ""}
+      <div class="ec-h3">🍕 펜타곤 피자 지수 <span class="ec-tag nv">비공식 · 점수 미반영</span></div>
+      <ul class="ec-ul">${((geo.pizza || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="ec-links">${((geo.pizza || {}).links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(l.name)} ↗</a>`).join("")}
+        <a href="https://www.matteoiacoviello.com/gpr.htm" target="_blank" rel="noopener noreferrer">GPR 지수 ↗</a><a href="https://portwatch.imf.org/" target="_blank" rel="noopener noreferrer">IMF PortWatch ↗</a><a href="https://www.eia.gov/" target="_blank" rel="noopener noreferrer">미국 에너지정보청(EIA) ↗</a></div>
+      <ul class="ec-ul ec-mut">${(geo.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${((geo.src || {}).fail || []).length ? `<div class="ec-flag">수집 실패: ${geo.src.fail.map(esc).join(" · ")}</div>` : ""}`;
+  }
+  function method(alt) {
+    const m = alt.method || {};
+    const W = (m.weights || []).filter(w => w.mkt === S.mk);
+    return `<ol class="ec-ul">${(m.formula || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${seg([btn("mk:us", "🇺🇸 미국 지표", S.mk === "us"), btn("mk:kr", "🇰🇷 한국 지표", S.mk === "kr")])}
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>지표</th><th>묶음(상관 지표)</th><th>종류</th><th>변환</th><th>발표 지연(일)</th><th>테마 가중치(− = 오르면 나쁨)</th></tr></thead><tbody>
+      ${W.map(w => `<tr><td>${esc(w.name)}</td><td class="ec-mut">${esc(w.cluster)}</td><td>${esc(w.kind)}</td><td class="ec-mut">${esc(w.tf)}</td><td class="num">${w.lag}</td>
+        <td class="ec-mut">${Object.entries(w.th || {}).map(([k, v]) => `${esc(String(k).replace(/^kr:/, ""))} ${v > 0 ? "+" : ""}${v}`).join(" · ") || "점수 미반영(표시만)"}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  function sources(alt) {
+    const S2 = alt.sources || {};
+    return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>출처</th><th>자료</th><th>상태</th><th>이용 조건</th></tr></thead><tbody>
+      ${Object.entries(S2).map(([k, s]) => `<tr><td><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(s.org)}</b></a></td><td>${esc(s.name)}</td>
+        <td><span class="ec-q ${s.status === "정상" ? "hi" : s.status === "일부 실패" ? "mid" : "lo"}">${esc(s.status)}</span>${(s.fail || []).length ? `<div class="ec-flag">${s.fail.slice(0, 4).map(esc).join("<br>")}</div>` : ""}</td>
+        <td class="ec-mut">${esc(s.terms)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="ec-h4">받지 못하는 자료(이유·대안)</div>
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>자료</th><th>이유</th><th>대안</th></tr></thead><tbody>
+      ${(alt.blocked || []).map(b => `<tr><td><b>${esc(b.name)}</b></td><td class="ec-mut">${esc(b.why)}</td><td class="ec-mut">${esc(b.alt)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">출처 표기: U.S. Census Bureau · Board of Governors of the Federal Reserve System(G.17) · U.S. Energy Information Administration · U.S. Bureau of Labor Statistics ·
+        Freddie Mac Primary Mortgage Market Survey® · Realtor.com® Economic Research · U.S. Nuclear Regulatory Commission · Transportation Security Administration ·
+        © ${new Date().getFullYear()} Federal Reserve Bank of New York(GSCPI) · Caldara & Iacoviello GPR · IMF PortWatch · GDELT Project. 원자료 파일은 저장소에 다시 올리지 않고 파생 수치만 보여 줘요.</div>
+      ${(alt.errors || []).length ? `<div class="ec-flag">이번 갱신 오류: ${alt.errors.map(e => `${esc(e.part)} — ${esc(e.error)}`).join(" · ")}</div>` : ""}`;
+  }
+
+  /* ── ⑤ 교차 분석 ── */
+  const VZ = [["quad_oe", "옵션×실물경제"], ["quad_re", "가격 상대강도×실물경제"], ["heat", "히트맵"], ["chg", "순위 변화"], ["div", "괴리 추세"]];
+  function a5(cx) {
+    if (S.mk === "kr") return `${seg([btn("mk:us", "🇺🇸 미국", false), btn("mk:kr", "🇰🇷 한국", true)])}${crossKR(cx.kr || {})}`;
+    const L = (cx.lists || {})[S.cl] || {};
+    const byKey = {};
+    (cx.rows || []).forEach(r => { byKey[r.key] = r; });
+    const sel = (L.keys || []).map(k => byKey[k]).filter(Boolean);
+    const n = S.more["x-" + S.cl] ? sel.length : Math.min(5, sel.length);
+    return `${seg([btn("mk:us", "🇺🇸 미국", true), btn("mk:kr", "🇰🇷 한국", false)])}
+      ${seg((cx.types || []).map(t => btn("cl:" + t[0], esc(t[1]) + ` <span class="ec-mut">${((cx.lists || {})[t[0]] || {}).keys ? cx.lists[t[0]].keys.length : 0}</span>`, S.cl === t[0])))}
+      <div class="ec-mut ec-unit">규칙: ${esc(L.rule || "")} ${TAG.nv}${L.status && L.status !== "ok" ? ` · ${esc(L.status)}` : ""}</div>
+      ${sel.length ? `<ol class="ec-top">${sel.slice(0, n).map(r => `<li><b>${esc(r.name)}</b> <span class="ec-mut">${(r.why || []).map(esc).join(" · ")}</span> ${reps(r.rep)}</li>`).join("")}</ol>${moreBtn("x-" + S.cl, sel.length, 5)}`
+        : `<div class="ec-note">오늘은 이 유형에 해당하는 테마가 없어요.</div>`}
+      ${(L.na || []).length ? `<div class="ec-na-list"><b>판정 불가</b>(필요한 자료 없음): ${L.na.slice(0, 12).map(esc).join(", ")}${L.na.length > 12 ? ` 외 ${L.na.length - 12}개` : ""}</div>` : ""}
+      ${sub("x-tbl", "교차 분석 표", `${(cx.rows || []).length}개 테마 · 미국`, () => crossTable(cx), true)}
+      <div class="ec-h3">시각화</div>${seg(VZ.map(([k, lab]) => btn("vz:" + k, lab, S.vz === k)))}${safe(() => viz(cx))}
+      <ul class="ec-ul ec-mut">${(cx.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  }
+  function crossTable(cx) {
+    const rk = (v, n) => ok(v) ? `<span class="num">${v}</span><span class="ec-mut">/${n}</span>` : NA("순위 산출 불가");
+    const key = { site: r => r.site_rank ?? 999, tech: r => r.tech ?? 999, opt: r => r.opt ?? 999, econ: r => r.econ ?? 999, acc: r => -(r.accel ?? -99) }[S.sort] || (r => r.tech ?? 999);
+    const all = [...(cx.rows || [])].sort((a, b) => key(a) - key(b));
+    const rows = S.more["x-all"] ? all : all.slice(0, 10);
+    const TN = {};
+    (cx.types || []).forEach(t => { TN[t[0]] = t[1]; });
+    return `${seg([["site", "기존 순위"], ["tech", "기술"], ["opt", "옵션"], ["econ", "실물경제"], ["acc", "가속도"]].map(([k, lab]) => btn("sort:" + k, lab + " 순", S.sort === k)))}
+      <div class="ec-scroll"><table class="ec-tbl ec-wide"><thead><tr><th>테마명</th><th>기존 테마 순위</th><th>기술 순위</th><th>옵션 수급 순위</th><th>실물경제 순위</th><th>성장 가속도</th>
+        <th>교차 분석 유형</th><th>대표 종목</th><th>핵심 근거</th><th>데이터 신뢰도</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td>
+        <td>${r.site_cat ? `${ok(r.site_rank) ? `<span class="num">${r.site_rank}</span><span class="ec-mut">/${r.site_n}</span>` : NA("—")}<div class="ec-mut">${esc(r.site_cat)}</div>` : `<span class="ec-mut">사이트 테마 없음</span>`}</td>
+        <td>${rk(r.tech, r.tech_n)}</td><td>${rk(r.opt, r.opt_n)}</td><td>${rk(r.econ, r.econ_n)}${ok(r.econ_score) ? `<div class="ec-mut">${r.econ_score.toFixed(0)}점</div>` : ""}</td>
+        <td>${sn(r.accel, 2)} <span class="ec-mut">${esc(r.acc_lab || "")}</span></td>
+        <td>${(r.types || []).length ? r.types.map(t => `<span class="ec-type">${esc(TN[t] || t)}</span>`).join(" ") : `<span class="ec-mut">해당 없음</span>`}</td>
+        <td>${reps(r.rep)}</td><td class="ec-mut">${esc((r.why || [])[0] || "")}</td><td>${Q(r.rel)}</td></tr>`).join("")}</tbody></table></div>${moreBtn("x-all", all.length, 10)}
+      <div class="ec-mut ec-unit">'기존 테마 순위' = 지금 사이트 테마 순위(사이트 분류 ${all[0] ? all[0].site_n : 0}개 중) — 43개 테마 중 사이트 분류와 이어진 것만 값이 있어요.</div>`;
+  }
+  function viz(cx) {
+    const v = cx.viz || {};
+    if (S.vz === "quad_oe") return quad(v.quad_oe, "옵션 수급 강세(표준점수)", "실물경제(표준점수)", ["둘 다 강함", "경제만 강함", "둘 다 약함", "옵션만 강함"]) +
+      `<div class="ec-mut ec-unit">가로 = 옵션 수급 강세 점수(테마 간 표준점수 평균), 세로 = 실물경제 점수(z). 옵션 이력이 짧아 서술용이에요.</div>`;
+    if (S.vz === "quad_re") return quad(v.quad_re, "60일 상대강도(%p, S&P500 대비)", "실물경제(표준점수)", ["가격·경제 강함", "경제만 강함(괴리)", "둘 다 약함", "가격만 강함(괴리)"], "%p") +
+      `<div class="ec-mut ec-unit">왼쪽 위 = 경제는 좋은데 가격이 덜 오른 테마, 오른쪽 아래 = 가격이 경제보다 앞서 간 테마(괴리). 인과가 아니에요.</div>`;
+    if (S.vz === "heat") {
+      const H = [...(v.heat || [])].sort((a, b) => (b.t ?? -1) - (a.t ?? -1));
+      const cell = x => ok(x) ? `<td class="ec-hc" style="background:rgba(47,111,237,${(0.08 + 0.5 * x).toFixed(2)})"><span class="num">${Math.round(x * 100)}</span></td>` : `<td class="ec-hc ec-hna">—</td>`;
+      return `<div class="ec-scroll"><table class="ec-tbl ec-heat"><thead><tr><th>테마</th><th>기술</th><th>옵션</th><th>실물경제</th></tr></thead><tbody>
+        ${H.map(h => `<tr><td>${esc(h.name)}</td>${cell(h.t)}${cell(h.o)}${cell(h.e)}</tr>`).join("")}</tbody></table></div>
+        <div class="ec-mut ec-unit">칸 숫자 = 백분위(100 = 가장 강함), 색이 진할수록 강함. 실물경제는 0~100 점수. '—' = 자료 없음(순위 산출 불가).</div>`;
+    }
+    if (S.vz === "chg") {
+      const R = [...(cx.rows || [])].filter(r => ok(r.tech)).sort((a, b) => a.tech - b.tech);
+      const bar = x => ok(x) ? `<span class="ec-dv"><span class="ec-dvf ${x > 0 ? "p" : x < 0 ? "n" : ""}" style="width:${Math.min(50, Math.abs(x) * 2)}%;${x >= 0 ? "left:50%" : `left:${50 - Math.min(50, Math.abs(x) * 2)}%`}"></span></span><span class="num ${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "▲" + x : x < 0 ? "▼" + (-x) : "–"}</span>` : NA("—");
+      return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마(기술 순위)</th><th>20거래일</th><th>60거래일</th><th>120거래일</th></tr></thead><tbody>
+        ${R.map(r => `<tr><td><span class="num">${r.tech}</span> ${esc(r.name)}</td><td>${bar(r.ch20)}</td><td>${bar(r.ch60)}</td><td>${bar(r.ch120)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ec-mut ec-unit">기술 순위(화면 테마 산식)의 변화. ▲ = 순위 상승.</div>`;
+    }
+    return divLines(v.div) + `<div class="ec-mut ec-unit">값 = 기술 순위 백분위 − 실물경제 순위 백분위(월말). +면 가격이 경제보다 앞서고, −면 경제가 가격보다 앞서요. 괴리가 큰 8개 테마.</div>`;
+  }
+  function crossKR(k) {
+    const rows = k.rows || [];
+    return `<div class="ec-mut ec-unit">기준 ${esc(k.asof || "—")} · 국장 업종(사이트 분류) — 미국 자료와 섞지 않아요.</div>
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>업종</th><th>기술 순위</th><th>20일 수익률</th><th>20일선 위</th><th>20일 순위 변화</th><th>옵션</th><th>실물경제</th><th>대표 종목</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="ec-mut">${r.n}종목</span></td><td>${ok(r.tech) ? `<span class="num">${r.tech}</span><span class="ec-mut">/${r.tech_n}</span>` : NA("순위 산출 불가")}</td>
+        <td>${sg(r.m20, 1, "%")}</td><td>${fx(r.br, 0, "%")}</td><td>${ok(r.ch20) ? (r.ch20 > 0 ? `<span class="up">▲${r.ch20}</span>` : r.ch20 < 0 ? `<span class="down">▼${-r.ch20}</span>` : "–") : "—"}</td>
+        <td>${NA("자료 없음")}</td><td>${ok(r.econ) ? fx(r.econ, 0) + "점" : `<span class="ec-na">${esc(r.econ_status)}</span>`}</td><td>${reps(r.rep)}</td></tr>`).join("")}</tbody></table></div>
+      <ul class="ec-ul ec-mut">${(k.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  }
+
+  /* ── ⑥ 검증 ── */
+  function a6(cx, alt) {
+    const v = cx.validation || {};
+    const M = v.models || {}, H = (v.horizons || []).map(String), N = v.names || {};
+    const conf = Object.values(M).some(m => Object.values(m || {}).some(r => r && String(r.verdict || "").indexOf("예측력 확인") === 0));
+    const cellv = r => !r || r.status ? NA(r && r.status || "—") : `${sn(r.ic, 3)}<div class="ec-mut">q ${ok(r.q) ? r.q : "—"} ${String(r.verdict || "").indexOf("예측력 확인") === 0 ? "✓" : ""}</div>`;
+    const d = ((M[S.vm] || {})[S.vh]) || null;
+    return `<div class="ec-${conf ? "ok" : "warn"}box">${conf ? "일부 모형·지평에서 예측력이 확인됐어요(아래 ✓). 그래도 과거 통계일 뿐이에요." : "<b>예측력 미확인</b> — 아직 어떤 모형도 BH 보정·전후반 같은 부호 기준을 통과하지 못했어요. 모든 순위는 서술형 관찰이에요."}</div>
+      <div class="ec-h3">모형 비교 — 같은 날짜·같은 테마·같은 지평 ${TAG.va}</div>
+      <div class="ec-mut ec-unit">월말 ${v.months || 0}회(${esc(v.first || "")}~${esc(v.last || "")}) · 칸 = 순위 상관(IC, 클수록 좋음) · q = BH 보정 p값 · ✓ = 예측력 확인</div>
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>모형</th>${H.map(h => `<th>${h}거래일</th>`).join("")}</tr></thead><tbody>
+      ${["A", "B", "C", "D", "E", "F", "G"].map(k => `<tr><td><b>${k}</b> ${esc(N[k] || "")}</td>${(M[k] || {}).status ? `<td colspan="${H.length}">${NA(M[k].status)}</td>` : H.map(h => `<td>${cellv((M[k] || {})[h])}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>
+      ${seg(["A", "C", "E"].map(k => btn("vm:" + k, `${k} ${esc(N[k] || "")}`, S.vm === k)))}${seg(H.map(h => btn("vh:" + h, h + "일", S.vh === h)))}
+      ${d && !d.status ? `<div class="ec-kvg">
+        <div><span>표본(월)</span><b class="num">${d.n}</b></div><div><span>IC 평균</span><b>${sn(d.ic, 3)}</b></div><div><span>IC t값(뉴이-웨스트)</span><b>${fx(d.ic_t, 2)}</b></div>
+        <div><span>q(BH)</span><b class="num">${ok(d.q) ? d.q : "—"}</b></div><div><span>전반 · 후반 IC</span><b>${sn(d.ic_h1, 3)} · ${sn(d.ic_h2, 3)}</b></div>
+        <div><span>TOP5 적중률(시장 초과 &gt; 0)</span><b>${fx(d.hit5, 1, "%")}</b></div><div><span>TOP5 초과(전체 평균 대비)</span><b>${sn(d.top5, 2, "%p")}</b></div>
+        <div><span>TOP10 초과</span><b>${sn(d.top10, 2, "%p")}</b></div><div><span>상위5−하위5</span><b>${sn(d.spread, 2, "%p")}</b></div>
+        <div><span>비용 차감 TOP5</span><b>${sn(d.top5_net, 2, "%p")}</b></div><div><span>교체율</span><b>${fx(d.turnover, 0, "%")}</b></div><div><span>최대 낙폭(누적 초과)</span><b>${sn(d.mdd, 1, "%p")}</b></div>
+        <div><span>판정</span><b>${esc(d.verdict || "")}</b></div></div>` : NA(d && d.status || "표본 부족")}
+      <ul class="ec-ul ec-mut">${(v.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="ec-h3">만기 검증 — 가격만 vs 실제 옵션</div>
+      <div class="ec-scroll"><table class="ec-tbl"><tbody>
+        <tr><td><b>가격만 이용한 만기 검증</b> ${TAG.va}</td><td>${esc((v.expiry_price_only || {}).note || "")} 가설 ${(v.expiry_price_only || {}).n_hyp || 0}개.</td></tr>
+        <tr><td><b>실제 옵션 자료 검증</b></td><td>${NA((v.expiry_options || {}).status || "누적 중")}</td></tr>
+        <tr><td><b>옵션 행사가 지지·저항</b></td><td>${NA((v.strike_sr || {}).status || "누적 중")}</td></tr></tbody></table></div>
+      <div class="ec-h3">변동성 예측 — 변동성 지수 vs 이후 20거래일 실현변동성 ${TAG.va}</div>
+      ${(v.vol || []).length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>지수</th><th>기초자산</th><th>순위 상관</th><th>평균 프리미엄(내재−실현)</th><th>상위 20% 때 실현변동성 중앙값 초과 비율</th><th>표본(일)</th></tr></thead><tbody>
+        ${v.vol.map(r => `<tr><td><b>${esc(r.iv)}</b></td><td>${esc(r.und)}</td><td>${fx(r.rho, 2)}</td><td>${sn(r.prem, 1, "%p")}</td><td>${fx(r.hit_hi, 0, "%")} <span class="ec-mut">(기준 50%)</span></td><td class="num">${r.n}</td></tr>`).join("")}</tbody></table></div>` : NA("산출 불가")}
+      <div class="ec-h3">실물경제 → 가격 선행·후행 ${TAG.va}</div>${lagBars(v.leadlag)}
+      <div class="ec-mut ec-unit">테마별 실물경제 점수와 시장 대비 월간 수익의 시차별 순위 상관(테마별 평균 제거). 진한 막대 = p&lt;0.05. 상관이지 인과가 아니에요.</div>
+      ${alt && alt.geo && alt.geo.validation ? `<div class="ec-h3">지정학 민감도의 표본 외 안정성</div><div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>스피어만 상관</th><th>p</th><th>테마 수</th><th>판정</th></tr></thead><tbody>
+        ${Object.entries(alt.geo.validation).map(([k, r]) => `<tr><td>${esc((GL.find(g => g[0] === k) || [k, k])[1])}</td><td>${fx(r.rho, 2)}</td><td class="num">${esc(r.p ?? "—")}</td><td class="num">${esc(r.n ?? "—")}</td><td>${esc(r.verdict || r.status || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  }
+
+  /* ── 스타일(사이트 색 변수 — 밝은/어두운 화면 모두) ── */
+  function css() {
+    if (document.getElementById("ecCss")) return;
+    const s = document.createElement("style");
+    s.id = "ecCss";
+    s.textContent = `
+.ec{min-width:0}
+.ec .ec-sumline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.ec .ec-sumline>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-width:0}
+.ec .ec-sumline .k{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.ec .ec-sumline b{display:block;font-size:13px;line-height:1.35}
+.ec .ec-sumline small{display:block;font-size:11px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.ec .ec-chg{color:var(--reason)!important}
+.ec-acc{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+.ec-acc>summary{cursor:pointer;padding:11px 12px;font-size:14px;list-style:revert;line-height:1.4}
+.ec-acc>summary .sub{font-size:11.5px;color:var(--muted);margin-left:6px}
+.ec-acc .ec-ic{margin-right:4px}
+.ec-body{padding:2px 12px 12px;min-width:0}
+.ec-sub{margin-top:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.ec-sub>summary{cursor:pointer;padding:8px 10px;font-size:13px;list-style:revert}
+.ec-sub>summary .sub{font-size:11px;color:var(--muted);margin-left:5px}
+.ec-sbody{padding:2px 10px 10px;min-width:0}
+.ec-h3{font-size:13px;font-weight:800;margin:12px 0 6px}
+.ec-h4{font-size:12.5px;font-weight:800;margin:10px 0 5px;color:var(--reason)}
+.ec-note{font-size:12.5px;color:var(--muted);padding:7px 2px;line-height:1.6}
+.ec-na{color:var(--faint)} .ec-mut{color:var(--muted)} .ec-warn{color:var(--sell);font-weight:700}
+.ec-unit{font-size:11px;line-height:1.55;margin:4px 0}
+.ec-meta,.ec-fresh{font-size:11.5px;color:var(--muted);line-height:1.6;padding:6px 9px;border:1px dashed var(--line);border-radius:9px;margin:4px 0 8px}
+.ec-legend{font-size:11.5px;color:var(--muted);margin:2px 0 8px;line-height:1.8}
+.ec-tag{display:inline-block;font-size:10px;font-weight:700;border-radius:6px;padding:0 5px;border:1px solid var(--line);vertical-align:1px;white-space:nowrap}
+.ec-tag.ob{color:var(--buy);border-color:var(--buy)} .ec-tag.es{color:var(--sell);border-color:var(--sell)} .ec-tag.va{color:var(--down);border-color:var(--down)} .ec-tag.nv{color:var(--muted)}
+.ec-q{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:0 5px;white-space:nowrap}
+.ec-q.hi{background:var(--buy-soft);color:var(--buy)} .ec-q.mid{background:var(--neutral-soft);color:var(--reason)} .ec-q.lo{background:var(--sell-soft);color:var(--sell)}
+.ec-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.ec-cards-w{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.ec-tbl.ec-tight td{white-space:nowrap}
+.ec-tbl td.num,.ec-tbl td .num{white-space:nowrap}
+.ec-tbl.ec-wide{min-width:880px}
+.ec-card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2);min-width:0}
+.ec-ct{font-size:12.5px;font-weight:800;margin-bottom:4px}
+.ec-top{margin:0;padding-left:18px;font-size:12.5px;line-height:1.7}
+.ec-top li{overflow-wrap:anywhere}
+.ec-mini-n{font-size:10.5px;color:var(--muted);margin-top:3px}
+.ec-link,.ec-more{background:none;border:0;color:var(--down);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 0}
+.ec-seg{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.ec-btn{font:inherit;font-size:11.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.ec-btn.on{background:var(--navy-soft);border-color:var(--navy-soft);font-weight:800}
+.ec-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.ec-tbl{border-collapse:collapse;width:100%;font-size:12px;min-width:520px}
+.ec-tbl th{font-size:10.5px;color:var(--muted);font-weight:700;text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
+.ec-tbl td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.ec-tbl.ec-tight{min-width:0}.ec-tbl.ec-tight td{padding:3px 5px}
+.ec-tbl.ec-heat{min-width:300px;max-width:520px}
+.ec-hc{text-align:center;color:var(--ink)} .ec-hna{color:var(--faint);background:repeating-linear-gradient(45deg,transparent,transparent 4px,var(--line) 4px,var(--line) 5px)}
+.ec-rep{display:block;font-size:10.5px;color:var(--muted)}
+.ec-flag{font-size:10.5px;color:var(--sell);margin-top:2px;line-height:1.45}
+.ec-na-list{font-size:11px;color:var(--muted);margin:4px 0;line-height:1.6}
+.ec-flat{color:var(--faint)}
+.ec-type{display:inline-block;font-size:10.5px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin:1px 0;white-space:nowrap}
+.ec-barw{display:inline-block;width:56px;height:6px;border-radius:3px;background:var(--neutral-soft);vertical-align:middle;overflow:hidden}
+.ec-barf{display:block;height:100%;background:var(--down);border-radius:3px}
+.ec-dv{position:relative;display:inline-block;width:64px;height:6px;background:var(--neutral-soft);border-radius:3px;vertical-align:middle;margin-right:4px}
+.ec-dvf{position:absolute;top:0;height:100%;border-radius:3px;background:var(--faint)} .ec-dvf.p{background:var(--up)} .ec-dvf.n{background:var(--down)}
+.ec-ul{margin:4px 0;padding-left:18px;font-size:12px;line-height:1.65}
+.ec-kv{font-size:12.5px;margin:3px 0;line-height:1.6}
+.ec-kvg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}
+.ec-kvg>div{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface2)}
+.ec-kvg span{display:block;font-size:10.5px;color:var(--muted)}
+.ec-kvg b{white-space:nowrap}
+.ec-okbox,.ec-warnbox{font-size:12.5px;border-radius:10px;padding:8px 10px;margin:4px 0 8px;line-height:1.6}
+.ec-okbox{background:var(--buy-soft)} .ec-warnbox{background:var(--sell-soft)}
+.ec-links{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:6px 0}
+.ec-links a{color:var(--down)}
+.ec-spark{vertical-align:middle;overflow:visible}
+.ec-ln{fill:none;stroke:var(--down);stroke-width:1.6} .ec-dot{fill:var(--down)} .ec-zero{stroke:var(--line);stroke-width:1}
+.ec-quad{width:100%;max-width:520px;height:auto;display:block;margin:4px 0}
+.ec-axis{stroke:var(--faint);stroke-width:1} .ec-ax{font-size:9px;fill:var(--muted)} .ec-axl{font-size:10px;fill:var(--muted)}
+.ec-ql{font-size:9.5px;fill:var(--faint);font-weight:700}
+.ec-pt{fill:var(--down);fill-opacity:.75;stroke:var(--surface);stroke-width:1.5} .ec-pl{font-size:9.5px;fill:var(--ink)}
+.ec-bar{fill:var(--down)} .ec-bar2{fill:var(--down);fill-opacity:.35}
+.ec-mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.ec-mc{border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--surface2)}
+.ec-mt{font-size:11.5px;font-weight:700}
+.ec-mini{width:100%;height:auto}
+.ec-foot{font-size:11px;color:var(--muted);margin:12px 2px 4px;line-height:1.6}
+@media(max-width:860px){.ec .ec-sumline{grid-template-columns:repeat(2,minmax(0,1fr))}.ec .ec-sumline>div:last-child{grid-column:span 2}}
+@media(max-width:520px){.ec-acc>summary{font-size:13.5px}.ec-acc>summary .sub{display:block;margin:2px 0 0 22px}.ec-body{padding:2px 8px 10px}.ec-tbl{font-size:11.5px}}`;
+    document.head.appendChild(s);
+  }
+
+  /* ── 이벤트(탭 안에서만 · 네 마녀 패널(#oxPanel) 안의 클릭은 opex.js가 처리) ── */
+  function openAcc(id) { S.open[id] = true; }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-ec]");
+    if (!b || !b.closest("#ecTab") || b.closest("#oxPanel")) return;
+    const p = b.dataset.ec.split(":"), a = p[0], v = p[1];
+    if (a === "ol") S.ol = v;
+    else if (a === "el") S.el = v;
+    else if (a === "gl") S.gl = v;
+    else if (a === "cl") S.cl = v;
+    else if (a === "vz") S.vz = v;
+    else if (a === "mk") S.mk = v;
+    else if (a === "sort") S.sort = v;
+    else if (a === "vm") S.vm = v;
+    else if (a === "vh") S.vh = v;
+    else if (a === "more") S.more[v] = !S.more[v];
+    else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
+    else if (a === "go") {
+      openAcc(v);
+      if (p[2] === "ol") S.ol = p[3];
+      if (p[2] === "el") { S.el = p[3]; S.mk = "us"; }
+      if (p[2] === "cl") { S.cl = p[3]; S.mk = "us"; }
+      if (p[2] === "geo") S.sub.s7 = true;
+      rerender();
+      setTimeout(() => { const el = document.getElementById("ec-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
+      return;
+    } else return;
+    rerender();
+  });
+  document.addEventListener("click", e => {          // 펼침 상태를 클릭 순간에 먼저 기록 — 토글 이벤트 전에 자료가 도착해 다시 그려져도 펼친 것이 유지된다
+    const sm = e.target && e.target.closest ? e.target.closest("#ecTab details > summary") : null;
+    if (!sm || sm.closest("#oxPanel")) return;
+    const d = sm.parentElement;
+    if (d.matches("details[data-ecd]")) S.open[d.dataset.ecd] = !d.open;
+    else if (d.matches("details[data-ecs]")) S.sub[d.dataset.ecs] = !d.open;
+  }, true);
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d || !d.matches || !d.closest("#ecTab") || d.closest("#oxPanel")) return;
+    if (d.matches("details[data-ecd]")) {
+      S.open[d.dataset.ecd] = d.open;
+      if (d.open && !d.querySelector(":scope > .ec-body")) rerender();    // 펼쳤는데 내용이 없을 때만 만든다(접힌 동안은 비용 0 · 처음부터 펼쳐 그린 것은 다시 안 그림)
+    } else if (d.matches("details[data-ecs]")) {
+      S.sub[d.dataset.ecs] = d.open;
+      if (d.open && !d.querySelector(":scope > .ec-sbody")) rerender();
+    }
+  }, true);
+
+  /* 화면 연결점: index.html render()가 state.tab === "econ"일 때 부른다. */
+  window.econTabHtml = function () {
+    try {
+      css();
+      return tab();
+    } catch (e) {
+      return `<section class="section ec" id="ecTab"><div class="ec-note">옵션·경제 화면을 그리지 못했어요(${esc(e && e.message || e)}). 다른 탭은 그대로 쓸 수 있어요.</div></section>`;
+    }
+  };
+})();

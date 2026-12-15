@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 사이트 표시 점검(모바일·PC) — 브라우저에서 실제로 열어 본다. 금융 판정은 보지 않고 '깨지지 않는지'만 본다.
- * - 페이지 스크립트 오류 0 · 가로 넘침 없음 · 신호판·도움말 탭 · 보유 패널 → 고점판독기 · 장바구니 모의점검이 열림
+ * - 페이지 스크립트 오류 0 · 가로 넘침 없음 · 신호판·도움말·옵션·경제 탭 · 보유 패널 → 고점판독기 · 장바구니 모의점검이 열림
  * - 고점판독기: 검증 조합 파일을 읽고 prHlMatch가 '최근 3거래일'만 보는지(오래된 기록 무시)
  * 사용: (저장소 루트에서) python3 -m http.server 8765 & node tools/test-site-mobile.js [http://localhost:8765/index.html]
  */
@@ -17,7 +17,7 @@ const URL = process.argv[2] || 'http://localhost:8765/index.html';
     await pg.route(u => !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u.href), r => r.abort());   // 외부(장중 Worker·폰트 등)는 끊고 저장소 파일만으로 본다
     await pg.goto(URL); await pg.waitForFunction(() => typeof state !== 'undefined' && state.data && allStocks().length > 0, null, { timeout: 60000 });
     const r = {};
-    for (const tab of ['all', 'help', 'theme']) { const t = await pg.$(`#tabs [data-tab="${tab}"]`); if (t) { await t.click(); await pg.waitForTimeout(200); } }
+    for (const tab of ['all', 'help', 'econ', 'theme']) { const t = await pg.$(`#tabs [data-tab="${tab}"]`); if (t) { await t.click(); await pg.waitForTimeout(200); } }
     await pg.evaluate(() => { state.holdings = allStocks().slice(0, 3).map(s => s.ticker); state.cart = allStocks().slice(0, 2).map(s => s.ticker); render(); });
     await pg.click('#btnHold'); await pg.waitForTimeout(200); await pg.click('#holdPanel .pr-btn');
     await pg.waitForFunction(() => typeof PR_DATA !== 'undefined' && PR_DATA, null, { timeout: 30000 }).catch(() => { r.prData = 'peak-reader.json 못 읽음'; });
