@@ -42,22 +42,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      pages_artifact: ${{ steps.artifact_name.outputs.value }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
       - name: Pages 설정
         uses: actions/configure-pages@v5
+      - name: 실행별 Pages 아티팩트 이름
+        id: artifact_name
+        run: echo "value=github-pages-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - name: 사이트 파일 업로드
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ steps.artifact_name.outputs.value }}
           path: '.'
+
+  # 업로드와 배포를 다른 작업으로 나눈다(update.yml과 같은 구조). 한 작업 안에서 업로드 0.5초 뒤 배포하면
+  # 아티팩트 목록이 아직 비어 'No artifacts named "github-pages"'로 실패했다(2026-12-15 17:22·18:00 UTC 연속 —
+  # 업로드 자체는 성공, 같은 시간대 update.yml의 분리된 배포는 성공). 실행별 이름이라 '실패한 작업 재실행'도 안전하다.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Pages 배포
         id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.pages_artifact }}

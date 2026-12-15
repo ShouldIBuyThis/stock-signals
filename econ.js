@@ -558,8 +558,13 @@
   const LFO = ["econ", "options", "composite", "tech", "geo"];
   const grade = g => `<span class="ec-q ${g === "A" ? "hi" : g === "B" ? "mid" : "lo"}" title="A 채택·시험 픽 200+ · B 채택·50+ · C 검증만 통과 · D 미통과 · 실물경제 자료가 120일 넘게 묵었으면 한 단계 내림">${esc(g || "—")}</span>`;
   const nGrade = n => n >= 50 ? "" : n >= 30 ? " · 방향만" : n >= 15 ? " · 참고" : " · 신뢰 불가";
+  /* 기준 통과 설정 — 가족 대표(표시 지평)만 보면 다른 지평에서 통과한 설정이 화면에서 빠진다(2026-12-16 첫 실제 실행: 미장 기술·모멘텀 20거래일).
+     표시 지평 규칙은 사전등록대로 두고, 통과 사실은 가족×지평 전체에서 세어 그대로 보인다. */
+  const passOf = R => Object.entries(R.selected || {}).flatMap(([f, hs]) => Object.entries(hs || {}).filter(([, x]) => x && x.adopted).map(([h, x]) => ({ f, h: +h, s: x })));
+  const nTested = R => Object.values(R.selected || {}).reduce((a, hs) => a + Object.values(hs || {}).filter(x => x && x.test).length, 0);
   function a7sub(d) {
-    const M = d.markets || {}, f = m => { const R = M[m] || {}; const D = R.display || {}; const a = Object.values(D).filter(x => x.adopted).length; return R.display ? `${m === "us" ? "미장" : "국장"} 채택 ${a}/${Object.keys(D).length}` : ""; };
+    const M = d.markets || {}, f = m => { const R = M[m] || {}; if (!R.display) return ""; const p = passOf(R);
+      return `${m === "us" ? "미장" : "국장"} 기준 통과 ${p.length}/${nTested(R)}${p.length ? `(${p.map(x => `${LF[x.f] || x.f} ${x.h}일`).join("·")})` : ""}`; };
     return esc([f("us"), f("kr")].filter(Boolean).join(" · ") + ` · 시험 ${String((d.meta || {}).test_start || "").slice(0, 4)}~ · ${md(String((d.meta || {}).generated_et || "").slice(0, 10))} 계산`);
   }
   function a7(d) {
@@ -570,9 +575,22 @@
     const fams = LFO.filter(f => R.display[f]);
     const adopted = fams.filter(f => R.display[f].adopted);
     const cost = (meta.cost_pct || {})[mk];
+    const pass = passOf(R), tested = nTested(R), yr = esc(String(meta.test_start || "").slice(0, 4));
+    const rankFams = mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"];
+    const pdesc = p => { const t = p.s.test || {}; return `<b>${esc(LF[p.f] || p.f)} · ${esc(NM[p.s.model] || p.s.model)} · ${p.h}거래일</b> — 시험 절대 적중 ${fx(t.hit_abs, 1, "%")}${t.ci_abs ? `(95% ${t.ci_abs[0]}~${t.ci_abs[1]}%)` : ""} · 초과 적중 ${fx(t.hit_exc, 1, "%")} · 비용 차감 초과수익 ${sg(t.exc, 2, "%")}${t.ci_exc ? `(95% ${t.ci_exc[0]}~${t.ci_exc[1]}%)` : ""} · 픽 ${t.n || 0} · q ${ok(t.q_bh) ? t.q_bh : "—"} · MDD ${sn(t.mdd, 1, "%")}`; };
+    const pnotes = () => { const n = [];
+      if (pass.some(p => !rankFams.includes(p.f))) n.push(`운영 순위 가족(${rankFams.map(f => LF[f]).join("·")})이 아닌 설정은 순위 목록이 없어요 — 기술·모멘텀은 사전등록에서 비교 기준으로 둔 모형이에요.`);
+      if (pass.some(p => { const c = (p.s.test || {}).ci_abs; return c && c[0] < 60; })) n.push("적중률 95% 구간 하단이 60% 아래라 '60% 이상'이 통계적으로 확인된 것은 아니에요(50%보다 낫다는 것까지만).");
+      n.push("지금 구성 종목으로 과거 테마 지수를 만들어 생존 편향이 섞여 있어요 — 실제보다 좋게 나올 수 있어요(아래 '모형 비교'의 '모든 테마 평균' 행도 같은 편향).");
+      if (pass.some(p => R.display[p.f] && R.display[p.f].h !== p.h)) n.push("가족 대표 지평(아래 표)은 검증 초과수익이 가장 큰 지평으로 미리 정해 두어 통과 지평과 다를 수 있어요.");
+      return n.map(esc).join(" "); };
     const box = adopted.length
       ? `<div class="ec-okbox"><b>채택 ${adopted.length}개</b> — ${adopted.map(f => `${esc(LF[f])}(${R.display[f].h}거래일)`).join(" · ")}. 사전등록 기준(표본 외 ${esc(String(meta.test_start || "").slice(0, 4))}~ 절대 적중 60%·초과 적중 50%·비용 차감 초과수익 &gt; 0·BH q &lt; 0.10·전후반 55%)을 모두 넘었어요. 그래도 과거 통계예요.</div>`
-      : `<div class="ec-warnbox"><b>목표 미달</b> — 표본 외(${esc(String(meta.test_start || "").slice(0, 4))}~)에서 절대 적중 60%·비용 차감 초과수익 &gt; 0 등 사전등록 기준을 모두 넘은 가족이 없어요. 아래 순위는 <b>참고용</b>이고 상승 확률은 표시하지 않아요.</div>`;
+      : pass.length
+      ? `<div class="ec-warnbox"><b>운영 순위 목표 미달</b> — ${rankFams.map(f => esc(LF[f])).join("·")} 순위 가족은 표본 외(${yr}~)에서 사전등록 기준을 넘지 못해 아래 순위는 <b>참고용</b>이고 상승 확률은 표시하지 않아요.
+          <div style="margin-top:6px">기준(절대 적중 60%·초과 적중 50%·비용 차감 초과수익 &gt; 0·BH q &lt; 0.10·전후반 55%)을 모두 넘은 설정은 가족×지평 ${tested}개 중 ${pass.length}개: ${pass.map(pdesc).join(" / ")}</div>
+          <div class="ec-mut" style="margin-top:4px">${pnotes()}</div></div>`
+      : `<div class="ec-warnbox"><b>목표 미달</b> — 표본 외(${yr}~)에서 절대 적중 60%·비용 차감 초과수익 &gt; 0 등 사전등록 기준을 모두 넘은 설정이 없어요(가족×지평 ${tested}개 전부). 아래 순위는 <b>참고용</b>이고 상승 확률은 표시하지 않아요.</div>`;
     const sel = f => (((R.selected || {})[f] || {})[String(R.display[f].h)]) || {};
     const famRow = f => {
       const D = R.display[f], s = sel(f), v = s.val || {}, t = s.test || {};
@@ -584,7 +602,7 @@
         <td class="num">${t.n || 0}<div class="ec-mut">신호 주 ${fx(t.freq, 0, "%")}</div></td>
         <td>${fx(t.payoff, 2)}<div class="ec-mut">MDD ${sn(t.mdd, 1, "%")}</div></td>
         <td class="num">${ok(t.q_bh) ? t.q_bh : "—"}</td>
-        <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : `<span class="ec-tag nv">미채택</span><div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div>`}</td></tr>`;
+        <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : `<span class="ec-tag nv">미채택</span><div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div>`}${pass.filter(p => p.f === f && p.h !== D.h).map(p => `<div style="margin-top:4px"><span class="ec-tag va">${p.h}거래일 설정은 기준 통과</span> <span class="ec-mut">${esc(NM[p.s.model] || p.s.model)} · 시험 ${fx((p.s.test || {}).hit_abs, 1, "%")} · ${sg((p.s.test || {}).exc, 2, "%")} (위 설명)</span></div>`).join("")}</td></tr>`;
     };
     const liveTbl = f => {
       const L = (R.live || {})[f]; if (!L) return "";
