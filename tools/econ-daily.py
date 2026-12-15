@@ -972,6 +972,8 @@ def build_indicators(raw, repo, out_dir, today, extra, synth):
                    z=rnd(z.iloc[-1], 2) if len(z) else None, zobs=z.index[-1].strftime("%Y-%m") if len(z) else None,
                    yoy=rnd(yoy, 1), cagr2=rnd(cagr2, 1), n_obs=int(len(md)),
                    release_est=str((lo + pd.offsets.MonthEnd(0) + pd.Timedelta(days=r["lag"])).date()),
+                   # 감사 D(2026-12-16): release_est는 '이미 받은 달'의 추정 발표일이라 지난 날짜다 → 화면은 다음 달 추정(release_next)을 쓴다.
+                   release_next=str((lo + pd.offsets.MonthEnd(1) + pd.Timedelta(days=r["lag"])).date()),
                    spark=[[d.strftime("%Y-%m"), rnd(v, 3)] for d, v in md.tail(36).items()],
                    tspark=[[d.strftime("%Y-%m"), rnd(v, 2)] for d, v in td.tail(36).items()])
         if vs:
@@ -1087,7 +1089,9 @@ def econ_market(Z, IND, keys, names, reps, today, rank_hist, mkt, val_label):
     return lists, detail
 
 def pit_history(Z, keys, start="2016-01-31"):
-    """월말마다 그 시점에 발표됐을 자료만으로 다시 계산한 테마 점수(z) — 검증·괴리 추세용."""
+    """월말마다 '통상 발표 지연(REG lag, 가정)'을 적용해 다시 계산한 테마 점수(z) — 검증·괴리 추세용.
+    ⚠ 감사 D(2026-12-16): 실제 수집 지연이 가정보다 긴 시리즈가 있다(소매판매·원자력 생산·일부 고용). 그 구간은 그 날짜에 없던 값이
+    섞일 수 있고 개정치(최종치)를 쓴다 — 결과 해석은 '예측력 미확인' 판정과 함께 본다."""
     dates = pd.date_range(start, pd.Timestamp.today().normalize(), freq="ME")
     return pd.DataFrame({d: {k: (v or {}).get("z") if (v and v.get("wsum", 0) >= 0.5) else None
                              for k, v in theme_scores_at(d, Z, keys).items()} for d in dates}).T.astype(float)

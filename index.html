@@ -5185,6 +5185,18 @@ function ledgerTrack(code, kind, h){
    · 과거 성적이 평소와 비슷하거나 표본이 적으면 그렇게 쓴다. 신호가 없으면 '현재 신호 없음'. 등급·순위에는 영향 없음. */
 let THEME_BR = null, GROUP_BR = null;   /* 2026-11-12 테마·4그룹 52주 신고가 비율(backtest/theme-breadth.json · group-breadth.json) — 표시 전용 */
 let SIGNAL_BT = null, BREADTH_BT = null, VALID_BT = null, GOLD_CASES = null;   /* GOLD_CASES: 🏆 황금신호 발생 목록(backtest/gold-cases.json) */   /* VALID_BT: 도움말 승률표 3년 백테스트(tools/validation-3y.js) */
+/* 보조 자료 받기(감사 B, 2026-12-16) — 시간 제한(기본 15초)을 둔다. 응답이 멎은 주소 하나가 다음 후보로 못 넘어가게 붙잡던 문제.
+   cache:"no-cache" = 브라우저가 가진 사본이 아직 최신인지 서버에 물어보고(ETag) 같으면 다시 받지 않는다(304) — 신선도는 no-store와 같다.
+   signals.json(fetchData)은 이 함수를 쓰지 않는다 — 배포 직후 옛 자료를 막도록 지금처럼 매번 새로 받는다. */
+async function fetchJsonT(u, ms){
+  const ctl = (typeof AbortController === "function") ? new AbortController() : null;
+  const t = ctl ? setTimeout(() => ctl.abort(), ms || 15000) : 0;
+  try {
+    const r = await fetch(u, ctl ? { cache: "no-cache", signal: ctl.signal } : { cache: "no-cache" });
+    if (!r.ok) return null;
+    return await r.json();
+  } finally { if (t) clearTimeout(t); }
+}
 async function loadJsonFromRepo(name){
   const tries = [];
   if (location.protocol.startsWith("http")){
@@ -5193,7 +5205,7 @@ async function loadJsonFromRepo(name){
   }
   tries.push("https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/"+name);
   for (const u of tries){
-    try { const r = await fetch(u, {cache:"no-store"}); if(!r.ok) continue; return await r.json(); } catch(e){}
+    try { const j = await fetchJsonT(u); if (j == null) continue; return j; } catch(e){}
   }
   return null;
 }
@@ -5203,13 +5215,13 @@ async function loadBoardData(){
   if (a && a.stats) SIGNAL_BT = a;
   if (b && b.rows) BREADTH_BT = b;
   if (c && c.table) VALID_BT = c;
-  if ((SIGNAL_BT || BREADTH_BT || VALID_BT || GOLD_CASES) && state.data && typeof render === "function") { try { render(); } catch(e){} }
+  if ((SIGNAL_BT || BREADTH_BT || VALID_BT || GOLD_CASES) && state.data) renderSoon();
   /* 테마·4그룹 신고가 비율은 뒤이어 따로 받는다(없어도 기존 화면은 그대로) */
   Promise.all([loadJsonFromRepo("theme-breadth.json"), loadJsonFromRepo("group-breadth.json")]).then(([t, g]) => {
     if (t && t.markets) THEME_BR = t; if (g && g.groups) GROUP_BR = g;
-    if ((THEME_BR || GROUP_BR) && state.data && typeof render === "function") { try { render(); } catch(e){} } }).catch(() => {});
+    if ((THEME_BR || GROUP_BR) && state.data) renderSoon(); }).catch(() => {});
   /* 2026-11-18 주봉·월봉 연구 후보(일부익절 #1·#4 · 고점판독기 #2) — 매일 커밋되는 플래그라 GitHub 원본을 먼저 읽는다(사이트 사본은 배포 때만 바뀜) */
-  mtfLoad().then(ok => { if (ok && state.data && typeof render === "function") { try { render(); } catch(e){} } }).catch(() => {});
+  mtfLoad().then(ok => { if (ok && state.data) renderSoon(); }).catch(() => {});
   /* 황금 × 국면별 고적중 조합(표시 전용 · 미장·국장) */
   loadJsonFromRepo("gold-theme-apply.json").then(g => { if (g && Array.isArray(g.apply)) { GOLD_TH = g; try { sbGoldPaint(); } catch(e){} } }).catch(() => {});
   /* 고점판독기 검증 통과 조합(peak-highlights.json)은 2026-12-16부터 첫 접속에서 받지 않는다(원호스트 허락 요청 — #3 온디맨드).
@@ -7974,7 +7986,16 @@ function validationWindowTouchesEarnings(affected,hs,startIdx,horizon){
   return false;
 }
 
+/* 검증표 계산 메모 — 같은 자료(state.data 객체)·같은 분류 덮어쓰기(state.overrides)면 결과가 같다.
+   첫 화면에서 종목 표·도움말·보유 패널이 각각 불러 3번 넘게 다시 세던 것을 한 번만 센다(감사 B, 2026-12-16).
+   산식·표본·순서는 그대로다 — 호출부는 결과를 읽기만 한다(정렬·추가·삭제 없음, 전수 확인).
+   자료가 새로 오면 fetch가 state.data를 새 객체로 바꾸므로 자동으로 다시 센다.
+   도구 하네스는 이 함수만 꺼내 쓰고 SV_MEMO는 꺼내지 않으므로 도구에서는 메모가 꺼진다(변형 비교가 섞이지 않는다). */
+let SV_MEMO = null;
 function strategyValidation(){
+  const svD = (typeof state !== "undefined" && state) ? state.data : null;
+  const svO = (typeof state !== "undefined" && state) ? state.overrides : null;
+  if (svD && typeof SV_MEMO !== "undefined" && SV_MEMO && SV_MEMO.d === svD && SV_MEMO.o === svO) return SV_MEMO.v;
   const kinds={
     pull:{label:"추세", icon:"📈", grade:s=>s.pullGrade},
     rev:{label:"반등", icon:"🔄", grade:s=>s.revGrade}
@@ -8256,6 +8277,7 @@ function strategyValidation(){
     examples.push(...top2);
   });
   result._examples=examples;
+  if (svD && typeof SV_MEMO !== "undefined") SV_MEMO = { d:svD, o:svO, v:result };
   return result;
 }
 
@@ -8699,6 +8721,39 @@ document.addEventListener("click", e => {
   ECON_MOD = ""; econModuleLoad(); render();
 });
 
+/* 늦게 도착한 보조 자료(신호 통계·52주·테마 비율·주봉월봉·종목별 백테스트)로 다시 그리기 — 감사 B(2026-12-16).
+   예전에는 자료마다 곧바로 render()를 불러 첫 화면을 4~5번 통째로 다시 그렸고, 그사이 사용자가 펼친 칸이 닫혔다.
+   · 같은 틈(150ms)에 온 것은 한 번만 그린다.
+   · 이 경로로 다시 그릴 때만 펼침 상태를 그대로 둔다(사용자 조작으로 그리는 render()는 원래 동작 그대로).
+   · 옵션·경제 탭(#ecTab)은 econ.js가 펼침 상태를 직접 기억하므로 건드리지 않는다. 계산·판정은 바뀌지 않는다. */
+let RENDER_SOON_T = 0;
+function detailsSnap(root){
+  const seen = {}, out = [];
+  if (!root) return out;
+  root.querySelectorAll("details").forEach(d => {
+    if (d.closest("#ecTab")) return;
+    const sm = d.querySelector(":scope > summary");
+    const t = ((sm && sm.textContent) || "").replace(/[\d.,%+\-−]+/g, "#").replace(/\s+/g, " ").trim().slice(0, 48);
+    const k0 = (d.getAttribute("class") || "-") + "|" + t;
+    seen[k0] = (seen[k0] || 0) + 1;
+    out.push([k0 + "|" + seen[k0], d]);
+  });
+  return out;
+}
+function renderSoon(){
+  if (RENDER_SOON_T) return;
+  RENDER_SOON_T = setTimeout(() => {
+    RENDER_SOON_T = 0;
+    if (!state.data) return;
+    const roots = [document.getElementById("main"), (typeof holdPanel !== "undefined" ? holdPanel : null)].filter(Boolean);
+    const tab = state.tab;
+    const before = roots.map(r => new Map(detailsSnap(r).map(([k, d]) => [k, d.open])));
+    try { render(); } catch(e){ return; }
+    if (state.tab !== tab) return;
+    roots.forEach((r, i) => { const m = before[i]; if (!m.size) return;
+      detailsSnap(r).forEach(([k, d]) => { if (m.has(k) && d.open !== m.get(k)) d.open = m.get(k); }); });
+  }, 150);
+}
 function render(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===state.tab));
   document.querySelectorAll("#sheetTabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===state.tab));
@@ -8774,14 +8829,16 @@ async function fetchData(url, silent){
     if (!r.ok) throw new Error("HTTP "+r.status);
     const json = await r.json();
     state.data = normalize(json);
-    save();
-    render();
-    if (!silent) toast(`최신 데이터 ${state.data.stocks.length}종목 · ${state.data.generated_at}`);
-    return true;
   }catch(e){
     bootLog.push(`${url.replace(/\?.*$/,"")} → ${e.message}`);
     return false;
   }
+  /* 그리기는 받기 try 밖에서 한다(감사 B) — 화면 코드 오류 하나로 '받기 실패'가 되어 5MB를 다른 주소에서 또 받고
+     끝내 "데이터를 불러오지 못했어요"가 뜨던 경로를 막는다. 자료는 이미 받았으므로 성공으로 돌려준다. */
+  save();
+  try { render(); } catch(e){ bootLog.push(`render → ${e.message}`); if (typeof console !== "undefined") console.error(e); }
+  if (!silent) toast(`최신 데이터 ${state.data.stocks.length}종목 · ${state.data.generated_at}`);
+  return true;
 }
 /* 종목별 백테스트 승률(backtest/ticker-record.json) — 있으면 쓰고 없으면 무시한다.
    frozen 원장은 30거래일뿐이라 종목당 강한매수가 1~5건이고 대부분 '표본 부족'이
@@ -8801,17 +8858,15 @@ async function loadTickerBacktest(){
   tries.push("https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/ticker-record.json");
   for (const u of tries){
     try {
-      const r = await fetch(u, {cache:"no-store"});
-      if(!r.ok) continue;
-      const j = await r.json();
-      if(j && j.records && Object.keys(j.records).length){ TICKER_BT = j; return; }
+      const j = await fetchJsonT(u);
+      if(j && j.records && Object.keys(j.records).length){ TICKER_BT = j; if (state.data) renderSoon(); return; }
     } catch(e){ /* 없으면 원장 30일로 표시한다 */ }
   }
 }
 
 async function boot(){
   bootLog = [];
-  loadTickerBacktest();   // 기다리지 않는다 — 늦게 와도 다음 팝업부터 반영된다
+  loadTickerBacktest();   // 기다리지 않는다 — 늦게 오면 renderSoon()으로 한 번 다시 그린다(전체순위 정렬이 다음 클릭에야 바뀌던 문제, 감사 B)
   loadBoardData();        // 🚦 신호 보드·52주 화면 실측 — 오면 다시 그린다
   const tries = [];
   if (location.protocol.startsWith("http")){
@@ -9893,8 +9948,10 @@ function cautionAuxHtml(m){
    신호일에 맞는 완성 봉이 아니면(파일이 늦음) 판정 보류. 통계·사례 = backtest/mtf-examples.json(연구 재실행 결과 그대로 · 사례는 가장 최근 적중 3 · 실패 3). */
 let MTF = null, MTF_EX = null;
 async function mtfLoad(){
-  const get = async n => { for (const u of ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/" + n, null]){
-      try { if (u){ const r = await fetch(u, { cache: "no-store" }); if (r.ok) return await r.json(); } else return await loadJsonFromRepo(n); } catch(e){} } return null; };
+  /* GitHub 원본 → 사이트 사본 순서. 예전에는 원본이 실패하면 loadJsonFromRepo가 원본을 한 번 더 받았다(감사 B). */
+  const site = location.protocol.startsWith("http") ? location.href.split("?")[0].split("#")[0].replace(/[^/]*$/,"") + "backtest/" : null;
+  const get = async n => { for (const u of ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/" + n, site && site + n]){
+      if (!u) continue; try { const j = await fetchJsonT(u); if (j != null) return j; } catch(e){} } return null; };
   const [f, e] = await Promise.all([get("mtf-flags.json"), get("mtf-examples.json")]);
   if (f && f.tickers) MTF = f; if (e && e.cands) MTF_EX = e; return !!(MTF || MTF_EX);
 }

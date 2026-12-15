@@ -30,6 +30,20 @@
   const Q = q => q ? `<span class="ec-q ${qcls(String(q).slice(0, 2))}">${esc(q)}</span>` : NA("—");
   const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(esc).join(" · ")}</span>` : "";
   const md = s => { const t = String(s || ""); return t.length >= 10 ? `${+t.slice(5, 7)}/${+t.slice(8, 10)}` : t; };
+  /* 다음 발표 추정(감사 D, 2026-12-16) — 예전 release_est는 '이미 받은 달'의 발표 추정일이라 지난 날짜(10/20 등)가 '다음 발표'로 보였다.
+     다음 달 = (관측 달 + 1)의 말일 + 같은 지연. 새 파일은 release_next를 직접 준다. 예정일이 지났는데 아직 없으면 지연으로 적는다. */
+  const relNext = x => {
+    if (x.release_next) return x.release_next;
+    if (!x.release_est || !/^\d{4}-\d{2}$/.test(String(x.obs || ""))) return null;
+    const y = +x.obs.slice(0, 4), m = +x.obs.slice(5, 7);
+    const lag = Math.round((Date.parse(x.release_est + "T00:00:00Z") - Date.UTC(y, m, 0)) / 864e5);
+    return isFinite(lag) ? new Date(Date.UTC(y, m + 1, 0) + lag * 864e5).toISOString().slice(0, 10) : null;
+  };
+  const relNextHtml = x => {
+    const n = relNext(x); if (!n) return "";
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+    return n < today ? `다음 발표 추정 ${esc(md(n))} <span class="ec-warn">지났는데 아직 수집 안 됨(발표·수집 지연)</span>` : `다음 발표 추정 ${esc(md(n))}`;
+  };
 
   /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 사이트 배포 뒤에 자료를 갱신한다) → 실패하면 사이트 사본.
      2026-12-16 원호스트 허락 요청 — 지연 로딩: 탭을 열면 요약(econ_summary.json, 수 KB)만 받고, 큰 파일 셋은 해당 아코디언을 펼칠 때 받는다.
@@ -45,17 +59,22 @@
     const urls = [RAW + FILES[k]];
     if (location.protocol.indexOf("http") === 0) urls.push(location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "backtest/" + FILES[k]);
     (async () => {
-      for (const u of urls) {
+      /* 받기와 그리기를 나눈다(감사 B, 2026-12-16): 예전에는 그리기 오류가 '받기 실패'로 잡혀 같은 파일을 다른 주소에서
+         또 받고 끝내 'err'로 굳었다. 주소마다 20초 시간 제한 — 응답이 멎은 주소 하나가 다음 후보를 막지 않게. */
+      let got = null, gotAt = -1;
+      for (let i = 0; i < urls.length && !got; i++) {
+        const ctl = typeof AbortController === "function" ? new AbortController() : null;
+        const tm = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
         try {
-          const r = await fetch(u, { cache: "no-cache" });
+          const r = await fetch(urls[i], ctl ? { cache: "no-cache", signal: ctl.signal } : { cache: "no-cache" });
           if (!r.ok) continue;
           const d = await r.json();
-          if (!SHAPE[k](d)) continue;                 // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
-          S.data[k] = d; S.st[k] = "ok"; rerender(); return;
-        } catch (e) { /* 다음 주소 */ }
+          if (SHAPE[k](d)) { got = d; gotAt = i; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
+        } catch (e) { /* 다음 주소 */ } finally { if (tm) clearTimeout(tm); }
       }
-      S.st[k] = "err"; ERRAT[k] = Date.now();
-      rerender();
+      if (got) { S.data[k] = got; S.st[k] = "ok"; }
+      else { S.st[k] = "err"; ERRAT[k] = Date.now(); }
+      try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); }
     })();
   }
   const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
@@ -294,7 +313,7 @@
           <td class="num">${esc(x.obs || "—")}</td><td>${ok(x.value) ? `<span class="num">${big(x.value)}</span>` : NA("—")}</td>
           <td>${ok(x.tval) ? `${sn(x.tval, 1, /^diff/.test(x.tf) ? (x.unit === "%" ? "%p" : " " + x.unit) : "%")}<div class="ec-mut">${esc(x.tfname)}</div>` : NA("—")}</td>
           <td>${sg(x.z, 2)}</td><td>${sg(x.yoy, 1, "%")}</td><td>${sg(x.cagr2, 1, "%")}</td><td>${spark(x.spark)}</td>
-          <td class="ec-mut">${x.release_est ? `다음 발표 추정 ${esc(md(x.release_est))}` : ""}${x.first_seen ? `<br>최초 수집 ${esc(x.first_seen)}` : ""}${(x.revised || []).length ? `<br>개정 ${x.revised.map(esc).join(", ")}` : ""}</td>
+          <td class="ec-mut">${relNextHtml(x)}${x.first_seen ? `<br>최초 수집 ${esc(x.first_seen)}` : ""}${(x.revised || []).length ? `<br>개정 ${x.revised.map(esc).join(", ")}` : ""}</td>
           <td>${st}${(x.flags || []).length ? `<div class="ec-flag">${x.flags.map(esc).join("<br>")}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>${note ? `<div class="ec-mut ec-unit">${note}</div>` : ""}`;
   }
   function econRank(alt) {
