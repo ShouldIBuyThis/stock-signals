@@ -729,7 +729,8 @@ def collect_customs(repo, out_dir, today, key, budget=60):
                     have[r["ym"]] = [r["exp_usd"], r["exp_kg"], r["imp_usd"], r["imp_kg"]]
                 time.sleep(0.3)
             except Exception as e:
-                log_.append(f"{hs}/{yy}: {type(e).__name__} {str(e)[:80]}")
+                msg = re.sub(r"serviceKey=[^&\s'\"]+", "serviceKey=***", str(e).replace(key, "***"))   # 키가 오류 문구에 섞여 저장되지 않게
+                log_.append(f"{hs}/{yy}: {type(e).__name__} {msg[:80]}")
                 if calls <= 2:
                     break
     jsave(os.path.join(out_dir, "economic_history", "customs_kr.json"), st)
