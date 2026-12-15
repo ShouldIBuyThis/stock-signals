@@ -229,9 +229,22 @@ def _http_get(url, timeout=(8, 25), tries=2):
 
 def _census_eits(prog, cats, since):
     """인구조사국 EITS(경제지표) API — 키 없이 조회. 계절조정·합계·오차 아닌 행만."""
-    r = _http_get(f"https://api.census.gov/data/timeseries/eits/{prog}?get=cell_value,data_type_code,category_code,seasonally_adj,error_data"
-                  f"&for=us:*&time=from+{since}", timeout=(8, 40))
-    rows = r.json()
+    rows, why = None, []
+    for q in (f"get=cell_value,data_type_code,category_code,seasonally_adj,error_data&for=us:*&time=from+{since}",
+              f"get=cell_value,data_type_code,category_code,seasonally_adj&time=from+{since}"):
+        try:
+            r = _http_get(f"https://api.census.gov/data/timeseries/eits/{prog}?{q}", timeout=(8, 40))
+            rows = r.json()
+            break
+        except Exception as e:
+            body = ""
+            try:
+                body = (r.headers.get("content-type", "") + " " + r.text[:140].replace("\n", " ")) if "r" in locals() else ""
+            except Exception:
+                pass
+            why.append(f"{str(e)[:80]} | {body}")
+    if rows is None:
+        raise RuntimeError(" / ".join(why))
     hd = rows[0]
     ix = {h: i for i, h in enumerate(hd)}
     for cat in cats:
@@ -270,6 +283,24 @@ def fetch_fred(synthetic=False, tnx=None):
         except Exception as e:
             log("  FRED 실패", sid, e, "→ 이후 FRED 건너뜀, 대체 출처 사용")
             fred_down = True
+    if fred_down:   # 같은 자료의 ALFRED(세인트루이스 연준 보존판) 경로를 한 번만 시도
+        for sid in FRED:
+            if sid in out:
+                continue
+            try:
+                r = _http_get(f"https://alfred.stlouisfed.org/graph/alfredgraph.csv?id={sid}", timeout=(8, 20), tries=1)
+                df = pd.read_csv(io.StringIO(r.text))
+                df = df.iloc[:, [0, -1]]
+                df.columns = ["date", "v"]
+                df["date"] = pd.to_datetime(df["date"], errors="coerce")
+                df["v"] = pd.to_numeric(df["v"], errors="coerce")
+                ser = df.dropna().set_index("date")["v"]
+                if len(ser) > 12:
+                    out[sid] = ser
+                    src[sid] = "ALFRED(세인트루이스 연준) — FRED 대체"
+            except Exception as e:
+                log("  ALFRED 실패", sid, str(e)[:100], "→ 나머지 ALFRED 건너뜀")
+                break
     if "DGS10" not in out and tnx is not None and tnx.notna().sum() > 100:
         out["DGS10"] = tnx.dropna().astype(float)
         src["DGS10"] = "야후 ^TNX(CBOE 10년물 금리 지수, 일별 종가) — FRED 대체"
@@ -311,9 +342,14 @@ def fetch_options(tickers, target, spot, synthetic=False, budget=1500):
             ks = np.round(np.linspace(s * .7, s * 1.3, 31), 2)
             ch = {}
             for j, e in enumerate([target, target + pd.Timedelta(days=28), target + pd.Timedelta(days=91)]):
-                mk = lambda: pd.DataFrame({"strike": ks, "openInterest": rng.integers(0, 5000, len(ks)), "volume": rng.integers(0, 900, len(ks)),
-                                           "impliedVolatility": 0.3 + 0.1 * abs(ks / s - 1) + 0.02 * j})
-                ch[e] = (mk(), mk())
+                Ty = max((e - pd.Timestamp.today().normalize()).days, 1) / 365
+                ivs = 0.3 + 0.1 * abs(ks / s - 1) + 0.02 * j
+                def mk(call):
+                    px = bs_price(s, ks, Ty, ivs, 0.04, call)
+                    return pd.DataFrame({"strike": ks, "openInterest": rng.integers(0, 5000, len(ks)), "volume": rng.integers(0, 900, len(ks)),
+                                         "impliedVolatility": 0.015625, "bid": px * 0.98, "ask": px * 1.02, "lastPrice": px,
+                                         "lastTradeDate": pd.Timestamp.now(tz="UTC")})
+                ch[e] = (mk(True), mk(False))
             out[t] = ch
         return out, failed
     import yfinance as yf
@@ -335,8 +371,8 @@ def fetch_options(tickers, target, spot, synthetic=False, budget=1500):
             for att in range(3):
                 try:
                     oc = tk.option_chain(e.strftime("%Y-%m-%d"))
-                    ch[e] = (oc.calls[["strike", "openInterest", "volume", "impliedVolatility"]].copy(),
-                             oc.puts[["strike", "openInterest", "volume", "impliedVolatility"]].copy())
+                    cols = [x for x in ("strike", "openInterest", "volume", "impliedVolatility", "bid", "ask", "lastPrice", "lastTradeDate") if x in oc.calls.columns]
+                    ch[e] = (oc.calls[cols].copy(), oc.puts[cols].copy())
                     break
                 except Exception:
                     time.sleep(1.5 * (att + 1))
@@ -566,19 +602,61 @@ def bs_greeks(S, K, T, iv, r, call):
     delta = sst.norm.cdf(d1) if call else sst.norm.cdf(d1) - 1
     return delta, gamma
 
-def clean_chain(df, S):
+def bs_price(S, K, T, sig, r, call):
+    T = np.maximum(T, 1 / 365)
+    sq = sig * np.sqrt(T)
+    d1 = (np.log(S / K) + (r + sig * sig / 2) * T) / sq
+    d2 = d1 - sq
+    if call:
+        return S * sst.norm.cdf(d1) - K * np.exp(-r * T) * sst.norm.cdf(d2)
+    return K * np.exp(-r * T) * sst.norm.cdf(-d2) - S * sst.norm.cdf(-d1)
+
+def bs_iv(px, S, K, T, r, call, lo=0.01, hi=5.0, it=50):
+    """옵션 가격 → 내재변동성(벡터 이분법). 가능한 가격 범위를 벗어나면 NaN."""
+    px = np.asarray(px, float)
+    K = np.asarray(K, float)
+    a = np.full(px.shape, lo)
+    b = np.full(px.shape, hi)
+    with np.errstate(all="ignore"):
+        ok = np.isfinite(px) & (px > 0)
+        ok &= px >= bs_price(S, K, T, a, r, call) - 1e-9
+        ok &= px <= bs_price(S, K, T, b, r, call) + 1e-9
+        for _ in range(it):
+            m = (a + b) / 2
+            up = bs_price(S, K, T, m, r, call) > px
+            b = np.where(up, m, b)
+            a = np.where(up, a, m)
+    return np.where(ok, (a + b) / 2, np.nan)
+
+def clean_chain(df, S, T, r, call, asof):
+    """야후 impliedVolatility는 장 마감 뒤 1/64·3/128·1/32 같은 계산 실패값을 준다
+    (2026-12-15 03:25 ET 실측: SPY 12/18물 1.6%, 실현 27.8%). 그래서 야후 IV는 쓰지 않고
+    호가 중간값(없으면 마지막 완결 거래일에 체결된 가격)에서 IV를 직접 역산한다."""
     d = df.copy()
-    for c in ("openInterest", "volume", "impliedVolatility", "strike"):
-        d[c] = pd.to_numeric(d[c], errors="coerce")
+    for c in ("openInterest", "volume", "strike", "bid", "ask", "lastPrice"):
+        d[c] = pd.to_numeric(d[c], errors="coerce") if c in d else np.nan
     d["openInterest"] = d["openInterest"].fillna(0)
     d["volume"] = d["volume"].fillna(0)
-    d = d[(d["strike"] > 0)]
-    bad = (d["impliedVolatility"] < 0.01) | (d["impliedVolatility"] > 4) | d["impliedVolatility"].isna()
-    if (~bad).sum() >= 3:   # 이상한 IV는 같은 만기 정상값으로 보간
-        good = d[~bad].sort_values("strike")
-        d.loc[bad, "impliedVolatility"] = np.interp(d.loc[bad, "strike"], good["strike"], good["impliedVolatility"])
-    else:
-        d["impliedVolatility"] = d["impliedVolatility"].where(~bad, 0.5)
+    d = d[d["strike"] > 0].copy()
+    d["iv"] = np.nan
+    d["src"] = ""
+    if not len(d):
+        return d
+    q = (d["bid"] > 0) & (d["ask"] > 0) & (d["ask"] >= d["bid"])
+    fresh = pd.Series(True, index=d.index)
+    if "lastTradeDate" in d:
+        ltd = pd.to_datetime(d["lastTradeDate"], errors="coerce", utc=True)
+        fresh = (ltd.dt.tz_convert("America/New_York").dt.tz_localize(None).dt.normalize() >= asof).fillna(False)
+    last_ok = fresh & (d["lastPrice"] > 0)
+    px = np.where(q, (d["bid"] + d["ask"]) / 2, np.where(last_ok, d["lastPrice"], np.nan)).astype(float)
+    K = d["strike"].values.astype(float)
+    with np.errstate(all="ignore"):
+        iv = bs_iv(px, S, K, T, r, call)
+        intr = np.maximum(S - K * np.exp(-r * T), 0) if call else np.maximum(K * np.exp(-r * T) - S, 0)
+        keep = (np.abs(np.log(K / S)) < 0.5) & ((px - intr) >= 0.01)
+    iv = np.where(keep, iv, np.nan)
+    d["iv"] = iv
+    d["src"] = np.where(np.isnan(iv), "", np.where(q.values, "mid", "last"))
     return d
 
 def options_analysis(t, chains, S, target, asof, r, adv, cap, rv20):
@@ -588,22 +666,53 @@ def options_analysis(t, chains, S, target, asof, r, adv, cap, rv20):
     for e in exps:
         if abs((e - target).days) <= 1:
             T0 = e
+    # 1) 만기별 정리 + 스마일(OTM 풋 K≤S, OTM 콜 K≥S의 역산 IV — 유동성이 있는 쪽)
+    prep, atm = {}, {}
+    n_mid = n_last = 0
+    for e in exps:
+        Ty = max((e - asof).days, 1) / 365          # 마지막 완결 거래일 종가 → 만기일 종가(달력일)
+        c = clean_chain(chains[e][0], S, Ty, r, True, asof)
+        p = clean_chain(chains[e][1], S, Ty, r, False, asof)
+        pts = pd.concat([p.loc[(p["strike"] <= S * 1.02) & p["iv"].notna(), ["strike", "iv"]],
+                         c.loc[(c["strike"] >= S * 0.98) & c["iv"].notna(), ["strike", "iv"]]])
+        sm = pts.groupby("strike")["iv"].median().sort_index() if len(pts) else pd.Series(dtype=float)
+        sm = sm if len(sm) >= 3 and sm.index.min() <= S <= sm.index.max() else None
+        if sm is not None:
+            atm[e] = float(np.interp(S, sm.index.values, sm.values))
+        n_mid += int((c["src"] == "mid").sum() + (p["src"] == "mid").sum())
+        n_last += int((c["src"] == "last").sum() + (p["src"] == "last").sum())
+        prep[e] = [Ty, c, p, sm]
+    # 2) 스마일이 없는 만기는 가장 가까운 만기의 ATM IV로 평평하게 채운다. 자기 스마일이 있는 OI 비중을 따로 보고.
+    oi_all = oi_own = 0.0
+    for e in exps:
+        Ty, c, p, sm = prep[e]
+        oi_e = float(c["openInterest"].sum() + p["openInterest"].sum())
+        oi_all += oi_e
+        if sm is not None:
+            xs, ys = sm.index.values, sm.values
+            c["ivf"] = np.interp(c["strike"].values, xs, ys) if len(c) else []
+            p["ivf"] = np.interp(p["strike"].values, xs, ys) if len(p) else []
+            oi_own += oi_e
+        else:
+            v = atm[min(atm, key=lambda x: abs((x - e).days))] if atm else np.nan
+            c["ivf"] = v
+            p["ivf"] = v
+    greeks_ok = bool(atm) and oi_all > 0 and oi_own / oi_all >= 0.3
+    res["iv_cov"] = pct(oi_own / oi_all, 0) if oi_all else None
+    res["iv_src"] = ("호가 중간값" if n_mid >= n_last else "마지막 완결 거래일 체결가") if (n_mid + n_last) else None
+    res["greeks_ok"] = greeks_ok
     tot_oi_n = tot_oi = t0_oi_n = 0.0
     call_oi = put_oi = call_vol = put_vol = 0.0
     t0c = t0p = t0cv = t0pv = 0.0
-    term = []
     agg = {}
-    gexA = gexB = gexD = dexA = 0.0
+    gexA = gexB = gexD = dexA = dexB = 0.0
     grid = np.linspace(S * 0.8, S * 1.2, 41)
     profA = np.zeros_like(grid)
     profB = np.zeros_like(grid)
     profD = np.zeros_like(grid)
     notional = dnotional = 0.0
-    skew30 = None
-    best30 = None
     for e in exps:
-        Ty = max((e - asof).days, 0) / 365 + 0.5 / 365
-        c, p = (clean_chain(x, S) for x in chains[e])
+        Ty, c, p, sm = prep[e]
         oi_c, oi_p = c["openInterest"].sum(), p["openInterest"].sum()
         call_oi += oi_c
         put_oi += oi_p
@@ -614,12 +723,20 @@ def options_analysis(t, chains, S, target, asof, r, adv, cap, rv20):
         if e == T0:
             t0c, t0p, t0cv, t0pv = oi_c, oi_p, c["volume"].sum(), p["volume"].sum()
             t0_oi_n = (oi_c + oi_p) * 100 * S
-        for side, d, call in (("c", c, True), ("p", p, False)):
+        for d, call in ((c, True), (p, False)):
             if not len(d):
                 continue
-            K, oi, iv = d["strike"].values, d["openInterest"].values, d["impliedVolatility"].values
-            dl, gm = bs_greeks(S, K, Ty, iv, r, call)
+            K, oi = d["strike"].values.astype(float), d["openInterest"].values.astype(float)
             notional += (oi * 100 * S).sum()
+            for k_, o_ in zip(K, oi):
+                a = agg.setdefault(round(float(k_), 4), [0.0, 0.0])
+                a[0 if call else 1] += o_
+            iv = np.asarray(d["ivf"].values, float)
+            m = np.isfinite(iv)
+            if not greeks_ok or not m.any():
+                continue
+            K, oi, iv = K[m], oi[m], iv[m]
+            dl, gm = bs_greeks(S, K, Ty, iv, r, call)
             dnotional += (oi * 100 * S * np.abs(dl)).sum()
             g1 = (gm * oi * 100 * S * S * 0.01).sum()          # 1% 움직임당 달러 감마
             sgn_a = 1 if call else -1                            # A: 딜러 콜 롱·풋 숏
@@ -627,72 +744,55 @@ def options_analysis(t, chains, S, target, asof, r, adv, cap, rv20):
             gexB += -g1                                          # B: 딜러 전부 숏
             otm = (K > S) if call else (K < S)
             gexD += -(gm[otm] * oi[otm] * 100 * S * S * 0.01).sum()   # D: OTM만 딜러 숏, ITM은 중립
+            v = (dl * oi * 100 * S).sum()                        # 달러 델타(풋은 음수)
+            dexA += v if call else -v                            # A: 콜 롱 → +콜 델타, 풋 숏 → −풋 델타
+            dexB -= v                                            # B: 전부 숏
             for j, Sx in enumerate(grid):
                 _, gx = bs_greeks(Sx, K, Ty, iv, r, call)
-                v = (gx * oi * 100 * Sx * Sx * 0.01)
-                profA[j] += sgn_a * v.sum()
-                profB[j] += -v.sum()
+                vv = gx * oi * 100 * Sx * Sx * 0.01
+                profA[j] += sgn_a * vv.sum()
+                profB[j] += -vv.sum()
                 o2 = (K > Sx) if call else (K < Sx)
-                profD[j] += -v[o2].sum()
-            for k_, o_ in zip(K, oi):
-                a = agg.setdefault(round(float(k_), 4), [0.0, 0.0])
-                a[0 if call else 1] += o_
-        # 만기별 ATM IV (기간구조)
-        both = pd.concat([c[["strike", "impliedVolatility"]], p[["strike", "impliedVolatility"]]])
-        if len(both):
-            nearest = both.iloc[(both["strike"] - S).abs().argsort()[:4]]
-            atm = nearest["impliedVolatility"].mean()
-            term.append([e.strftime("%Y-%m-%d"), (e - asof).days, pct(atm, 1)])
-            dte = (e - asof).days
-            if 14 <= dte <= 60 and (best30 is None or abs(dte - 30) < abs(best30 - 30)):
-                def iv_at(d, k):
-                    d = d.sort_values("strike")
-                    return float(np.interp(k, d["strike"], d["impliedVolatility"])) if len(d) >= 2 else None
-                a, b = iv_at(p, S * 0.9), iv_at(c, S * 1.1)
-                if a is not None and b is not None:
-                    best30, skew30 = dte, (a - b)
-    # 딜러 델타 노출(시나리오 A: 딜러 콜 롱·풋 숏) — 따로 계산
-    dexA = dexB = 0.0
+                profD[j] += -vv[o2].sum()
+    # 3) 기간구조·30일 스큐(스마일이 0.9S~1.1S를 덮는 만기만 — 바깥으로 늘리지 않는다)
+    term = [[e.strftime("%Y-%m-%d"), (e - asof).days, pct(atm[e], 1)] for e in exps if e in atm][:10]
+    skew30 = best30 = None
     for e in exps:
-        Ty = max((e - asof).days, 0) / 365 + 0.5 / 365
-        c, p = (clean_chain(x, S) for x in chains[e])
-        if len(c):
-            dl, _ = bs_greeks(S, c["strike"].values, Ty, c["impliedVolatility"].values, r, True)
-            v = (dl * c["openInterest"].values * 100 * S).sum()
-            dexA += v
-            dexB -= v
-        if len(p):
-            dl, _ = bs_greeks(S, p["strike"].values, Ty, p["impliedVolatility"].values, r, False)
-            v = (dl * p["openInterest"].values * 100 * S).sum()   # 풋 델타 음수
-            dexA -= v
-            dexB -= v
+        sm = prep[e][3]
+        dte = (e - asof).days
+        if sm is None or not (14 <= dte <= 60) or sm.index.min() > S * 0.9 or sm.index.max() < S * 1.1:
+            continue
+        if best30 is None or abs(dte - 30) < abs(best30 - 30):
+            best30 = dte
+            skew30 = float(np.interp(S * 0.9, sm.index.values, sm.values) - np.interp(S * 1.1, sm.index.values, sm.values))
+    G = lambda v: rnd(v, 0) if greeks_ok else None
+    GA = lambda v, dd=2: pct(v / adv, dd) if (greeks_ok and adv) else None
     res.update(exp_target=T0.strftime("%Y-%m-%d") if T0 is not None else None, n_exp=len(exps),
                oi_total=int(tot_oi), oi_call=int(call_oi), oi_put=int(put_oi), vol_call=int(call_vol), vol_put=int(put_vol),
                pcr_oi=rnd(put_oi / call_oi, 3) if call_oi else None, pcr_vol=rnd(put_vol / call_vol, 3) if call_vol else None,
                t0_oi_call=int(t0c), t0_oi_put=int(t0p), t0_pcr_oi=rnd(t0p / t0c, 3) if t0c else None,
                t0_pcr_vol=rnd(t0pv / t0cv, 3) if t0cv else None,
                t0_share=pct(t0_oi_n / tot_oi_n, 1) if tot_oi_n else None,
-               notional=rnd(notional, 0), delta_notional=rnd(dnotional, 0),
+               notional=rnd(notional, 0), delta_notional=G(dnotional),
                notional_adv=rnd(notional / adv, 2) if adv else None, notional_cap=pct(notional / cap, 2) if cap else None,
-               gexA=rnd(gexA, 0), gexB=rnd(gexB, 0), gexD=rnd(gexD, 0),
-               gexA_adv=pct(gexA / adv, 2) if adv else None, gexB_adv=pct(gexB / adv, 2) if adv else None,
-               gexD_adv=pct(gexD / adv, 2) if adv else None,
-               dexA=rnd(dexA, 0), dexB=rnd(dexB, 0), dexA_adv=pct(dexA / adv, 1) if adv else None,
-               term=term[:10], skew30=pct(skew30, 1) if skew30 is not None else None, skew_dte=best30,
+               gexA=G(gexA), gexB=G(gexB), gexD=G(gexD), gexA_adv=GA(gexA), gexB_adv=GA(gexB), gexD_adv=GA(gexD),
+               dexA=G(dexA), dexB=G(dexB), dexA_adv=GA(dexA, 1),
+               term=term, skew30=pct(skew30, 1) if skew30 is not None else None, skew_dte=best30,
                rv20=pct(rv20, 1))
     # 감마 플립(시나리오 A 0 교차 중 현재가에 가장 가까운 것)
     flips = []
-    for j in range(len(grid) - 1):
-        if profA[j] == 0 or np.sign(profA[j]) != np.sign(profA[j + 1]):
-            x = grid[j] + (grid[j + 1] - grid[j]) * abs(profA[j]) / (abs(profA[j]) + abs(profA[j + 1]) + 1e-12)
-            flips.append(x)
+    if greeks_ok:
+        for j in range(len(grid) - 1):
+            if profA[j] == 0 or np.sign(profA[j]) != np.sign(profA[j + 1]):
+                x = grid[j] + (grid[j + 1] - grid[j]) * abs(profA[j]) / (abs(profA[j]) + abs(profA[j + 1]) + 1e-12)
+                flips.append(x)
     res["flipA"] = rnd(min(flips, key=lambda x: abs(x - S)), 2) if flips else None
     res["flipA_gap"] = pct(res["flipA"] / S - 1, 1) if res["flipA"] else None
     res["prof"] = {"x": [rnd(x, 2) for x in grid], "A": [rnd(v / 1e6, 3) for v in profA], "B": [rnd(v / 1e6, 3) for v in profB],
-                   "D": [rnd(v / 1e6, 3) for v in profD]}
-    # 만기 T0 행사가 분포·벽·맥스페인
+                   "D": [rnd(v / 1e6, 3) for v in profD]} if greeks_ok else None
+    # 만기 T0 행사가 분포·벽·맥스페인(OI만 쓰므로 IV와 무관)
     if T0 is not None:
-        c, p = (clean_chain(x, S) for x in chains[T0])
+        Ty, c, p, sm = prep[T0]
         ks = sorted(set(c["strike"]).union(set(p["strike"])))
         co = c.groupby("strike")["openInterest"].sum()
         po = p.groupby("strike")["openInterest"].sum()
@@ -713,16 +813,13 @@ def options_analysis(t, chains, S, target, asof, r, adv, cap, rv20):
                 best, bp = K, pain
         res["max_pain"] = rnd(best, 2)
         res["max_pain_gap"] = pct(best / S - 1, 1) if best else None
-        sub = pd.concat([c, p])
-        near = sub.iloc[(sub["strike"] - S).abs().argsort()[:4]]
-        res["iv_t0"] = pct(near["impliedVolatility"].mean(), 1)
+        res["iv_t0"] = pct(atm[T0], 1) if T0 in atm else None
         res["iv_rv"] = rnd(res["iv_t0"] - res["rv20"], 1) if res.get("iv_t0") is not None and res.get("rv20") is not None else None
         nx = [e for e in exps if e > T0]
         if nx:
             e1 = nx[0]
-            c1, p1 = chains[e1]
             res["next_exp"] = e1.strftime("%Y-%m-%d")
-            res["next_oi"] = int(pd.to_numeric(c1["openInterest"], errors="coerce").fillna(0).sum() + pd.to_numeric(p1["openInterest"], errors="coerce").fillna(0).sum())
+            res["next_oi"] = int(prep[e1][1]["openInterest"].sum() + prep[e1][2]["openInterest"].sum())
     return res
 
 # ───────────────────────── 본체 ─────────────────────────
@@ -779,6 +876,7 @@ def main():
     dxy = C.get("DX-Y.NYB")
     irx = C.get("^IRX")
     r_free = float(irx.dropna().iloc[-1]) / 100 if irx is not None and irx.notna().any() else 0.04
+    r_free = 0.04 if (SYN or not (0 <= r_free <= 0.2)) else r_free   # 합성 ^IRX·이상값 방어(IV 역산에 쓰인다)
     fomc = pd.DatetimeIndex(pd.to_datetime(FOMC))
     pos = pd.Series(np.arange(len(sess)), index=sess)
     fomc_pos = [pos.index.get_indexer([d], method="bfill")[0] for d in fomc if d <= sess[-1]]
@@ -1240,15 +1338,18 @@ def main():
         tot = sum((OPT[x]["notional"] or 0) for x in xs)
         sh = [(OPT[x]["t0_share"], OPT[x]["notional"] or 0) for x in xs if OPT[x].get("t0_share") is not None]
         adv = sum(float((C[x] * V[x]).rolling(20).mean().iloc[-1]) for x in xs)
-        gA = sum((OPT[x]["gexA"] or 0) for x in xs)
-        gB = sum((OPT[x]["gexB"] or 0) for x in xs)
+        # 감마는 IV를 역산할 수 있었던 티커만 합친다(못 한 티커를 0으로 더하면 값이 작아 보이는 왜곡)
+        xg = [x for x in xs if OPT[x].get("greeks_ok")]
+        adv_g = sum(float((C[x] * V[x]).rolling(20).mean().iloc[-1]) for x in xg)
+        gA = sum(OPT[x]["gexA"] for x in xg) if xg else None
+        gB = sum(OPT[x]["gexB"] for x in xg) if xg else None
         mp = [abs(OPT[x]["max_pain_gap"]) for x in xs if OPT[x].get("max_pain_gap") is not None]
         # 벽이 없으면 거리도 없다(0.0을 '없음'으로 읽던 `or 99`를 없앤다 — 현재가가 벽 위에 있으면 0이 정상값)
         tw = [min(abs(g) for g in (OPT[x].get("call_wall_gap"), OPT[x].get("put_wall_gap")) if g is not None)
               for x in xs if OPT[x].get("call_wall_gap") is not None or OPT[x].get("put_wall_gap") is not None]
         t["opt"] = dict(tickers=xs, t0_share=rnd(sum(a * b for a, b in sh) / sum(b for _, b in sh), 1) if sh and sum(b for _, b in sh) else None,
-                        notional_adv=rnd(tot / adv, 2) if adv else None, gexA_adv=pct(gA / adv, 2) if adv else None,
-                        gexB_adv=pct(gB / adv, 2) if adv else None, wall_gap=rnd(min(tw), 1) if tw else None,
+                        notional_adv=rnd(tot / adv, 2) if adv else None, gexA_adv=pct(gA / adv_g, 2) if (gA is not None and adv_g) else None,
+                        gexB_adv=pct(gB / adv_g, 2) if (gB is not None and adv_g) else None, wall_gap=rnd(min(tw), 1) if tw else None,
                         maxpain_gap=rnd(min(mp), 1) if mp else None,
                         pcr_oi=OPT[xs[0]].get("pcr_oi"), iv_rv=OPT[xs[0]].get("iv_rv"), flip_gap=OPT[xs[0]].get("flipA_gap"))
 
