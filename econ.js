@@ -743,6 +743,15 @@
       <div class="ec-mut ec-unit">${live.adopted ? `표본 외(2021~) 사전 등록 기준을 통과한 모형이에요(${live.h}거래일). 그래도 과거 통계예요.` : `이 순위를 만든 모형(${esc(live.model_ko || live.model || "")}, ${live.h || "—"}거래일)은 표본 외(2021~) 기준(적중 60%·초과수익 > 0 등)을 통과하지 못해 <b>예측력이 검증되지 않았어요</b>.`} ★ = 이번 주 실제 픽(관망 규칙 적용) · 기준 ${esc(md(R.live_date))}.</div>` : `<div class="ec-note">${esc(live.status || "유동성 TOP10이 아직 없어요.")}</div>`;
     return `${part}<div class="ec-mut ec-unit">테마 ${rows.length}개 중 '확대 − 축소' 차이가 2012~2020과 2021년 이후 모두에서 확인된 테마: <b>${nConf}개</b>${nConf ? "" : " — 위 목록은 참고용이에요"}. 과거 관계는 미래를 보장하지 않아요.</div>${lv}`;
   }
+  /* 채택됐어도 근거가 약하면 숫자로 밝힌다 — 시험 95% 구간 하단이 50%나 '아무 테마나 고른 평균'보다 낮으면 '확정 아님'. */
+  function lqWeak(R, f) {
+    const D = (R.display || {})[f] || {}, s = (((R.selected || {})[f] || {})[String(D.h)]) || {}, t = s.test || {}, v = s.val || {};
+    const b = (((R.baselines || {})[String(D.h)] || {}).test) || {}, ci = t.ci_abs || [], lo = ci[0];
+    if (!ok(lo) || !ok(t.hit_abs)) return "";
+    const base = ok(b.all_hit_abs) ? b.all_hit_abs : 50;
+    if (lo >= Math.max(50, base)) return "";
+    return `단, ${esc(LQF[f] || f)}의 시험 적중 ${fx(t.hit_abs, 1, "%")}는 95% 구간 ${fx(lo, 1, "%")}~${fx(ci[1], 1, "%")}${lo < 50 ? "(50% 포함)" : ""}이고, 아무 테마나 고른 평균 ${fx(base, 1, "%")}보다 ${sg(t.hit_abs - base, 1, "%p")} 높을 뿐이에요${ok(v.n) ? ` · 검증 표본 ${v.n}건` : ""}. <b>우연과 구분되지 않아 예측력은 확정이 아니에요.</b>`;
+  }
   /* 연구 결과(초보자·전문가 공통 하위 칸) */
   const LQF = { liquidity: "유동성", composite2: "종합 v2", tech_ref: "기술(참고·오염)", composite_v1_ref: "종합 v1(참고·오염)" };
   function lqResearch(dr, pro) {
@@ -753,7 +762,7 @@
     const fams = ["liquidity", "composite2", "tech_ref", "composite_v1_ref"].filter(f => R.display[f]);
     const adopted = ["liquidity", "composite2"].filter(f => R.display[f] && R.display[f].adopted);
     const yr = esc(String(meta.test_start || "").slice(0, 4));
-    const box = adopted.length ? `<div class="ec-okbox"><b>채택 ${adopted.length}개</b> — ${adopted.map(f => `${esc(LQF[f])}(${R.display[f].h}거래일)`).join(" · ")}: 표본 외(${yr}~) 사전 등록 기준을 모두 넘었어요. 그래도 과거 통계이고, 깨끗한 검증은 2026-12-16 이후 전진 기록이에요.</div>`
+    const box = adopted.length ? `<div class="ec-okbox"><b>채택 ${adopted.length}개</b> — ${adopted.map(f => `${esc(LQF[f])}(${R.display[f].h}거래일)`).join(" · ")}: 표본 외(${yr}~) 사전 등록 기준을 모두 넘었어요. 그래도 과거 통계이고, 깨끗한 검증은 2026-12-16 이후 전진 기록이에요.${adopted.map(f => lqWeak(R, f)).filter(Boolean).map(x => `<div style="margin-top:6px">${x}</div>`).join("")}</div>`
       : `<div class="ec-warnbox"><b>예측력 미검증</b> — 유동성·종합 v2 가족 모두 표본 외(${yr}~)에서 사전 등록 기준(절대 적중 60%·초과 적중 50%·비용 차감 초과수익 &gt; 0·BH q &lt; 0.10·전후반 55%)을 넘지 못했어요. 아래 순위는 <b>참고용</b>이고 확률은 표시하지 않아요.</div>`;
     const sel = f => (((R.selected || {})[f] || {})[String(R.display[f].h)]) || {};
     const famRow = f => { const D = R.display[f], s = sel(f), v = s.val || {}, t = s.test || {};
@@ -769,7 +778,7 @@
         <td>${th.n ? `${fx(th.hit_abs, 0, "%")} · ${sg(th.exc, 2, "%")}<div class="ec-mut">픽 ${th.n}${nGrade(th.n)}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td><td>${(x.why || []).map(esc).join(" · ") || "—"}</td><td>${(x.risk || []).map(esc).join(" · ") || "—"}</td><td>${grade(x.grade)}</td></tr>`; }).join("");
       const tbl = `<div class="ec-mut ec-unit">${esc(NM[L.model] || L.model)} · 선행 ${L.h}거래일${L.q != null ? ` · 관망 q${L.q}` : ""}${L.abstain ? " · 이번 주는 관망(1위 점수가 문턱 아래)" : ""} · 기준 ${esc(md(R.live_date))} 종가 · 그 주 국면 ${regTag((R.live_regime || {}).reg)}</div>
         <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>테마</th><th>점수</th><th>확률(보정)</th><th>순유동성 민감도 β</th><th>같은 국면 과거 주간 초과</th><th>시험 성적(이 테마)</th><th>주요 근거</th><th>위험</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-      return L.adopted ? `<div class="ec-h3">${esc(LQF[f])} TOP10 ${TAG.va}</div>${tbl}` : sub(`lqr-${mk}-${f}`, `${LQF[f]} TOP10 — 예측력 미검증 · 참고용`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함`, () => tbl, f === "liquidity"); };
+      return L.adopted ? `<div class="ec-h3">${esc(LQF[f])} TOP10 ${lqWeak(R, f) ? `<span class="ec-tag va">사전 기준 통과</span> <span class="ec-tag nv">확정 아님</span>` : TAG.va}</div>${tbl}` : sub(`lqr-${mk}-${f}`, `${LQF[f]} TOP10 — 예측력 미검증 · 참고용`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함`, () => tbl, f === "liquidity"); };
     const RA = R.regimeA || {}, ah = ["5", "20", "60"].includes(S.lqh) ? S.lqh : "20", A = RA[ah] || {};
     const regA = () => { const b = A.bench || {}, bd = b.dev || {}, bt = b.test || {};
       return `${seg(["5", "20", "60"].map(h => btn("lqh:" + h, h + "거래일", ah === h)))}
