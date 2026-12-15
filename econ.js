@@ -8,9 +8,9 @@
 (function () {
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
-  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json" };
+  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json" };
   const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
-              mk: null, sort: "tech", vm: "C", vh: "20", ith: null };
+              mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null };
 
   /* ── 작은 도우미 ── */
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -50,7 +50,8 @@
      실패는 굳지 않는다(30초 뒤 다시 그릴 때 자동 재시도 + '다시 불러오기'). 받은 자료는 모양을 확인한다.
      캐시는 'no-cache' = 서버에 바뀌었는지 묻고 같은 버전이면(304) 받아 둔 사본을 그대로 쓴다. */
   const SHAPE = { sum: d => d && (d.summary || d.opt || d.alt || d.cx), opt: d => d && d.meta && d.meta.session && d.rank,
-                  alt: d => d && d.meta && d.meta.updated && d.us, cx: d => d && Array.isArray(d.rows) && d.lists };
+                  alt: d => d && d.meta && d.meta.updated && d.us, cx: d => d && Array.isArray(d.rows) && d.lists,
+                  lr: d => d && d.meta && d.markets && !d.meta.synthetic };
   const ERRAT = {};
   function load(k) {
     if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
@@ -194,6 +195,7 @@
       ${acc("a4", "🏭", "④ 실물경제 추적기 (LEVEL 4)", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
       ${acc("a5", "🔀", "⑤ 옵션·경제 교차 분석", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제` : "불러오는 중", () => need("cx") ? a5(S.data.cx) : wait("cx"))}
       ${acc("a6", "🧪", "⑥ 과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"))}
+      ${acc("a7", "🔬", "⑦ 선행 테마 연구 — 표본 외 검증", S.data.lr ? a7sub(S.data.lr) : "실물경제·옵션·지정학·기술 · 목표 표본 외 60% · 펼치면 불러와요", () => need("lr") ? a7(S.data.lr) : wait("lr"))}
       <div class="ec-foot">연구 자료(원장 아님) · 사이트 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>
     </section>`;
   }
@@ -549,6 +551,105 @@
         ${Object.entries(alt.geo.validation).map(([k, r]) => `<tr><td>${esc((GL.find(g => g[0] === k) || [k, k])[1])}</td><td>${fx(r.rho, 2)}</td><td class="num">${esc(r.p ?? "—")}</td><td class="num">${esc(r.n ?? "—")}</td><td>${esc(r.verdict || r.status || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
   }
 
+  /* ── ⑦ 선행 테마 연구(표본 외 검증) — tools/lead-research.py · 사전등록 docs/2026-12-16-lead-research.md (2026-12-16 원호스트 허락 요청) ──
+     사전등록 기준을 통과(채택)한 가족만 '예상 상승 확률'(검증 구간으로 보정)을 보여 준다. 나머지는 '검증 미통과 · 운영 순위 아님'으로
+     접어 두고 확률을 내지 않는다. 원장 아님 · 사이트 판정·테마 점수·전체순위와 무관. */
+  const LF = { econ: "실물경제", options: "옵션시장(변동성 지수)", composite: "종합", tech: "기술", geo: "지정학" };
+  const LFO = ["econ", "options", "composite", "tech", "geo"];
+  const grade = g => `<span class="ec-q ${g === "A" ? "hi" : g === "B" ? "mid" : "lo"}" title="A 채택·시험 픽 200+ · B 채택·50+ · C 검증만 통과 · D 미통과 · 실물경제 자료가 120일 넘게 묵었으면 한 단계 내림">${esc(g || "—")}</span>`;
+  const nGrade = n => n >= 50 ? "" : n >= 30 ? " · 방향만" : n >= 15 ? " · 참고" : " · 신뢰 불가";
+  function a7sub(d) {
+    const M = d.markets || {}, f = m => { const R = M[m] || {}; const D = R.display || {}; const a = Object.values(D).filter(x => x.adopted).length; return R.display ? `${m === "us" ? "미장" : "국장"} 채택 ${a}/${Object.keys(D).length}` : ""; };
+    return esc([f("us"), f("kr")].filter(Boolean).join(" · ") + ` · 시험 ${String((d.meta || {}).test_start || "").slice(0, 4)}~ · ${md(String((d.meta || {}).generated_et || "").slice(0, 10))} 계산`);
+  }
+  function a7(d) {
+    const M = d.markets || {}, mk = M[S.lm] ? S.lm : (M.us ? "us" : "kr"), R = M[mk] || {}, meta = d.meta || {};
+    const NM = (d.names && d.names.model) || {}, FK = (d.names && d.names.feature) || {};
+    const head = seg([["us", "🇺🇸 미국"], ["kr", "🇰🇷 한국"]].map(([k, l]) => btn("lm:" + k, l, mk === k)));
+    if (!R.display) return head + `<div class="ec-note">${esc(R.status || "이 시장 결과가 없어요.")}</div>`;
+    const fams = LFO.filter(f => R.display[f]);
+    const adopted = fams.filter(f => R.display[f].adopted);
+    const cost = (meta.cost_pct || {})[mk];
+    const box = adopted.length
+      ? `<div class="ec-okbox"><b>채택 ${adopted.length}개</b> — ${adopted.map(f => `${esc(LF[f])}(${R.display[f].h}거래일)`).join(" · ")}. 사전등록 기준(표본 외 ${esc(String(meta.test_start || "").slice(0, 4))}~ 절대 적중 60%·초과 적중 50%·비용 차감 초과수익 &gt; 0·BH q &lt; 0.10·전후반 55%)을 모두 넘었어요. 그래도 과거 통계예요.</div>`
+      : `<div class="ec-warnbox"><b>목표 미달</b> — 표본 외(${esc(String(meta.test_start || "").slice(0, 4))}~)에서 절대 적중 60%·비용 차감 초과수익 &gt; 0 등 사전등록 기준을 모두 넘은 가족이 없어요. 아래 순위는 <b>참고용</b>이고 상승 확률은 표시하지 않아요.</div>`;
+    const sel = f => (((R.selected || {})[f] || {})[String(R.display[f].h)]) || {};
+    const famRow = f => {
+      const D = R.display[f], s = sel(f), v = s.val || {}, t = s.test || {};
+      return `<tr><td><b>${esc(LF[f] || f)}</b><div class="ec-mut">${esc(NM[D.model] || D.model)}</div></td>
+        <td class="num">${D.h}거래일${D.q != null ? `<div class="ec-mut">관망 q${D.q}</div>` : ""}</td>
+        <td>${fx(v.hit_abs, 1, "%")} · ${sg(v.exc, 2, "%")}<div class="ec-mut">픽 ${v.n || 0}</div></td>
+        <td><b>${fx(t.hit_abs, 1, "%")}</b> · 초과 ${fx(t.hit_exc, 1, "%")}<div class="ec-mut">${t.ci_abs ? `95% ${t.ci_abs[0]}~${t.ci_abs[1]}%` : ""}</div></td>
+        <td>${sg(t.exc, 2, "%")}<div class="ec-mut">${t.ci_exc ? `95% ${t.ci_exc[0]}~${t.ci_exc[1]}%` : ""}</div></td>
+        <td class="num">${t.n || 0}<div class="ec-mut">신호 주 ${fx(t.freq, 0, "%")}</div></td>
+        <td>${fx(t.payoff, 2)}<div class="ec-mut">MDD ${sn(t.mdd, 1, "%")}</div></td>
+        <td class="num">${ok(t.q_bh) ? t.q_bh : "—"}</td>
+        <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : `<span class="ec-tag nv">미채택</span><div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div>`}</td></tr>`;
+    };
+    const liveTbl = f => {
+      const L = (R.live || {})[f]; if (!L) return "";
+      if (!L.rows) return `<div class="ec-note">${esc(L.status || "순위 없음")}</div>`;
+      const s = sel(f), t = s.test || {};
+      const line = `<div class="ec-mut ec-unit">${esc(NM[L.model] || L.model)} · 선행 ${L.h}거래일 · 시험 ${esc(String(meta.test_start || "").slice(0, 4))}~ 픽 ${t.n || 0}개 적중 ${fx(t.hit_abs, 1, "%")} · 비용(${ok(cost) ? cost.toFixed(2) : "—"}%) 차감 초과수익 ${sg(t.exc, 2, "%")} · 기준 ${esc(md(R.live_date))} 종가</div>`;
+      const rows = L.rows.map(r => { const th = r.th || {}, tn = th.n || 0; return `<tr>
+        <td class="num">${r.rank}</td><td><b>${esc(r.name)}</b>${reps(r.reps)}</td><td class="num">${fx(r.score, 0)}</td>
+        <td>${L.adopted && ok(r.p_up) ? `<b class="num">${r.p_up.toFixed(0)}%</b><div class="ec-mut">초과 ${fx(r.p_exc, 0, "%")}</div>` : `<span class="ec-mut" title="검증 미통과 모형은 확률을 내지 않아요">—</span>`}</td>
+        <td>${tn ? `${fx(th.hit_abs, 0, "%")}<div class="ec-mut">${esc(nGrade(tn).replace(" · ", "") || "사용 가능")}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td>
+        <td class="num">${tn}</td><td class="num">${L.h}거래일</td><td>${tn ? sg(th.exc, 2, "%") : "—"}</td>
+        <td>${(r.why || []).map(esc).join(" · ") || "—"}</td><td>${(r.risk || []).map(esc).join(" · ") || "—"}</td>
+        <td><span class="ec-mut">가격 ${esc(md((r.fresh || {}).px))}${(r.fresh || {}).econ ? ` · 실물 ${esc(r.fresh.econ)}(${r.fresh.econ_age}일)` : ""}</span></td><td>${grade(r.grade)}</td></tr>`; }).join("");
+      const tbl = `${line}<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>테마 · 대표 종목</th><th>점수(0~100)</th><th>예상 상승 확률(보정)</th><th>과거 검증 승률(이 테마)</th><th>표본 수</th><th>예상 선행</th><th>평균 초과수익(비용 차감)</th><th>주요 상승 근거</th><th>하락 위험</th><th>자료 신선도</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      return L.adopted ? `<div class="ec-h3">${esc(LF[f])} TOP10 ${TAG.va}</div>${tbl}`
+        : sub(`lr-${mk}-${f}`, `${LF[f]} TOP10 — 검증 미통과 · 운영 순위 아님`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함 · 참고용`, () => tbl, false);
+    };
+    const H = (meta.horizons || [1, 3, 5, 10, 20, 60]).map(String), lh = H.includes(S.lh) ? S.lh : "20";
+    const cmp = () => {
+      const MM = R.models || {}, b = (R.baselines || {})[lh] || {}, bv = b.val || {}, bt = b.test || {};
+      return `${seg(H.map(h => btn("lh:" + h, h + "일", lh === h)))}
+        <div class="ec-mut ec-unit">관망 없이 매주 점수 상위 3개를 다음 거래일 종가에 사서 ${lh}거래일 뒤 종가에 판 성적(비용 차감) · 검증 2016~2020 · 시험 ${esc(String(meta.test_start || "").slice(0, 4))}~</div>
+        <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>모형</th><th>가족</th><th>검증 적중 · 초과수익</th><th>시험 적중 · 초과 적중</th><th>시험 초과수익</th><th>시험 픽</th></tr></thead><tbody>
+        ${Object.keys(MM).map(nm => { const r = (MM[nm] || {})[lh] || {}, v = r.val || {}, t = r.test || {}; const fam = ((d.names || {}).model_family || {})[nm]; return `<tr><td><b>${esc(NM[nm] || nm)}</b></td><td class="ec-mut">${esc(LF[fam] || "")}</td><td>${fx(v.hit_abs, 1, "%")} · ${sg(v.exc, 2, "%")}</td><td>${fx(t.hit_abs, 1, "%")} · ${fx(t.hit_exc, 1, "%")}</td><td>${sg(t.exc, 2, "%")}</td><td class="num">${t.n || 0}</td></tr>`; }).join("")}
+        <tr><td><b>기준: 모든 테마 평균</b></td><td></td><td>${fx(bv.all_hit_abs, 1, "%")} · ${sg(bv.all_exc, 2, "%")}</td><td>${fx(bt.all_hit_abs, 1, "%")} · ${fx(bt.all_hit_exc, 1, "%")}</td><td>${sg(bt.all_exc, 2, "%")}</td><td class="num">${bt.n_theme_weeks || 0}</td></tr>
+        <tr><td><b>기준: 벤치마크(${esc(mk === "us" ? "SPY" : "KODEX 200")})</b></td><td></td><td>${fx(bv.bench_hit_abs, 1, "%")} · 평균 ${sg(bv.bench_mean, 2, "%")}</td><td>${fx(bt.bench_hit_abs, 1, "%")}</td><td>평균 ${sg(bt.bench_mean, 2, "%")}</td><td></td></tr>
+        </tbody></table></div><div class="ec-mut ec-unit">기준(모멘텀·모든 테마 평균·벤치마크)보다 나은지 같이 보세요. 모형마다 검증에서 가장 좋은 지평이 달라 이 표 하나로 고르지 않아요.</div>`;
+    };
+    const regimes = () => `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족(표시 설정)</th><th>상승장</th><th>하락장</th><th>횡보</th><th>고변동(20일 변동성 25%↑)</th><th>시험 전반 · 후반</th></tr></thead><tbody>
+      ${fams.map(f => { const t = sel(f).test || {}, g = t.regime || {}; const c = k => g[k] ? `${fx(g[k].hit_abs, 0, "%")} · ${sg(g[k].exc, 2, "%")}<div class="ec-mut">픽 ${g[k].n}${nGrade(g[k].n)}</div>` : "—"; return `<tr><td><b>${esc(LF[f])}</b></td><td>${c("bull")}</td><td>${c("bear")}</td><td>${c("side")}</td><td>${c("hivol")}</td><td>${fx(t.h1_abs, 0, "%")} · ${fx(t.h2_abs, 0, "%")}</td></tr>`; }).join("")}
+      </tbody></table></div><div class="ec-mut ec-unit">칸 = 절대 적중 · 비용 차감 초과수익(시험). 국면 = 벤치마크 200일선과 그 기울기.</div>`;
+    const prerise = () => `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족</th><th>큰 상승(상위 10%) 중 미리 뽑은 비율</th><th>무작위로 뽑았을 때</th><th>뽑은 것 중 큰 상승 비율</th><th>기준</th></tr></thead><tbody>
+      ${fams.map(f => { const p = (R.pre_rise || {})[f]; return p ? `<tr><td><b>${esc(LF[f])}</b></td><td>${fx(p.recall, 1, "%")}</td><td>${fx(p.random, 1, "%")}</td><td>${fx(p.precision, 1, "%")}</td><td>${fx(p.base, 0, "%")}</td></tr>` : ""; }).join("")}
+      </tbody></table></div><div class="ec-mut ec-unit">시험 구간 · 관망 없이 매주 상위 3개 기준. '미리 뽑은 비율'이 무작위보다 커야 오르기 전에 잡는다고 볼 수 있어요.</div>`;
+    const leads = () => { const L = R.lead || {}; return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>점수</th>${H.map(h => `<th>${h}일</th>`).join("")}</tr></thead><tbody>
+      ${Object.keys(L).map(nm => `<tr><td><b>${esc(NM[nm] || nm)}</b></td>${H.map(h => { const x = (L[nm] || {})[h] || {}, a = x.dev || {}, b = x.test || {}; return `<td>${sn(a.ic, 3)}<div class="ec-mut">t ${ok(a.t) ? a.t : "—"} · 시험 ${sn(b.ic, 3)}</div></td>`; }).join("")}</tr>`).join("")}
+      </tbody></table></div><div class="ec-mut ec-unit">칸 = 주간 순위 상관(IC, 비용 차감 초과수익과) · 위 = 개발 2012~2020(t = 뉴이-웨스트) · 아래 = 시험. 어느 지평에서 IC가 가장 큰지가 '선행 기간'이에요. 상관은 인과가 아니에요.</div>`; };
+    const feats = () => { const F = R.features || {}, A = R.ablation || {};
+      return ["5", "20"].map(h => `<div class="ec-h3">지표별 근거 — ${h}거래일 (개발 2012~2020)</div><div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>지표</th><th>가족</th><th>IC</th><th>t</th><th>약한·중복 제거 뒤 남음(2012~2015로 선택)</th></tr></thead><tbody>
+        ${(F[h] || []).map(r => `<tr><td>${esc(r.ko || FK[r.f] || r.f)}</td><td class="ec-mut">${esc(((d.names || {}).family || {})[r.fam] || r.fam)}</td><td>${sn(r.ic, 3)}</td><td class="num">${ok(r.t) ? r.t : "—"}</td><td>${r.kept ? "✓ 채택" : `<span class="ec-mut">제외</span>`}</td></tr>`).join("")}</tbody></table></div>`).join("")
+        + `<div class="ec-h3">가족 하나씩 빼기 — 종합 로지스틱(검증 구간)</div><div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>지평</th><th>전부</th>${["T", "O", "E", "G", "M"].map(k => `<th>${esc((((d.names || {}).family || {})[k]) || k)} 빼면</th>`).join("")}</tr></thead><tbody>
+        ${Object.keys(A).map(h => `<tr><td class="num">${h}일</td>${["full", "T", "O", "E", "G", "M"].map(k => { const x = A[h][k]; return `<td>${x ? `${sg(x.exc, 2, "%")}<div class="ec-mut">AUC ${ok(x.auc) ? x.auc : "—"}</div>` : "—"}</td>`; }).join("")}</tr>`).join("")}
+        </tbody></table></div><div class="ec-mut ec-unit">칸 = 검증 구간 비용 차감 초과수익(관망 없이 상위 3개)과 AUC(0.5 = 무작위). 빼서 좋아지면 그 가족은 도움이 안 된 것.</div>`; };
+    const calib = () => `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족</th><th>브라이어 점수(낮을수록 좋음)</th><th>기준(시험 평균 적중률을 그대로 쓸 때)</th><th>구간별 예측 → 실제</th></tr></thead><tbody>
+      ${fams.map(f => { const c = (R.calibration || {})[f]; return c ? `<tr><td><b>${esc(LF[f])}</b></td><td class="num">${c.brier}</td><td class="num">${c.brier_base}</td><td class="ec-mut">${(c.bins || []).map(b => `${b[0]}%→${b[1]}%(${b[2]})`).join(" · ")}</td></tr>` : ""; }).join("")}
+      </tbody></table></div><div class="ec-mut ec-unit">검증 구간으로 맞춘 보정(등위 회귀)을 시험 구간에 적용. 기준보다 낮아야 확률에 정보가 있어요.</div>`;
+    const method = () => { const D = d.data || {}; return `<ul class="ec-ul">${(d.prereg || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <ul class="ec-ul ec-mut"><li>${esc(D.options_note || "")}</li><li>${esc(D.kr_econ_note || "")}</li>
+      <li>생존 편향: 지금 테마 구성 종목·업종 분류를 과거로 소급했어요. 실물경제 과거 값은 개정치예요(발표 지연은 보수적으로 적용).</li>
+      <li>실물경제 지연 점검: econ-daily 식과 최대 차이 ${esc(String((D.econ_check || {}).max_abs_diff ?? "—"))} (${(D.econ_check || {}).pairs || 0}쌍) · 지연을 통상보다 길게 쓴 지표 ${(D.econ_lags || []).filter(x => x.used > x.reg_lag).length}/${(D.econ_lags || []).length}개</li>
+      <li>사전등록 ${esc(meta.prereg_version || "")} · 계산 ${esc(meta.generated_et || "")} · 문서 docs/2026-12-16-lead-research.md</li></ul>`; };
+    return `${head}${box}
+      <div class="ec-h3">가족별 결과 — 검증으로 고른 설정을 시험에서 한 번 평가 ${TAG.va}</div>
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족 · 모형</th><th>지평</th><th>검증 적중 · 초과수익</th><th>시험 절대 적중 · 초과 적중</th><th>시험 초과수익(비용 차감)</th><th>시험 픽</th><th>손익비 · MDD</th><th>q(BH)</th><th>판정</th></tr></thead><tbody>${fams.map(famRow).join("")}</tbody></table></div>
+      ${(mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"]).map(liveTbl).join("")}
+      ${mk === "kr" ? `<div class="ec-note">${esc((d.data || {}).kr_econ_note || "")}</div>` : ""}
+      ${sub("lr-cmp", "모형 비교 (지평별)", "모멘텀·기술·옵션·실물경제·지정학·종합 · 고정·동적 가중 · 로지스틱 · 조건부 확률 · 트리 · 앙상블", cmp, false)}
+      ${sub("lr-reg", "국면별 · 전후반", "상승·하락·횡보·고변동 · 시험 구간", regimes, false)}
+      ${sub("lr-pre", "오르기 전에 잡았나 (큰 상승 사전 포착)", "상위 10% 상승 중 미리 뽑은 비율", prerise, false)}
+      ${sub("lr-lead", "선행 기간 (지평별 순위 상관)", "1·3·5·10·20·60거래일", leads, false)}
+      ${sub("lr-feat", "지표 채택·제거", "약한·중복 지표 · 가족 빼기 실험", feats, false)}
+      ${sub("lr-cal", "확률 보정", "브라이어 점수", calib, false)}
+      ${sub("lr-m", "방법 · 사전등록 · 한계", "결과를 보기 전에 고정한 규칙", method, false)}`;
+  }
+
   /* ── 스타일(사이트 색 변수 — 밝은/어두운 화면 모두) ── */
   function css() {
     if (document.getElementById("ecCss")) return;
@@ -586,6 +687,7 @@
 .ec-cards-w{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 .ec-tbl.ec-tight td{white-space:nowrap}
 .ec-tbl td.num,.ec-tbl td .num{white-space:nowrap}
+.ec-tbl td.ec-why{min-width:230px}   /* ⑦ 미채택 사유 — 좁은 칸에서 줄이 길게 늘어나 행 높이가 커지던 것 */
 .ec-tbl.ec-wide{min-width:880px}
 .ec-card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2);min-width:0}
 .ec-ct{font-size:12.5px;font-weight:800;margin-bottom:4px}
@@ -654,6 +756,8 @@
     else if (a === "sort") S.sort = v;
     else if (a === "vm") S.vm = v;
     else if (a === "vh") S.vh = v;
+    else if (a === "lm") S.lm = v;
+    else if (a === "lh") S.lh = v;
     else if (a === "more") S.more[v] = !S.more[v];
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {

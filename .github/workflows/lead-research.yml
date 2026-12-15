@@ -1,0 +1,53 @@
+name: 선행 테마 연구 (실물경제·옵션 · 주간)
+
+# 연구 자료(원장 아님) — backtest/lead-research.json 하나만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
+# 2026-12-16 원호스트 허락 요청. 사전등록: docs/2026-12-16-lead-research.md (tools/lead-research.py의 PREREG와 같다).
+# 규칙(분할·선택·채택 기준)은 결과를 본 뒤 바꾸지 않는다. 주 1회 같은 규칙으로 다시 돌아 시험(2021~) 구간이 한 주씩 늘고
+# 실시간 순위가 새로 계산된다. 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(이전 자료 유지).
+on:
+  workflow_dispatch:
+  schedule:
+    # 토요일 뉴욕 10:00 — 금요일 종가(그 주 마지막 거래일)가 확정된 뒤
+    - cron: '0 10 * * 6'
+      timezone: 'America/New_York'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lead-research
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 연구 실행 (가격 2010~ · 워크포워드 · 시험 2021~)
+        run: python tools/lead-research.py --repo . --out "$RUNNER_TEMP/lead-research.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          O="$RUNNER_TEMP/lead-research.json"
+          if [ ! -s "$O" ]; then echo "결과 파일 없음"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C lead-out "origin/$BR"
+            cp "$O" backtest/lead-research.json
+            git add backtest/lead-research.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 선행 테마 연구 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
