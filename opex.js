@@ -968,15 +968,25 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
     if (d.open && !was) rerender();               // 펼칠 때만 내용을 만든다(접힌 동안은 비용 0)
   }, true);
 
-  /* 화면 연결점: index.html renderTheme()이 '테마 흐름' 다음에 부른다. 🇰🇷·🇭🇰 화면에서는 그리지 않는다. */
-  window.opexSlotHtml = function () {
+  /* 화면 연결점(2026-12-15 원호스트 허락 요청 — 메뉴 재구성): '옵션·경제' 탭(econ.js)의 ② 아코디언 안에서만 그린다.
+     테마랭킹 화면에서는 더 이상 그리지 않는다(중복 렌더링 없음). 미국 분기 동시만기 분석이라 시장 선택과 무관하게 미국 자료만 쓴다. */
+  window.opexSectionHtml = function (o) {
     try {
-      const mk = typeof state !== "undefined" && state ? state.market : "all";
-      if (mk === "kr" || mk === "hk") return "";
       css();
+      if (o && o.embed && S.open.off == null) S.open.off = true;   // 탭 안에서는 아코디언이 이미 접혀 있으므로 과거 통계를 한 번 더 접지 않는다
       return panel();
     } catch (e) {
       return "";
+    }
+  };
+  /* D−5~D+5 자동 펼침 판단용 — econ.js가 부른다 */
+  window.opexPhaseInfo = function () {
+    try {
+      const ph = phase();
+      if (ph.mode === "off") return { active: false, label: ph.next ? `다음 만기 ${md(ph.next.d)}(${dw(ph.next.d)}) · ${md(ph.next.start)}(D−5)부터 자동 펼침` : "" };
+      return { active: true, mode: ph.mode, label: `${md(ph.d)}(${dw(ph.d)}) ${ph.mode === "day" ? "D 만기일" : dlab(ph.k)}` };
+    } catch (e) {
+      return { active: false, label: "" };
     }
   };
 })();

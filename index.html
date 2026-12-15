@@ -94,6 +94,9 @@ html[data-theme="dark"] .sresult .tk{color:#eef2f8} .sresult .nm{color:var(--mut
 .theme-btn + .theme-btn{margin-left:6px}   /* 둘 다 auto면 사이가 벌어진다 */
 .tabs button{padding:11px 15px;font-size:13.5px;font-weight:700;color:#9daac6;border-bottom:3px solid transparent;white-space:nowrap}
 .tabs button.on{color:#fff;border-bottom-color:#fff}
+/* 2026-12-15 4번째 탭(옵션·경제) — 좁은 화면에서 🌙·🛒 버튼이 밀려나지 않게 탭을 줄인다(데스크톱은 그대로) */
+@media (max-width:480px){ .tabs button{padding:11px 9px;font-size:12.5px} .tab-long{display:none} }
+@media (max-width:375px){ .tabs button{padding:11px 6px} .cart-main-label{display:none} }
 
 /* ── 공통 ── */
 .section{margin:16px 0}
@@ -1387,7 +1390,8 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
     <div class="tabs" id="tabs">
       <button data-tab="theme" class="on">테마랭킹</button>
       <button data-tab="all">전체순위</button>
-      <button data-tab="help">방명록·도움말</button>
+      <button data-tab="help"><span class="tab-long">방명록·</span>도움말</button>
+      <button data-tab="econ">옵션·경제</button>
       <button id="themeBtn" class="theme-btn mini" title="화면 밝기 전환">🌙</button>
       <button id="btnCart" class="theme-btn mini cart-main" title="">🛒 <span class="cart-main-label">장바구니</span><span class="cartTip">🧾 모의구매 점검이 가능해요</span></button>
     </div>
@@ -1463,7 +1467,8 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
     <div class="sheet-grid" id="sheetTabs">
       <button class="sheet-btn" data-tab="theme">테마랭킹</button>
       <button class="sheet-btn" data-tab="all">전체순위</button>
-      <button class="sheet-btn full" data-tab="help">방명록·도움말</button>
+      <button class="sheet-btn" data-tab="help">방명록·도움말</button>
+      <button class="sheet-btn" data-tab="econ">옵션·경제</button>
     </div>
     <div class="sheet-label">보기 (전체순위)</div>
     <div class="sheet-grid" id="sheetView">
@@ -1495,6 +1500,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <div class="toast" id="toast"></div>
 
 <script src="opex.js"></script>
+<script src="econ.js"></script>
 <script>
 "use strict";
 /* ══════════ 상태 ══════════ */
@@ -6368,7 +6374,6 @@ function renderTheme(){
     </div>
     ${themeForecastHtml()}
   </div>
-  ${typeof opexSlotHtml === "function" ? opexSlotHtml() : ""}
   ${marketBar()}
   ${hkWatchHtml()}
   ${hlPanelHtml()}
@@ -8686,7 +8691,9 @@ function render(){
   const main = document.getElementById("main");
   if (!state.data){ main.innerHTML = `<div class="empty-state">데이터를 불러오는 중이에요…</div>`; return; }
   state._ranks = state.data ? computeRanks() : null;
-  main.innerHTML = state.tab==="theme" ? renderTheme() : state.tab==="all" ? renderAll() : renderHelp();
+  /* 2026-12-15 원호스트 허락 요청 — 4번째 탭 '옵션·경제'(econ.js). 기존 세 탭의 계산·판정은 그대로다. */
+  main.innerHTML = state.tab==="theme" ? renderTheme() : state.tab==="all" ? renderAll()
+    : state.tab==="econ" ? (typeof econTabHtml === "function" ? econTabHtml() : `<div class="empty-state">옵션·경제 화면을 불러오는 중이에요…</div>`) : renderHelp();
   if (state.tab==="help") loadHearts();
 }
 
