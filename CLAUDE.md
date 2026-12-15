@@ -18,7 +18,8 @@
   아래 명령을 글자 그대로 실행하라고 하면 묻지 않고 한 번만 실행한다. 다른 입력(scope=all·force_resnap=true 등)은 예외가 아니다.
   - 미장 07:15 KST(화~토): `gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=us' -f 'inputs[force_resnap]=false'`
   - 국장 16:10 KST(월~금): 같은 명령에서 `inputs[scope]=kr`
-  - `.claude/settings.json` 허용 규칙도 이 두 줄만 허용한다. 예약 작업은 실행마다 새 세션이라 최신 설정을 읽는다.
+  - `.claude/settings.json` 허용 규칙도 이 두 줄만 허용한다. 예약은 상주 러너 세션 하나로 가고, 그 러너는 이 설정이 생긴 뒤(12/15)
+    main에서 시작했다. 설정을 바꾸면 러너를 새로 띄워야 읽는다(세션은 시작할 때만 읽는다).
 
 ## 0. 토큰 규칙 (제일 중요 — 매번 여기서 샌다)
 
