@@ -112,6 +112,9 @@ node --check tools/무엇.js
 - Actions: `update.yml`(scope=all, force_resnap=false)이 데이터 갱신,
   `backtest-ticker-record.yml`이 종목별 백테스트 승률. GitHub 스케줄은 2026-12 들어 8~20시간씩 늦게 온다
   (백업일 뿐 — 늦게 온 국장 실행은 장중에 공식 종가 확인 장치가 막는다). 정시 실행은 위 예약 갱신 두 개가 한다.
+- `opex-study.yml`·`econ-daily.yml`은 미장 갱신이 끝나면(`workflow_run`) 이어서 도는 연구 자료(원장 아님)다 —
+  `backtest/opex-*.json`, `backtest/option_daily·alternative_data·cross_analysis.json`만 커밋하고, 화면(opex.js·econ.js)은
+  raw.githubusercontent의 main 자료를 먼저 읽어 Pages 재배포 없이 바뀐다. 실패해도 update.yml과 사이트에는 영향이 없다.
 - **Pages는 푸시로 갱신되지 않는다.** 배포는 `update.yml` 마지막의
   `upload-pages-artifact` + `deploy-pages` 단계에서만 일어난다. main에 `index.html`을
   올려도 그 워크플로우가 한 번 돌기 전까지 사이트는 옛 화면 그대로다
