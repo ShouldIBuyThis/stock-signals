@@ -882,6 +882,7 @@ html[data-theme="dark"] .badge.gOh,html[data-theme="dark"] .c-badge.gOh,html[dat
 .hl-chart{margin-top:8px}
 .hl-title{font-size:12px;margin-bottom:2px}
 .hl-title small{color:var(--muted)}
+.heat-mk{font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 4px}
 /* 테마별 캔들형 순위 */
 .cr-box{margin-top:12px;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:8px 10px;background:var(--card,#fff)}
 .cr-box summary{cursor:pointer;font-size:13px;list-style:revert}
@@ -1493,6 +1494,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="opex.js"></script>
 <script>
 "use strict";
 /* ══════════ 상태 ══════════ */
@@ -2873,7 +2875,7 @@ function prevStock(s){
   };
 }
 /* 국장 상장 미국 ETF(KODEX·TIGER 미국…) — 2026-09-03 사용자 지시로 종목 카드·순위·검색·검증에서 뺀다.
-   데이터는 계속 받아서 '앞설 테마' 예측 입력으로만 쓴다(themeStocks). 미국드론UAM(0144M0)은
+   데이터는 계속 받지만 2026-12-15부터 '앞설 테마' 입력에서도 뺐다(미국 테마 순위는 미국 상장 종목만). 미국드론UAM(0144M0)은
    승률이 낮아 입력에도 안 쓰고 관심종목에서 아예 뺐다(RETIRED_TICKERS). */
 const THEME_ONLY_TICKERS = new Set(["0173Y0.KS", "0123G0.KS", "453650.KS", "0183J0.KS",
   /* 의원 거래 ETF — 개별 승률을 오염시키지 않도록 종목으로는 안 세고, 의회 바구니 상대강도(congressSignal) 입력으로만 쓴다 */
@@ -4766,7 +4768,9 @@ function themeRowsAt(rowsByTicker){
   /* rowsByTicker: ticker → {price, ma20, ret20, r5} 한 날짜의 행. 테마별 집계. */
   const m = new Map();
   rowsByTicker.forEach((r, tk) => {
-    const s = r.s; if(!s || s._benchmark || CONGRESS_TICKERS.has(tk) || (isKR(tk) && !THEME_ONLY_TICKERS.has(tk))) return;
+    /* 2026-12-15 원호스트 허락 요청 "한국 증시와 미국 증시 데이터를 하나의 테마 순위에 혼합하지 말 것" — 국내 상장 미국테마 ETF(THEME_ONLY_TICKERS의 .KS 4개)도
+       미국 테마 입력에서 뺀다. 원화·국장 시각 종가라 미국 날짜와 하루 어긋난다(tools/us-theme-audit.js: TOP3가 52일 중 13일 달라짐). */
+    const s = r.s; if(!s || s._benchmark || CONGRESS_TICKERS.has(tk) || isKR(tk)) return;
     if(!has(r.price) || r.price<=0 || !has(r.ma20) || !has(r.ret20) || !has(r.r5)) return;
     const c = s.category || "기타"; if(!m.has(c)) m.set(c, {name:c, m20:[], br:[], r5:[], fwd:[]});
     const o = m.get(c), x = levX(tk);
@@ -4816,7 +4820,7 @@ function marketThemeLine(){
    미래 수익의 유무는 구성종목·순위 선정에 쓰지 않는다. 화면/장기 실험 공용. */
 function themeDailyRows(stocks, horizon){
   const eligible = stocks.filter(s=>!s._benchmark && !CONGRESS_TICKERS.has(s.ticker) &&
-    (!isKR(s.ticker) || THEME_ONLY_TICKERS.has(s.ticker)));
+    !isKR(s.ticker));
   const histories = eligible.map(s=>({s,hs:(histStocks(s)||[]).slice().sort((a,b)=>String(a.last_date).localeCompare(String(b.last_date)))}));
   const dates = [...new Set(histories.filter(x=>!isKR(x.s.ticker)).flatMap(x=>x.hs.map(h=>String(h.last_date))))].sort();
   const at = (x,d) => {
@@ -6293,8 +6297,13 @@ function renderTheme(){
     return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + marketBar() + hkWatchHtml();
   }
   const secs = sectorStats(list);
-  const hot = secs.filter(x=>has(x.avg)&&x.avg>0).slice(0,3);
-  const cold = secs.filter(x=>has(x.avg)&&x.avg<0).slice(-3).reverse();
+  /* 2026-12-15 원호스트 허락 요청 "한국·미국 데이터를 하나의 테마 순위에 섞지 말 것" — 🌐에서도 시장별로 따로 정렬한다.
+     (국장은 오늘 종가, 미장은 전일 종가라 같은 줄에 세우면 날짜가 다른 등락을 비교하게 된다) */
+  const secGroups = state.market === "all"
+    ? [["🇺🇸 미국", sectorStats(list.filter(s => !s._kr))], ["🇰🇷 한국", sectorStats(list.filter(s => s._kr))]].filter(g => g[1].length)
+    : [[null, secs]];
+  const hotOf = ss => ss.filter(x=>has(x.avg)&&x.avg>0).slice(0,3);
+  const coldOf = ss => ss.filter(x=>has(x.avg)&&x.avg<0).slice(-3).reverse();
 
   const strictMeta=new Map(currentMultiRanked().map(s=>[s.ticker,s]));
   const strictFlag=s=>strictMeta.get(s.ticker)?._multiStrict===true;
@@ -6345,19 +6354,21 @@ function renderTheme(){
 
   <div class="section">
     <div class="section-h"><h2>테마 흐름</h2><span class="pill">전일 종가 기준</span><span class="sub">레버리지 1배 환산 · 상승=빨강, 하락=파랑</span></div>
-    <div class="heat">
-      ${secs.map(x=>`<div class="heat-item ${heatClass(x.avg)}" data-themefilter="${esc(x.name)}" role="button" tabindex="0" title="${esc(x.name)} 종목 모아보기">
+    ${secGroups.map(([lab, ss]) => `${lab ? `<div class="heat-mk">${lab}</div>` : ""}<div class="heat">
+      ${ss.map(x=>`<div class="heat-item ${heatClass(x.avg)}" data-themefilter="${esc(x.name)}" role="button" tabindex="0" title="${esc(x.name)} 종목 모아보기">
         <div class="hname">${esc(x.name)}</div>
         <div class="hval num ${chgCls(x.avg)}">${has(x.avg)?(x.avg>0?"+":"")+x.avg.toFixed(2)+"%":"—"}</div>
         <div class="hcnt">${x.cnt}종목</div>
       </div>`).join("")}
-    </div>
+    </div>`).join("")}
     <div style="margin-top:9px;font-size:12px;color:var(--muted)">
-      🔥 <b>강한 테마</b> ${hot.length?hot.map(x=>`${esc(x.name)} <span class="up num">+${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}<br>
-      🧊 <b>약한 테마</b> ${cold.length?cold.map(x=>`${esc(x.name)} <span class="down num">${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}
+      ${secGroups.map(([lab, ss]) => { const hot = hotOf(ss), cold = coldOf(ss), p = lab ? lab.split(" ")[0] + " " : "";
+        return `🔥 ${p}<b>강한 테마</b> ${hot.length?hot.map(x=>`${esc(x.name)} <span class="up num">+${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}<br>
+      🧊 ${p}<b>약한 테마</b> ${cold.length?cold.map(x=>`${esc(x.name)} <span class="down num">${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}`; }).join("<br>")}
     </div>
     ${themeForecastHtml()}
   </div>
+  ${typeof opexSlotHtml === "function" ? opexSlotHtml() : ""}
   ${marketBar()}
   ${hkWatchHtml()}
   ${hlPanelHtml()}

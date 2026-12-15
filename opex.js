@@ -1,0 +1,982 @@
+/* opex.js — 네 마녀의 날(미국 분기 동시만기) 특별 분석 패널
+   2026-12-15 원호스트 허락 요청으로 추가. 이 파일은 계산하지 않고 보여 주기만 한다(산식은 tools/opex-study.py 하나).
+   - 미국 전용: 🇰🇷 화면에서는 그리지 않는다(한·미 데이터를 한 순위에 섞지 않는다).
+   - 자료: backtest/opex-core.json(핵심) · opex-es.json(이벤트 스터디) · opex-detail.json(통계) · opex-options.json(행사가·감마)
+     = CI(.github/workflows/opex-study.yml)가 야후 일봉·옵션 체인과 공식 거시 자료로 만든 실제 값.
+   - 기존 판정(evaluate)·기존 테마 순위에 아무것도 더하지 않는다. 옵션 점수는 접힌 '옵션 기반 테마 순위'에만 있다.
+   - 값이 없으면 0이 아니라 '데이터 부족'·'산출 불가'로 쓴다. 아직 오지 않은 날짜에는 실제값을 그리지 않는다.
+   - 표시 규칙: D-5 거래일부터 자동 표시 → 만기일(D) → D+5 거래일까지 모니터링 → 그 뒤에는 접힌 '과거 통계'로만 남는다. */
+(function () {
+  "use strict";
+  /* 미국(XNYS) 분기 동시만기 D와 그 앞뒤 실제 거래일 [D-6 … D+5] — exchange_calendars로 생성(휴장일 반영, 범위 2025~2030) */
+  const CAL = [["2025-03-21",["20250313","20250314","20250317","20250318","20250319","20250320","20250321","20250324","20250325","20250326","20250327","20250328"]],["2025-06-20",["20250611","20250612","20250613","20250616","20250617","20250618","20250620","20250623","20250624","20250625","20250626","20250627"]],["2025-09-19",["20250911","20250912","20250915","20250916","20250917","20250918","20250919","20250922","20250923","20250924","20250925","20250926"]],["2025-12-19",["20251211","20251212","20251215","20251216","20251217","20251218","20251219","20251222","20251223","20251224","20251226","20251229"]],["2026-03-20",["20260312","20260313","20260316","20260317","20260318","20260319","20260320","20260323","20260324","20260325","20260326","20260327"]],["2026-06-18",["20260610","20260611","20260612","20260615","20260616","20260617","20260618","20260622","20260623","20260624","20260625","20260626"]],["2026-09-18",["20260910","20260911","20260914","20260915","20260916","20260917","20260918","20260921","20260922","20260923","20260924","20260925"]],["2026-12-18",["20261210","20261211","20261214","20261215","20261216","20261217","20261218","20261221","20261222","20261223","20261224","20261228"]],["2027-03-19",["20270311","20270312","20270315","20270316","20270317","20270318","20270319","20270322","20270323","20270324","20270325","20270326"]],["2027-06-17",["20270609","20270610","20270611","20270614","20270615","20270616","20270617","20270621","20270622","20270623","20270624","20270625"]],["2027-09-17",["20270909","20270910","20270913","20270914","20270915","20270916","20270917","20270920","20270921","20270922","20270923","20270924"]],["2027-12-17",["20271209","20271210","20271213","20271214","20271215","20271216","20271217","20271220","20271221","20271222","20271223","20271227"]],["2028-03-17",["20280309","20280310","20280313","20280314","20280315","20280316","20280317","20280320","20280321","20280322","20280323","20280324"]],["2028-06-16",["20280608","20280609","20280612","20280613","20280614","20280615","20280616","20280620","20280621","20280622","20280623","20280626"]],["2028-09-15",["20280907","20280908","20280911","20280912","20280913","20280914","20280915","20280918","20280919","20280920","20280921","20280922"]],["2028-12-15",["20281207","20281208","20281211","20281212","20281213","20281214","20281215","20281218","20281219","20281220","20281221","20281222"]],["2029-03-16",["20290308","20290309","20290312","20290313","20290314","20290315","20290316","20290319","20290320","20290321","20290322","20290323"]],["2029-06-15",["20290607","20290608","20290611","20290612","20290613","20290614","20290615","20290618","20290620","20290621","20290622","20290625"]],["2029-09-21",["20290913","20290914","20290917","20290918","20290919","20290920","20290921","20290924","20290925","20290926","20290927","20290928"]],["2029-12-21",["20291213","20291214","20291217","20291218","20291219","20291220","20291221","20291224","20291226","20291227","20291228","20291231"]],["2030-03-15",["20300307","20300308","20300311","20300312","20300313","20300314","20300315","20300318","20300319","20300320","20300321","20300322"]],["2030-06-21",["20300613","20300614","20300617","20300618","20300620","20300621","20300624","20300625","20300626","20300627","20300628","20300701"]],["2030-09-20",["20300912","20300913","20300916","20300917","20300918","20300919","20300920","20300923","20300924","20300925","20300926","20300927"]],["2030-12-20",["20301212","20301213","20301216","20301217","20301218","20301219","20301220","20301223","20301224","20301226","20301227","20301230"]]];
+  const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
+  const FILES = { core: "opex-core.json", es: "opex-es.json", det: "opex-detail.json", opt: "opex-options.json" };
+  const S = { data: {}, st: {}, tab: "c1", theme: null, sel: null, open: {}, or: "O", dt: "es", sort: "A", dir: 1, q: "", type: "",
+              es: "@SPY", per: "ext", c3: "pu5", c3all: false, otk: "SPY", heat: "ex" };
+
+  /* ── 작은 도우미 ── */
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ok = v => typeof v === "number" && isFinite(v);
+  const NA = t => `<span class="ox-na">${esc(t || "데이터 부족")}</span>`;
+  const NAs = () => `<span class="ox-na" title="데이터 부족 — 산출 불가">부족</span>`;
+  const sg = (v, d = 1, u = "%") => ok(v) ? `<span class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NAs();
+  const sn = (v, d = 1, u = "%") => ok(v) ? `<span class="num">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NAs();   // 부호만, 색 없음(가격 방향이 아닌 값)
+  const dc = v => v == null ? `<span class="ox-na">해당 없음</span>` : ok(v) ? `<span class="num${v > 0 ? " ox-caut" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}%p</span>` : NAs();   // 상승 둔화율: +면 둔화(주의)
+  const pc = (v, d = 0, u = "%") => ok(v) ? `<span class="num">${v.toFixed(d)}${u}</span>` : NAs();
+  const nm = (v, d = 2) => ok(v) ? `<span class="num">${v.toFixed(d)}</span>` : NAs();
+  const qf = v => ok(v) ? (v < 0.001 ? "<0.001" : v.toFixed(3)) : "—";
+  const ymd = s => String(s || "").replace(/-/g, "");
+  const md = s => { const t = ymd(s); return t.length >= 8 ? (+t.slice(4, 6)) + "/" + (+t.slice(6, 8)) : ""; };
+  const dw = s => { const t = ymd(s); return "일월화수목금토"[new Date(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)).getDay()]; };
+  const dlab = o => o === 0 ? "D" : o > 0 ? "D+" + o : "D−" + (-o);
+  const wlab = w => String(w).replace("-", "−");
+  const tyCls = t => /지속/.test(t) ? "t1" : /과열/.test(t) ? "t2" : /반등 후보/.test(t) ? "t3" : "t4";
+  const tyShort = t => /지속/.test(t) ? "추세 지속" : /과열/.test(t) ? "과열·둔화" : /반등 후보/.test(t) ? "반등 후보" : /구조적/.test(t) ? "구조적 하락" : (t || "");
+  const TYPES = ["상승 추세 지속형", "과열 및 상승 둔화형", "일시적 수급 악화·반등 후보형", "구조적 하락·반등 신뢰도 부족형"];
+  let uid = 0;
+
+  function etNow() {
+    try {
+      const p = {};
+      new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+      return { d: p.year + p.month + p.day, m: (+p.hour % 24) * 60 + (+p.minute) };
+    } catch (e) { return null; }
+  }
+  /* 지금이 어느 국면인가 — 미국 동부시간 · 실제 거래일 기준.
+     '기준 거래일' = 아직 장이 끝나지 않은 가장 가까운 거래일(오늘 16:00 ET 전이면 오늘). D-k는 그 거래일이 만기일보다 k거래일 앞이라는 뜻. */
+  function phase() {
+    const n = etNow();
+    if (!n) return { mode: "off" };
+    for (const [d, w] of CAL) {
+      if (n.d < w[0] || n.d > w[11]) continue;
+      let bi = -1;
+      for (let i = 0; i < w.length; i++) if (w[i] > n.d || (w[i] === n.d && n.m < 960)) { bi = i; break; }
+      if (bi <= 0) continue;                       // D-6 장 마감 전(아직) · D+5 장 마감 뒤(끝)
+      const k = bi - 6;
+      return { mode: k < 0 ? "pre" : k === 0 ? "day" : "post", d, w, k, bi, today: n.d, todaySess: w.includes(n.d) && n.m < 960 };
+    }
+    const nx = CAL.find(([, w]) => w[1] > n.d);
+    return { mode: "off", next: nx ? { d: nx[0], start: nx[1][1] } : null };
+  }
+
+  /* 자료는 저장소 main을 먼저 읽는다(분석 워크플로우가 배포 뒤에 자료를 갱신하므로 사이트 사본이 한 번 늦다) → 실패하면 사이트 사본 */
+  function load(k) {
+    if (S.st[k]) return;
+    S.st[k] = "loading";
+    const urls = [RAW + FILES[k]];
+    if (location.protocol.indexOf("http") === 0) urls.push(location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "backtest/" + FILES[k]);
+    (async () => {
+      for (const u of urls) {
+        try {
+          const r = await fetch(u, { cache: "no-store" });
+          if (r.ok) { S.data[k] = await r.json(); S.st[k] = "ok"; rerender(); return; }
+        } catch (e) { /* 다음 주소 */ }
+      }
+      S.st[k] = "err";
+      rerender();
+    })();
+  }
+  const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
+  const waiting = k => S.st[k] === "err"
+    ? `<div class="ox-note">자료(backtest/${esc(FILES[k])})를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>`
+    : `<div class="ox-note">불러오는 중…</div>`;
+
+  function rerender() {
+    const el = document.getElementById("oxPanel");
+    if (el) el.outerHTML = panel();
+  }
+
+  /* ── SVG 도우미 ── */
+  function ticks(lo, hi, n) {
+    const span = hi - lo || 1, raw = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const st = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw) || p * 10;
+    const out = [];
+    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6));
+    return out;
+  }
+  function path(arr, X, Y) {
+    let d = "", pen = false;
+    (arr || []).forEach((v, i) => { if (ok(v)) { d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); pen = true; } else pen = false; });
+    return d;
+  }
+  function band(lo, hi, X, Y) {
+    const a = [], b = [];
+    lo.forEach((v, i) => { if (ok(v) && ok(hi[i])) { a.push(X(i).toFixed(1) + "," + Y(v).toFixed(1)); b.push(X(i).toFixed(1) + "," + Y(hi[i]).toFixed(1)); } });
+    return a.length ? "M" + a.join("L") + "L" + b.reverse().join("L") + "Z" : "";
+  }
+  const hatch = id => `<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="ox-hl"/></pattern></defs>`;
+  const tw = t => [...String(t)].reduce((s, ch) => s + (/[\u3131-\uD79D]/.test(ch) ? 9.2 : /[·()\s.,]/.test(ch) ? 3.4 : 5.6), 0);   // 9.5px 글꼴 기준 글자 폭 추정
+  const fmtT = (v, u) => (v > 0 ? "+" : "") + (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(Math.abs(v) < 1 && v !== 0 ? 1 : 0)) + (u || "");
+
+  /* ══ 패널 ══ */
+  function panel() {
+    const ph = phase();
+    const active = ph.mode !== "off";
+    if (active || S.open.off) need("core");
+    if (!active) {
+      const nx = ph.next ? `다음 만기 ${md(ph.next.d)}(${dw(ph.next.d)}) · ${md(ph.next.start)}(D−5)부터 자동 표시` : "";
+      return `<section class="section ox" id="oxPanel"><details class="cr-box ox-off" data-oxd="off"${S.open.off ? " open" : ""}>
+        <summary>📅 <b>옵션 만기(네 마녀의 날) 과거 통계</b><span class="sub">${esc(nx)}</span></summary>
+        ${S.open.off ? body(ph) : ""}</details></section>`;
+    }
+    const D = ph.d;
+    let pill, sub;
+    if (ph.mode === "pre") {
+      const left = 7 - ph.bi;
+      pill = dlab(ph.k);
+      sub = `미국 분기 동시만기 ${md(D)}(${dw(D)}) · 만기일까지 ${left}거래일${ph.todaySess ? "(오늘 포함)" : ""}`;
+    } else if (ph.mode === "day") {
+      pill = "D 만기일";
+      sub = `오늘(미국 ${md(D)} ${dw(D)}) 분기 동시만기 · 장 마감 뒤 모니터링으로 바뀝니다`;
+    } else {
+      pill = dlab(ph.k) + " 모니터링";
+      sub = `만기(${md(D)}) 후 반등·추세 변화 관찰 · 모니터링 ${12 - ph.bi}거래일 남음${ph.todaySess ? "(오늘 포함)" : ""} · 끝나면 과거 통계로 이동`;
+    }
+    return `<section class="section ox" id="oxPanel">
+      <div class="section-h"><h2>네 마녀의 날 특별 분석</h2><span class="pill">${esc(pill)}</span><span class="sub">${esc(sub)}</span></div>
+      ${body(ph)}</section>`;
+  }
+
+  function body(ph) {
+    const c = S.data.core;
+    if (!c) return waiting("core");
+    const th = c.core && c.core.themes || [];
+    if (!S.theme || !th.some(t => t.key === S.theme)) S.theme = ((c.rank.A || {}).order || [])[0] || (th[0] || {}).key;
+    return status(c, ph) + coreCharts(c, ph) + (S.sel ? themeCard(c, S.sel) : "") + optRank(c) + finalTable(c) + more(c) +
+      `<div class="ox-foot">연구 자료(원장 아님) · 사이트 판정 점수와 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>`;
+  }
+
+  /* 데이터 종류(실시간/지연/전일 종가)와 기준일 — 패널 첫 줄 */
+  function status(c, ph) {
+    const m = c.meta || {};
+    const off = ok(m.d_offset_asof) ? dlab(m.d_offset_asof) : "";
+    let warn = "";
+    if (ph.d && m.cur_exp && m.cur_exp !== ph.d) warn = `<br><span class="ox-warn">이번 만기(${md(ph.d)}) 자료가 아직 없습니다 — 아래 실제값은 ${md(m.cur_exp)} 만기 기준입니다.</span>`;
+    if (m.synthetic) warn += `<br><span class="ox-warn">합성 시험 자료입니다(실제 시장 자료 아님).</span>`;
+    const sm = (c.summary || {}).SPY || {}, sig = c.sig || {};
+    const q = w => (sm[w] || {}).Q || {}, n = w => (sm[w] || {}).N || {};
+    const line = ok(q("D").mean)
+      ? `<div class="ox-sum">SPY 과거 분기 만기(${esc(m.period_ext || "")}, n=${q("D").n}): 만기일 당일 평균 ${sg(q("D").mean, 2)} (일반 거래일 ${sg(n("D").mean, 2)}) · 만기 후 5거래일 ${sg(q("D+5").mean, 2)} (일반 ${sg(n("D+5").mean, 2)}) · 20거래일 ${sg(q("D+20").mean, 2)} (일반 ${sg(n("D+20").mean, 2)})<br>
+         구간 수익 차이 검정 ${sig.n_tests || "—"}건 중 다중검정(BH) 보정 후 유의: 시장 ${ok(sig.mkt) ? sig.mkt : "—"}건 · 테마 ${ok(sig.theme) ? sig.theme : "—"}/${sig.theme_total || "—"}건${ok(sig.mkt) && sig.mkt === 0 ? " — 시장 전체로는 '만기라서 다르다'는 근거가 없습니다" : ""}</div>`
+      : "";
+    return `<div class="ox-st">가격: <b>${esc(m.price_asof || "—")} 미국 정규장 종가</b>${off ? ` (${off})` : ""} · 전일 종가 기준(실시간 아님)<br>
+      옵션: 야후 지연 스냅샷 ${esc(m.options_fetched_et || "")} 수집 · OI는 직전 거래일 OCC 집계${m.market_open_at_fetch ? " · 장중 수집이라 거래량은 진행 중 값" : ""}${warn}</div>${line}`;
+  }
+
+  /* ══ 핵심 그래프 3개 ══ */
+  function coreCharts(c, ph) {
+    const th = c.core.themes;
+    const byA = ((c.rank.A || {}).order || []).concat(th.map(t => t.key)).filter((k, i, a) => a.indexOf(k) === i);
+    const nameOf = k => (th.find(t => t.key === k) || {}).name || k;
+    const sel = S.tab === "c3" ? "" : `<label class="ox-pick">테마 <select data-oxsel="theme">${byA.map(k =>
+      `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></label>`;
+    const t = th.find(x => x.key === S.theme) || th[0];
+    let inner = "";
+    if (S.tab === "c1") inner = chart1(c, t, ph);
+    else if (S.tab === "c2") inner = chart2(c, t, ph);
+    else inner = chart3(c);
+    return `<div class="ox-box" id="oxCharts">
+      <div class="tf2-seg ox-seg">${[["c1", "① <span class=\"ox-wide\">만기 전후 </span>초과수익"], ["c2", "② 신고가·신저가<span class=\"ox-wide\">·모멘텀</span>"], ["c3", "③ 반등 확률<span class=\"ox-wide\">·옵션 집중</span>"]].map(([k, l]) =>
+        `<button data-ox="tab:${k}" class="${S.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${sel}${inner}</div>`;
+  }
+
+  /* ① 테마별 만기 전후 누적 초과수익률(SPY 대비) — 이번 만기 실제(실선) vs 과거 분기 만기 평균(점선)·95% 신뢰구간 */
+  function chart1(c, t, ph) {
+    const m = c.meta || {};
+    if (!t) return NA();
+    const avg = t.avg, lo = t.lo, hi = t.hi, act = t.actual;
+    const vals = [].concat(avg || [], lo || [], hi || [], act || []).filter(ok);
+    if (!vals.length) return `<div class="ox-note">${esc(t.name)}: 과거 분기 만기 경로가 5회 미만이고 이번 실제값도 없어 그릴 수 없습니다(데이터 부족).</div>`;
+    let y0 = Math.min(0, ...vals), y1 = Math.max(0, ...vals);
+    const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
+    const n = 42, W = 360, H = 212, L = 30, R = 8, T = 10, B = 22;
+    const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (y1 - v) / (y1 - y0);
+    const id = "oxh" + (++uid);
+    let g = hatch(id);
+    const la = act ? act.length - 1 : -1;
+    if (la < n - 1) {
+      const x0 = la >= 0 ? (X(la) + X(la + 1)) / 2 : L;
+      g += `<rect x="${x0.toFixed(1)}" y="${T}" width="${(W - R - x0).toFixed(1)}" height="${H - T - B}" fill="url(#${id})" class="ox-fut"/>
+        <text x="${(W - R - 3)}" y="${T + 10}" text-anchor="end">아직 오지 않은 날 — 실제값 없음</text>`;
+    }
+    ticks(y0, y1, 5).forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="${v === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end">${fmtT(v)}</text>`; });
+    [-20, -10, -5, 0, 5, 10, 20].forEach(o => { g += `<text x="${X(o + 21).toFixed(1)}" y="${H - 7}" text-anchor="middle">${dlab(o)}</text>`; });
+    g += `<line x1="${X(21)}" x2="${X(21)}" y1="${T}" y2="${H - B}" class="ox-dline"/>`;
+    if (lo && hi) g += `<path d="${band(lo, hi, X, Y)}" class="ox-band"/>`;
+    if (avg) g += `<path d="${path(avg, X, Y)}" class="ox-avg"/>`;
+    if (act && la >= 0) {
+      g += `<path d="${path(act, X, Y)}" class="ox-act"/>`;
+      const v = act[la];
+      if (ok(v)) g += `<circle cx="${X(la).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" class="ox-actdot"/><text x="${(X(la) + 5).toFixed(1)}" y="${(Y(v) - 5).toFixed(1)}" class="ox-lbl">${v > 0 ? "+" : ""}${v.toFixed(1)}%p</text>`;
+    }
+    const step = (W - L - R) / (n - 1);
+    for (let i = 0; i < n; i++) {
+      const o = i - 21, a = act && ok(act[i]) ? `이번 만기 실제 ${act[i] > 0 ? "+" : ""}${act[i].toFixed(1)}%p` : (i > la ? "이번 만기 실제값 없음(미래)" : "실제 부족");
+      const b = avg && ok(avg[i]) ? `과거 평균 ${avg[i] > 0 ? "+" : ""}${avg[i].toFixed(1)}%p (95% ${lo[i].toFixed(1)}~${hi[i].toFixed(1)})` : "과거 평균 부족";
+      g += `<rect x="${(X(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc(dlab(o) + " · " + a + " · " + b)}</title></rect>`;
+    }
+    const lastDate = (c.core.dates40 || []).slice(-1)[0] || m.price_asof;
+    return `<div class="ox-lg"><span><i class="ox-li act"></i>이번 만기 실제 (${md(m.cur_exp)} 기준 ${esc(md(lastDate))}까지)</span>
+        <span><i class="ox-li avg"></i>과거 분기 만기 평균 ${t.n_paths ? `(n=${t.n_paths})` : "(부족)"}</span><span><i class="ox-li bandk"></i>평균의 95% 신뢰구간</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(t.name)} 만기 전후 누적 초과수익">${g}</svg>
+      <div class="ox-cap">단위: SPY 대비 누적 초과수익(%p), D−21 종가 = 0 · x축: 실제 거래일(D = 만기일 ${md(m.cur_exp)}) · 기간: ${esc(m.period_ext || "")} 분기 동시만기 ${t.n_paths || 0}회 · 데이터 기준일 ${esc(m.price_asof || "")} 종가 · 대표 시계열 ${esc(srcOf(c, t.key))}</div>`;
+  }
+  const srcOf = (c, k) => ((c.themes || []).find(x => x.key === k) || {}).src || "";
+
+  /* ② 신고가율·신저가율(20일) 교차 + 상승 모멘텀(가속도) — 최근 40거래일 */
+  function chart2(c, t, ph) {
+    const m = c.meta || {}, ds = c.core.dates40 || [];
+    if (!t) return NA();
+    const nh = t.nh20, nl = t.nl20, acc = t.acc;
+    const hasB = (nh || []).some(ok) || (nl || []).some(ok);
+    const n = ds.length, W = 360, L = 30, R = 8;
+    const X = i => L + (W - L - R) * i / Math.max(1, n - 1);
+    const win = ph && ph.w ? ph.w.slice(1, 7) : [];          // D-5 … D
+    const shade = (T, B, H) => {
+      const idx = ds.map((d, i) => win.includes(ymd(d)) ? i : -1).filter(i => i >= 0);
+      if (!idx.length) return "";
+      const step = (W - L - R) / Math.max(1, n - 1), x0 = X(idx[0]) - step / 2, x1 = X(idx[idx.length - 1]) + step / 2;
+      return `<rect x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${H - T - B}" class="ox-win"/>`;
+    };
+    const xl = (H) => [0, Math.floor((n - 1) / 2), n - 1].map(i => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${md(ds[i])}</text>`).join("");
+    let top = "";
+    if (hasB) {
+      const H = 150, T = 8, B = 20, Y = v => T + (H - T - B) * (100 - v) / 100;
+      let g = shade(T, B, H);
+      [0, 25, 50, 75, 100].forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`; });
+      g += xl(H) + `<path d="${path(nh, X, Y)}" class="ox-nh"/><path d="${path(nl, X, Y)}" class="ox-nl"/>`;
+      const step = (W - L - R) / Math.max(1, n - 1);
+      for (let i = 0; i < n; i++) g += `<rect x="${(X(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc(md(ds[i]) + " · 20일 신고가 " + (ok(nh[i]) ? nh[i].toFixed(0) + "%" : "부족") + " · 20일 신저가 " + (ok(nl[i]) ? nl[i].toFixed(0) + "%" : "부족"))}</title></rect>`;
+      top = `<div class="ox-lg"><span><i class="ox-li nh"></i>20일 신고가 종목 비율</span><span><i class="ox-li nl"></i>20일 신저가 종목 비율</span><span><i class="ox-li win"></i>이번 만기 주간(D−5~D)</span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="신고가·신저가 비율">${g}</svg>`;
+    } else {
+      top = `<div class="ox-note">${esc(t.name)}: 구성 종목이 없는 ETF 단독 테마라 신고가·신저가 비율은 산출 불가입니다.</div>`;
+    }
+    let bot = "";
+    if ((acc || []).some(ok)) {
+      const H = 96, T = 6, B = 18, mx = Math.max(1, ...acc.filter(ok).map(Math.abs)), lim = Math.ceil(mx);
+      const Y = v => T + (H - T - B) * (lim - v) / (2 * lim);
+      let g = shade(T, B, H) + `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" class="ox-zero"/><text x="${L - 3}" y="${Y(lim) + 6}" text-anchor="end">+${lim}</text><text x="${L - 3}" y="${Y(-lim)}" text-anchor="end">−${lim}</text>`;
+      const bw = Math.max(1.5, (W - L - R) / n - 1.2);
+      acc.forEach((v, i) => { if (!ok(v)) return; const y = Math.min(Y(0), Y(v)), h = Math.max(0.8, Math.abs(Y(v) - Y(0)));
+        g += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1" class="${v >= 0 ? "ox-bu" : "ox-bd"}"><title>${esc(md(ds[i]) + " · 가속도 " + (v > 0 ? "+" : "") + v.toFixed(1) + "%p")}</title></rect>`; });
+      g += xl(H);
+      bot = `<div class="ox-lg" style="margin-top:6px"><span>상승 모멘텀 변화 = 최근 5일 수익률 − 직전 5일 수익률(%p) · <span class="up">빨강 가속</span> · <span class="down">파랑 둔화</span></span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="상승 모멘텀 변화">${g}</svg>`;
+    }
+    const f = (c.final || []).find(x => x.key === t.key) || {};
+    return top + bot + `<div class="ox-cap">단위: 종목 비율(%) · 가속도(%p) · 기간: 최근 40거래일(${md(ds[0])}~${md(ds[n - 1])}) · 데이터 기준일 ${esc(m.price_asof || "")} 종가 · 구성 ${f.top ? esc(f.top.join("·")) + " 등 " : ""}${(c.themes.find(x => x.key === t.key) || {}).n_members || 0}종목 · 상승 둔화율(20일 상승 테마의 직전 5일−최근 5일, +면 둔화) ${f.decel != null ? dc(f.decel) : NA("해당 없음(20일 하락)")}</div>`;
+  }
+
+  /* ③ 과거 분기 만기 후 5거래일 상승 비율(윌슨 95% 구간, n) · 이번 만기(12/18) OI 비중 — 두 값을 합치지 않는다 */
+  function chart3(c) {
+    const m = c.meta || {};
+    const rows = (c.final || []).slice();
+    rows.sort(S.c3 === "t0" ? (a, b) => (ok(b.t0_share) ? b.t0_share : -1) - (ok(a.t0_share) ? a.t0_share : -1)
+                            : (a, b) => (ok(b.pu5) ? b.pu5 : -1) - (ok(a.pu5) ? a.pu5 : -1));
+    const show = S.c3all ? rows : rows.slice(0, 15);
+    const tmax = Math.max(10, ...rows.map(f => f.t0_share).filter(ok)), tm = Math.ceil(tmax / 10) * 10;
+    const r = f => `<div class="ox-c3r" data-ox="pick:${esc(f.key)}" role="button" tabindex="0" title="${esc(f.name)} 상세 보기">
+        <span class="ox-c3n">${esc(f.name)}</span>
+        <span class="ox-c3a"><i class="ox-mid"></i>${ok(f.pu5) ? `<i class="ox-ci" style="left:${(f.pu5_lo || 0).toFixed(1)}%;width:${((f.pu5_hi || 0) - (f.pu5_lo || 0)).toFixed(1)}%"></i><i class="ox-dot" style="left:${f.pu5.toFixed(1)}%"></i><em class="num">${f.pu5.toFixed(0)}%<small> n=${f.n_q}</small></em>` : `<em>${NAs()}</em>`}</span>
+        <span class="ox-c3b">${ok(f.t0_share) ? `<i class="ox-bar" style="width:${(f.t0_share / tm * 100).toFixed(1)}%"></i><em class="num">${f.t0_share.toFixed(0)}%</em>` : `<em>${NA("옵션 없음")}</em>`}</span></div>`;
+    return `<div class="ox-ctl"><span class="ox-sub">정렬</span>
+        <button class="chip ${S.c3 === "pu5" ? "on" : ""}" data-ox="c3:pu5">반등 확률순</button><button class="chip ${S.c3 === "t0" ? "on" : ""}" data-ox="c3:t0">옵션 집중순</button></div>
+      <div class="ox-c3h"><span>테마</span><span>과거 만기 후 5일 상승 비율 (0~100%, ┊=50%)</span><span>${md(m.cur_exp)} 만기 OI 비중 (0~${tm}%)</span></div>
+      ${show.map(r).join("")}
+      ${rows.length > 15 ? `<button class="chip ox-more" data-ox="c3all">${S.c3all ? "상위 15개만" : `${rows.length}개 모두 보기`}</button>` : ""}
+      <div class="ox-cap">점 = 과거 분기 만기(${esc(m.period_ext || "")}) 뒤 5거래일 수익이 플러스였던 비율, 선 = 윌슨 95% 구간 · 막대 = 테마 대표 옵션(ETF·대표주)의 전체 미결제약정 중 ${md(m.cur_exp)} 만기 비중(명목 가중) · 옵션 기준 ${esc(m.options_fetched_et || "")}<br>
+      반등 확률은 <b>조건 없는 과거 평균</b>이고, 옵션 집중이 그 확률을 바꾼다는 과거 검증은 할 수 없습니다(과거 OI 이력 없음). 50% 근처는 동전 던지기와 구별되지 않습니다.</div>`;
+  }
+
+  /* ── 테마 상세(테마명을 누르면) ── */
+  function themeCard(c, k) {
+    const f = (c.final || []).find(x => x.key === k), t = (c.themes || []).find(x => x.key === k);
+    if (!f || !t) return "";
+    const o = t.opt || {}, rk = f.rank || {};
+    const kv = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+    const site = f.site_cat ? `${esc(f.site_cat)} ${ok(f.site_rank_before) ? f.site_rank_before + "위" : "—"} → ${ok(f.site_rank_after) ? f.site_rank_after + "위" : "—"}` : "해당 없음(사이트에 없는 테마)";
+    return `<div class="ox-card" id="oxCard"><h3>${esc(f.name)} <span class="ox-ty ${tyCls(f.type)}">${esc(f.type)}</span><button class="ox-x" data-ox="close" aria-label="닫기">✕</button></h3>
+      <div class="ox-sub">대표 시계열 ${esc(t.src)} · 대표 종목 ${esc((f.top || []).join(", ") || String(t.src || "").replace(/^ETF:/, "") || "—")} · 구성 ${esc((t.members || []).join(", ") || "ETF 단독")}${(t.adr || []).length ? ` · ADR ${esc(t.adr.join(", "))}` : ""}${(t.foreign || []).length ? ` · 해외 본사 ${esc(t.foreign.join(", "))}` : ""} · 이력 시작 ${esc(t.hist_start || "—")}</div>
+      <div class="ox-kv">
+        ${kv("5일·20일·60일", `${sg(f.r5)} ${sg(f.r20)} ${sg(f.r60)}`)}
+        ${kv("20일 SPY 초과", sg(f.ex20, 1, "%p"))}
+        ${kv("신고가 20일·52주", `${pc(f.nh20)} · ${pc(f.nh252)}`)}
+        ${kv("신저가 20일·52주", `${pc(f.nl20)} · ${pc(f.nl252)}`)}
+        ${kv("상승 종목·20일선 위", `${pc(f.up1)} · ${pc(f.ab20)}`)}
+        ${kv("상승 둔화율", dc(f.decel))}
+        ${kv("시총가중−동일가중(20일)", sn(t.cwew_gap, 1, "%p"))}
+        ${kv(`${md(c.meta.cur_exp)} OI 비중`, pc(o.t0_share))}
+        ${kv("풋/콜 OI", nm(o.pcr_oi))}
+        ${kv("감마 A·B /거래대금", `${sn(o.gexA_adv)} · ${sn(o.gexB_adv)}`)}
+        ${kv("감마 플립(A) 거리", sn(o.flip_gap))}
+        ${kv("IV−실현변동성", sn(o.iv_rv, 1, "%p"))}
+        ${kv("만기 후 상승 1·3·5일", `${pc(f.pu1)} ${pc(f.pu3)} ${pc(f.pu5)}`)}
+        ${kv("만기 후 상승 10·20일", `${pc(f.pu10)} ${pc(f.pu20)} <small>n=${f.n_q}</small>`)}
+        ${kv("예상 위험도", esc(f.risk || "—"))}
+        ${kv("통계적 신뢰도", esc(f.conf || "—"))}
+        ${kv("사이트 '앞설 테마' 기존→수정", site)}
+        ${kv("순위 A·B·D·H·O", ["A", "B", "D", "H", "O"].map(x => ok(rk[x]) ? x + rk[x] : x + "—").join(" "))}
+      </div>
+      <div class="ox-sub" style="margin-top:6px">유형 근거: ${esc((f.why || []).join(", ") || "—")} · 요인: ${esc((f.factors || []).join(", ") || "—")}</div>
+      <div class="ox-ctl"><button class="chip" data-ox="chart:${esc(k)}:c1">① 만기 전후 그래프</button><button class="chip" data-ox="chart:${esc(k)}:c2">② 신고가·신저가</button><button class="chip" data-ox="dt:es:${esc(k)}">이벤트 스터디 표</button></div></div>`;
+  }
+
+  /* ══ 옵션 기반 테마 순위(기존 순위와 별개, 접힘) ══ */
+  const OR = [["O", "옵션 수급 강세 테마"], ["E", "만기 이후 반등 가능성"], ["C", "상승 모멘텀 둔화 위험"], ["D", "옵션 만기 수급 민감도"], ["F", "만기 이후 추세 지속 가능성"]];
+  function optRank(c) {
+    const open = !!S.open.or;
+    return `<details class="cr-box" data-oxd="or"${open ? " open" : ""}><summary>🧩 <b>옵션 기반 테마 순위</b><span class="sub">기존 테마 순위와 별개 · 기존 순위에 더하지 않음</span></summary>
+      ${open ? orBody(c) : ""}</details>`;
+  }
+  function orBody(c) {
+    const r = (c.rank || {})[S.or] || {};
+    const nameOf = k => ((c.final || []).find(f => f.key === k) || {}).name || k;
+    const optOf = k => ((c.themes || []).find(t => t.key === k) || {}).opt || {};
+    let list;
+    if (!(r.order || []).length) {
+      list = `<div class="ox-note"><b>검증 통과 지표 없음 — 이 순위는 매기지 않았습니다.</b> 과거 월간·분기 만기에서 미래 수익과의 순위상관(IC)이 다중검정 보정(BH q&lt;0.10) 뒤에도 유의하고, 기대한 방향이며, 표본 앞·뒤 절반에서 부호가 같은 지표만 가중치를 받습니다.</div>` + valTable(r.validation);
+    } else {
+      const rows = r.order.map((k, i) => {
+        const o = optOf(k);
+        const ev = S.or === "O" ? `풋/콜 ${nm(o.pcr_oi)} · 감마A ${sn(o.gexA_adv)} · 플립 거리 ${sn(o.flip_gap)}`
+          : S.or === "D" ? `만기 비중 ${pc(o.t0_share)} · 명목/거래대금 ${nm(o.notional_adv, 1)}배 · 감마A ${sn(o.gexA_adv)} · 벽 거리 ${pc(o.wall_gap, 1)}`
+          : "";
+        return `<tr data-ox="pick:${esc(k)}"><td>${i + 1}. ${esc(nameOf(k))}</td><td>${nm(r.score[k], 1)}</td><td class="ox-l">${ev}</td></tr>`;
+      }).join("");
+      list = `<div class="ox-tw"><table class="ox-t"><thead><tr><th>테마</th><th>점수(0~100)</th><th class="ox-l">근거 값</th></tr></thead><tbody>${rows}</tbody></table></div>` + (r.validation ? valTable(r.validation) : "");
+    }
+    return `<div class="ox-tabs">${OR.map(([k, l]) => `<button data-ox="or:${k}" class="${S.or === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="ox-sub"><b>${esc(r.title || "")}</b> · ${esc(r.kind || "")}<br>산식: ${esc(r.formula || "")}</div>${list}
+      <div class="ox-cap">옵션 자료는 ${esc((c.meta || {}).options_fetched_et || "")} 한 번의 스냅샷입니다. 딜러의 실제 포지션은 공개 OI로 알 수 없어 감마는 시나리오 A(딜러 콜 롱·풋 숏)·B(전부 숏)로만 추정합니다. 콜이 많다는 것은 상승 예측이 아닙니다.</div>`;
+  }
+  function valTable(v) {
+    if (!v || !v.length) return "";
+    return `<div class="ox-tw"><table class="ox-t"><thead><tr><th>지표</th><th>기대 방향</th><th>IC</th><th>t</th><th>q(BH)</th><th>앞·뒤 절반 IC</th><th>n(만기)</th><th>가중치</th></tr></thead><tbody>
+      ${v.map(x => `<tr><td>${esc(x.name)}</td><td>${x.sign > 0 ? "+" : "−"}</td><td>${nm(x.ic, 3)}</td><td>${nm(x.t, 2)}</td><td>${qf(x.q)}</td><td>${x.half ? x.half.map(h => ok(h) ? h.toFixed(3) : "—").join(" / ") : "—"}</td><td>${x.n || "—"}</td><td>${x.used ? nm(x.weight, 2) : `<span class="ox-na">제외</span>`}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+
+  /* ══ 테마 종합표(최종 결과표) — 정렬·검색·유형 필터 ══ */
+  const COLS = [
+    ["name", "테마", f => `<b>${esc(f.name)}</b>`, f => f.name],
+    ["type", "유형", f => `<span class="ox-ty ${tyCls(f.type)}">${esc(tyShort(f.type))}</span>`, f => TYPES.indexOf(f.type)],
+    ["site", "사이트 기존→수정", f => f.site_cat ? `${ok(f.site_rank_before) ? f.site_rank_before : "—"}→${ok(f.site_rank_after) ? f.site_rank_after : "—"}` : `<span class="ox-na">해당 없음</span>`, f => ok(f.site_rank_after) ? f.site_rank_after : null],
+    ["A", "주도 순위(A)", f => ok((f.rank || {}).A) ? f.rank.A : NAs(), f => (f.rank || {}).A],
+    ["top", "대표 종목", f => esc((f.top || []).join(" ") || String(f.src || "").replace(/^ETF:/, "") || "—"), f => (f.top || [])[0] || f.src],
+    ["r5", "5일", f => sg(f.r5), f => f.r5], ["r20", "20일", f => sg(f.r20), f => f.r20], ["r60", "60일", f => sg(f.r60), f => f.r60],
+    ["nh20", "신고가 20일", f => pc(f.nh20), f => f.nh20], ["nh252", "신고가 52주", f => pc(f.nh252), f => f.nh252],
+    ["nl20", "신저가 20일", f => pc(f.nl20), f => f.nl20], ["nl252", "신저가 52주", f => pc(f.nl252), f => f.nl252],
+    ["up1", "상승 종목", f => pc(f.up1), f => f.up1], ["decel", "상승 둔화율", f => dc(f.decel), f => f.decel],
+    ["t0", "만기 OI 비중", f => pc(f.t0_share), f => f.t0_share], ["gA", "감마 A", f => sn(f.gexA_adv), f => f.gexA_adv], ["gB", "감마 B", f => sn(f.gexB_adv), f => f.gexB_adv],
+    ["pu3", "만기 후 3일↑", f => pc(f.pu3), f => f.pu3], ["pu5", "5일↑", f => pc(f.pu5), f => f.pu5], ["pu10", "10일↑", f => pc(f.pu10), f => f.pu10],
+    ["risk", "위험도", f => esc(f.risk || "—"), f => ({ "낮음": 0, "중간": 1, "높음": 2 })[f.risk]],
+    ["conf", "신뢰도", f => esc(f.conf || "—"), f => f.n_q],
+    ["fac", "주요 상승·하락 요인", f => { const t = (f.factors || []).join(", ") || (f.why || []).join(", "); return `<span class="ox-fac" title="${esc(t)}">${esc(t || "—")}</span>`; }, f => (f.factors || []).length]
+  ];
+  function finalTable(c) {
+    const open = !!S.open.fin;
+    return `<details class="cr-box" data-oxd="fin"${open ? " open" : ""}><summary>📋 <b>테마 종합표</b><span class="sub">미국 ${(c.final || []).length}개 테마 전체 · 정렬·검색·유형 필터 · 테마를 누르면 상세</span></summary>
+      ${open ? `<div class="ox-ctl"><input type="search" placeholder="테마·종목 검색 (예: 반도체, NVDA)" value="${esc(S.q)}" data-oxq="1" aria-label="테마 검색">
+        <select data-oxsel="type" aria-label="유형 필터"><option value="">유형 전체</option>${TYPES.map(t => `<option value="${esc(t)}"${S.type === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+        <div id="oxTbl">${tableHtml(c)}</div>
+        <div class="ox-cap">수익률·비율은 ${esc((c.meta || {}).price_asof || "")} 종가 기준 · 감마 A/B = 딜러 시나리오별 1% 움직임당 달러 감마 ÷ 20일 거래대금(%) · 만기 후 상승 = 과거 분기 만기(${esc((c.meta || {}).period_ext || "")}) 뒤 그 기간 수익이 플러스였던 비율 · 신뢰도는 표본 수 기준(50+ 사용 가능 / 30~50 방향만 / 15~30 참고 / 15 미만 신뢰 불가) · 사이트 기존→수정 = 화면 '앞설 테마' 순위(국내 상장 ETF 포함 → 제외)</div>` : ""}</details>`;
+  }
+  function tableHtml(c) {
+    const q = S.q.trim().toLowerCase();
+    let rows = (c.final || []).filter(f => (!S.type || f.type === S.type) && (!q || (f.name + " " + f.key + " " + (f.top || []).join(" ") + " " +
+      (((c.themes || []).find(t => t.key === f.key) || {}).members || []).join(" ")).toLowerCase().includes(q)));
+    const col = COLS.find(x => x[0] === S.sort) || COLS[3];
+    rows.sort((a, b) => {
+      const va = col[3](a), vb = col[3](b);
+      const na = va == null || (typeof va === "number" && !isFinite(va)), nb = vb == null || (typeof vb === "number" && !isFinite(vb));
+      if (na !== nb) return na ? 1 : -1;                       // 데이터 없는 행은 정렬 방향과 무관하게 맨 뒤
+      if (na) return 0;
+      return (typeof va === "string" ? va.localeCompare(vb, "ko") : va - vb) * S.dir;
+    });
+    if (!rows.length) return `<div class="ox-note">조건에 맞는 테마가 없습니다.</div>`;
+    return `<div class="ox-tw"><table class="ox-t ox-fin"><thead><tr>${COLS.map(([k, l]) => `<th><button data-ox="sort:${k}" title="${esc(l)} 기준 정렬">${esc(l)}${S.sort === k ? (S.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}</tr></thead>
+      <tbody>${rows.map(f => `<tr data-ox="pick:${esc(f.key)}" class="${S.sel === f.key ? "on" : ""}">${COLS.map(x => `<td>${x[2](f)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+
+  /* ══ 자세히 보기(상세 분석 메뉴) ══ */
+  const DT = [["es", "④ 이벤트 스터디·히트맵"], ["hyp", "가설 ①~⑨"], ["reg", "⑭ 설명력·예측력"], ["rank", "순위 A~I 전체"], ["oi", "⑥ 행사가별 OI"],
+    ["gex", "⑦ 감마 노출"], ["q5", "⑤ 분위수 수익"], ["sc", "⑧ 산점도"], ["hz", "⑨ 기간별 상승 확률"], ["rot", "⑩ 순위 변화"], ["quad", "⑪ 4분면"],
+    ["div", "⑫ 다이버전스"], ["dec", "⑬ 12월 만기 분포"], ["house", "주택·NAIL"], ["adr", "ADR·신규 테마"], ["audit", "사이트 순위 검증"], ["lim", "출처·한계"]];
+  function more(c) {
+    const open = !!S.open.more;
+    let v = "";
+    if (open) {
+      const f = { es: vES, hyp: vHyp, reg: vReg, rank: vRank, oi: vOI, gex: vGEX, q5: vQ5, sc: vSC, hz: vHZ, rot: vRot, quad: vQuad, div: vDiv,
+        dec: vDec, house: vHouse, adr: vADR, audit: vAudit, lim: vLim }[S.dt] || vES;
+      try { v = f(c); } catch (e) { v = `<div class="ox-note">이 항목을 그리지 못했습니다(${esc(e.message)}).</div>`; }
+    }
+    return `<details class="cr-box" data-oxd="more"${open ? " open" : ""}><summary>🔬 <b>자세히 보기</b><span class="sub">이벤트 스터디·가설 검정·회귀·옵션 상세·주택(NAIL) — 항목을 고르면 그 표·그래프만 열립니다</span></summary>
+      ${open ? `<div class="ox-tabs">${DT.map(([k, l]) => `<button data-ox="dt:${k}" class="${S.dt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="ox-view">${v}</div>` : ""}</details>`;
+  }
+  const themeOpts = (c, cur, extra) => (extra || []).concat((c.final || []).map(f => [f.key, f.name])).map(([k, n]) => `<option value="${esc(k)}"${k === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
+
+  /* ④ 이벤트 스터디 — 구간별 평균·중앙값·상승확률·초과·MDD·표준편차·95% CI·n, 분기 vs 월간/금요일/일반일 검정 */
+  function vES(c) {
+    const e = need("es");
+    if (!e) return waiting("es");
+    const F = e.es_fields, ix = f => F.indexOf(f), k = S.es, per = S.per;
+    const blk = ((e.es || {})[k] || {})[per];
+    const ctl = `<div class="ox-ctl"><select data-oxsel="es">${themeOpts(c, k, [["@SPY", "SPY(S&P500)"], ["@QQQ", "QQQ(나스닥100)"], ["@IWM", "IWM(러셀2000)"]])}</select>
+      <button class="chip ${per === "ext" ? "on" : ""}" data-ox="per:ext">확장 ${esc(c.meta.period_ext)}</button><button class="chip ${per === "main" ? "on" : ""}" data-ox="per:main">기본 ${esc(c.meta.period_main)}</button>
+      <button class="chip ${S.heat === "ex" ? "on" : ""}" data-ox="heat:ex">히트맵: 초과</button><button class="chip ${S.heat === "mean" ? "on" : ""}" data-ox="heat:mean">히트맵: 수익</button></div>`;
+    if (!blk) return ctl + NA();
+    const g = (ty, wi, f) => { const a = (blk[ty] || [])[wi]; return a ? a[ix(f)] : null; };
+    const T = {};
+    (e.tests || []).forEach(t => { if (t[0] === k && t[1] === per) T[t[2] + "|" + t[3]] = t; });
+    const TF = e.test_fields, tq = (w, vs) => { const t = T[w + "|" + vs]; return t ? t[TF.indexOf("q")] : null; }, td = (w, vs) => { const t = T[w + "|" + vs]; return t ? t[TF.indexOf("diff")] : null; };
+    const rows = e.wins.map((w, wi) => `<tr><td>${esc(wlab(w))}</td><td>${sg(g("Q", wi, "mean"), 2)} <small class="ox-na">[${ok(g("Q", wi, "lo")) ? g("Q", wi, "lo").toFixed(2) : "—"}, ${ok(g("Q", wi, "hi")) ? g("Q", wi, "hi").toFixed(2) : "—"}]</small></td>
+      <td>${sg(g("Q", wi, "med"), 2)}</td><td>${pc(g("Q", wi, "up"))}</td><td>${k[0] === "@" ? "—" : sg(g("Q", wi, "ex"), 2, "%p")}</td><td>${sg(g("Q", wi, "mdd"), 1)}</td><td>${pc(g("Q", wi, "sd"), 2)}</td><td>${g("Q", wi, "n") || "—"}</td>
+      <td>${sg(g("M", wi, "mean"), 2)}</td><td>${sg(g("F", wi, "mean"), 2)}</td><td>${sg(g("N", wi, "mean"), 2)}</td>
+      <td>${sg(td(w, "N"), 2, "%p")} <small class="${ok(tq(w, "N")) && tq(w, "N") < 0.1 ? "ox-sig" : "ox-na"}">q=${qf(tq(w, "N"))}</small></td></tr>`).join("");
+    const tbl = `<div class="ox-tw"><table class="ox-t"><thead><tr><th>구간</th><th>분기 만기 평균 [95% CI]</th><th>중앙값</th><th>상승%</th><th>SPY 초과</th><th>구간 MDD</th><th>표준편차</th><th>n</th><th>월간 만기</th><th>일반 금요일</th><th>일반 거래일</th><th>분기−일반 (BH q)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="ox-cap">구간: D−k = 만기 전 k거래일(D−k−1 종가→D−1 종가) · D = 만기일 당일 · D+k = 만기일 종가→k거래일 뒤 종가 · 단위 % · 겹치는 구간은 유효 표본으로 CI를 넓혔습니다 · q = 같은 묶음 안 BH 다중검정 보정값(0.10 미만이면 <span class="ox-sig">굵게</span>) · 기준일 ${esc(c.meta.price_asof)}</div>`;
+    return ctl + tbl + heat(c, e);
+  }
+  function heat(c, e) {
+    const F = e.es_fields, ix = F.indexOf(S.heat === "ex" ? "ex" : "mean"), per = S.per;
+    const keys = (c.final || []).map(f => f.key);
+    const vals = [];
+    keys.forEach(k => { const q = (((e.es || {})[k] || {})[per] || {}).Q || []; q.forEach(a => { if (a && ok(a[ix])) vals.push(Math.abs(a[ix])); }); });
+    vals.sort((a, b) => a - b);
+    const cap = vals.length ? vals[Math.floor(vals.length * 0.95)] || 1 : 1;
+    const sig = {};
+    (e.tests || []).forEach(t => { if (t[1] === per && t[3] === "N" && ok(t[7]) && t[7] < 0.1) sig[t[0] + "|" + t[2]] = 1; });
+    const cell = (k, wi, w) => {
+      const a = ((((e.es || {})[k] || {})[per] || {}).Q || [])[wi];
+      const v = a ? a[ix] : null;
+      if (!ok(v)) return `<td class="ox-na">·</td>`;
+      const al = Math.min(1, Math.abs(v) / cap) * 0.55;
+      const bg = v > 0 ? `rgba(229,72,77,${al.toFixed(2)})` : `rgba(47,111,237,${al.toFixed(2)})`;
+      return `<td style="background:${bg}" title="${esc(((c.final.find(f => f.key === k) || {}).name || k) + " " + wlab(w) + " " + v.toFixed(2) + "%")}">${v.toFixed(1)}${sig[k + "|" + w] ? "●" : ""}</td>`;
+    };
+    return `<div class="ox-h4">④ 테마 × 구간 히트맵 — 분기 만기 평균 ${S.heat === "ex" ? "SPY 초과수익(%p)" : "수익(%)"}</div>
+      <div class="ox-tw"><table class="ox-t ox-heat"><thead><tr><th>테마</th>${e.wins.map(w => `<th>${esc(wlab(w))}</th>`).join("")}</tr></thead>
+      <tbody>${keys.map(k => `<tr data-ox="es:${esc(k)}"><td>${esc((c.final.find(f => f.key === k) || {}).name || k)}</td>${e.wins.map((w, wi) => cell(k, wi, w)).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="ox-cap">빨강 = 플러스, 파랑 = 마이너스(진하기는 상위 95% 값 기준) · ● = 일반 거래일과의 차이가 BH 보정 후 q&lt;0.10 · 기간 ${esc(per === "ext" ? c.meta.period_ext : c.meta.period_main)} · 테마별 n은 이력 시작에 따라 다릅니다(행을 누르면 위 표가 그 테마로 바뀝니다)</div>`;
+  }
+
+  /* 가설 ①~⑨ — 사건(만기일) 단위 부트스트랩 차이·IC·BH 보정 */
+  function vHyp(c) {
+    const H = c.hyp || {};
+    const verdict = x => !x ? NA("산출 불가") : (ok(x.q) && x.q < 0.1 && ok(x.lo) && ok(x.hi) && (x.lo > 0 || x.hi < 0)) ? `<b class="ox-sig">지지(보정 후 유의)</b>` : `<span class="ox-na">근거 부족</span>`;
+    const dr = (lab, x, u) => x ? `<tr><td class="ox-l">${lab}</td><td>${x.n1}/${x.n0}</td><td>${sg(x.m1, 2, u)} vs ${sg(x.m0, 2, u)}</td><td>${sg(x.diff, 2, "%p")} <small class="ox-na">[${ok(x.lo) ? x.lo.toFixed(2) : "—"}, ${ok(x.hi) ? x.hi.toFixed(2) : "—"}]</small></td><td>${pc(x.up1, 0)} vs ${pc(x.up0, 0)}</td><td>${qf(x.p)}</td><td>${qf(x.q)}</td><td>${verdict(x)}</td></tr>`
+      : `<tr><td class="ox-l">${lab}</td><td colspan="7">${NA("산출 불가")}</td></tr>`;
+    const h1 = H.h1 || {}, ic = h1.ic5;
+    const tb = `<div class="ox-tw"><table class="ox-t"><thead><tr><th class="ox-l">가설·검정(분기 만기, 해당 테마 vs 나머지)</th><th>n(해당/나머지)</th><th>만기 후 평균</th><th>차이 [95% 부트스트랩]</th><th>상승 비율</th><th>p</th><th>q(BH)</th><th>판정</th></tr></thead><tbody>
+      ${dr("① 만기 전 강세(20일 초과 상위 1/3) → 만기 후 5일 초과", h1.top5, "%p")}${dr("① 〃 → 10일 초과", h1.top10, "%p")}${dr("① 〃 → 20일 초과", h1.top20, "%p")}
+      ${dr("② 과열(RSI≥70 또는 20일 z≥2) → 만기 후 5일 초과", (H.h2 || {}).over5, "%p")}${dr("② 〃 → 10일 초과", (H.h2 || {}).over10, "%p")}${dr("② 〃 → 20일 초과", (H.h2 || {}).over20, "%p")}
+      ${dr("③ 만기 전 약세(하위 1/3) → 만기 후 5일 수익", (H.h3 || {}).bot5)}${dr("③ 〃 → 10일 수익", (H.h3 || {}).bot10)}${dr("③ 〃 → 20일 수익", (H.h3 || {}).bot20)}
+      <tr><td class="ox-l">④ 옵션 만기 집중도 ↑ → 만기 전후 변동성·반전 ↑</td><td colspan="7">${NA("검증 불가 — 과거 옵션 OI 이력이 무료 출처에 없음(현재 스냅샷만)")}</td></tr>
+      ${dr("⑤ 가격↑·신고가율↓(부정 다이버전스) → 만기 후 5일 초과", (H.h5 || {}).neg5, "%p")}${dr("⑤ 〃 → 10일 초과", (H.h5 || {}).neg10, "%p")}
+      ${dr("⑥ 가격↓·신저가율↓(긍정 다이버전스) → 만기 후 5일 수익", (H.h6 || {}).pos5)}${dr("⑥ 〃 → 10일 수익", (H.h6 || {}).pos10)}
+      <tr><td class="ox-l">⑦ 감마 노출·옵션 집중 가격대 → 만기일 움직임</td><td colspan="7">${NA("검증 불가 — 과거 감마·OI 이력 없음")}</td></tr>
+      </tbody></table></div>`;
+    const icl = ["ic3", "ic5", "ic10", "ic20"].map(x => h1[x] ? `${x.slice(2)}일 IC ${h1[x].ic.toFixed(3)} (q=${qf(h1[x].q)}, 앞·뒤 ${h1[x].half ? h1[x].half.map(v => ok(v) ? v.toFixed(3) : "—").join("/") : "—"})` : "").filter(Boolean).join(" · ");
+    const h8 = H.h8 || {};
+    const h8r = Object.keys(h8).map(nmk => `<tr><td>${esc(nmk)}</td>${[1, 3, 5, 10, 20].map(kk => { const x = (h8[nmk] || []).find(z => z.k === kk); if (!x) return `<td>${NAs()}</td>`; const v = ok(x.diff) ? x.diff : x.mean;
+      const sigx = ok(x.lo) && ok(x.hi) && (x.lo > 0 || x.hi < 0); return `<td>${sg(v, 2, "%p")} <small class="${sigx ? "ox-sig" : "ox-na"}">[${ok(x.lo) ? x.lo.toFixed(2) : "—"}, ${ok(x.hi) ? x.hi.toFixed(2) : "—"}]</small></td>`; }).join("")}</tr>`).join("");
+    const h9 = H.h9 || {};
+    const h9r = Object.keys(h9).map(nmk => `<tr><td>${esc(nmk)}</td>${["3", "6", "9", "12"].map(mm => { const x = ((h9[nmk] || {}).by || {})[mm] || {}; return `<td>${sg(x.mean, 2)} <small class="ox-na">${ok(x.up) ? x.up.toFixed(0) + "%↑" : ""} n=${x.n || 0}</small></td>`; }).join("")}<td>${qf((h9[nmk] || {}).kw_p)}</td></tr>`).join("");
+    return tb + `<div class="ox-cap">해당/나머지 = (테마×만기) 표본 수 · 차이 CI는 만기일 단위로 다시 뽑는 부트스트랩(같은 날 테마끼리 묶임) · q는 가설 ①②③⑤⑥ 전체에 대한 BH 보정 · ① 순위상관: ${esc(icl)}</div>
+      <div class="ox-h4">⑧ 만기 효과는 며칠 가나 — 분기 만기 후 k일 평균 − 일반 거래일 k일 평균</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>대상</th><th>1일</th><th>3일</th><th>5일</th><th>10일</th><th>20일</th></tr></thead><tbody>${h8r}</tbody></table></div>
+      <div class="ox-cap">[95% CI]가 0을 포함하면 일반 거래일과 구별되지 않습니다 · 테마평균(초과) 행은 만기별 테마 평균 SPY 초과수익(부트스트랩 CI)</div>
+      <div class="ox-h4">⑨ 3·6·9·12월 차이 — 만기 후 5거래일 평균</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>대상</th><th>3월</th><th>6월</th><th>9월</th><th>12월</th><th>크루스칼-월리스 p</th></tr></thead><tbody>${h9r}</tbody></table></div>
+      <div class="ox-cap">달마다 표본 약 10회라 차이를 판별하기 어렵습니다 · 12월 분기 만기는 대개 FOMC 주간과 겹칩니다 · 기간 ${esc(c.meta.period_ext)}</div>`;
+  }
+
+  /* ⑭ 옵션·가격 변수의 설명력(IC)·예측력(표본외 AUC) + 회귀(OLS·로지스틱·패널 FE) + 워크포워드 */
+  function vReg(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const fi = (d.fi || []).slice();
+    const bars = fi.map(x => {
+      if (x.na) return `<div class="ox-fir"><span>${esc(x.f)}</span><span>${NA(x.na)}</span></div>`;
+      const a = x.oos_auc, lo = x.oos_lo, hi = x.oos_hi;
+      const P = v => ((Math.max(0.3, Math.min(0.7, v)) - 0.3) / 0.4 * 100).toFixed(1);
+      return `<div class="ox-fir"><span>${esc(x.f)}</span><span class="ox-c3a"><i class="ox-mid"></i>${ok(a) ? `<i class="ox-ci" style="left:${P(lo)}%;width:${(P(hi) - P(lo)).toFixed(1)}%"></i><i class="ox-dot" style="left:${P(a)}%"></i><em class="num">${a.toFixed(3)}</em>` : `<em>${NAs()}</em>`}</span><span class="num">${ok(x.ic) ? x.ic.toFixed(3) : "—"} <small class="${ok(x.ic_q) && x.ic_q < 0.1 ? "ox-sig" : "ox-na"}">q=${qf(x.ic_q)}</small></span></div>`;
+    }).join("");
+    const reg = d.reg || {};
+    const rt = (nmk, r, lab) => !r ? "" : r.err ? `<div class="ox-note">${esc(lab)}: 산출 실패(${esc(r.err)})</div>` :
+      `<div class="ox-h4">${esc(lab)} — n=${r.n}${ok(r.r2) ? ` · R²=${r.r2.toFixed(3)}` : ""}${ok(r.pr2) ? ` · 의사 R²=${r.pr2.toFixed(3)}` : ""}</div>
+       <div class="ox-tw"><table class="ox-t"><thead><tr><th>변수(표준화)</th><th>계수</th><th>p(만기일 군집)</th><th>q(BH)</th></tr></thead><tbody>
+       ${Object.keys(r.coef || {}).map(k => { const v = r.coef[k]; return `<tr><td>${esc(k)}</td><td>${nm(v[0], 3)}</td><td>${qf(v[1])}</td><td class="${ok(v[2]) && v[2] < 0.1 ? "ox-sig" : ""}">${qf(v[2])}</td></tr>`; }).join("")}</tbody></table></div>`;
+    const wf = c.wf || {};
+    const wft = Object.keys(wf).map(k => { const w = wf[k]; return `<tr><td class="ox-l">${esc(w.label || k)}</td><td>${w.n || "—"} / ${w.n_ev || "—"}</td><td>${nm(w.auc, 3)} <small class="ox-na">[${ok(w.auc_lo) ? w.auc_lo.toFixed(3) : "—"}, ${ok(w.auc_hi) ? w.auc_hi.toFixed(3) : "—"}]</small></td><td>${pc(w.base, 1)}</td><td>${nm(w.brier, 4)} vs ${nm(w.brier0, 4)}</td><td>${sg(w.spread, 2, "%p")}</td></tr>`; }).join("");
+    return `<div class="ox-h4">⑭ 변수별 설명력(순위상관 IC)·예측력(표본외 AUC) — 분기+월간 만기 패널, 만기 후 5일</div>
+      <div class="ox-fih"><span>변수</span><span>표본외 AUC (0.3~0.7, ┊=0.5 무작위)</span><span>IC (BH q)</span></div>${bars}
+      <div class="ox-cap">AUC 0.5 = 동전 던지기 · 선은 만기일 단위 부트스트랩 95% 구간 · 옵션 변수(OI 집중·감마·PCR·IV)는 과거 이력이 없어 산출 불가로 남깁니다(임의 생성 금지) · 기준일 ${esc(c.meta.price_asof)}</div>
+      <div class="ox-h4">워크포워드(과거로만 학습 → 다음 만기 예측)</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th class="ox-l">대상</th><th>n / 만기 수</th><th>AUC [95%]</th><th>기준 상승률</th><th>브라이어(모형 vs 기준)</th><th>상위−하위 1/3 수익차</th></tr></thead><tbody>${wft}</tbody></table></div>
+      <div class="ox-cap">브라이어 점수가 기준보다 크면 단순 평균보다 못한 예측입니다 · 통제 변수: VIX·10년물 20일 변화·달러지수 20일 변화·SPY 60일 추세·FOMC·12월</div>
+      ${rt("ols", reg.ols, "OLS: 만기 후 5일 SPY 초과수익(%)")}${rt("logit", reg.logit, "로지스틱: 만기 후 5일 상승 여부")}${rt("fe", reg.panel_fe, "패널 고정효과(테마·만기일): 만기 후 5일 초과")}`;
+  }
+
+  /* 순위 A~I(+O) — 전체 테마, 산식·종류·검증 공개 */
+  function vRank(c) {
+    const R = c.rank || {}, nameOf = k => ((c.final || []).find(f => f.key === k) || {}).name || k;
+    return ["A", "B", "C", "D", "E", "F", "G", "H", "I", "O"].filter(x => R[x]).map(x => {
+      const r = R[x], ord = r.order || [];
+      return `<div class="ox-rk"><div class="ox-h4">${x}. ${esc(r.title)} <span class="ox-sub">${esc(r.kind)}</span></div><div class="ox-sub">산식: ${esc(r.formula)}</div>
+        ${ord.length ? `<div class="ox-rkl">${ord.map((k, i) => `<button data-ox="pick:${esc(k)}">${i + 1}. ${esc(nameOf(k))} <small class="num">${ok(r.score[k]) ? r.score[k].toFixed(0) : ""}</small></button>`).join("")}</div>`
+          : `<div class="ox-note">순위 없음 — ${esc(r.kind)}</div>`}${r.validation ? `<details class="ox-val"><summary>검증표</summary>${valTable(r.validation)}</details>` : ""}</div>`;
+    }).join("") + `<div class="ox-cap">설명용 순위(A·B·D·H·O)는 현재 상태를 백분위로 묶은 것이고 미래 수익 예측이 아닙니다 · 예측 순위(C·E·F·G·I)는 과거 검증을 통과한 지표만 |IC| 가중치로 씁니다(임의 가중치 없음) · 출처: 야후 파이낸스 일봉·옵션 체인 · 기준일 ${esc(c.meta.price_asof)}</div>`;
+  }
+
+  /* 옵션 화면 공통: 티커 고르기 */
+  function optPick(c, o) {
+    const tks = Object.keys(o.tickers || {});
+    const lead = ["SPY", "QQQ", "IWM"].filter(t => tks.includes(t));
+    const rest = tks.filter(t => !lead.includes(t)).sort();
+    if (!tks.includes(S.otk)) S.otk = lead[0] || rest[0];
+    return `<div class="ox-ctl"><select data-oxsel="otk">${lead.concat(rest).map(t => `<option${t === S.otk ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <span class="ox-sub">테마 대표 ETF·대표주 ${tks.length}개 · ${esc(o.meta && o.meta.options_fetched_et || "")} 지연 스냅샷</span></div>`;
+  }
+  /* ⑥ 행사가별 콜·풋 OI(이번 만기) */
+  function vOI(c) {
+    const o = need("opt");
+    if (!o) return waiting("opt");
+    const head = optPick(c, o), x = (o.tickers || {})[S.otk];
+    if (!x || !(x.strikes || []).length) return head + NA("이번 만기 행사가 자료 없음");
+    const ks = x.strikes, mx = Math.max(1, ...ks.map(r => Math.max(r[1], r[2])));
+    const n = ks.length, W = 360, rowH = Math.max(7, Math.min(12, 300 / n)), H = 18 + n * rowH, mid = W / 2, half = W / 2 - 46;
+    const S0 = x.spot;
+    let g = `<text x="${mid - 6}" y="11" text-anchor="end">← 풋 OI</text><text x="${mid + 6}" y="11">콜 OI →</text>`;
+    ks.forEach((r, i) => {
+      const y = 16 + i * rowH, wc = r[1] / mx * half, wp = r[2] / mx * half;
+      const near = i < n - 1 && S0 >= ks[i][0] && S0 < ks[i + 1][0];
+      g += `<rect x="${(mid - wp).toFixed(1)}" y="${y}" width="${wp.toFixed(1)}" height="${(rowH - 1.5).toFixed(1)}" class="ox-bd" rx="1"><title>${esc("행사가 " + r[0] + " 풋 OI " + r[2].toLocaleString())}</title></rect>
+        <rect x="${mid}" y="${y}" width="${wc.toFixed(1)}" height="${(rowH - 1.5).toFixed(1)}" class="ox-bu" rx="1"><title>${esc("행사가 " + r[0] + " 콜 OI " + r[1].toLocaleString())}</title></rect>`;
+      if (i % Math.ceil(n / 12) === 0 || near) g += `<text x="${W - 2}" y="${y + rowH - 2}" text-anchor="end">${r[0]}</text>`;
+      if (near) g += `<line x1="0" x2="${W - 40}" y1="${y + rowH}" y2="${y + rowH}" class="ox-dline"/><text x="2" y="${y + rowH - 2}" class="ox-lbl">현재가 ${S0}</text>`;
+    });
+    const kv = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+    return head + `<div class="ox-lg"><span><i class="ox-sw bu"></i>콜 미결제약정</span><span><i class="ox-sw bd"></i>풋 미결제약정</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="행사가별 OI">${g}</svg>
+      <div class="ox-kv">${kv("만기", esc(x.exp_target || "—"))}${kv("이번 만기 풋/콜 OI", nm(x.t0_pcr_oi))}${kv("콜 벽(최대 콜 OI)", ok(x.call_wall) ? `${x.call_wall} (${sn(x.call_wall_gap)})` : NAs())}
+        ${kv("풋 벽(최대 풋 OI)", ok(x.put_wall) ? `${x.put_wall} (${sn(x.put_wall_gap)})` : NAs())}${kv("맥스 페인(보조 지표)", ok(x.max_pain) ? `${x.max_pain} (${sn(x.max_pain_gap)})` : NAs())}
+        ${kv("이번 만기 비중", pc(x.t0_share))}${kv("다음 만기", `${esc(x.next_exp || "—")} OI ${ok(x.next_oi) ? x.next_oi.toLocaleString() : "—"}`)}
+        ${kv("롤오버(다음 만기 OI 변화)", x.roll ? sn(x.roll.next_chg) + " (" + esc(x.roll.since || "") + "부터)" : NA("기록 쌓는 중"))}</div>
+      <div class="ox-cap">단위: 계약 수(1계약 = 100주) · 행사가 ±25% 범위 · OI = 직전 거래일 OCC 집계(장중 갱신 안 됨) · 맥스 페인은 '그 가격으로 끌려간다'는 근거가 약해 보조로만 표시 · 콜 OI가 많다고 상승을 뜻하지 않습니다(매수·매도 주체 구분 불가)</div>`;
+  }
+  /* ⑦ 감마 노출 프로필(가격 ±20%) — 딜러 시나리오 A·B·D */
+  function vGEX(c) {
+    const o = need("opt");
+    if (!o) return waiting("opt");
+    const head = optPick(c, o), x = (o.tickers || {})[S.otk];
+    if (!x) return head + NA();
+    if (!x.prof) return head + `<div class="ox-note">${esc(S.otk)}: 옵션 가격으로 IV를 역산할 수 있는 만기의 OI가 30% 미만이라 감마는 산출 불가입니다(IV 역산 비중 ${ok(x.iv_cov) ? x.iv_cov + "%" : "—"}).</div>`;
+    const P0 = x.prof, n = P0.x.length, big = Math.max(...[].concat(P0.A, P0.B, P0.D).filter(ok).map(Math.abs)) >= 2000;
+    const sc = a => (a || []).map(v => ok(v) ? (big ? v / 1000 : v) : null), P = { x: P0.x, A: sc(P0.A), B: sc(P0.B), D: sc(P0.D) }, unit = big ? "십억 달러" : "백만 달러";
+    const all = [].concat(P.A, P.B, P.D).filter(ok);
+    let y0 = Math.min(0, ...all), y1 = Math.max(0, ...all); const pad = (y1 - y0) * 0.06 || 1; y0 -= pad; y1 += pad;
+    const W = 360, H = 220, L = 40, R = 8, T = 10, B = 22;
+    const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (y1 - v) / (y1 - y0);
+    let g = "";
+    ticks(y0, y1, 6).forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="${v === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end">${fmtT(v)}</text>`; });
+    [0, 10, 20, 30, 40].forEach(i => { if (i < n) g += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle">${P.x[i]}</text>`; });
+    const iS = (n - 1) / 2;
+    g += `<line x1="${X(iS)}" x2="${X(iS)}" y1="${T}" y2="${H - B}" class="ox-dline"/><text x="${X(iS) + 3}" y="${T + 9}" class="ox-lbl">현재가 ${x.spot}</text>`;
+    g += `<path d="${path(P.B, X, Y)}" class="ox-gB"/><path d="${path(P.D, X, Y)}" class="ox-gD"/><path d="${path(P.A, X, Y)}" class="ox-gA"/>`;
+    if (ok(x.flipA)) { const fi = (x.flipA - P.x[0]) / (P.x[n - 1] - P.x[0]) * (n - 1); if (fi >= 0 && fi <= n - 1) g += `<line x1="${X(fi).toFixed(1)}" x2="${X(fi).toFixed(1)}" y1="${T}" y2="${H - B}" class="ox-flip"/><text x="${(X(fi) + 3).toFixed(1)}" y="${H - B - 4}">플립(A) ${x.flipA}</text>`; }
+    for (let i = 0; i < n; i++) { const st = (W - L - R) / (n - 1); g += `<rect x="${(X(i) - st / 2).toFixed(1)}" y="${T}" width="${st.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc("가격 " + P.x[i] + " · A " + P0.A[i] + " · B " + P0.B[i] + " · D " + P0.D[i] + " (백만 달러/1%)")}</title></rect>`; }
+    const kv = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+    return head + `<div class="ox-lg"><span><i class="ox-li gA"></i>A 딜러 콜 롱·풋 숏</span><span><i class="ox-li gB"></i>B 딜러 전부 숏</span><span><i class="ox-li gD"></i>D OTM만 딜러 숏</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="감마 노출 프로필">${g}</svg>
+      <div class="ox-kv">${kv("GEX A·B·D /거래대금", `${sn(x.gexA_adv)} · ${sn(x.gexB_adv)} · ${sn(x.gexD_adv)}`)}${kv("DEX A /거래대금", sn(x.dexA_adv, 0))}
+        ${kv("감마 플립(A)", ok(x.flipA) ? `${x.flipA} (${sn(x.flipA_gap)})` : NA("없음(±20% 안에 0 교차 없음)"))}${kv("명목/20일 거래대금", ok(x.notional_adv) ? x.notional_adv.toFixed(1) + "배" : NAs())}
+        ${kv("이번 만기 ATM IV·실현 20일", `${pc(x.iv_t0, 1)} · ${pc(x.rv20, 1)}`)}${kv("30일 스큐(90%풋−110%콜)", sn(x.skew30, 1, "%p"))}
+        ${kv("IV Rank·Percentile", ok(x.iv_rank) ? `${x.iv_rank.toFixed(0)} · ${x.iv_pctl.toFixed(0)} (${esc(x.iv_rank_src)})` : NA("변동성 지수 없음 — 산출 불가"))}${kv("IV 출처·역산 OI 비중", `${esc(x.iv_src || "—")} · ${pc(x.iv_cov)}`)}</div>
+      <div class="ox-cap">세로축 단위: 가격 1% 움직임당 달러 감마(${unit}) · 가로축: 기초자산 가격(현재가 ±20%) · 딜러의 실제 포지션은 공개 OI로 확정할 수 없어 시나리오별로만 보여 줍니다 · 양(+)의 감마는 변동성을 누르는 쪽, 음(−)은 키우는 쪽으로 '해석'되지만 과거 검증은 없습니다 · IV는 야후 제공값 대신 옵션 가격에서 직접 역산(장 마감 뒤 야후 IV가 계산 실패값이라서)${/체결가/.test(x.iv_src || "") ? " · 이 티커는 호가가 비어 마지막 체결가로 역산 — 체결 시각이 제각각이라 큰 변동일에는 스큐·기간구조가 기울 수 있습니다" : ""} · 기간구조: ${(x.term || []).slice(0, 6).map(t => md(t[0]) + " " + t[2] + "%").join(", ") || "—"}</div>`;
+  }
+  /* ⑤ 분위수 수익 — 가격 지표는 과거 검증, 옵션 집중도는 현재 단면(설명용) */
+  function vQ5(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const Q = d.quant || {};
+    const lab = { pre20ex: "만기 전 20일 초과", rsi: "RSI", dNH: "신고가율 변화", dNL: "신저가율 변화", acc: "가속도" };
+    const rows = Object.keys(Q).map(k => `<tr><td>${esc(lab[k] || k)}</td>${(Q[k] || []).map(x => `<td>${sg(x.ex, 2, "%p")} <small class="ox-na">${ok(x.up) ? x.up.toFixed(0) + "%↑" : ""} n=${x.n}</small></td>`).join("")}</tr>`).join("");
+    const fin = (c.final || []).filter(f => ok(f.t0_share)).sort((a, b) => a.t0_share - b.t0_share);
+    const k3 = Math.ceil(fin.length / 3), grp = [fin.slice(0, k3), fin.slice(k3, 2 * k3), fin.slice(2 * k3)];
+    const av = (a, f) => { const v = a.map(f).filter(ok); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const tert = grp.map((g, i) => `<tr><td>${["하위 1/3", "중간 1/3", "상위 1/3"][i]} (${g.length ? g[0].t0_share.toFixed(0) + "~" + g[g.length - 1].t0_share.toFixed(0) + "%" : "—"})</td><td>${g.length}</td><td>${sg(av(g, f => f.r5), 2)}</td><td>${sg(av(g, f => f.r20), 2)}</td><td>${pc(av(g, f => f.pu5), 0)}</td></tr>`).join("");
+    const mx = Math.max(1, ...grp.map(g => Math.abs(av(g, f => f.r5) || 0)));
+    const bars = grp.map((g, i) => { const v = av(g, f => f.r5); return `<div class="ox-fir"><span>${["하위", "중간", "상위"][i]} 1/3</span><span class="ox-c3a"><i class="ox-mid"></i>${ok(v) ? `<i class="ox-hb ${v >= 0 ? "bu" : "bd"}" style="${v >= 0 ? "left:50%" : `left:${(50 - Math.abs(v) / mx * 50).toFixed(1)}%`};width:${(Math.abs(v) / mx * 50).toFixed(1)}%"></i>` : ""}</span><span>${sg(v, 2)}</span></div>`; }).join("");
+    return `<div class="ox-h4">⑤ 옵션 만기 집중도 분위별 최근 5일 수익 — 현재 단면(설명용)</div>${bars}
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>${md(c.meta.cur_exp)} 만기 OI 비중</th><th>테마 수</th><th>최근 5일</th><th>최근 20일</th><th>과거 만기 후 5일↑(평균)</th></tr></thead><tbody>${tert}</tbody></table></div>
+      <div class="ox-cap">과거 만기마다의 OI 집중도 이력이 없어 '집중도가 높으면 만기 후 수익이 어떻다'는 검증은 할 수 없습니다. 위는 오늘 한 시점의 단면일 뿐입니다 · 기준일 ${esc(c.meta.price_asof)}</div>
+      <div class="ox-h4">가격 지표 5분위별 만기 후 5일 SPY 초과수익(과거 검증, 분기 만기)</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>지표</th><th>1분위(낮음)</th><th>2</th><th>3</th><th>4</th><th>5분위(높음)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="ox-cap">단위 %p · 분위 n은 테마×만기 표본 · 기간 ${esc(c.meta.period_ext)}</div>`;
+  }
+  /* ⑧ 산점도 — 만기 전 신고가율·신저가율 변화 vs 만기 후 5일 수익 */
+  function vSC(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const s = d.scatter || {};
+    if (!(s.post5 || []).length) return NA();
+    const one = (xs, lab, r, p, pr) => {
+      const pts = xs.map((x, i) => [x, s.post5[i]]).filter(a => ok(a[0]) && ok(a[1]));
+      const xv = pts.map(a => a[0]).sort((a, b) => a - b), yv = pts.map(a => a[1]).sort((a, b) => a - b);
+      const q = (a, f) => a[Math.floor((a.length - 1) * f)];
+      const x0 = q(xv, 0.01), x1 = q(xv, 0.99), y0 = q(yv, 0.01), y1 = q(yv, 0.99);
+      const W = 360, H = 200, L = 30, R = 8, T = 8, B = 22;
+      const X = v => L + (W - L - R) * (Math.max(x0, Math.min(x1, v)) - x0) / ((x1 - x0) || 1), Y = v => T + (H - T - B) * (y1 - Math.max(y0, Math.min(y1, v))) / ((y1 - y0) || 1);
+      let g = "";
+      ticks(y0, y1, 4).forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="${v === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end">${fmtT(v)}</text>`; });
+      ticks(x0, x1, 4).forEach(v => { g += `<text x="${X(v).toFixed(1)}" y="${H - 7}" text-anchor="middle">${fmtT(v)}</text>`; });
+      g += pts.map(a => `<circle cx="${X(a[0]).toFixed(1)}" cy="${Y(a[1]).toFixed(1)}" r="1.6" class="ox-pt"/>`).join("");
+      return `<div class="ox-h4">${esc(lab)} 변화(만기 전 10일, %p) vs 만기 후 5일 수익(%)</div><svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(lab)} 산점도">${g}</svg>
+        <div class="ox-cap">스피어만 ρ = ${nm(r, 3)} (p=${qf(p)}) · 피어슨 r = ${nm(pr, 3)} · n=${pts.length}(테마×분기 만기) · 축은 상하위 1%를 잘랐습니다(점은 가장자리에 붙임) · 상관이지 인과가 아닙니다</div>`;
+    };
+    return one(s.dNH || [], "신고가율(20일)", s.r_nh, s.p_nh, s.pr_nh) + one(s.dNL || [], "신저가율(20일)", s.r_nl, s.p_nl, s.pr_nl);
+  }
+  /* ⑨ 만기 후 1·3·5·10·20일 상승 확률 — 분기 만기 vs 일반 거래일 */
+  function vHZ(c) {
+    const e = need("es");
+    if (!e) return waiting("es");
+    const F = e.es_fields, iu = F.indexOf("up"), inn = F.indexOf("n"), per = S.per, k = S.es;
+    const blk = ((e.es || {})[k] || {})[per] || {};
+    const hz = ["D+1", "D+3", "D+5", "D+10", "D+20"], wi = w => e.wins.indexOf(w);
+    const val = (ty, w) => { const a = (blk[ty] || [])[wi(w)]; return a ? [a[iu], a[inn]] : [null, null]; };
+    const W = 360, H = 190, L = 30, R = 8, T = 10, B = 22, X = i => L + (W - L - R) * (i + 0.5) / hz.length, Y = v => T + (H - T - B) * (100 - v) / 100;
+    let g = "";
+    [0, 25, 50, 75, 100].forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 50 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`; });
+    hz.forEach((w, i) => {
+      const [q, nq] = val("Q", w), [nn] = val("N", w);
+      g += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle">${esc(w.replace("D+", "") + "일")}</text>`;
+      if (ok(nn)) g += `<rect x="${X(i) - 9}" y="${Y(nn) - 1}" width="18" height="2" class="ox-base"><title>${esc(w + " 일반 거래일 " + nn.toFixed(1) + "%")}</title></rect>`;
+      if (ok(q)) g += `<circle cx="${X(i)}" cy="${Y(q)}" r="4" class="ox-actdot"><title>${esc(w + " 분기 만기 후 " + q.toFixed(1) + "% (n=" + nq + ")")}</title></circle><text x="${X(i) + 7}" y="${Y(q) + 3}" class="ox-lbl">${q.toFixed(0)}%</text>`;
+    });
+    const nameOf = kk => kk[0] === "@" ? kk.slice(1) : ((c.final || []).find(f => f.key === kk) || {}).name || kk;
+    const all = (c.final || []).map(f => `<tr data-ox="es:${esc(f.key)}"><td>${esc(f.name)}</td><td>${pc(f.pu1)}</td><td>${pc(f.pu3)}</td><td>${pc(f.pu5)}</td><td>${pc(f.pu10)}</td><td>${pc(f.pu20)}</td><td>${f.n_q}</td></tr>`).join("");
+    return `<div class="ox-ctl"><select data-oxsel="es">${themeOpts(c, k, [["@SPY", "SPY(S&P500)"], ["@QQQ", "QQQ(나스닥100)"], ["@IWM", "IWM(러셀2000)"]])}</select></div>
+      <div class="ox-lg"><span><i class="ox-sw dot"></i>분기 만기 후 상승 비율</span><span><i class="ox-sw base"></i>일반 거래일 기준선</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(nameOf(k))} 기간별 상승 확률">${g}</svg>
+      <div class="ox-cap">${esc(nameOf(k))} · 단위 % · 기간 ${esc(per === "ext" ? c.meta.period_ext : c.meta.period_main)} · 만기일 종가에서 k거래일 뒤 종가가 높았던 비율 · 기준선과 붙어 있으면 '만기 뒤라서'라는 근거가 없습니다</div>
+      <div class="ox-h4">⑨ 전체 테마 — 분기 만기 후 상승 비율(%)</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>테마</th><th>1일</th><th>3일</th><th>5일</th><th>10일</th><th>20일</th><th>n</th></tr></thead><tbody>${all}</tbody></table></div>`;
+  }
+  /* ⑩ 최근 60거래일 A 순위 변화(순환매) */
+  function vRot(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const r = d.rotation || {}, ds = r.dates || [];
+    const ks = Object.keys(r.rank || {}).sort((a, b) => ((r.rank[a] || []).slice(-1)[0] || 99) - ((r.rank[b] || []).slice(-1)[0] || 99));
+    const n = ks.length || 1;
+    const cell = v => ok(v) ? `<td style="background:rgba(31,42,68,${(0.04 + 0.5 * (1 - (v - 1) / n)).toFixed(2)});color:${v <= n / 3 ? "#fff" : "inherit"}">${v}</td>` : `<td class="ox-na">·</td>`;
+    const nameOf = k => ((c.final || []).find(f => f.key === k) || {}).name || k;
+    return `<div class="ox-tw"><table class="ox-t ox-heat ox-rot"><thead><tr><th>테마</th>${ds.map(x => `<th>${md(x)}</th>`).join("")}<th>변화</th></tr></thead><tbody>
+      ${ks.map(k => { const a = r.rank[k] || [], f = a.find(ok), l = a.slice().reverse().find(ok); return `<tr data-ox="pick:${esc(k)}"><td>${esc(nameOf(k))}</td>${a.map(cell).join("")}<td>${ok(f) && ok(l) ? sg(f - l, 0, "") : NAs()}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="ox-cap">A 순위(현재 시장 주도: 20·60일 SPY 초과, 52주 신고가율, 60일선 위 비율, 상대강도 변화 — 동일가중 백분위)를 5거래일 간격으로 다시 계산 · 진할수록 상위 · 변화 = 첫 칸 순위 − 마지막 칸 순위(+면 상승)</div>`;
+  }
+  /* ⑪ 4분면 — 상승 모멘텀(B) vs 옵션 만기 수급 민감도(D) */
+  function vQuad(c) {
+    const B = (c.rank.B || {}).score || {}, Dd = (c.rank.D || {}).score || {};
+    const pts = (c.final || []).filter(f => ok(B[f.key]) && ok(Dd[f.key])).map(f => [f, B[f.key], Dd[f.key]]);
+    if (!pts.length) return NA("B·D 점수가 모두 있는 테마 없음");
+    const W = 360, H = 300, L = 26, R = 8, T = 10, Bm = 24, X = v => L + (W - L - R) * v / 100, Y = v => T + (H - T - Bm) * (100 - v) / 100;
+    let g = `<line x1="${X(50)}" x2="${X(50)}" y1="${T}" y2="${H - Bm}" class="ox-zero"/><line x1="${L}" x2="${W - R}" y1="${Y(50)}" y2="${Y(50)}" class="ox-zero"/>
+      <text x="${W - R - 2}" y="${T + 9}" text-anchor="end">모멘텀↑·민감도↑</text><text x="${L + 2}" y="${T + 9}">모멘텀↓·민감도↑</text>
+      <text x="${W - R - 2}" y="${H - Bm - 4}" text-anchor="end">모멘텀↑·민감도↓</text><text x="${L + 2}" y="${H - Bm - 4}">모멘텀↓·민감도↓</text>
+      <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">B 상승 모멘텀 강화 점수 →</text><text x="10" y="${(T + H - Bm) / 2}" transform="rotate(-90 10 ${(T + H - Bm) / 2})" text-anchor="middle">D 옵션 만기 민감도 →</text>`;
+    pts.forEach(([f, b, d]) => { g += `<circle cx="${X(b).toFixed(1)}" cy="${Y(d).toFixed(1)}" r="3.5" class="ox-pt2" data-ox="pick:${esc(f.key)}"><title>${esc(f.name + " · B " + b.toFixed(0) + " · D " + d.toFixed(0))}</title></circle>`; });
+    // 이름표: 중심에서 먼 점부터, 다른 이름표·점과 겹치면 반대쪽·위·아래로 옮기고 그래도 겹치면 생략(점에 마우스를 올리면 이름이 나온다)
+    const boxes = pts.map(([, b, d]) => [X(b) - 4, Y(d) - 4, X(b) + 4, Y(d) + 4]), hit = q => boxes.some(r => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]);
+    const cw = tw("모멘텀↑·민감도↑");
+    boxes.push([W - R - 2 - cw, T, W - R, T + 11], [L, T, L + 2 + cw, T + 11], [W - R - 2 - cw, H - Bm - 13, W - R, H - Bm], [L, H - Bm - 13, L + 2 + cw, H - Bm]);
+    let shown = 0;
+    pts.map(p => [p, Math.hypot(p[1] - 50, p[2] - 50)]).sort((a, b) => b[1] - a[1]).forEach(([[f, b, d]]) => {
+      if (shown >= 12) return;
+      const w = tw(f.name), cx = X(b), cy = Y(d);
+      for (const [dx, dy, an] of [[5, 3, "start"], [-5, 3, "end"], [-w / 2, -7, "start"], [-w / 2, 13, "start"]]) {
+        const x0 = an === "end" ? cx + dx - w : cx + dx, q = [x0, cy + dy - 9, x0 + w, cy + dy + 2];
+        if (q[0] < L || q[2] > W - R || q[1] < T || q[3] > H - Bm || hit(q)) continue;
+        boxes.push(q); shown++;
+        g += `<text x="${(an === "end" ? cx + dx : x0).toFixed(1)}" y="${(cy + dy).toFixed(1)}" text-anchor="${an}" class="ox-lbl">${esc(f.name)}</text>`;
+        break;
+      }
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="모멘텀·옵션 민감도 4분면">${g}</svg>
+      <div class="ox-cap">두 점수 모두 0~100 백분위(설명용, 미래 예측 아님) · 이름은 중심에서 먼 점부터 겹치지 않게 최대 12개(점에 마우스를 올리면 전체) · n=${pts.length} · 옵션 ${esc(c.meta.options_fetched_et || "")} · 가격 ${esc(c.meta.price_asof)}</div>`;
+  }
+  /* ⑫ 가격(10일 수익) vs 내부 강도(신고가−신저가) 다이버전스 — 최근 60거래일 */
+  function vDiv(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const ks = Object.keys(d.divergence || {});
+    if (!ks.includes(S.theme)) S.theme = ks[0];
+    const x = (d.divergence || {})[S.theme] || {}, ds = d.dates60 || [];
+    const nameOf = k => ((c.final || []).find(f => f.key === k) || {}).name || k;
+    const sel = `<div class="ox-ctl"><select data-oxsel="theme">${ks.map(k => `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></div>`;
+    const n = (x.r10 || []).length;
+    if (!n) return sel + NA();
+    const W = 360, L = 30, R = 8, X = i => L + (W - L - R) * i / Math.max(1, n - 1);
+    const mk = (arr, H, cls, unit) => {
+      const v = arr.filter(ok); if (!v.length) return NA();
+      let y0 = Math.min(0, ...v), y1 = Math.max(0, ...v); const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
+      const T = 6, B = 18, Y = q => T + (H - T - B) * (y1 - q) / (y1 - y0);
+      let g = "";
+      ticks(y0, y1, 3).forEach(q => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(q).toFixed(1)}" y2="${Y(q).toFixed(1)}" class="${q === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${(Y(q) + 3).toFixed(1)}" text-anchor="end">${fmtT(q)}</text>`; });
+      (x.neg || []).forEach((f, i) => { if (f === 1) g += `<rect x="${(X(i) - 2).toFixed(1)}" y="${T}" width="4" height="${H - T - B}" class="ox-neg"/>`; });
+      (x.pos || []).forEach((f, i) => { if (f === 1) g += `<rect x="${(X(i) - 2).toFixed(1)}" y="${T}" width="4" height="${H - T - B}" class="ox-pos"/>`; });
+      g += `<path d="${path(arr, X, Y)}" class="${cls}"/>`;
+      [0, Math.floor((n - 1) / 2), n - 1].forEach(i => { g += `<text x="${X(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${md(ds[i] || "")}</text>`; });
+      return `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img">${g}</svg>`;
+    };
+    const cntN = (x.neg || []).filter(v => v === 1).length, cntP = (x.pos || []).filter(v => v === 1).length;
+    return sel + `<div class="ox-lg"><span><i class="ox-sw neg"></i>부정 다이버전스(가격↑·신고가율↓ 또는 신저가율↑) ${cntN}일</span><span><i class="ox-sw pos"></i>긍정 다이버전스(가격↓·신저가율↓·상승 종목↑ 또는 거래대금↑) ${cntP}일</span></div>
+      <div class="ox-h4">가격: 10일 수익(%)</div>${mk(x.r10 || [], 120, "ox-act", "%")}
+      <div class="ox-h4">내부 강도: 20일 신고가 − 신저가 비율(%p)</div>${mk(x.net20 || [], 110, "ox-avg2", "%p")}
+      <div class="ox-cap">${esc(nameOf(S.theme))} · 최근 60거래일 · 기준일 ${esc(c.meta.price_asof)} · 다이버전스가 만기 후 수익을 예측하는지는 '가설 ⑤·⑥'에서 검정(보정 후 유의하지 않으면 참고만)</div>`;
+  }
+  /* ⑬ 과거 12월 분기 만기 후 수익 분포 */
+  function vDec(c) {
+    const d = need("det");
+    if (!d) return waiting("det");
+    const D = d.dec || {}, k = D[S.theme] ? S.theme : (c.final || [])[0].key;
+    const nameOf = kk => kk[0] === "@" ? kk.slice(1) : ((c.final || []).find(f => f.key === kk) || {}).name || kk;
+    const strip = (kk) => {
+      const a = (D[kk] || []).filter(r => ok(r[1]));
+      if (!a.length) return `<div class="ox-fir"><span>${esc(nameOf(kk))}</span><span>${NAs()}</span><span></span></div>`;
+      const v = a.map(r => r[1]), mean = v.reduce((s, x) => s + x, 0) / v.length, up = v.filter(x => x > 0).length / v.length * 100;
+      const P = x => (Math.max(-15, Math.min(15, x)) + 15) / 30 * 100;
+      return `<div class="ox-fir"><span>${esc(nameOf(kk))}</span><span class="ox-c3a"><i class="ox-mid"></i>${a.map(r => `<i class="ox-tick ${r[1] >= 0 ? "bu" : "bd"}" style="left:${P(r[1]).toFixed(1)}%" title="${esc(r[0] + " 만기 후 5일 " + r[1].toFixed(2) + "% · 10일 " + (ok(r[2]) ? r[2].toFixed(2) : "—") + "%")}"></i>`).join("")}</span><span class="num">${sg(mean, 1)} <small class="ox-na">${up.toFixed(0)}%↑ n=${v.length}</small></span></div>`;
+    };
+    const keys = ["@SPY", "@QQQ"].concat((c.final || []).map(f => f.key)).filter(kk => D[kk]);
+    return `<div class="ox-fih"><span>대상</span><span>12월 분기 만기 후 5일 수익 (−15%~+15%, ┊=0)</span><span>평균 · 상승 비율</span></div>
+      ${keys.map(strip).join("")}
+      <div class="ox-cap">눈금 하나 = 한 해의 12월 분기 만기(${esc(c.meta.period_ext)}) · 범위 밖 값은 가장자리에 붙임 · 표본이 10개 안팎이라 평균은 우연에 크게 흔들립니다 · 12월 만기 주간은 대개 FOMC·연말 리밸런싱과 겹칩니다</div>`;
+  }
+  /* 주택·NAIL 특별 분석 — 펀더멘털(금리·지표)과 옵션 수급을 나눠 본다 */
+  function vHouse(c) {
+    const h = c.housing || {};
+    if (h.error) return `<div class="ox-note">주택 분석 산출 실패: ${esc(h.error)}</div>`;
+    const P = h.prices || {}, lev = h.leverage || {}, rt = h.rates || {}, ow = h.opex_window || {}, br = h.breadth || {}, ev = h.event || {}, op = h.options || {}, fr = h.fred || {};
+    const pr = Object.keys(P).map(t => `<tr><td>${esc(t)}</td><td>${sg(P[t].r5)}</td><td>${sg(P[t].r20)}</td><td>${sg(P[t].r60)}</td><td>${sg(P[t].dd52)}</td></tr>`).join("");
+    const lv = Object.keys(lev).map(w => { const x = lev[w]; return `<tr><td>${w}일</td><td>${sg(x.itb)}</td><td>${sg(x.nail)}</td><td>${sg(x.x3)}</td><td>${sg(x.daily3)}</td><td>${sg(x.vol_drag, 1, "%p")}</td><td>${sg(x.track, 1, "%p")}</td></tr>`; }).join("");
+    const evr = ["ITB", "XHB", "NAIL"].filter(t => ev[t]).map(t => `<tr><td>${t}</td>${["D+1", "D+3", "D+5", "D+10", "D+20"].map(w => { const q = ((ev[t] || {}).Q || {})[w], nn = ((ev[t] || {}).N || {})[w];
+      return `<td>${q ? sg(q.mean, 2) : NAs()} <small class="ox-na">${q ? q.up.toFixed(0) + "%↑" : ""}${nn ? " · 일반 " + (nn.mean > 0 ? "+" : "") + nn.mean.toFixed(2) : ""}</small></td>`; }).join("")}<td>${(((ev[t] || {}).Q || {})["D+5"] || {}).n || "—"}</td></tr>`).join("");
+    const opr = ["NAIL", "ITB", "XHB"].filter(t => op[t]).map(t => { const x = op[t]; return `<tr><td>${t}</td><td>${pc(x.t0_share)}</td><td>${nm(x.pcr_oi)}</td><td>${ok(x.call_wall) ? x.call_wall + " (" + (x.call_wall_gap > 0 ? "+" : "") + x.call_wall_gap + "%)" : "—"}</td><td>${ok(x.put_wall) ? x.put_wall + " (" + (x.put_wall_gap > 0 ? "+" : "") + x.put_wall_gap + "%)" : "—"}</td><td>${pc(x.iv_t0, 1)} / ${pc(x.rv20, 1)}</td><td>${sn(x.gexA_adv)}</td><td>${ok(x.max_pain) ? x.max_pain : "—"}</td></tr>`; }).join("");
+    const frr = Object.keys(fr).map(k => { const x = fr[k]; return `<tr><td class="ox-l">${esc(x.label)}<br><small class="ox-na">${esc(x.src || "FRED")}</small></td><td>${esc(x.date)}</td><td>${nm(x.value, 2)}</td><td>${sg(x.chg_3m, 2, "")}</td><td>${sg(x.yoy, 2, "")}</td></tr>`; }).join("");
+    return `<div class="ox-h4">가격 — 기준일 ${esc(c.meta.price_asof)}</div><div class="ox-tw"><table class="ox-t"><thead><tr><th>티커</th><th>5일</th><th>20일</th><th>60일</th><th>52주 고점 대비</th></tr></thead><tbody>${pr}</tbody></table></div>
+      <div class="ox-h4">NAIL 레버리지 감쇠 — ITB 3배와 비교</div><div class="ox-tw"><table class="ox-t"><thead><tr><th>기간</th><th>ITB</th><th>NAIL 실제</th><th>ITB×3(단순)</th><th>매일 3배 복리(이론)</th><th>변동성 손실</th><th>추적 오차</th></tr></thead><tbody>${lv}</tbody></table></div>
+      <div class="ox-cap">변동성 손실 = 매일 3배 복리 − 단순 3배 · 추적 오차 = NAIL 실제 − 매일 3배 복리(비용·괴리) · 기초지수가 같은 날 NAIL은 등락이 반복될수록 손해가 커집니다</div>
+      <div class="ox-h4">① 펀더멘털 쪽 — 금리 민감도(최근 ${rt.n || "—"}거래일 회귀, HAC)</div>
+      <div class="ox-kv"><div><span>시장 베타</span><span>${nm(rt.beta_mkt)}</span></div><div><span>10년물 +10bp당 ITB</span><span>${sg(rt.beta_10y, 2)} <small class="ox-na">p=${qf(rt.p_10y)}</small></span></div><div><span>R²</span><span>${nm(rt.r2)}</span></div>
+        <div><span>최근 20일 10년물 변화</span><span>${sg(rt.d10y_20, 1, "bp")}</span></div><div><span>최근 20일 ITB</span><span>${sg(rt.itb_20)}</span></div>
+        <div><span>금리·시장·잔차 몫</span><span>${sg(rt.c_rate)} · ${sg(rt.c_mkt)} · ${sg(rt.c_resid)}</span></div></div>
+      <div class="ox-h4">② 수급 쪽 — 이번 만기 창(${esc(ow.start || "—")}~) 설명 안 된 잔차</div>
+      <div class="ox-kv"><div><span>ITB 실제</span><span>${sg(ow.itb)}</span></div><div><span>금리·시장으로 설명</span><span>${sg(ow.explained)}</span></div><div><span>잔차</span><span>${sg(ow.resid)}</span></div><div><span>과거 분기 만기 같은 창 잔차 중 위치</span><span>${ok(ow.resid_pctl) ? "하위 " + ow.resid_pctl.toFixed(0) + "% (n=" + ow.n_hist + ")" : NAs()}</span></div></div>
+      <div class="ox-h4">주택건설주 8종목 내부 강도</div><div class="ox-kv">${["nh20", "nh252", "nl20", "nl252", "ab20", "ab60", "ab200"].map(k => `<div><span>${{ nh20: "신고가 20일", nh252: "신고가 52주", nl20: "신저가 20일", nl252: "신저가 52주", ab20: "20일선 위", ab60: "60일선 위", ab200: "200일선 위" }[k]}</span><span>${pc(br[k])}</span></div>`).join("")}</div>
+      <div class="ox-h4">과거 분기 만기 후 수익(평균 · 상승 비율 · 일반 거래일 평균)</div><div class="ox-tw"><table class="ox-t"><thead><tr><th>티커</th><th>1일</th><th>3일</th><th>5일</th><th>10일</th><th>20일</th><th>n</th></tr></thead><tbody>${evr}</tbody></table></div>
+      <div class="ox-h4">옵션(${esc(c.meta.options_fetched_et || "")})</div><div class="ox-tw"><table class="ox-t"><thead><tr><th>티커</th><th>만기 OI 비중</th><th>풋/콜</th><th>콜 벽</th><th>풋 벽</th><th>ATM IV / 실현20일</th><th>감마 A</th><th>맥스 페인(보조)</th></tr></thead><tbody>${opr}</tbody></table></div>
+      <div class="ox-h4">주택 지표</div>${frr ? `<div class="ox-tw"><table class="ox-t"><thead><tr><th class="ox-l">지표 · 출처</th><th>최근</th><th>값</th><th>3개월 변화</th><th>1년 변화</th></tr></thead><tbody>${frr}</tbody></table></div>` : ""}
+      ${(h.fred_missing || []).length ? `<div class="ox-note">수집 못 한 지표: ${esc(h.fred_missing.join(", "))}</div>` : ""}
+      ${(h.notes || []).length ? `<div class="ox-cap">${h.notes.map(esc).join("<br>")}</div>` : ""}
+      <div class="ox-cap">펀더멘털(금리·주택 지표)과 옵션 수급을 섞지 않고 따로 보여 줍니다. 회귀의 금리 몫은 상관 분해이지 인과가 아닙니다.</div>`;
+  }
+  /* ADR 포함·제외 순위 비교 + 새 주도 테마 후보 */
+  function vADR(c) {
+    const a = c.adr_cmp || [], dsc = c.discovery || [];
+    const ar = a.map(x => `<tr><td>${esc(x.name)}</td><td>${esc((x.adr || []).join(", "))}</td><td>${sg(x.ex20_with, 1, "%p")} → ${sg(x.ex20_without, 1, "%p")}</td><td>${sg(x.ex60_with, 1, "%p")} → ${sg(x.ex60_without, 1, "%p")}</td><td>${x.rankA_with || "—"} → ${x.rankA_without || "—"}</td></tr>`).join("");
+    const dr = dsc.slice(0, 20).map(x => `<tr><td>${esc(x.t)}${x.candidate ? ` <span class="ox-ty t1">후보</span>` : ""}${x.foreign ? ` <span class="ox-na">해외시장(참고)</span>` : ""}${x.covered ? ` <span class="ox-na">기존 테마</span>` : ""}</td><td>${nm(x.score, 0)}</td><td>${sg(x.ex20, 1, "%p")}</td><td>${sg(x.ex60, 1, "%p")}</td><td>${sg(x.rs20chg, 1, "%p")}</td><td>${sg(x.dd52, 1)}</td></tr>`).join("");
+    return `<div class="ox-h4">ADR·해외 본사 종목 포함 vs 제외 — A 순위 영향</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>테마</th><th>ADR·해외</th><th>20일 초과 포함→제외</th><th>60일 초과 포함→제외</th><th>A 순위 포함→제외</th></tr></thead><tbody>${ar || `<tr><td colspan="5">${NA("ADR이 섞인 동일가중 테마 없음")}</td></tr>`}</tbody></table></div>
+      <div class="ox-cap">ETF가 대표 시계열인 테마는 ETF 구성 그대로라 제외판을 따로 만들지 않았습니다</div>
+      <div class="ox-h4">새 주도 테마 후보 — 미국 산업 ETF ${dsc.length}개 중 강도 상위</div>
+      <div class="ox-tw"><table class="ox-t"><thead><tr><th>ETF</th><th>강도(0~100)</th><th>20일 초과</th><th>60일 초과</th><th>RS 20일 변화</th><th>52주 고점 대비</th></tr></thead><tbody>${dr}</tbody></table></div>
+      <div class="ox-cap">강도 = 20·60일 SPY 초과, 상대강도 변화, 52주 고점 근접의 백분위 평균(설명용) · '후보' = 기존 테마에 없고 상위 20%인 미국 ETF · 해외시장 ETF는 순위에 넣지 않고 참고만 · 기준일 ${esc(c.meta.price_asof)}</div>`;
+  }
+  /* 사이트 '앞설 테마' 순위 검증(국내 상장 ETF 혼입 제거 전후) */
+  function vAudit(c) {
+    const a = c.meta.site_audit || {};
+    const rows = Object.keys(a).map(k => `<tr><td class="ox-l">${esc(k)}</td><td>${a[k].hit5 ? `${a[k].hit5.hit}/${a[k].hit5.days} (${a[k].hit5.pct}%)` : "—"}</td><td class="ox-l">${esc((a[k].top || []).join(" > "))}</td></tr>`).join("");
+    return `<div class="ox-tw"><table class="ox-t"><thead><tr><th class="ox-l">변형</th><th>TOP3 5일 적중</th><th class="ox-l">앞설 테마 순서</th></tr></thead><tbody>${rows || `<tr><td colspan="3">${NA()}</td></tr>`}</tbody></table></div>
+      <div class="ox-cap">화면 함수(themeRowsAt·themeMultiRank)를 그대로 돌린 결과(tools/us-theme-audit.js) · 2026-12-15부터 미국 테마 순위에서 국내 상장 미국테마 ETF 4개(453650.KS·0173Y0.KS·0123G0.KS·0183J0.KS)를 뺐습니다 — 원화·국장 시각 종가라 미국 날짜와 하루 어긋나기 때문 · 레버리지 ETF는 화면이 이미 1배로 환산(levX)해 넣고 있어 그대로 두었습니다 · 🌐 테마 흐름도 미국·한국을 따로 정렬합니다</div>`;
+  }
+  function vLim(c) {
+    const m = c.meta || {};
+    return `<div class="ox-h4">출처</div><div class="ox-cap" style="font-size:12px">가격: 야후 파이낸스 일봉(수정주가) · 옵션: 야후 파이낸스 옵션 체인(지연, OI는 OCC 집계) · 변동성 지수: CBOE ^VIX·^VXN·^GVZ(야후) · 금리: ^TNX·^IRX(야후) · 모기지·주택 지표: FRED(막히면 프레디맥 PMMS·미 인구조사국으로 대체, 출처는 각 값에 표기)</div>
+      <div class="ox-h4">한계</div><ul class="ox-ul">${(m.limits || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="ox-kv"><div><span>수집 못 한 티커</span><span>${esc((m.missing_tickers || []).join(", ") || "없음")}</span></div><div><span>옵션 수집 실패</span><span>${esc((m.options_failed || []).map(x => x[0] + "(" + x[1] + ")").join(", ") || "없음")}</span></div>
+        <div><span>분기 만기 표본</span><span>${esc(m.period_ext)} ${m.n_q_ext}회 · ${esc(m.period_main)} ${m.n_q_main}회</span></div><div><span>월간 만기 표본</span><span>${m.n_m_ext}회</span></div>
+        <div><span>무위험금리(IV 역산)</span><span>${ok(m.r_free) ? (m.r_free * 100).toFixed(2) + "%" : "—"}</span></div><div><span>생성</span><span>${esc(m.generated_et || "")}</span></div></div>`;
+  }
+
+  /* ── CSS(한 번만) ── */
+  function css() {
+    if (document.getElementById("oxCss")) return;
+    const s = document.createElement("style");
+    s.id = "oxCss";
+    s.textContent = `
+.ox .ox-st{font-size:11.5px;color:var(--muted);line-height:1.6;margin:-2px 0 6px}
+.ox .ox-sum{font-size:12px;line-height:1.65;margin:0 0 8px;padding:7px 10px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)}
+.ox .ox-warn{color:var(--sell);font-weight:700}
+.ox-na{color:var(--faint)} .ox-sig{color:var(--ink);font-weight:800} .ox-caut{color:var(--sell);font-weight:700}
+.ox-fac{display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;text-align:left}
+.ox-note{font-size:12.5px;color:var(--muted);padding:8px 2px;line-height:1.6}
+.ox-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 10px 10px}
+.ox-seg{margin-bottom:8px}
+.ox-pick{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin:0 0 4px}
+.ox-pick select,.ox-ctl select,.ox-ctl input{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
+.ox-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.ox-ctl input{flex:1 1 160px;min-width:0}
+.ox .chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer}
+.ox .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ox-more{margin-top:6px}
+.ox-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.ox-tabs button{border:1px solid var(--line);background:var(--surface);color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer}
+.ox-tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ox-lg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:var(--muted);margin:4px 0 2px}
+.ox-li{display:inline-block;width:18px;height:0;border-top:2px solid var(--ink);vertical-align:middle;margin-right:4px}
+.ox-li.avg{border-top:2px dashed var(--muted)} .ox-li.bandk{border-top:8px solid var(--muted);opacity:.25}
+.ox-li.nh{border-color:var(--up)} .ox-li.nl{border-color:var(--down)} .ox-li.win{border-top:8px solid var(--sell);opacity:.25}
+.ox-li.gA{border-color:var(--ink)} .ox-li.gB{border-top:2px dashed var(--down)} .ox-li.gD{border-top:2px dotted var(--sell)}
+.ox-sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.ox-sw.bu{background:var(--up)} .ox-sw.bd{background:var(--down)} .ox-sw.dot{background:var(--ink);border-radius:50%} .ox-sw.base{height:2px;background:var(--muted)}
+.ox-sw.neg{background:var(--sell);opacity:.45} .ox-sw.pos{background:var(--buy);opacity:.45}
+.ox-cap{font-size:11px;color:var(--muted);line-height:1.6;margin-top:4px}
+.ox-h4{font-size:12.5px;font-weight:800;margin:12px 0 4px}
+.ox-svg{width:100%;max-width:560px;height:auto;display:block;overflow:visible}
+.ox-svg text{font-size:9.5px;fill:var(--muted);font-family:var(--font)}
+.ox-svg .ox-lbl{fill:var(--ink);font-weight:700}
+.ox-grid{stroke:var(--line);stroke-width:.6} .ox-zero{stroke:var(--faint);stroke-width:.9}
+.ox-dline{stroke:var(--ink);stroke-width:.8;stroke-dasharray:3 3;opacity:.5}
+.ox-hl{stroke:var(--line);stroke-width:2}
+.ox-band{fill:var(--muted);opacity:.18;stroke:none}
+.ox-avg{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4}
+.ox-avg2{fill:none;stroke:var(--navy);stroke-width:1.8}
+html[data-theme="dark"] .ox-avg2{stroke:var(--muted)}
+.ox-act{fill:none;stroke:var(--ink);stroke-width:2} .ox-actdot{fill:var(--ink)}
+.ox-hit{fill:transparent} .ox-hit:hover{fill:var(--ink);fill-opacity:.06}
+.ox-nh{fill:none;stroke:var(--up);stroke-width:2} .ox-nl{fill:none;stroke:var(--down);stroke-width:2}
+.ox-bu{fill:var(--up)} .ox-bd{fill:var(--down)} .ox-win{fill:var(--sell);opacity:.1}
+.ox-gA{fill:none;stroke:var(--ink);stroke-width:2} .ox-gB{fill:none;stroke:var(--down);stroke-width:1.6;stroke-dasharray:5 3} .ox-gD{fill:none;stroke:var(--sell);stroke-width:1.6;stroke-dasharray:2 2}
+.ox-flip{stroke:var(--sell);stroke-width:1;stroke-dasharray:2 2}
+.ox-pt{fill:var(--ink);fill-opacity:.28} .ox-pt2{fill:var(--ink);fill-opacity:.85;stroke:var(--surface);stroke-width:1.2;cursor:pointer}
+.ox-base{fill:var(--muted)} .ox-neg{fill:var(--sell);opacity:.2} .ox-pos{fill:var(--buy);opacity:.2}
+.ox-c3h,.ox-c3r,.ox-fir,.ox-fih{display:grid;grid-template-columns:minmax(74px,120px) 1fr minmax(64px,.55fr);gap:8px;align-items:center}
+.ox-c3h,.ox-fih{font-size:10.5px;color:var(--muted);margin:4px 0 2px}
+.ox-c3r,.ox-fir{font-size:12px;padding:3px 0;border-top:1px solid var(--line)}
+.ox-c3r{cursor:pointer} .ox-c3r:hover{background:var(--surface2)}
+.ox-c3n,.ox-fir>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ox-c3a,.ox-c3b{position:relative;height:16px;display:block}
+.ox-mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--faint)}
+.ox-c3b .ox-mid{display:none}
+.ox-ci{position:absolute;top:7px;height:2px;background:var(--muted)}
+.ox-dot{position:absolute;top:3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--ink)}
+.ox-bar{position:absolute;left:0;top:3px;height:10px;border-radius:0 3px 3px 0;background:var(--navy);opacity:.6}
+html[data-theme="dark"] .ox-bar{background:var(--muted)}
+.ox-hb{position:absolute;top:3px;height:10px;border-radius:2px} .ox-hb.bu{background:var(--up)} .ox-hb.bd{background:var(--down)}
+.ox-tick{position:absolute;top:1px;width:2px;height:14px;margin-left:-1px;border-radius:1px} .ox-tick.bu{background:var(--up)} .ox-tick.bd{background:var(--down)}
+.ox-c3a em,.ox-c3b em{position:absolute;right:0;top:-1px;font-style:normal;font-size:11px;color:var(--ink);background:var(--surface);padding-left:3px;line-height:18px}
+.ox-c3a small{color:var(--faint);font-weight:400}
+.ox-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;border:1px solid var(--line);border-radius:10px;max-width:100%}
+.ox-t{border-collapse:collapse;font-size:12px;min-width:100%;white-space:nowrap}
+.ox-t th,.ox-t td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right}
+.ox-t th{background:var(--surface2);font-size:11px;color:var(--muted);font-weight:700}
+.ox-t th button{all:unset;cursor:pointer}
+.ox-t td:first-child,.ox-t th:first-child{position:sticky;left:0;background:var(--surface);text-align:left;z-index:1}
+.ox-t th:first-child{background:var(--surface2)}
+.ox-t .ox-l{text-align:left;white-space:normal;min-width:160px}
+.ox-t tr[data-ox]{cursor:pointer} .ox-t tr[data-ox]:hover td{background:var(--surface2)}
+.ox-t tr.on td{background:var(--navy-soft)}
+.ox-heat td{text-align:center;min-width:34px;color:var(--ink)}
+.ox-rot td{min-width:24px}
+.ox-ty{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.ox-ty.t1{color:var(--up);background:rgba(229,72,77,.1)} .ox-ty.t2{color:var(--sell);background:rgba(240,135,43,.12)}
+.ox-ty.t3{color:var(--navy);background:var(--navy-soft)} .ox-ty.t4{color:var(--down);background:rgba(47,111,237,.1)}
+html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
+.ox-card{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.ox-card h3{font-size:14px;margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ox-kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 14px;font-size:12px;margin-top:6px}
+.ox-kv>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.ox-kv>div>span:first-child{color:var(--muted)}
+.ox-x{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;padding:0 4px}
+.ox .ox-sub{font-size:11.5px;color:var(--muted);line-height:1.6}
+.ox .cr-box{margin-top:10px;background:var(--surface)}
+.ox-rk{border-top:1px solid var(--line);padding:6px 0}
+.ox-rkl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ox-rkl button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:11.5px;padding:2px 7px;border-radius:7px;cursor:pointer}
+.ox-val summary{font-size:11.5px;color:var(--muted);cursor:pointer;margin-top:4px}
+.ox-ul{margin:4px 0 8px 18px;padding:0;font-size:12px;line-height:1.7}
+.ox-foot{font-size:11px;color:var(--faint);margin-top:8px}
+@media(max-width:520px){.ox-c3h,.ox-c3r,.ox-fir,.ox-fih{grid-template-columns:78px 1fr 62px;gap:6px}.ox-kv{grid-template-columns:1fr}.ox-wide{display:none}.ox-fac{max-width:180px}}`;
+    document.head.appendChild(s);
+  }
+
+  /* ── 이벤트(패널 안에서만) ── */
+  function scrollTo(id) { setTimeout(() => { const el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-ox]");
+    if (!b || !b.closest("#oxPanel")) return;
+    const p = b.dataset.ox.split(":"), a = p[0], v = p[1];
+    if (a === "tab") S.tab = v;
+    else if (a === "pick") { S.sel = v; S.theme = v; S.es = v; rerender(); scrollTo("oxCard"); return; }
+    else if (a === "close") S.sel = null;
+    else if (a === "chart") { S.theme = v; S.tab = p[2] || "c1"; rerender(); scrollTo("oxCharts"); return; }
+    else if (a === "c3") S.c3 = v;
+    else if (a === "c3all") S.c3all = !S.c3all;
+    else if (a === "or") S.or = v;
+    else if (a === "dt") { S.dt = v; S.open.more = true; if (p[2]) { S.es = p[2]; S.theme = p[2]; } rerender(); if (p[2]) scrollTo("oxPanel"); return; }
+    else if (a === "sort") { if (S.sort === v) S.dir = -S.dir; else { S.sort = v; S.dir = v === "A" || v === "name" || v === "type" || v === "site" ? 1 : -1; } }
+    else if (a === "per") S.per = v;
+    else if (a === "heat") S.heat = v;
+    else if (a === "es") S.es = v;
+    else return;
+    rerender();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const b = e.target.closest && e.target.closest("[data-ox][role=button]");
+    if (b && b.closest("#oxPanel")) { e.preventDefault(); b.click(); }
+  });
+  document.addEventListener("change", e => {
+    const t = e.target.closest && e.target.closest("[data-oxsel]");
+    if (!t || !t.closest("#oxPanel")) return;
+    const k = t.dataset.oxsel;
+    if (k === "theme") S.theme = t.value;
+    else if (k === "type") S.type = t.value;
+    else if (k === "es") S.es = t.value;
+    else if (k === "otk") S.otk = t.value;
+    if (k === "type") { const el = document.getElementById("oxTbl"); if (el && S.data.core) { el.innerHTML = tableHtml(S.data.core); return; } }
+    rerender();
+  });
+  document.addEventListener("input", e => {
+    const t = e.target.closest && e.target.closest("[data-oxq]");
+    if (!t || !t.closest("#oxPanel")) return;
+    S.q = t.value;
+    const el = document.getElementById("oxTbl");
+    if (el && S.data.core) el.innerHTML = tableHtml(S.data.core);   // 표만 다시 그려 입력 칸 포커스를 지킨다
+  });
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d || !d.matches || !d.matches("details[data-oxd]") || !d.closest("#oxPanel")) return;
+    const k = d.dataset.oxd, was = !!S.open[k];
+    S.open[k] = d.open;
+    if (d.open && !was) rerender();               // 펼칠 때만 내용을 만든다(접힌 동안은 비용 0)
+  }, true);
+
+  /* 화면 연결점: index.html renderTheme()이 '테마 흐름' 다음에 부른다. 🇰🇷·🇭🇰 화면에서는 그리지 않는다. */
+  window.opexSlotHtml = function () {
+    try {
+      const mk = typeof state !== "undefined" && state ? state.market : "all";
+      if (mk === "kr" || mk === "hk") return "";
+      css();
+      return panel();
+    } catch (e) {
+      return "";
+    }
+  };
+})();

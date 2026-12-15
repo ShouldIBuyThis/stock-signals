@@ -1,0 +1,107 @@
+name: 네 마녀의 날 · 미국 테마 만기 분석
+
+# 연구 자료(원장 아님). backtest/opex-*.json 만 커밋한다. signals.json·history/는 건드리지 않는다.
+# 2026-12-15 원호스트 허락 요청 — 분기 동시만기(3·6·9·12월) D-7~D+6은 매일, 그 밖에는 금요일만 갱신한다(저장소 용량 보호).
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/bear-market-winrate-analysis-2ysjph]
+    paths: [tools/opex-study.py, .github/workflows/opex-study.yml]
+  schedule:
+    - cron: '50 16 * * 1-5'
+      timezone: 'America/New_York'
+  # GitHub 스케줄이 2026-12 들어 8~20시간 늦게 와서, 예약 갱신(update.yml — 미장 07:15 KST·국장 16:10 KST, 러너가 실행)이
+  # 끝나면 바로 이어서 돈다. 같은 종가로 이미 만든 자료가 있으면 아래 '실행 여부'에서 건너뛴다(국장 갱신 뒤 중복 방지).
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opex-study-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy statsmodels exchange_calendars requests lxml
+      - name: 실행 여부 (분기 만기 D-7~D+6 매일 · 그 밖엔 금요일 · 수동/푸시는 항상 · 같은 종가 자료가 있으면 건너뜀)
+        id: gate
+        run: |
+          python - <<'PY'
+          import os, datetime as dt
+          from zoneinfo import ZoneInfo
+          import pandas as pd, exchange_calendars as xc
+          ev = os.environ.get("GITHUB_EVENT_NAME", "")
+          today = pd.Timestamp(dt.datetime.now(ZoneInfo("America/New_York")).date())
+          cal = xc.get_calendar("XNYS", start="2024-01-01", end="2031-12-31")
+          ss = cal.sessions
+          ss = pd.DatetimeIndex(ss.tz_localize(None) if ss.tz is not None else ss)
+          manual = ev in ("workflow_dispatch", "push")
+          run = manual or today.weekday() == 4
+          for y in range(2024, 2032):
+              for m in (3, 6, 9, 12):
+                  d1 = pd.Timestamp(y, m, 1)
+                  e = d1 + pd.Timedelta(days=(4 - d1.weekday()) % 7 + 14)
+                  while e not in ss:
+                      e -= pd.Timedelta(days=1)
+                  i = ss.get_loc(e)
+                  if ss[max(0, i - 7)] <= today <= ss[min(len(ss) - 1, i + 6)]:
+                      run = True
+          # 자동 실행(schedule·workflow_run)은 마지막 완결 거래일 종가로 이미 만든 자료가 있으면 건너뛴다
+          if run and not manual:
+              import json
+              now = dt.datetime.now(ZoneInfo("America/New_York"))
+              done = ss[ss <= today]
+              if len(done) and done[-1] == today and now.time() < dt.time(16, 20):
+                  done = done[:-1]
+              last = str(done[-1].date()) if len(done) else ""
+              try:
+                  have = json.load(open("backtest/opex-core.json", encoding="utf-8"))["meta"]["price_asof"]
+              except Exception:
+                  have = ""
+              if have and have >= last:
+                  print("이미", have, "종가 자료가 있다 → 건너뜀")
+                  run = False
+          print("event", ev, "today", today.date(), "run", run)
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"run={'1' if run else '0'}\n")
+          PY
+      - name: 기존 테마 순위 혼입 검증 (화면 함수 그대로)
+        if: steps.gate.outputs.run == '1'
+        run: |
+          # 실패해도 분석은 진행하되(사이트 순위 비교만 빠짐) 경고를 남긴다 — 파이프 뒤 tail이 실패를 숨기던 것(12/15)
+          if node tools/us-theme-audit.js --json "$RUNNER_TEMP/audit.json" > "$RUNNER_TEMP/audit.log" 2>&1; then tail -30 "$RUNNER_TEMP/audit.log"
+          else tail -30 "$RUNNER_TEMP/audit.log"; echo "::warning::기존 테마 순위 검증 실패 — 사이트 순위 비교 없이 진행"; rm -f "$RUNNER_TEMP/audit.json"; fi
+      - name: 분석 (가격·옵션·FRED 수집 → 통계 → 순위)
+        if: steps.gate.outputs.run == '1'
+        run: python tools/opex-study.py --out "$RUNNER_TEMP/opex" --audit "$RUNNER_TEMP/audit.json"
+      - name: 결과만 커밋
+        if: steps.gate.outputs.run == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch origin "$BR"
+            git switch -C opex-out "origin/$BR"
+            for f in opex-core opex-detail opex-es opex-options opex-oi-log; do
+              if [ -f "$RUNNER_TEMP/opex/$f.json" ]; then cp "$RUNNER_TEMP/opex/$f.json" "backtest/$f.json"; fi
+            done
+            git add backtest/opex-*.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 네 마녀의 날·미국 테마 만기 분석 자료 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::푸시 3회 실패"; exit 1
