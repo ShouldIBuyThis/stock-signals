@@ -225,7 +225,26 @@ def ablation_v2(M, X):
         out[str(h)] = res
     return out
 
+_FP0 = None
+
+def fit_predict_v2(kind, Xtr, ytr, Xte, extra=None):
+    """트리(gbm)는 학습 구간에서 서로 다른 값이 2개 미만인 열(전부 비었거나 상수 — 예: SOFR 시작 전 L_fundx)을 빼고 학습한다.
+       2026-12-16 코드 호환 수정: 파이썬 3.11용 scikit-learn 1.9.1은 그런 열에서 분할 경계를 만들다 멈춘다(1.10은 경계 없이 넘어감).
+       그런 열은 어느 판본에서도 분할에 쓰이지 않으므로 결과는 같다. 로지스틱 등 다른 모형은 그대로."""
+    if kind == "gbm":
+        Xtr, Xte = np.asarray(Xtr, float), np.asarray(Xte, float)
+        keep = np.array([np.unique(c[np.isfinite(c)]).size >= 2 for c in Xtr.T], dtype=bool)
+        if not keep.any():
+            return np.full(len(Xte), float(np.mean(ytr)) if len(ytr) else 0.5), None
+        if not keep.all():
+            Xtr, Xte = Xtr[:, keep], Xte[:, keep]
+    return _FP0(kind, Xtr, ytr, Xte) if extra is None else _FP0(kind, Xtr, ytr, Xte, extra)
+
 def patch_lr():
+    global _FP0
+    if _FP0 is None:
+        _FP0 = LR.fit_predict
+    LR.fit_predict = fit_predict_v2
     LR.HORIZONS = HORIZONS
     LR.FAMS["L"] = LFEATS + LMKT
     LR.FEATS_ALL = LR.FAMS["T"] + LR.FAMS["O"] + LR.FAMS["E"] + LR.FAMS["G"] + LR.FAMS["M"] + LR.FAMS["L"]
