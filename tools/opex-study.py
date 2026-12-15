@@ -213,22 +213,91 @@ def fetch_caps(tickers, synthetic=False):
                 out[t] = v
     return out
 
-def fetch_fred(synthetic=False):
-    out = {}
-    if synthetic:
-        return out
+def _http_get(url, timeout=(8, 25), tries=2):
     import requests
-    for sid in FRED:
+    last = None
+    for i in range(tries):
         try:
-            r = requests.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}", timeout=40, headers={"User-Agent": "Mozilla/5.0"})
+            r = requests.get(url, timeout=timeout, headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code == 200 and r.content:
+                return r
+            last = f"HTTP {r.status_code}"
+        except Exception as e:
+            last = e
+        time.sleep(1 + i)
+    raise RuntimeError(str(last)[:160])
+
+def _census_eits(prog, cats, since):
+    """인구조사국 EITS(경제지표) API — 키 없이 조회. 계절조정·합계·오차 아닌 행만."""
+    r = _http_get(f"https://api.census.gov/data/timeseries/eits/{prog}?get=cell_value,data_type_code,category_code,seasonally_adj,error_data"
+                  f"&for=us:*&time=from+{since}", timeout=(8, 40))
+    rows = r.json()
+    hd = rows[0]
+    ix = {h: i for i, h in enumerate(hd)}
+    for cat in cats:
+        pts = {}
+        for x in rows[1:]:
+            if x[ix["category_code"]] != cat or x[ix["data_type_code"]] != "TOTAL" or x[ix["seasonally_adj"]] != "yes":
+                continue
+            if "error_data" in ix and x[ix["error_data"]] not in ("no", None):
+                continue
+            try:
+                pts[pd.Timestamp(x[ix["time"]] + "-01")] = float(x[ix["cell_value"]])
+            except Exception:
+                continue
+        if len(pts) >= 12:
+            return cat, pd.Series(pts).sort_index()
+    raise RuntimeError(f"{prog}: {cats} 계열 없음")
+
+def fetch_fred(synthetic=False, tnx=None):
+    """FRED가 막히면(2026-12-15 CI에서 5개 모두 40초 시간초과) 공식 대체 출처로 넘어간다.
+    반환: {sid: Series}, {sid: 출처 설명}"""
+    out, src = {}, {}
+    if synthetic:
+        return out, src
+    fred_down = False
+    for sid in FRED:
+        if fred_down:
+            break
+        try:
+            r = _http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd=2010-01-01", tries=1)
             df = pd.read_csv(io.StringIO(r.text))
             df.columns = ["date", "v"]
             df["date"] = pd.to_datetime(df["date"])
             df["v"] = pd.to_numeric(df["v"], errors="coerce")
             out[sid] = df.dropna().set_index("date")["v"]
+            src[sid] = "FRED"
         except Exception as e:
-            log("  FRED 실패", sid, e)
-    return out
+            log("  FRED 실패", sid, e, "→ 이후 FRED 건너뜀, 대체 출처 사용")
+            fred_down = True
+    if "DGS10" not in out and tnx is not None and tnx.notna().sum() > 100:
+        out["DGS10"] = tnx.dropna().astype(float)
+        src["DGS10"] = "야후 ^TNX(CBOE 10년물 금리 지수, 일별 종가) — FRED 대체"
+    if "MORTGAGE30US" not in out:
+        try:
+            r = _http_get("https://www.freddiemac.com/pmms/docs/PMMS_history.csv")
+            df = pd.read_csv(io.StringIO(r.text))
+            dc = next(c for c in df.columns if "date" in c.lower())
+            vc = next(c for c in df.columns if c.lower().replace("_", "") in ("pmms30", "30yrfrm", "frm30") or c.lower() == "pmms30")
+            ser = pd.Series(pd.to_numeric(df[vc], errors="coerce").values, index=pd.to_datetime(df[dc], errors="coerce")).dropna()
+            ser = ser[ser.index.notna()].sort_index()
+            if len(ser) > 50:
+                out["MORTGAGE30US"] = ser
+                src["MORTGAGE30US"] = "프레디맥 PMMS(주간 30년 고정) — FRED 대체"
+        except Exception as e:
+            log("  모기지 대체 실패", e)
+    for sid, prog, cats in (("HOUST", "resconst", ["ASTARTS", "STARTS"]), ("PERMIT", "resconst", ["APERMITS", "PERMITS"]),
+                            ("HSN1F", "ressales", ["ASOLD", "SOLD"])):
+        if sid in out:
+            continue
+        try:
+            cat, ser = _census_eits(prog, cats, 2014)
+            out[sid] = ser
+            src[sid] = f"인구조사국 EITS {prog}/{cat}(계절조정) — FRED 대체"
+        except Exception as e:
+            log("  인구조사국 대체 실패", sid, e)
+    log("거시 자료:", {k: (v, len(out.get(k, []))) for k, v in src.items()})
+    return out, src
 
 def fetch_options(tickers, target, spot, synthetic=False, budget=1500):
     """티커별 1년 이내 만기 체인. 반환 {t: {exp: (calls_df, puts_df)}}"""
@@ -699,7 +768,7 @@ def main():
     spy, qqq = C["SPY"], C["QQQ"]
     caps = fetch_caps([t for t in stocks if t in C.columns], SYN)
     log(f"시가총액 {len(caps)}/{len(stocks)}")
-    fred = fetch_fred(SYN)
+    fred, fred_src = fetch_fred(SYN, C.get("^TNX"))
     PN = Panels(C, H, L, V)
 
     # 컨트롤 변수
@@ -1174,7 +1243,9 @@ def main():
         gA = sum((OPT[x]["gexA"] or 0) for x in xs)
         gB = sum((OPT[x]["gexB"] or 0) for x in xs)
         mp = [abs(OPT[x]["max_pain_gap"]) for x in xs if OPT[x].get("max_pain_gap") is not None]
-        tw = [min(abs(OPT[x].get("call_wall_gap") or 99), abs(OPT[x].get("put_wall_gap") or 99)) for x in xs]
+        # 벽이 없으면 거리도 없다(0.0을 '없음'으로 읽던 `or 99`를 없앤다 — 현재가가 벽 위에 있으면 0이 정상값)
+        tw = [min(abs(g) for g in (OPT[x].get("call_wall_gap"), OPT[x].get("put_wall_gap")) if g is not None)
+              for x in xs if OPT[x].get("call_wall_gap") is not None or OPT[x].get("put_wall_gap") is not None]
         t["opt"] = dict(tickers=xs, t0_share=rnd(sum(a * b for a, b in sh) / sum(b for _, b in sh), 1) if sh and sum(b for _, b in sh) else None,
                         notional_adv=rnd(tot / adv, 2) if adv else None, gexA_adv=pct(gA / adv, 2) if adv else None,
                         gexB_adv=pct(gB / adv, 2) if adv else None, wall_gap=rnd(min(tw), 1) if tw else None,
@@ -1281,6 +1352,11 @@ def main():
                      score=compose({"만기 집중": (lambda k: optv(k, "t0_share"), True), "명목/거래대금": (lambda k: optv(k, "notional_adv"), True),
                                     "|GEX|": (lambda k: abs(optv(k, "gexA_adv")) if optv(k, "gexA_adv") is not None else None, True),
                                     "벽 근접": (lambda k: optv(k, "wall_gap"), False)}))
+    # 옵션 수급 강세(설명용) — 화면의 '옵션 기반 테마 순위'에만 쓴다. 최종표·I 종합에는 넣지 않는다(과거 OI 이력이 없어 검증 불가).
+    RANK["O"] = dict(title="옵션 수급 강세", kind="설명용(과거 검증 불가)",
+                     formula="백분위 평균(풋/콜 OI 비율 낮음, GEX(A)/20일 거래대금 높음, 현재가가 감마 플립(A) 위) — 동일가중. 콜이 많다는 것은 상승 예측이 아니다(매수·매도 주체를 공개 OI로 구분할 수 없다)",
+                     score=compose({"풋/콜 낮음": (lambda k: optv(k, "pcr_oi"), False), "GEX(A)": (lambda k: optv(k, "gexA_adv"), True),
+                                    "플립 위": (lambda k: optv(k, "flip_gap"), False)}))
     def h_uni(k):
         c = CUR[k]
         return (c.get("ma200") or -1) > 0 and (c.get("r120") or -1) > 0 and (c.get("r10") or 1) < 0
@@ -1300,7 +1376,7 @@ def main():
         if vs:
             Ii[k] = np.mean(vs)
     atr_r = pr([CUR[k].get("atrp") for k in keys], False)
-    Iscore = {k: rnd(0.5 * Ii[k] + 0.5 * float(atr_r.iloc[keys.index(k)] * 100), 1) for k in Ii if not pd.isna(atr_r.iloc[keys.index(k)])}
+    Iscore = {k: rnd(0.5 * Ii[k] + 0.5 * float(atr_r[keys.index(k)] * 100), 1) for k in Ii if not np.isnan(atr_r[keys.index(k)])}
     RANK["I"] = dict(title="종합 위험조정 매력도", kind="검증 통과 점수만 결합" if comps else "검증 통과 점수 없음",
                      formula="검증 통과한 E·F·(100−C) 점수 평균 50% + 변동성(ATR%) 낮은 순 50%" if comps else "산출 불가 — 검증 통과 점수 없음",
                      score=Iscore if comps else {})
@@ -1373,15 +1449,17 @@ def main():
             ty, why = "구조적 하락·반등 신뢰도 부족형", ["과거 분기 만기 표본 15회 미만"]
         elif (c.get("r120") or 0) < 0 and (c.get("ma200") or 0) < 0:
             ty, why = "구조적 하락·반등 신뢰도 부족형", ["120일 하락", "200일선 아래"]
-        elif (c.get("r60") or 0) > 0 and ((c.get("rsi") or 0) >= 70 or c.get("negdiv") == 1 or ((c.get("acc") or 0) < 0 and (c.get("dNH") or 0) < 0)):
+        # 2026-12-15 실데이터 첫 실행에서 고침: 20일 하락 중인 테마가 '상승 추세 지속형'(소비재 r20 -3.8%),
+        # 신저가 56%인 테마가 '과열'(필수소비재)로 분류됐다. 과열·지속은 20일 수익도 플러스일 때만 붙인다.
+        elif (c.get("r60") or 0) > 0 and (c.get("r20") or 0) > 0 and ((c.get("rsi") or 0) >= 70 or c.get("negdiv") == 1 or ((c.get("acc") or 0) < 0 and (c.get("dNH") or 0) < 0)):
             ty = "과열 및 상승 둔화형"
-            why = [x for x, ok in (("RSI 70+", (c.get("rsi") or 0) >= 70), ("부정 다이버전스", c.get("negdiv") == 1),
-                                   ("가속도 둔화·신고가율 감소", (c.get("acc") or 0) < 0 and (c.get("dNH") or 0) < 0)) if ok]
-        elif (c.get("r60") or 0) > 0 and (c.get("ab60") or 0) >= 0.5:
-            ty, why = "상승 추세 지속형", ["60일 상승", "60일선 위 종목 과반"]
-        elif ((c.get("ma200") or -1) > 0 or (c.get("r120") or -1) > 0) and (c.get("r10") or 0) < 0:
+            why = ["60일·20일 상승"] + [x for x, ok in (("RSI 70+", (c.get("rsi") or 0) >= 70), ("부정 다이버전스", c.get("negdiv") == 1),
+                                                     ("가속도 둔화·신고가율 감소", (c.get("acc") or 0) < 0 and (c.get("dNH") or 0) < 0)) if ok]
+        elif (c.get("r60") or 0) > 0 and (c.get("r20") or 0) > 0 and (c.get("ab60") or 0) >= 0.5:
+            ty, why = "상승 추세 지속형", ["60일·20일 상승", "60일선 위 종목 과반"]
+        elif ((c.get("ma200") or -1) > 0 or (c.get("r120") or -1) > 0) and ((c.get("r10") or 0) < 0 or (c.get("r20") or 0) < 0):
             ty = "일시적 수급 악화·반등 후보형"
-            why = ["장기 추세 유지(200일선 위 또는 120일 상승)", "최근 10일 하락"] + (["긍정 다이버전스"] if c.get("posdiv") == 1 else [])
+            why = ["장기 추세 유지(200일선 위 또는 120일 상승)", "최근 10~20일 하락"] + (["긍정 다이버전스"] if c.get("posdiv") == 1 else [])
         else:
             ty, why = "구조적 하락·반등 신뢰도 부족형", ["추세 혼조"]
         o = t.get("opt") or {}
@@ -1595,7 +1673,10 @@ def main():
                 s = fred[sid]
                 last = s.index[-1]
                 yoy = s.asof(last - pd.Timedelta(days=365))
-                fr[sid] = dict(label=lab, date=str(last.date()), value=rnd(s.iloc[-1], 3), yoy=rnd(s.iloc[-1] - yoy, 3) if yoy == yoy else None,
+                sr = fred_src.get(sid, "")
+                if sid in ("HOUST", "PERMIT", "HSN1F") and "EITS" in sr and not any(f"/{c}(" in sr for c in ("ASTARTS", "APERMITS", "ASOLD")):
+                    lab = lab.replace("연율", "월간·계절조정")   # 연율 계열을 못 찾고 월간 계열로 대체된 경우 단위 표기를 바꾼다
+                fr[sid] = dict(label=lab, src=sr, date=str(last.date()), value=rnd(s.iloc[-1], 3), yoy=rnd(s.iloc[-1] - yoy, 3) if yoy == yoy else None,
                                chg_3m=rnd(s.iloc[-1] - s.asof(last - pd.Timedelta(days=92)), 3),
                                recent=[[str(d.date()), rnd(v, 3)] for d, v in s.iloc[-8:].items()])
         HS["fred"] = fr
