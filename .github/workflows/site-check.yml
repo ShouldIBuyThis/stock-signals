@@ -6,6 +6,8 @@ on:
     branches: [main, 'claude/**']
     paths:
       - 'index.html'
+      - 'econ.js'
+      - 'opex.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'

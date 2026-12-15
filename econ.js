@@ -229,7 +229,7 @@
         ${m.intraday ? `<br><b class="ec-warn">⚠ 장중 수집분 — 마감값이 아니에요.</b>` : ""}${m.stale ? `<br><b class="ec-warn">⚠ ${esc(m.stale)}</b>` : ""}</div>
       <div class="ec-h3">지수·안전자산 옵션 ${TAG.ob} ${TAG.es}</div>
       <div class="ec-scroll"><table class="ec-tbl ec-idx"><thead><tr><th>종목</th><th>종가</th><th>PCR<br>(OI)</th><th>PCR<br>(거래량)</th><th>감마/거래대금 ${TAG.es}</th>
-        <th>감마 전환가<br>거리 ${TAG.es}</th><th>콜 벽<br>거리</th><th>풋 벽<br>거리</th><th>IV30</th><th>IV90</th><th>RV20</th><th>IV−RV</th><th>스큐30</th><th>0DTE<br>비중</th><th>변동성 지수<br>(1년 백분위)</th></tr></thead><tbody>
+        <th>감마 전환가<br>거리 ${TAG.es}</th><th>콜 벽<br>거리</th><th>풋 벽<br>거리</th><th>IV30</th><th>IV90</th><th>RV20</th><th>IV−RV</th><th>스큐30</th><th title="다음 월물 만기(표 위 '근월 만기')에 몰린 미결제약정 비중 — 당일 만기(0DTE)가 아님">근월물<br>비중</th><th>변동성 지수<br>(1년 백분위)</th></tr></thead><tbody>
       ${IDX.filter(t => idx[t]).map(t => { const x = idx[t];
         return `<tr><td><b>${t}</b></td><td>${g(x, "spot", 2)}</td><td>${g(x, "pcr_oi", 2)}</td><td>${g(x, "pcr_vol", 2)}</td><td>${sn(x.gexA_adv, 1, "%")}</td>
           <td>${ok(x.flipA) ? `${fx(x.flipA, 0)} <span class="ec-mut">(${sn(x.flipA_gap, 1, "%")})</span>` : NA("산출 불가")}</td>
@@ -260,7 +260,7 @@
     const th = Object.entries(o.themes || {}).sort((a, b) => (b[1].strong ?? -9) - (a[1].strong ?? -9));
     const ch = (x, h, f, d) => { const v = ((x.chg || {})[h] || {})[f]; return ok(v) ? sn(v, d || 2) : NA("—"); };
     return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마</th><th>종목</th><th>PCR(OI)</th><th>PCR(거래량)</th><th>감마/거래대금 ${TAG.es}</th><th>전환가 거리</th>
-      <th>IV30</th><th>RV20</th><th>스큐</th><th>0DTE</th><th>강세 점수</th><th>1일 Δ</th><th>5일 Δ</th><th>20일 Δ</th><th>OI 1일 Δ</th><th>신뢰도</th></tr></thead><tbody>
+      <th>IV30</th><th>RV20</th><th>스큐</th><th title="다음 월물 만기에 몰린 미결제약정 비중">근월물</th><th>강세 점수</th><th>1일 Δ</th><th>5일 Δ</th><th>20일 Δ</th><th>OI 1일 Δ</th><th>신뢰도</th></tr></thead><tbody>
       ${th.map(([k, x]) => `<tr><td><b>${esc(x.name)}</b>${reps(x.rep)}</td><td class="num">${x.n}/${x.n_need}</td><td>${fx(x.pcr_oi, 2)}</td><td>${fx(x.pcr_vol, 2)}</td>
         <td>${sn(x.gexA_adv, 1, "%")}</td><td>${sn(x.flip_gap, 1, "%")}</td><td>${fx(x.iv30, 1, "%")}</td><td>${fx(x.rv20, 1, "%")}</td><td>${fx(x.skew30, 1)}</td><td>${fx(x.t0_share, 1, "%")}</td>
         <td>${fx(x.strong, 2)}</td><td>${ch(x, "1", "strong")}</td><td>${ch(x, "5", "strong")}</td><td>${ch(x, "20", "strong")}</td><td>${ch(x, "oi1", "oi", 1)}</td>
@@ -375,7 +375,8 @@
           <div class="ec-mut">1년 전 같은 주 대비 ${ok(st.tsa.yoy) ? sg(st.tsa.yoy, 1, "%") : "누적 중"} · 저장 ${st.tsa.days}일</div>` : NA("TSA 수집 실패")}
           <div class="ec-mut ec-unit">미국 교통안전청 공개 자료. 해협·운하 통과량은 ③ 항만·물류에.</div></div>
       </div>
-      <div class="ec-h3">지정학·원자재 순위 TOP10 ${TAG.va} ${TAG.nv}</div>
+      <div class="ec-h3">지정학·원자재 순위 TOP10 ${(() => { const gv = (geo.validation || {})[S.gl];
+        return gv && gv.verdict === "순위가 표본 밖에서도 유지됨" ? `<span class="ec-tag va" title="민감도 순위가 표본 밖(${esc(gv.split || "")}~)에서도 유지됨(스피어만 ${sn(gv.rho, 2)}) — 수익 예측력 검증은 아님">검증 · 민감도 안정</span>` : TAG.nv; })()}</div>
       ${seg(GL.map(([k, lab]) => btn("gl:" + k, lab, S.gl === k)))}
       ${L ? `<div class="ec-mut ec-unit">${esc(L.unit || "")}${L.state ? ` · 현재 글로벌 요인 4주 합 ${sn(L.state.sum4, 2)} (${esc(L.state.read)}, ${fx(L.state.pctl, 0)}백분위)` : ""}${L.riskoff_share != null ? ` · 안전자산 중 S&P500보다 강한 비율 ${fx(L.riskoff_share, 0)}%` : ""}</div>` : ""}
       ${rankRows("g-" + S.gl, L, S.gl === "safehaven" ? shCols : sensCols)}
@@ -583,6 +584,7 @@
 .ec-kvg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}
 .ec-kvg>div{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface2)}
 .ec-kvg span{display:block;font-size:10.5px;color:var(--muted)}
+.ec-kvg b{white-space:nowrap}
 .ec-okbox,.ec-warnbox{font-size:12.5px;border-radius:10px;padding:8px 10px;margin:4px 0 8px;line-height:1.6}
 .ec-okbox{background:var(--buy-soft)} .ec-warnbox{background:var(--sell-soft)}
 .ec-links{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:6px 0}
