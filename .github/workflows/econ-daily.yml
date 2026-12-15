@@ -1,0 +1,113 @@
+name: 옵션·경제 일일 갱신
+
+# 연구 자료(원장 아님). backtest/의 option_daily·alternative_data·cross_analysis·econ_rank_history.json과
+# option_history/·economic_history/ 만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
+# 2026-12-15 원호스트 허락 요청 — 미국 거래일마다 미장 갱신(07:15 KST 예약 실행) 직후 이어서 돈다.
+# 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(별도 워크플로우 · 실패한 부분은 이전 자료 유지).
+# 화면은 raw.githubusercontent.com의 main 자료를 먼저 읽으므로 Pages 재배포 없이 새 자료가 보인다(opex.js와 같은 방식).
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '같은 거래일 자료가 있어도 다시 만들기'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/bear-market-winrate-analysis-2ysjph]
+    paths: [tools/econ-daily.py, tools/econ_sources.py, tools/econ-tech.js, .github/workflows/econ-daily.yml]
+  schedule:
+    # 백업: 뉴욕 17:45(정규장 마감 1시간 45분 뒤). 서머타임·조기 폐장은 거래소 달력이 처리한다.
+    - cron: '45 17 * * 1-5'
+      timezone: 'America/New_York'
+  # 정시 실행: 예약 갱신(update.yml — 미장 07:15 KST)이 끝나면 바로 이어서 돈다.
+  # 국장 갱신(16:10 KST) 뒤에도 깨어나지만, 마지막 미국 거래일 자료가 이미 있으면 아래 '실행 여부'에서 곧바로 끝난다.
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: econ-daily-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 실행 여부 (미국 거래일 · 마감 20분 뒤부터 · 같은 거래일 중복 방지 · 수동/푸시는 항상)
+        id: gate
+        env:
+          FORCE_IN: ${{ github.event.inputs.force }}
+        run: |
+          pip install -q pandas exchange_calendars
+          python - <<'PY'
+          import os, json, datetime as dt
+          from zoneinfo import ZoneInfo
+          import pandas as pd, exchange_calendars as xc
+          ev = os.environ.get("GITHUB_EVENT_NAME", "")
+          now = dt.datetime.now(ZoneInfo("America/New_York"))
+          today = pd.Timestamp(now.date())
+          cal = xc.get_calendar("XNYS", start="2024-01-01", end="2031-12-31")
+          ss = cal.sessions
+          ss = pd.DatetimeIndex(ss.tz_localize(None) if ss.tz is not None else ss)
+          done = ss[ss <= today]
+          if len(done) and done[-1] == today and now < cal.session_close(today).tz_convert("America/New_York") + pd.Timedelta(minutes=20):
+              done = done[:-1]          # 오늘 장이 아직 안 끝났으면(조기 폐장 포함) 전 거래일이 기준
+          last = str(done[-1].date())
+          try:
+              have = json.load(open("backtest/option_daily.json", encoding="utf-8"))["meta"]["session"]
+          except Exception:
+              have = ""
+          manual = ev in ("workflow_dispatch", "push")
+          force = manual and (ev == "push" or os.environ.get("FORCE_IN") == "true")
+          run = manual or have < last
+          print(f"event {ev} · 뉴욕 {now:%Y-%m-%d %H:%M} · 기준 거래일 {last} · 저장된 자료 {have or '없음'} · run {run} · force {force}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"run={'1' if run else '0'}\nforce={'1' if force else '0'}\n")
+          PY
+      - name: 의존성 설치
+        if: steps.gate.outputs.run == '1'
+        run: pip install -q yfinance pandas numpy scipy exchange_calendars requests lxml xlrd openpyxl
+      - name: 수집·분석 (옵션 · 실물경제 · 지정학 · 교차 · 검증)
+        if: steps.gate.outputs.run == '1'
+        env:
+          # 관세청 무료 서비스 키(공공데이터포털). 없으면 한국 수출 지표만 '키 필요 · 준비 중'으로 남는다.
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          python tools/econ-daily.py --repo . --out "$RUNNER_TEMP/econ" $([ "${{ steps.gate.outputs.force }}" = "1" ] && echo --force)
+      - name: 결과만 커밋
+        if: steps.gate.outputs.run == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          O="$RUNNER_TEMP/econ"
+          if [ ! -f "$O/option_daily.json" ] && [ ! -f "$O/alternative_data.json" ]; then echo "새 자료 없음(중복 건너뜀 또는 전부 실패)"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C econ-out "origin/$BR"
+            mkdir -p backtest/option_history backtest/economic_history
+            for f in option_daily alternative_data cross_analysis econ_rank_history; do
+              if [ -f "$O/$f.json" ]; then cp "$O/$f.json" "backtest/$f.json"; fi
+            done
+            cp -r "$O/option_history/." backtest/option_history/ 2>/dev/null || true
+            cp -r "$O/economic_history/." backtest/economic_history/ 2>/dev/null || true
+            for f in option_daily alternative_data cross_analysis econ_rank_history; do
+              if [ -f "backtest/$f.json" ]; then git add "backtest/$f.json"; fi
+            done
+            git add -A backtest/option_history backtest/economic_history
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 옵션·경제 일일 자료 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
