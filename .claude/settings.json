@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches *)"
+      "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=us' -f 'inputs[force_resnap]=false')",
+      "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=kr' -f 'inputs[force_resnap]=false')"
     ]
   },
   "hooks": {
