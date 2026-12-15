@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - run: python3 tools/econ-probe.py
+      - run: pip install -q pandas xlrd openpyxl lxml && python3 tools/econ-probe.py

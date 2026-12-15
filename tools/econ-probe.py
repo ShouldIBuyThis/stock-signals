@@ -1,72 +1,94 @@
 #!/usr/bin/env python3
-"""자료원 접속 점검(진단 전용) — CI 러너에서 후보 주소가 실제로 열리는지·형식이 무엇인지 한 줄씩 찍는다.
-수집·저장은 하지 않는다. User-Agent는 일반 브라우저 문자열만 쓴다(프로젝트·개인 정보 없음)."""
-import sys, time, urllib.request, urllib.error, ssl, gzip, io, json
+"""자료원 구조 점검(진단 전용) — CI 러너에서 파일을 받아 시트·열 구조만 요약해 찍는다. 저장하지 않는다.
+User-Agent는 일반 브라우저 문자열만 쓴다(프로젝트·개인 정보 없음)."""
+import io, json, re, time, zipfile, urllib.request
+import pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
-C = [
-  ("pw_hub_titles", "https://portwatch.imf.org/api/search/v1/collections/dataset/items?limit=50"),
-  ("pw_dl_choke", "https://portwatch.imf.org/api/download/v1/items/42132aa4e2fc4d41bdaf9a445f688931/csv?layers=0"),
-  ("hub_dl_choke", "https://hub.arcgis.com/api/download/v1/items/42132aa4e2fc4d41bdaf9a445f688931/csv?redirect=false&layers=0"),
-  ("eia_elec_t11", "https://www.eia.gov/electricity/monthly/xls/table_1_01.xlsx"),
-  ("eia_elec_t51", "https://www.eia.gov/electricity/monthly/xls/table_5_01.xlsx"),
-  ("census_mrts", "https://www.census.gov/retail/mrts/www/mrtssales92-present.xlsx"),
-  ("census_marts_hist", "https://www.census.gov/retail/marts/www/adv_table1.xlsx"),
-  ("census_m3_hist", "https://www.census.gov/manufacturing/m3/historical_data/naics/naicsasa.xlsx"),
-  ("gdelt_doc2", "https://api.gdeltproject.org/api/v2/doc/doc?query=sanctions%20sourcelang:english&mode=timelinevol&format=json&timespan=3m"),
-  ("comtrade_multi", "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=410&period=202501,202502,202503&cmdCode=8542,8703,8507&flowCode=X&partnerCode=0"),
-  ("gh_astspace", "https://boards-api.greenhouse.io/v1/boards/astspacemobile/jobs"),
-  ("gh_ionq", "https://boards-api.greenhouse.io/v1/boards/ionq/jobs"),
-  ("gh_archer", "https://boards-api.greenhouse.io/v1/boards/archer56/jobs"),
-  ("gh_planet", "https://boards-api.greenhouse.io/v1/boards/planetlabs/jobs"),
-  ("gh_intuitivemachines", "https://boards-api.greenhouse.io/v1/boards/intuitivemachines/jobs"),
-  ("gh_fluence", "https://boards-api.greenhouse.io/v1/boards/fluenceenergy/jobs"),
-  ("gh_cloudflare", "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs"),
-  ("gh_datadog", "https://boards-api.greenhouse.io/v1/boards/datadog/jobs"),
-  ("gh_mongodb", "https://boards-api.greenhouse.io/v1/boards/mongodb/jobs"),
-  ("gh_robinhood", "https://boards-api.greenhouse.io/v1/boards/robinhood/jobs"),
-  ("gh_coinbase", "https://boards-api.greenhouse.io/v1/boards/coinbase/jobs"),
-  ("gh_sofi", "https://boards-api.greenhouse.io/v1/boards/sofi/jobs"),
-  ("gh_affirm", "https://boards-api.greenhouse.io/v1/boards/affirm/jobs"),
-  ("gh_toast", "https://boards-api.greenhouse.io/v1/boards/toast/jobs"),
-  ("gh_asteralabs", "https://boards-api.greenhouse.io/v1/boards/asteralabs/jobs"),
-  ("gh_rigetti", "https://boards-api.greenhouse.io/v1/boards/rigetti/jobs"),
-  ("gh_nuscale", "https://boards-api.greenhouse.io/v1/boards/nuscale/jobs"),
-  ("gh_eos", "https://boards-api.greenhouse.io/v1/boards/eosenergystorage/jobs"),
-  ("lever_joby", "https://api.lever.co/v0/postings/jobyaviation?mode=json&limit=3"),
-  ("lever_kratos", "https://api.lever.co/v0/postings/kratosdefense?mode=json&limit=3"),
-  ("ashby_rigetti", "https://api.ashbyhq.com/posting-api/job-board/rigetti"),
-]
-
-def probe(name, url):
-    t0 = time.time()
+def get(u, t=40):
+    return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+def cut(v, n=14):
+    s = "" if v is None or (isinstance(v, float) and pd.isna(v)) else str(v)
+    return " ".join(s.split())[:n]
+def xl(name, url, rows=9, cols=9, engine=None):
     try:
-        req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=25) as r:
-            b = r.read(400000); code = r.status; ct = r.headers.get("Content-Type", "")
-    except urllib.error.HTTPError as e:
-        b = e.read(300) if hasattr(e, "read") else b""; code = e.code; ct = e.headers.get("Content-Type", "") if e.headers else ""
+        b = get(url)
+        books = pd.read_excel(io.BytesIO(b), sheet_name=None, header=None, engine=engine)
+        print(f"== {name}: 시트 {[(k, v.shape) for k, v in books.items()]}")
+        for k, v in list(books.items())[:3]:
+            print(f"  [{k}]")
+            for i in list(range(min(rows, len(v)))) + list(range(max(rows, len(v) - 2), len(v))):
+                print("   ", i, "|".join(cut(x) for x in v.iloc[i, :cols].tolist()))
     except Exception as e:
-        print(f"{name:20s} ERR  {type(e).__name__}: {str(e)[:90]}  {time.time()-t0:.1f}s", flush=True); return
-    head = b[:4]
-    kind = "xlsx/zip" if head[:2] == b"PK" else "xls(ole)" if head == b"\xd0\xcf\x11\xe0" else "gzip" if head[:2] == b"\x1f\x8b" else "text"
-    txt = ""
-    if kind == "gzip":
-        try: txt = gzip.decompress(b).decode("utf-8", "replace")[:140]
-        except Exception: txt = "(gzip 일부)"
-    elif kind == "text":
-        txt = b[:160].decode("utf-8", "replace")
-    txt = " ".join(txt.split())[:140]
-    print(f"{name:20s} {code} {kind:8s} {len(b):7d}B {time.time()-t0:4.1f}s {ct[:30]:30s} | {txt}", flush=True)
+        print(f"== {name}: ERR {type(e).__name__} {str(e)[:120]}")
 
 if __name__ == "__main__":
-    for n, u in C:
-        probe(n, u)
-        if n.startswith("gdelt"): time.sleep(6)
-    # 포트워치 데이터셋 제목·식별자(다운로드 주소 확인용)
+    xl("nrc", "https://www.census.gov/construction/nrc/xls/newresconst.xlsx", rows=14)
+    xl("starts_cust", "https://www.census.gov/construction/nrc/xls/starts_cust.xlsx", rows=10, cols=12)
+    xl("permits_cust", "https://www.census.gov/construction/nrc/xls/permits_cust.xlsx", rows=10, cols=12)
+    xl("nrs", "https://www.census.gov/construction/nrs/xls/newressales.xlsx", rows=14)
+    xl("c30", "https://www.census.gov/construction/c30/xlsx/privsatime.xlsx", rows=8, cols=24)
+    xl("mrts", "https://www.census.gov/retail/mrts/www/mrtssales92-present.xlsx", rows=8, cols=8)
+    xl("eia_crude", "https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls", rows=5, cols=4)
+    xl("eia_elec_t11", "https://www.eia.gov/electricity/monthly/xls/table_1_01.xlsx", rows=8, cols=14)
+    xl("gscpi", "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx", rows=6, cols=6)
+    xl("gpr_daily", "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls", rows=4, cols=10)
+    xl("gpr_monthly", "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls", rows=3, cols=12)
     try:
-        r = urllib.request.urlopen(urllib.request.Request(C[0][1], headers=UA), timeout=25).read()
-        for f in json.loads(r).get("features", []):
-            p = f.get("properties", {}); print("PW", f.get("id"), "|", (p.get("title") or "")[:70], "|", (p.get("url") or "")[:90])
+        t = get("https://www.federalreserve.gov/releases/g17/ipdisk/ip_sa.txt").decode("latin-1")
+        names = {}
+        for m in re.finditer(r'^"([^"]+)"\s+"([^"]+)"\s+(\d{4})', t, re.M):
+            names[m.group(2)] = m.group(1)
+        print("== g17 계열 수", len(names), "마지막 연도", max(re.findall(r'^"[^"]+"\s+"[^"]+"\s+(\d{4})', t, re.M)))
+        for k, v in names.items():
+            if re.search(r"semicond|electric|computer|aerospace|motor veh|business equip|crude|natural gas|mining|ship|defense|pharma|construction|household appl", v, re.I):
+                print("   ", k, "|", v[:80])
+        line = [l for l in t.splitlines() if '"B50001"' in l][-1]; print("   마지막 줄:", line[:160])
     except Exception as e:
-        print("PW ERR", e)
+        print("== g17 ERR", e)
+    try:
+        z = zipfile.ZipFile(io.BytesIO(get("https://www.federalreserve.gov/datadownload/Output.aspx?rel=H8&filetype=zip")))
+        print("== h8 zip", [(i.filename, i.file_size) for i in z.infolist()][:8])
+        f = [i for i in z.namelist() if i.lower().endswith(".csv")]
+        if f:
+            lines = z.read(f[0]).decode("utf-8", "replace").splitlines()
+            for l in lines[:6]: print("   ", l[:200])
+            print("    …", lines[-1][:160], "| 열 수", len(lines[0].split(",")))
+    except Exception as e:
+        print("== h8 ERR", e)
+    for nm, u in [("realtor", "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_Country_History.csv")]:
+        try:
+            d = pd.read_csv(io.BytesIO(get(u))); print(f"== {nm}", d.shape, list(d.columns)[:14]); print("   ", d.iloc[0].tolist()[:8]); print("   ", d.iloc[-1].tolist()[:8])
+        except Exception as e:
+            print(f"== {nm} ERR", e)
+    try:
+        h = get("https://www.tsa.gov/travel/passenger-volumes").decode("utf-8", "replace")
+        tb = pd.read_html(io.StringIO(h)); print("== tsa 표", len(tb), tb[0].shape, tb[0].columns.tolist()[:4]); print(tb[0].head(3).to_string()[:300])
+    except Exception as e:
+        print("== tsa ERR", e)
+    try:
+        j = json.loads(get("https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=410&period=202509&cmdCode=8542,8703,8507,3304&flowCode=X&partnerCode=0"))
+        print("== comtrade 여러 품목", j.get("count"), [(r.get("cmdCode"), r.get("primaryValue"), r.get("netWgt"), r.get("qty"), r.get("qtyUnitAbbr")) for r in j.get("data", [])][:6])
+        print("   키:", list(j["data"][0].keys())[:40] if j.get("data") else j)
+        j2 = json.loads(get("https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=410&period=202511&cmdCode=8542&flowCode=X&partnerCode=0"))
+        print("   최신 2025-11:", j2.get("count"), j2.get("error"))
+    except Exception as e:
+        print("== comtrade ERR", e)
+    for nm, iid in [("pw_choke", "3da2b9ca97684916b75c4013f95d18ab"), ("pw_ports", "83b1bbc7b3354c5fb1f40673bb8f852e")]:
+        for base in ("https://portwatch.imf.org/api/download/v1/items/%s/csv?layers=0", "https://hub.arcgis.com/api/download/v1/items/%s/csv?redirect=false&layers=0"):
+            u = base % iid
+            try:
+                b = get(u, 60); print(f"== {nm} {u[:40]} {len(b)}B |", b[:240].decode("utf-8", "replace").replace("\n", " ⏎ "))
+            except Exception as e:
+                print(f"== {nm} {u[:40]} ERR {str(e)[:100]}")
+    try:
+        u = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=2&orderByFields=date+DESC&f=json"
+        print("== pw_fs", get(u)[:300])
+    except Exception as e:
+        print("== pw_fs ERR", e)
+    time.sleep(6)
+    try:
+        j = json.loads(get("https://api.gdeltproject.org/api/v2/doc/doc?query=%22export%20controls%22%20sourcelang:english&mode=timelinevol&format=json&timespan=6m"))
+        s = j["timeline"][0]; print("== gdelt", s.get("series"), len(s["data"]), s["data"][:2], s["data"][-1])
+    except Exception as e:
+        print("== gdelt ERR", e)
