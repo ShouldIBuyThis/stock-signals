@@ -246,7 +246,8 @@ def census_c30():
         m = re.fullmatch(r"([A-Za-z]{3})-(\d\d)([pr]?)", a)
         if not m:
             continue
-        d = pd.Timestamp(2000 + int(m.group(2)), MON[m.group(1).lower()], 1)
+        yy = int(m.group(2))            # 표는 1993년부터 — 'Dec-99'를 2099년으로 읽지 않도록 올해를 넘는 두 자리 연도는 1900년대
+        d = pd.Timestamp(2000 + yy if 2000 + yy <= pd.Timestamp.today().year else 1900 + yy, MON[m.group(1).lower()], 1)
         if m.group(3):
             flag[d.strftime("%Y-%m")] = m.group(3)
         for k, j in cols.items():

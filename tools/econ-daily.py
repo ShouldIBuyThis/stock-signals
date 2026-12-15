@@ -532,7 +532,7 @@ BLOCKED = [  # 시도했지만 키 없이·약관 안에서 못 받는 것 — �
     dict(name="인구조사국 API(EITS)", why="키 요구(Missing Key)", alt="인구조사국 공개 엑셀 파일로 대체(주택·건설·소매)"),
     dict(name="UN Comtrade", why="라이선스가 자동 내려받기·재배포·공표를 제한(comtradeplus.un.org/LicenseAgreement) — 공개 사이트 게시 보류", alt="관세청 API(무료 키) 경로로 대체"),
     dict(name="관세청 수출입무역통계(data.go.kr)", why="무료 서비스 키 필요(SERVICE_KEY_IS_NULL) — 키가 GitHub 비밀값에 들어오면 자동으로 수집 시작", alt="키 등록 전까지 한국 수출 지표는 '키 필요·준비 중'"),
-    dict(name="NRC 원전 출력 일일 보고", why="옛 주소는 2026 개편으로 이동, 새 주소도 GitHub 실행 서버에 403(접근 거부) — 우회하지 않고 하루 한 번만 시도", alt="연준 G.17 원자력·전력 생산지수로 대체"),
+    dict(name="NRC 원전 출력 일일 보고", src="nrc", why="옛 주소는 2026 개편으로 이동, 새 주소도 GitHub 실행 서버에 자주 403(접근 거부) — 우회하지 않고 하루 한 번만 시도", alt="연준 G.17 원자력·전력 생산지수로 대체"),
     dict(name="Redfin 데이터 센터", why="접근 거부(403)", alt="Realtor.com 매물 자료"),
     dict(name="연준 H.8 은행 대출", why="공개 묶음이 80MB XML — 매일 받기에 과함", alt="준비 중(금융 테마 근거 약함으로 표시)"),
     dict(name="IMF PortWatch 항만별 자료", why="원자료 680MB — 매일 받기에 과함, 질의 API는 사용량 한도 초과가 잦음", alt="해협·운하 통과 자료만 사용"),
@@ -682,8 +682,16 @@ def vintage_update(repo, out_dir, iid, s, meta, today, flags=None):
     st = jload(p_in, None) or {"id": iid, "tracking_since": today, "obs": {}}
     st.update({k: v for k, v in meta.items() if k in ("src", "unit", "name", "daily")})
     obs = st["obs"]
+    cut = today[:10] if meta.get("daily") else today[:7]
+    bad = [k for k in obs if k > cut]       # 관측일이 오늘 뒤인 칸은 있을 수 없다(2026-12-15 건설지출 'Dec-99'→2099 해석 오류로 들어간 것 정리)
+    for k in bad:
+        del obs[k]
+    if bad:
+        st.setdefault("purged_future", []).append({"date": today, "n": len(bad), "range": [min(bad), max(bad)]})
     for d, v in s.items():
         if d < pd.Timestamp("2005-01-01") or not np.isfinite(v):
+            continue
+        if d.strftime("%Y-%m-%d" if meta.get("daily") else "%Y-%m") > cut:
             continue
         k = d.strftime("%Y-%m-%d") if meta.get("daily") else d.strftime("%Y-%m")     # 일·주 단위 자료는 날짜, 월 자료는 월로 키를 잡는다
         v = float(v)
@@ -929,6 +937,14 @@ def build_indicators(raw, repo, out_dir, today, extra, synth):
             IND[iid] = rec
             continue
         s = s.dropna().sort_index()
+        nfut = int((s.index > pd.Timestamp(today) + pd.offsets.MonthEnd(0)).sum())
+        if nfut:                                 # 미래 날짜 관측은 해석 오류다 — 버리고 표시한다
+            s = s[s.index <= pd.Timestamp(today) + pd.offsets.MonthEnd(0)]
+            rec["flags"].append(f"날짜 해석 오류로 미래 관측 {nfut}개 제외")
+            if not len(s):
+                rec["status"] = "수집 실패"
+                IND[iid] = rec
+                continue
         dly = native_daily(s)
         vs = None
         if not synth and r["src"] != "customs":
@@ -1971,7 +1987,8 @@ def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
                           "기업 몇 곳의 공고 수라 업종 전체를 대표하지 않는다. 점수·순위에는 넣지 않는다(28일 이상 쌓이면 변화율만 표시)."]}
     alt = {"meta": {"updated": today, "generated_et": now_et().strftime("%Y-%m-%d %H:%M ET"), "synthetic": bool(synth),
                     "label": lab, "retail_real": extra.get("retail_real"), "bls_msg": extra.get("bls_msg")},
-           "sources": srcs, "blocked": BLOCKED, "indicators": IND,
+           "sources": srcs, "indicators": IND,
+           "blocked": [b for b in BLOCKED if not (b.get("src") and srcs.get(b["src"], {}).get("status") == "정상")],   # 간헐 차단 출처는 받은 날엔 빼고 보여 준다
            "us": {"lists": us_lists, "detail": us_detail}, "kr": {"lists": kr_lists, "detail": kr_detail},
            "jobs": jobs_out,
            "method": {"transform": TFNAME, "kind": KIND,
