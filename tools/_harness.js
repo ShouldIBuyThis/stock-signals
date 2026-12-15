@@ -108,7 +108,7 @@ ${o.tail || ''}
  *          찾는 문자열이 없으면 즉시 죽는다 — 조용히 원본이 도는 걸 막는다.
  */
 function loadPage(opts){
-  let code = /<script[^>]*>([\s\S]*?)<\/script>/.exec(src())[1];
+  let code = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/.exec(src())[1];   // 외부 파일(<script src=…>, 예: opex.js)은 건너뛰고 본문 스크립트만
   ((opts && opts.patch) || []).forEach(([from, to]) => {
     if(!code.includes(from)) die(`loadPage patch 앵커 없음: ${from.slice(0,60)}`);
     code = code.replace(from, to);
