@@ -21,7 +21,9 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # ubuntu-latest가 26.04로 바뀐 뒤 playwright 1.48.2의 --with-deps 설치가 옛 패키지 이름(libicu74 등)을 못 찾아
+    # 2026-12-04부터 '의존성' 단계에서 계속 실패했다 → 지원되는 24.04에 고정.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

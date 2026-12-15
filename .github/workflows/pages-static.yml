@@ -24,6 +24,9 @@ on:
       - "신호 보드 10년 실측 생성"
       - "도움말 승률표 3년 백테스트"
       - "종목별 백테스트 승률 생성"
+      - "주봉·월봉 연구 후보 플래그 (매일)"
+      - "네 마녀의 날 · 미국 테마 만기 분석"
+      - "옵션·경제 일일 갱신"
       # backtest/*.json을 main에 커밋하는 워크플로를 새로 만들면 여기에 넣는다 — tools/check-pages-routes.py가 빠진 것을 잡는다(site-check).
     types: [completed]
   workflow_dispatch:
