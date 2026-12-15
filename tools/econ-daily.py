@@ -2076,14 +2076,18 @@ def main():
             tech = run_tech(repo, C, asof, kr_groups, tmp)
             cross = run_cross(tech, opt, (econ or {}).get("us", {}).get("detail"), C, asof, reps, site, Z, [t["key"] for t in THEMES], rank_hist, today)
             cross["kr"] = run_cross_kr(tech, (econ or {}).get("kr", {}).get("detail"), kr_groups)
-            n_opt = len([f for f in os.listdir(os.path.join(repo, "backtest", "option_history"))]) if os.path.isdir(os.path.join(repo, "backtest", "option_history")) else 0
-            val = run_validation(C, tech, Z, asof, n_opt + (1 if opt else 0), [t["key"] for t in THEMES])
+            oh = os.path.join(repo, "backtest", "option_history")      # 같은 거래일을 다시 돌면 파일이 이미 있으므로 거래일 집합으로 센다
+            days = {f[:10] for f in os.listdir(oh) if f.endswith(".json")} if os.path.isdir(oh) else set()
+            if opt:
+                days.add(str(asof.date()))
+            n_opt = len(days)
+            val = run_validation(C, tech, Z, asof, n_opt, [t["key"] for t in THEMES])
             val["vol"] = vol_validation(C, asof)
             val["leadlag"] = leadlag(Z, C, [t["key"] for t in THEMES])
             core = jload(os.path.join(repo, "backtest", "opex-core.json"), {}) or {}
             val["expiry_price_only"] = {"source": "네 마녀의 날 분석(opex-core.json, ② 아코디언)", "n_hyp": len(core.get("hyp") or []),
                                         "note": "가격만으로 본 만기 효과 검증 — 옵션 자료를 쓰지 않는다. 결과는 ② 네 마녀의 날 특별분석의 가설 표에 있다."}
-            val["expiry_options"] = {"status": f"누적 중 — 실제 옵션 스냅샷 {n_opt + (1 if opt else 0)}거래일(만기 4회·약 250거래일 이상 필요)"}
+            val["expiry_options"] = {"status": f"누적 중 — 실제 옵션 스냅샷 {n_opt}거래일(만기 4회·약 250거래일 이상 필요)"}
             val["strike_sr"] = {"status": f"누적 중 — 콜·풋 벽(최대 미결제 행사가) 지지·저항 검증은 스냅샷 20거래일 이상부터"}
             cross["validation"] = val
             import shutil
