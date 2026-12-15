@@ -279,7 +279,7 @@
         const st = x.status === "ok" ? `<span class="ec-q hi">정상</span>` : `<span class="ec-q lo">${esc(x.status)}</span>`;
         return `<tr><td><b>${esc(x.name)}</b><div class="ec-mut">${esc((alt.sources[x.src] || {}).org || x.src)} · ${esc(x.unit)}</div></td>
           <td class="num">${esc(x.obs || "—")}</td><td>${ok(x.value) ? `<span class="num">${big(x.value)}</span>` : NA("—")}</td>
-          <td>${ok(x.tval) ? `${sn(x.tval, 1, x.tf === "diff3" ? "%p" : "%")}<div class="ec-mut">${esc(x.tfname)}</div>` : NA("—")}</td>
+          <td>${ok(x.tval) ? `${sn(x.tval, 1, /^diff/.test(x.tf) ? (x.unit === "%" ? "%p" : " " + x.unit) : "%")}<div class="ec-mut">${esc(x.tfname)}</div>` : NA("—")}</td>
           <td>${sg(x.z, 2)}</td><td>${sg(x.yoy, 1, "%")}</td><td>${sg(x.cagr2, 1, "%")}</td><td>${spark(x.spark)}</td>
           <td class="ec-mut">${x.release_est ? `다음 발표 추정 ${esc(md(x.release_est))}` : ""}${x.first_seen ? `<br>최초 수집 ${esc(x.first_seen)}` : ""}${(x.revised || []).length ? `<br>개정 ${x.revised.map(esc).join(", ")}` : ""}</td>
           <td>${st}${(x.flags || []).length ? `<div class="ec-flag">${x.flags.map(esc).join("<br>")}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>${note ? `<div class="ec-mut ec-unit">${note}</div>` : ""}`;

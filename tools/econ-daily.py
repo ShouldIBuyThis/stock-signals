@@ -545,15 +545,15 @@ def I(id, name, src, unit, tf, kind, cl, th, lag, cat="industry", sub=None, mkt=
 
 KIND = {"export": "수출", "prod": "생산", "hire": "채용·고용", "capex": "설비투자·건설", "demand": "수요", "sales": "판매",
         "supply": "재고·공급", "finance": "금융", "price": "가격"}
-TFNAME = {"yoy": "전년 대비", "yoy3": "3개월 평균 전년 대비", "dev5y": "5년 같은 달 평균 대비", "diff3": "3개월 변화(%p)", "lvl": "수준"}
+TFNAME = {"yoy": "전년 대비", "yoy3": "3개월 평균 전년 대비", "dev5y": "5년 같은 달 평균 대비", "diff3": "3개월 변화(%p)", "diff12": "전년 같은 달 대비 변화", "lvl": "수준"}
 
 REG = [
     # 주택
     I("us_starts", "주택 착공(연율)", "census", "천 호", "yoy3", "prod", "housing_act", {"homebuilder": 1, "industrials": 0.2}, 20, sub="주택"),
     I("us_permits", "건축 허가(연율)", "census", "천 건", "yoy3", "capex", "housing_act", {"homebuilder": 1}, 20, sub="주택"),
-    I("us_newsales", "신규주택 판매(연율)", "census", "천 호", "yoy3", "sales", "housing_act", {"homebuilder": 1}, 28, sub="주택"),
-    I("us_forsale", "신규주택 판매 대기 재고", "census", "천 호", "yoy", "supply", "housing_inv", {"homebuilder": -0.5}, 28, sub="주택", how="last"),
-    I("us_supply", "신규주택 재고 개월수", "census", "개월", "diff3", "supply", "housing_inv", {"homebuilder": -0.5}, 28, sub="주택", how="last"),
+    I("us_newsales", "신규주택 판매(월간·계절조정 전)", "census", "천 호", "yoy3", "sales", "housing_act", {"homebuilder": 1}, 28, sub="주택"),
+    I("us_forsale", "신규주택 판매 대기 재고(계절조정 전)", "census", "천 호", "yoy", "supply", "housing_inv", {"homebuilder": -0.5}, 28, sub="주택", how="last"),
+    I("us_supply", "신규주택 재고 개월수(계절조정 전)", "census", "개월", "diff12", "supply", "housing_inv", {"homebuilder": -0.5}, 28, sub="주택", how="last"),
     I("us_mortgage", "30년 모기지 금리", "freddie", "%", "diff3", "finance", "rates", {"homebuilder": -1, "reit": -0.5, "fintech": -0.3}, 3, sub="주택"),
     I("us_listings", "기존주택 매물 수(Realtor.com)", "realtor", "건", "yoy", "supply", "housing_inv", {"homebuilder": -0.3}, 10, sub="주택", how="last"),
     I("us_c30_res", "민간 주거용 건설지출(연율)", "census", "백만 달러", "yoy3", "capex", "housing_act", {"homebuilder": 0.7}, 35, sub="주택"),
@@ -653,6 +653,8 @@ def transform(m, tf):
         return (a / a.shift(12) - 1) * 100
     if tf == "diff3":
         return m - m.shift(3)
+    if tf == "diff12":                   # 계절조정 전 자료는 같은 달끼리 비교해야 계절성이 빠진다(재고 개월수 등)
+        return m - m.shift(12)
     if tf == "dev5y":
         out = {}
         for d, v in m.dropna().items():
@@ -847,9 +849,11 @@ def collect_econ(repo, out_dir, today, synth=False):
         for k, iid in (("sold", "us_newsales"), ("forsale", "us_forsale"), ("supply", "us_supply")):
             if k in r:
                 raw[iid] = r[k]
-    r = run("census", lambda: ES.census_cust("https://www.census.gov/construction/nrs/xls/sold_cust.xlsx"), "신규주택 판매 이력")
+    # 장기 이력: 열을 추측하지 않고 newressales(같은 발표, 계절조정 전 월간)와 겹치는 달이 맞는 열만 쓴다 — 연율 열이 섞이지 않게
+    r = run("census", lambda: ES.census_sold_hist("https://www.census.gov/construction/nrs/xls/sold_cust.xlsx", raw.get("us_newsales")),
+            "신규주택 판매 이력")
     if r is not None and len(r) > 60:
-        raw["us_newsales"] = r.combine_first(raw["us_newsales"]) if "us_newsales" in raw else r
+        raw["us_newsales"] = raw["us_newsales"].combine_first(r)
     r = run("nrc", ES.nrc_power, "원전 출력")
     if r is not None and len(r):
         raw["us_nuc_util"] = r

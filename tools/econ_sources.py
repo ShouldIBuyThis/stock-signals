@@ -65,8 +65,10 @@ def census_cust(url, sheet="Seasonally Adjusted", col=1):
     return _ser(out)
 
 def census_nrs():
-    """newressales.xlsx 표 1a(계절조정) — 최근 약 13~25개월만 들어 있다. 이력은 저장소에 누적한다.
-    반환 {'sold': 신규주택 판매(천 호, 연율), 'forsale': 월말 판매 대기 재고(천 호), 'supply': 재고 개월수}"""
+    """newressales.xlsx 첫 시트 — 최근 약 13~25개월만 들어 있다. 이력은 저장소에 누적한다.
+    읽히는 값은 계절조정 전(NSA) 블록이다: 판매는 그달 실제 건수(연율 아님). 확인 — 재고 ÷ 월 판매 = 재고 개월수(실측 474÷52≈9.1 vs 9.0).
+    단위가 바뀌면(연율 블록이 섞이면) 저장소 이력이 오염되므로 항등식이 깨지면 실패로 멈춘다.
+    반환 {'sold': 신규주택 판매(천 호, 월간·계절조정 전), 'forsale': 월말 판매 대기 재고(천 호), 'supply': 재고 개월수}"""
     df = pd.read_excel(io.BytesIO(http("https://www.census.gov/construction/nrs/xls/newressales.xlsx")), sheet_name=0, header=None)
     hdr = " | ".join(str(x) for x in df.iloc[4].tolist())
     c_for = next((j for j in range(df.shape[1]) if "for sale" in str(df.iloc[4, j]).lower()), 6)
@@ -87,8 +89,142 @@ def census_nrs():
                     if v is not None:
                         out[k][d] = v
     res = {k: _ser(v) for k, v in out.items() if v}
+    if "sold" in res and len(res["sold"]) and float(res["sold"].median()) > 200:
+        raise ValueError(f"판매 열이 연율로 보임(중앙값 {res['sold'].median():.0f}천) — 월간 건수 기대, 이력 오염 방지로 중단")
+    if all(k in res for k in ("sold", "forsale", "supply")):
+        j = pd.concat([res["sold"], res["forsale"], res["supply"]], axis=1, join="inner").dropna()
+        j = j[(j.iloc[:, 0] > 0) & (j.iloc[:, 2] > 0)]
+        if len(j) >= 3:
+            dev = float(((j.iloc[:, 1] / j.iloc[:, 0]) / j.iloc[:, 2] - 1).abs().median())
+            if dev > 0.05:
+                raise ValueError(f"재고÷판매≠재고 개월수(편차 {dev:.0%}) — 열 배치가 바뀐 듯, 이력 오염 방지로 중단")
     res["_hdr"] = hdr[:200]
     return res
+
+def _yearrow(x):
+    """연도만 있는 행('1963', 1963.0)이면 그 연도."""
+    if isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(x, bool) and np.isfinite(x) \
+            and float(x).is_integer() and 1900 <= x <= 2100:
+        return int(x)
+    m = re.fullmatch(r"((?:19|20)\d\d)(?:\.0)?", str(x).strip())
+    return int(m.group(1)) if m else None
+
+def _ym(x, yr=None):
+    """엑셀 날짜 칸 → (연, 월). datetime · 'Jan 1963' · 'Jan-63' · '1963-01' · '196301' · (연도 행 다음) 'January'.
+    두 자리 연도는 올해를 넘으면 1900년대로 본다(dateutil처럼 2063년으로 읽지 않도록). 'p'·'r' 표시는 뗀다."""
+    if isinstance(x, pd.Timestamp) or hasattr(x, "year") and hasattr(x, "month"):
+        try:
+            return int(x.year), int(x.month)
+        except Exception:
+            return None
+    s = re.sub(r"(?<=\d)\s*[prPR]\*?$|\s*\([prPR]\)\*?$", "", str(x).strip())
+    m = re.fullmatch(r"((?:19|20)\d\d)[-/.](\d{1,2})(?:[-/.]\d{1,2})?(?:[ T].*)?", s) or re.fullmatch(r"((?:19|20)\d\d)(\d\d)", s)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return int(m.group(1)), int(m.group(2))
+    m = re.fullmatch(r"([A-Za-z]{3})[A-Za-z]*\.?[\s\-',]*(\d{4}|\d{2})", s)
+    if m and m.group(1).lower() in MON:
+        y = int(m.group(2))
+        if y < 100:
+            y += 2000 if 2000 + y <= pd.Timestamp.today().year else 1900
+        return y, MON[m.group(1).lower()]
+    m = re.fullmatch(r"([A-Za-z]{3})[A-Za-z]*\.?", s)
+    if m and yr and m.group(1).lower() in MON:
+        return yr, MON[m.group(1).lower()]
+    return None
+
+def _sheet_series(df, today):
+    """한 시트에서 (이름, Series) 후보를 모두 뽑는다 — 세로형(날짜 열 + 값 열들, 블록이 위아래로 쌓여도 날짜가 되돌아가면 새 블록)과
+    가로형(행 = 연도, 열 = 1~12월)을 함께 본다. 어느 열이 무엇인지는 여기서 정하지 않는다(호출자가 대조로 고른다)."""
+    out = []
+    nr, nc = df.shape
+    # 세로형
+    best_dc, best_rows = None, {}
+    for c in range(min(3, nc)):
+        yr, rows = None, {}
+        for i in range(nr):
+            x = df.iat[i, c]
+            y = _yearrow(x)
+            if y:
+                yr = y
+                continue
+            if c and _yearrow(df.iat[i, c - 1]):     # '연도 | 월 | 값' 배치
+                yr = _yearrow(df.iat[i, c - 1])
+            ym = _ym(x, yr)
+            if ym:
+                rows[i] = pd.Timestamp(ym[0], ym[1], 1)
+        if len(rows) > len(best_rows):
+            best_dc, best_rows = c, rows
+    if len(best_rows) >= 24:
+        blocks, cur, prev = [], [], None
+        for i in sorted(best_rows):
+            d = best_rows[i]
+            if prev is not None and d <= prev:
+                blocks.append(cur)
+                cur = []
+            cur.append(i)
+            prev = d
+        blocks.append(cur)
+        for b, rows in enumerate(blocks):
+            for c in range(nc):
+                if c == best_dc:
+                    continue
+                ser = {best_rows[i]: _num(df.iat[i, c]) for i in rows if best_rows[i] <= today}
+                ser = {d: v for d, v in ser.items() if v is not None}
+                if len(ser) >= 24:
+                    out.append((f"세로 {b}-{c}", _ser(ser)))
+    # 가로형: 1~12월 머리글이 한 행에 있는 경우(표가 여러 개 쌓여 있으면 표마다 후보 하나)
+    for h in range(nr):
+        cols = {}
+        for c in range(nc):
+            t = str(df.iat[h, c]).strip()[:3].lower()
+            if t in MON and MON[t] not in cols.values():
+                cols[c] = MON[t]
+        if len(cols) < 12:
+            continue
+        yc = max(min(cols) - 1, 0)          # 연도 열 = 1월 열 바로 왼쪽
+        ser = {}
+        for i in range(h + 1, nr):
+            y = _yearrow(df.iat[i, yc])
+            if not y:
+                if any(str(df.iat[i, k]).strip()[:3].lower() in MON for k in cols):
+                    break       # 다음 표의 머리글
+                continue
+            for c, mo in cols.items():
+                v = _num(df.iat[i, c])
+                d = pd.Timestamp(y, mo, 1)
+                if v is not None and d <= today:
+                    ser[d] = v
+        if len(ser) >= 24:
+            out.append((f"가로 {h}", _ser(ser)))
+    return out
+
+def census_sold_hist(url, ref):
+    """sold_cust.xlsx — 신규주택 판매 장기 이력(계절조정 전 월간 건수, 천 호).
+    시트 이름·배치가 바뀌어 왔으므로(실측 2026-12: 'Annual','Monthly','Seasonal Factors') 열을 추측하지 않는다.
+    모든 시트의 후보 열을 newressales(같은 발표, 계절조정 전 월간)의 최근 판매와 대조해, 겹치는 달의 90% 이상이 ±1천 호 안에서
+    같은 열만 쓴다. 맞는 열이 없으면 지어내지 않고 시트·머리글 정보를 담아 실패한다."""
+    ref = ref.dropna() if ref is not None else None
+    if ref is None or len(ref) < 8:
+        raise ValueError("대조할 최근 판매(newressales)가 없어 이력 열을 확정할 수 없음")
+    xl = pd.ExcelFile(io.BytesIO(http(url)))
+    today = pd.Timestamp.today().normalize()
+    best, seen = None, []
+    for sh in xl.sheet_names:
+        df = xl.parse(sh, header=None)
+        cands = _sheet_series(df, today)
+        seen.append(f"{sh}{df.shape[0]}x{df.shape[1]}:{len(cands)}")
+        for nm, s in cands:
+            ov = s.index.intersection(ref.index)
+            if len(ov) < 8:
+                continue
+            hit = float(((s[ov] - ref[ov]).abs() <= 1.0).mean())
+            if best is None or (hit, len(s)) > (best[0], best[1]):
+                best = (hit, len(s), s, f"{sh} {nm}", len(ov))
+    if best is None:
+        raise ValueError(f"최근 판매와 겹치는 열 없음 — 시트·후보 {' '.join(seen)[:90]}")
+    if best[0] < 0.9:
+        raise ValueError(f"최근 판매와 맞는 열 없음(최고 일치 {best[0]:.0%}, {best[3]}, 겹침 {best[4]}달)")
+    return best[2]
 
 def census_c30():
     """privsatime.xlsx — 민간 건설 지출(계절조정 연율, 백만 달러). 최신 행이 위, 'p'=잠정·'r'=개정 표시가 붙는다.
