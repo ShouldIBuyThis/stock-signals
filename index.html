@@ -1098,6 +1098,7 @@ html[data-theme="dark"] .mkswitch button.on{background:#37456a;box-shadow:none}
 .market-bench-main{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--reason)}
 .market-bench-main .score{font-weight:900;color:var(--ink)}
 .market-bench-reason{margin-top:5px;font-size:11.5px;line-height:1.55;color:var(--reason)}
+.gl-term{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px}
 .market-bench-actions{margin-top:7px}
 .market-bench-actions button{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer}
 .market-bench-cardtop{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
@@ -4543,7 +4544,7 @@ function marketBar(){
     return `<details class="market-bench">
       <summary><b>🌐 QQQ · 나스닥100 시장 기준</b>${nasdaqEdgeHtml()}<span class="market-bench-summary-main">시장국면 ${esc(levelLabel)}${px}${r20}${highLowSummaryText()}</span></summary>
       <div class="market-bench-body">
-        <div class="market-bench-main" style="margin-top:10px"><span>시장국면 <b>${esc(levelLabel)}</b>${px}${r20}</span></div>
+        <div class="market-bench-main" style="margin-top:10px"><span><button type="button" class="gl-term" data-term="mregime">시장국면</button> <b>${esc(levelLabel)}</b>${px}${r20}</span></div>
         <div class="market-bench-reason">QQQ 기술점수 준비 중 · 다음 데이터 갱신 후 추세·반등·매수강도가 자동 표시됩니다.</div>
       </div>
     </details>`;
@@ -4562,7 +4563,7 @@ function marketBar(){
         </div>
         <button class="market-bench-cart ${cartOn?"on":""}" data-qcart="QQQ" title="나스닥100 모의점검 장바구니">${cartOn?"🛒✓ 장바구니":"🛒 장바구니"}</button>
       </div>
-      <div class="market-bench-reason">나스닥 전용 등급은 개별주 매수강도·추세·반등 점수를 쓰지 않습니다.${s.last_date?` · ${esc(closeDateLabel(s.last_date))}`:""}</div>
+      <div class="market-bench-reason"><button type="button" class="gl-term" data-term="mregime">시장 국면</button> <b>${esc(levelLabel)}</b> · 나스닥 전용 등급은 개별주 매수강도·추세·반등 점수를 쓰지 않습니다.${s.last_date?` · ${esc(closeDateLabel(s.last_date))}`:""}</div>
       ${marketThemeLine()}
       <div class="market-bench-indicators" style="margin-top:9px">
         ${qqqGauges()}
@@ -8782,7 +8783,7 @@ function renderHelp(){
         · <b>음봉 + 거래량 0.85배 미만</b> — 건전한 숨고르기로 <b>+0.5</b><br>
         · <b>거래량 없는 상승(0.8배 미만)</b> — <b>−0.7</b><br><br>
         단, 당일 급등한 날의 거래량 가점은 <b>0.8로 제한</b>합니다. 이미 오른 자리에서 거래량까지 얹어주면 추격 매수가 되기 때문입니다. 레버리지 상품은 각 상품의 배수로 등락률을 <b>1배 환산</b>해서 급등 여부를 판단합니다.</div>
-        <div class="help-card"><b>시장 국면 (QQQ 4단계)</b><br><b>강세</b> 20일선 위 + 20일선 상승 + 60일선 위<br><b>중립</b> 20일선 위이나 추세 약함<br><b>주의</b> 20일선 아래(60일선 유지)<br><b>약세</b> 20·60일선 모두 아래<br>→ 국면이 나쁠수록 미국 종목 전체에 감점 폭이 커집니다.</div>
+        <div class="help-card"><b>시장 국면 (QQQ 4단계)</b> · <button type="button" class="gl-term" data-term="mregime">그림으로 보기</button><br><b>강세</b> 20일선 위 + 20일선 상승 + 60일선 위<br><b>중립</b> 20일선 위이나 추세 약함<br><b>주의</b> 20일선 아래(60일선 유지)<br><b>약세</b> 20·60일선 모두 아래<br>→ 국면이 나쁠수록 미국 종목 전체에 감점 폭이 커집니다.</div>
       </div>
     </details>
 
@@ -8822,11 +8823,35 @@ function econModuleLoad(){
   /* 2026-12-16 — 배포마다 바뀌는 index.html의 Last-Modified로 주소를 나눈다. 새 index.html이 CDN·브라우저에 남은
      옛 opex.js·econ.js(max-age 600)를 최대 10분 섞어 쓰던 틈을 막는다. 헤더가 없으면 현재 시각이 와서 캐시만 안 쓸 뿐 동작은 같다. */
   const v = (() => { const t = Date.parse(document.lastModified || ""); return isFinite(t) ? "?v=" + Math.floor(t / 1000) : ""; })();
-  Promise.all([add("opex.js" + v), add("econ.js" + v)])
+  /* 공통 용어 팝업(gloss.js)을 먼저 — async=false라 넣은 순서대로 실행된다. 못 받아도 탭은 그대로 뜬다(말이 단추 대신 글자로). */
+  const g = window.GL ? Promise.resolve() : add("gloss.js" + v).catch(() => null);
+  Promise.all([g, add("opex.js" + v), add("econ.js" + v)])
     .then(() => { ECON_MOD = typeof econTabHtml === "function" ? "ok" : "err"; })
     .catch(() => { ECON_MOD = "err"; })
     .then(() => { if (state.tab === "econ") render(); });
 }
+/* 용어 풀이 팝업(gloss.js, 2026-12-16 E-1) — 옵션·경제 탭 밖에서는 밑줄 친 말을 처음 누를 때만 불러온다(첫 화면 비용 0).
+   불러온 뒤에는 gloss.js가 같은 클릭을 직접 받는다. */
+let GLOSS_P = null;
+function glossLoad(){
+  if (window.GL) return Promise.resolve();
+  if (GLOSS_P) return GLOSS_P;
+  const v = (() => { const t = Date.parse(document.lastModified || ""); return isFinite(t) ? "?v=" + Math.floor(t / 1000) : ""; })();
+  GLOSS_P = new Promise((ok, no) => {
+    const el = document.createElement("script");
+    el.src = "gloss.js" + v;
+    el.onload = ok; el.onerror = () => { GLOSS_P = null; el.remove(); no(new Error("gloss.js")); };
+    document.head.appendChild(el);
+  });
+  return GLOSS_P;
+}
+document.addEventListener("click", e => {
+  if (window.GL) return;
+  const b = e.target && e.target.closest ? e.target.closest("[data-term]") : null;
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  glossLoad().then(() => { if (window.GL) window.GL.show(b); }).catch(() => {});
+}, true);
 function econModuleHtml(){
   if (ECON_MOD === "err") return `<div class="empty-state">옵션·경제 화면 파일을 불러오지 못했어요. <button type="button" class="pr-btn" data-econretry="1">다시 불러오기</button><br><small>다른 탭은 그대로 쓸 수 있어요.</small></div>`;
   econModuleLoad();

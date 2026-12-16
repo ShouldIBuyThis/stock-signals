@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'econ.js'
       - 'opex.js'
+      - 'gloss.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
