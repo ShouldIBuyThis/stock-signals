@@ -14,7 +14,7 @@
 같은 테마 같은 날 여러 종목은 1건(그날 평균). 대조 실험: 종목별 일간 수익률 순서를 섞은 데이터로 같은 절차.
 사용: python tools/theme-trim.py [--placebo N]   (CI lab-quick에서만)
 """
-import importlib.util, sys, time, math
+import importlib.util, sys, time
 import numpy as np, pandas as pd
 
 spec = importlib.util.spec_from_file_location("tr", __file__.replace("theme-trim.py", "theme-research.py"))

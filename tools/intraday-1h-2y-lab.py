@@ -1,7 +1,7 @@
 """장중 '큰 흐름' 판정 2년 검증(60분봉 근사) — docs/2026-11-10-intraday-2y.md (결과 전 고정). CI 전용 · 읽기만.
 사용: python tools/intraday-1h-2y-lab.py
 """
-import ast, sys
+import ast
 import numpy as np, pandas as pd, yfinance as yf
 ROOT = __file__.rsplit("/", 2)[0]
 

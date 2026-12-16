@@ -3,8 +3,7 @@
 자료·지표·정답 함수는 tools/theme-redesign-lab.py의 준비 부분을 그대로 불러 쓴다(같은 정의 · 재구현 없음).
 사용: python tools/theme-combo200-lab.py /tmp/theme.json
 """
-import sys, re
-import numpy as np, pandas as pd
+import numpy as np
 
 SRC = open("tools/theme-redesign-lab.py", encoding="utf-8").read()
 CUT = SRC.index('CAND = [("V0 현행", "V0", None)]')

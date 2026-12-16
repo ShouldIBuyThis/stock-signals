@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """코스닥 바닥권 추가 검증 — docs/2026-11-10-kosdaq-bottom.md (결과 전 고정 · 읽기 전용 · CI 전용)
 사용: python tools/kosdaq-bottom-lab.py [--signals site-signals.json]"""
-import sys, json, argparse
-import numpy as np, pandas as pd, yfinance as yf
+import json, argparse
+import pandas as pd, yfinance as yf
 ap = argparse.ArgumentParser(); ap.add_argument("--signals", default=""); a = ap.parse_args()
 BIG = [t + ".KQ" for t in ["247540", "086520", "196170", "028300", "263750", "293490", "145020", "041510", "035900", "058470", "039030", "214150",
                            "277810", "112040", "357780", "240810", "036930", "403870"]]

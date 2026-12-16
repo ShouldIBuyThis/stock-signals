@@ -7,7 +7,7 @@
   D = 오늘은 regularMarketPrice
 또 배포된 Worker가 그 봉을 넘기는지(현재 사이트가 받는 형태)도 확인한다.
 """
-import json, sys, os, glob, urllib.request, datetime as dt
+import json, os, glob, urllib.request, datetime as dt
 KST = dt.timezone(dt.timedelta(hours=9))
 UA = {"User-Agent": "Mozilla/5.0"}
 def get(u):

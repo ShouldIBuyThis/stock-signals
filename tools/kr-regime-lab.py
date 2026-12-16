@@ -5,7 +5,7 @@
 나스닥 전용 등급(tools/qqq-method-lab.py)의 '구조'만 빌리고 문턱은 국장 자기 분포로 정한다(절대값 복사 금지).
 사용: python tools/kr-regime-lab.py [--years 3] [--signals site-signals.json]
 """
-import sys, json, argparse
+import json, argparse
 import numpy as np
 import pandas as pd
 import yfinance as yf

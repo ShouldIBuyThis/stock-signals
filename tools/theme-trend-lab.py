@@ -5,7 +5,7 @@
 사용: python tools/theme-trend-lab.py /tmp/theme.json
 마지막 줄 STATS_JSON = 화면 상세에 옮길 순위별 과거 승률·표본 수.
 """
-import json, re, sys
+import json, re
 import numpy as np, pandas as pd
 import yfinance as yf
 

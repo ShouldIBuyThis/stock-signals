@@ -2,7 +2,7 @@
 구성 종목: 위키백과(현재 구성 · 소급) · 배당 = data/groups/schd-holdings.csv(있을 때만). ETF 한 종목으로 그룹을 대신하지 않는다.
 사용: python tools/group-breadth-lab.py --emit backtest/group-breadth.json
 """
-import argparse, io, json, os, sys, time
+import argparse, io, json, os, time
 from datetime import datetime, timezone
 import numpy as np, pandas as pd, requests, yfinance as yf
 

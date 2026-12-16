@@ -20,7 +20,6 @@
 사용: python tools/earnings-lab.py [--years 3]
 """
 import sys, math, time, argparse
-from datetime import datetime
 
 import numpy as np
 import pandas as pd

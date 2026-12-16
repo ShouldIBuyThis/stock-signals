@@ -6,10 +6,10 @@ PRIVATE 과거 +20거래일 백테스트 준비기
 - 현재 main.py의 analyze() / market_state()를 직접 재사용해 과거 날짜별 원시 신호 입력을 재현
 - 실제 점수/등급 계산은 다음 단계(Node)가 현재 index.html evaluate()를 직접 재사용
 """
-import json, os, sys, time
+import json, time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pandas as pd
 import yfinance as yf

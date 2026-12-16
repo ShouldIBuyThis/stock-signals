@@ -1,6 +1,6 @@
 name: 테마·4그룹 52주 신고가 흐름 (자료 + 탐색 연구)
 
-# 수동 실행 전용. docs/2026-11-12-theme-flow.md 사전 등록 그대로.
+# 평일 미국 장 마감 뒤 자동(아래 schedule) + 수동 실행. docs/2026-11-12-theme-flow.md 사전 등록 그대로.
 # backtest/group-breadth.json · theme-breadth.json · theme-flow.json 만 main에 커밋한다. 원장(signals.json·history/)은 건드리지 않는다.
 on:
   workflow_dispatch:

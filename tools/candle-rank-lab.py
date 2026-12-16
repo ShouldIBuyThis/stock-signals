@@ -6,7 +6,7 @@ tools/theme-trend-lab.py 준비 부분을 그대로 쓴다(재구현 없음). �
       python tools/candle-rank-lab.py --mock [--plant]     (모의 자료 — 문법·귀무 확인)
 마지막 줄 CANDLE_JSON = 통과 패턴·선택 산식·화면 상세용 순위 과거 실적(통과한 경우만).
 """
-import sys, json, math, time
+import sys, json, time
 import numpy as np, pandas as pd
 sys.path.insert(0, ".")
 import candle_patterns as CP
@@ -410,7 +410,6 @@ def topc(g, key, k=5):
     if len(c) < 5: return None, 0
     t = c.sort_values(["_s", "pos"], ascending=[False, True]).head(k)
     return t, int((t._s == 0).sum())
-def top_rand_mean(g): return g     # 무작위 TOP5 기대값 = 그날 모든 테마 평균
 def top_trend(g, k=5):
     c = g[np.isfinite(g.mom20)]
     return c.sort_values(["mom20", "pos"], ascending=[False, True]).head(k) if len(c) >= 5 else None

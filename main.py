@@ -10,7 +10,6 @@
 #  · 이동평균 신호 중복 방지 (한 종목당 추세 점수는 한 갈래만)
 # ============================================================
 import os
-import sys
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -2425,7 +2424,6 @@ def freeze_signal_hist(results, prev_rows, mkt=None, market_events=None, market_
     """
     idx = {k:i for i,k in enumerate(HIST_FIELDS)}
     date_i = idx["date"]
-    last_i = len(HIST_FIELDS) - 1
     qmap = market_hist_map(mkt)
     emap = market_event_map(market_events)
     vmap = vxn_series or {}
@@ -2448,7 +2446,7 @@ def freeze_signal_hist(results, prev_rows, mkt=None, market_events=None, market_
            2) 이번 실행의 QQQ 일자별 hist (최초 1회만, 이후 실행에서는 이미 값이 있어 건드리지 않음)
            이미 값이 있으면 어느 경우에도 덮지 않는다."""
         # 패딩은 backfill이 실제로 쓰는 마지막 칸(market_events)까지만 한다.
-        # HIST_FIELDS 전체 길이(last_i)로 늘리면 확장 필드가 붙을 때마다 모든
+        # HIST_FIELDS 전체 길이로 늘리면 확장 필드가 붙을 때마다 모든
         # 옛 행의 배열 길이가 바뀌어 append-only 검사가 '변조'로 판정한다
         # (2026-08-16 실제 실패: GDXU 2026-07-06 — 33칸 행이 35칸으로 패딩됨).
         # 옛 행은 바이트 단위로 동일하게 유지하고, 확장 필드는 새 거래일 행에만 존재한다.

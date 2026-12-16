@@ -610,7 +610,7 @@ def display(raw, status, P, O, sess_last, cats, sess_all=None):
                 break
             since = d_
         hist = []          # 국면 구간(최근 40개)
-        prev, st = None, None
+        prev, st, pd_prev = None, None, None
         for d_, v_ in zip(rr.index, rr["reg"].values):
             if v_ != prev:
                 if prev is not None:

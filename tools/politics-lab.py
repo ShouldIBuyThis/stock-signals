@@ -10,8 +10,8 @@ QQQ와 섹터의 앞날을 맞히는지를 3년 넘게(상장 2023-02) 잰다.
  - 판정: 기준선 대비 %p · §2 전반/후반 · 표본 등급(§5-1) · 이웃값(고원).
 CI 전용(야후). 사용: python tools/politics-lab.py [--years 4]
 """
-import sys, argparse
-import numpy as np, pandas as pd
+import argparse
+import pandas as pd
 import yfinance as yf
 
 ap = argparse.ArgumentParser()
