@@ -35,6 +35,7 @@ on:
       - "테마별 선행·후행 특성 연구 (주간)"
       - "국면 판정 재설계 · 주의장/국면별 산식 연구 (수동)"
       - "옵션·경제 대시보드 요약 갱신"
+      - "장중 신호 v2 연구 (상태 비교 · ⭐ 후보 6종 독립 검증 · 수동)"
       # backtest/*.json을 main에 커밋하는 워크플로를 새로 만들면 여기에 넣는다 — tools/check-pages-routes.py가 빠진 것을 잡는다(site-check).
     types: [completed]
   workflow_dispatch:

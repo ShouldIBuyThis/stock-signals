@@ -11122,7 +11122,7 @@ function idScanRow(t, name, d, now){
   const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, w52: id52w(t, typeof d.price === "number" ? d.price : null) };
   if (!A.open) return { ...base, kind: wait ? "wait" : "closed" };
   const D5 = A.tf[5].filter(r => r.done && r.day === A.lastDay), from = D5.length ? D5[Math.max(0, D5.length - ID_SCAN_BARS)].ts : 0;
-  const stars = idStarEvents(d, now, null, ID_SCAN_BARS), rb = (A.E.bars || []).filter(z => z.ts >= from);
+  const stars = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now, null, ID_SCAN_BARS), rb = (A.E.bars || []).filter(z => z.ts >= from);
   const ev = stars.length ? stars[stars.length - 1] : null, r = rb.length ? rb[rb.length - 1] : null;
   if (!ev && !r) return { ...base, kind: "none" };
   const useStar = !!ev, ts = useStar ? ev.ts : r.ts, m = useStar ? ev.m : r.m, age = Math.max(0, Math.round((now - (ts + 300))/60));
@@ -11142,7 +11142,7 @@ function idScanRender(){
   const row = (r, i) => {
     const icon = r.dir === "up" ? "⭐" : r.dir === "down" ? "⚠️" : r.dir === "mixed" ? "⭐⚠️" : "▲";
     const pat = r.dir === "rb" ? "5분 재돌파" : r.items.map(c => `${c.pat}${c.when ? " + " + st(c.when) : ""}`).join(" · ");
-    const obs = r.dir === "rb" ? "" : r.items.map(c => `${c.dir === "down" ? "하락" : "상승"} ${c.hit}%(${c.n}건) 관측${typeof c.net === "number" && c.net < 0 ? " · 평균은 손실" : ""}`).join(" · ");
+    const obs = r.dir === "rb" ? "" : r.items.map(c => `${c.hz || 15}분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}%(${c.n}건) 관측${c.delayHit ? `(무지연 · 20분 지연 ${c.delayHit}%)` : ""}${typeof c.net === "number" && c.net < 0 ? " · 평균은 손실" : ""}`).join(" · ");
     const sum = r.dir === "rb" ? `${idHM(r.m + 5)} 재돌파 발생 · 신호 경과 ${r.age}분${r.age > 5 ? ' · <b class="down">추격 주의</b>' : ""} · 과거 시험에서 평소와 차이 없음`
       : `${idHM(r.m + 5)} 확정 · ${r.age}분 전 · ${obs} · <b>검증 실패</b>${r.dir === "down" ? " · 매수 후보 아님" : ""}${r.rbToo && r.dir !== "rb" ? ` · ▲ ${idHM(r.rbM + 5)} 재돌파도 있음` : ""}`;
     const lg = r.lg || {}, st5 = lg.stale;
@@ -11419,8 +11419,24 @@ const ID_STAR_CANDS = (typeof window !== "undefined" && window.__ID_STAR_CANDS) 
   { pat:"장대양봉", dir:"up", when:"down", newState:true, match:"primary", hit:68, n:28, net:0.338, verified:false, why:"워크포워드 1차 학습 표본 부족(7건) · 구간별 86→67→58%로 낮아짐", note:"미장만 28건 · 국장 0건(판단 불가)", src:"2026-11-10 수집 60일" },
   { pat:"역망치형", dir:"up", when:"wait", newState:true, match:"primary", hit:65, n:26, net:-0.180, verified:false, why:"워크포워드 1차 학습 표본 부족(4건) · 2차 검증 표본 부족(9건 56%)", note:"미장만 26건 · 국장 0건(판단 불가) · 다른 수집 시점엔 57%(28건)", src:"2026-11-10 수집 60일" },
 ];
+/* ===== ⭐ 매수 연구 후보 추가 4종 (2026-12-16 사용자 지시 · 원호스트 허락) =====
+   기존 연구 도구의 정의를 그대로 옮겼다 — 조건을 강화·완화하지 않는다. 숫자(hit·n·mean/net)는 원 연구 문서 값이고, 새 자료 검증 값은 backtest/intraday-v2.json이 따로 낸다.
+   · w52lo  = tools/intraday-52w-lab.js N4(그날 앞선 봉 저가가 전일까지 52주 최저 아래 → 이 봉 종가가 다시 위, 하루 첫 번만) ∧ ov '+VWAP 위'(그 봉 종가 > VWAP)
+   · 적삼병 = tools/intraday-bull-lab.js(국장 · idCandleFeat 이름 목록에 적삼병) — 관찰 결과는 60분
+   · limvwap = tools/vwap-dip-lab.js M1 지정가 0.5%(직전 확정 봉 VWAP×0.995에 걸어 둔 매수, 이 봉 저가가 닿으면 min(지정가, 시가)에 체결 · 직전 봉 종가가 VWAP 위로 오면 재무장)
+   · limema9 = tools/intraday-ema9-pullback-lab.js D0 · F2(장 시작 30분 뒤 · 직전 확정 봉 종가 > 9EMA일 때 9EMA에 지정가 · 저가가 닿으면 체결 · 체결 때 9>20 ∧ 종가 > VWAP · 새 정보 봉이 생겨야 재무장)
+   lag = 정보 봉을 몇 봉 앞의 것으로 쓰는지(연구의 국장 20분 지연 = 4봉). 화면은 0(무지연 정의)이고, 국장 지연 성적은 연구 JSON의 지연 칸을 보여 준다.
+   기존 4종(ID_STAR_CANDS)은 그대로 두고 따로 둔다 — 예전 연구 도구(별 정합성·상승 근거)가 쓰는 후보 목록을 바꾸지 않기 위해서. */
+const ID_STAR_NEW = (typeof window !== "undefined" && window.__ID_STAR_NEW) || [
+  { id:"w52", kind:"w52lo", pat:"52주 신저가 이탈 뒤 회복 + VWAP 위", dir:"up", hz:15, hit:66, n:35, net:0.41, verified:false, why:"워크포워드 1차 학습 날 수 부족 · 같은 사건이 +3일 −3.2%·+5일 −6.2%(반등 뒤 더 빠짐)", note:"미장 35건(22일·13종목) · 국장 판단 불가", src:"docs/2026-11-10-52w-intraday.md · 08-19~11-09" },
+  { id:"kr3", pat:"적삼병", match:"names", mkt:"kr", dir:"up", hz:60, hit:61, n:266, net:-0.012, netHz:15, verified:false, why:"관찰만 — 15분 54%로 61% 미만 · 워크포워드 대상 아님", note:"국장 15분 54% · 30분 59% · 60분 61% · 비용 뺀 15분 평균 −0.012%", src:"docs/2026-11-09-intraday-bull.md · 08-18~11-07" },
+  { id:"krvw", kind:"limvwap", depth:0.5, lag:0, mkt:"kr", pat:"VWAP −0.5% 지정가 체결", dir:"up", hz:15, hit:59, n:425, mean:0.046, delayHit:52, delayMean:0.018, verified:false, why:"무지연 기준 — 국장 실제 20분 지연에선 52% · 12-04 처음 보는 날짜 재채점 통과 0 · '저가가 닿으면 체결' 가정이 승률을 부풀림(무작위 지정가와 차이 작음)", src:"docs/2026-11-09-vwap-dip.md · 2026-12-04-intraday-fresh-check.md" },
+  { id:"krema", kind:"limema9", lag:0, mkt:"kr", pat:"EMA9 눌림 지정가 + 정배열 + VWAP 위", dir:"up", hz:15, hit:56, n:2134, net:-0.028, delayHit:51, verified:false, why:"무지연 기준 · 비용 0.05% 뒤 평균 손실 · 호가 단위·체결 가정이 승률을 만든 것(확실 체결만 50%) — 원 연구 결론은 '후보로도 올리지 않음'", note:"국장 20분 지연 51%", src:"docs/2026-11-10-ema9-pullback.md" },
+];
+/* 52주 최저(전일 확정) — signals.json low_52w. 52주 후보(w52lo)만 쓴다 */
+function idW52Lo(t){ let s = null; try { s = allStocks({ themeInputs: true }).find(x => (x.ticker || "").toUpperCase() === String(t || "").toUpperCase()); } catch(e){} return s && s.low_52w > 0 ? s.low_52w : null; }
 function idStarEvents(d, now, cands, lastN){
-  cands = cands || ID_STAR_CANDS;
+  cands = (cands || ID_STAR_CANDS.concat(typeof ID_STAR_NEW !== "undefined" ? ID_STAR_NEW : [])).filter(c => !c.mkt || (c.mkt === "kr") === (d.tz === "Asia/Seoul"));
   const A = idMtf(d, now); if (!A) return [];
   const all = A.tf[5].filter(r => r.done && r.day === A.lastDay), out = [];
   /* lastN(전체종목 조회용): 마지막 N봉만 평가. 그 앞 1봉은 '직전 상태'만 구하고 사건은 내지 않는다 → 전체 계산의 마지막 N봉과 같은 결과 */
@@ -11435,6 +11451,7 @@ function idStarEvents(d, now, cands, lastN){
     if (!L || L.ts !== bar.ts){ prev = At.state; continue; }
     const F = idCandleFeat(At, L), items = [];
     if (F) for (const c of cands){
+      if (c.kind) continue;   /* 지정가·52주 후보는 아래에서 봉 목록으로 따로 */
       const hitPat = c.match === "primary" ? F.primary === c.pat : F.names.includes(c.pat);
       const hitState = !c.when || (At.state === c.when && (!c.newState || prev !== c.when));
       /* 선택 조건(상승 연구용 · 없으면 무시): 그 봉 저가가 VWAP 아래(vwap:"below") · 30분 추세(tr30) — 모두 그 시점 값 */
@@ -11447,6 +11464,45 @@ function idStarEvents(d, now, cands, lastN){
         e5: !!At.E.bars.find(z => z.ts === bar.ts), T30: At.T ? At.T.dir : null, names: F.names });
     }
     prev = At.state;
+  }
+  /* 상태를 가진 후보(52주·지정가) — 확정 5분봉의 VWAP·EMA는 그 봉까지의 값만 쓰므로 오늘 전체 봉 목록 한 번으로 계산한다(봉마다 idMtf를 다시 돌린 연구 도구와 같은 값 · intraday-v2-lab이 대조) */
+  const SK = cands.filter(c => c.kind);
+  if (SK.length && all.length){
+    const keep = r => skip < 0 || r.ts > all[skip].ts, t0 = all[0].ts, extra = [];
+    const add = (r, c, px) => extra.push({ ts: r.ts, m: r.m, day: r.day, c, px });
+    for (const c of SK){
+      if (c.kind === "w52lo"){
+        const L52 = d.w52lo; if (!(L52 > 0)) continue;
+        let minL = Infinity;
+        for (const r of all){ const prevMin = minL; minL = Math.min(minL, r.l);
+          if (prevMin < L52 && r.c > L52){ if (r.vw != null && r.c > r.vw && keep(r)) add(r, c, null); break; } }
+      } else if (c.kind === "limvwap"){
+        const lag = c.lag || 0; let filled = false;
+        for (let k = 1 + lag; k < all.length; k++){
+          const I = all[k - 1 - lag], r = all[k]; if (I.vw == null) continue;
+          const lvl = I.vw*(1 - c.depth/100);
+          if (!filled && r.l <= lvl){ filled = true; if (keep(r)) add(r, c, Math.min(lvl, r.o)); }
+          if (!(I.c < I.vw)) filled = false;
+        }
+      } else if (c.kind === "limema9"){
+        const lag = c.lag || 0; let lastJ = -1;
+        for (let k = 1; k < all.length; k++){
+          const r = all[k]; if (r.ts < t0 + 1800) continue;
+          const j = k - 1 - lag; if (j < 0 || j <= lastJ) continue;
+          const I = all[j]; if (!(I.c > I.e9)) continue;
+          const lim = I.e9; if (!(r.l <= lim)) continue;
+          lastJ = j;
+          if (I.e9 > I.e20 && I.vw != null && I.c > I.vw && keep(r)) add(r, c, Math.min(r.o, lim));
+        }
+      }
+    }
+    for (const x of extra){
+      let ev = out.find(e => e.ts === x.ts);
+      if (!ev){ ev = { ts: x.ts, m: x.m, day: x.day, items: [], dir: "up", stateAt: null, e5: !!A.E.bars.find(z => z.ts === x.ts), T30: null, names: [] }; out.push(ev); }
+      ev.items.push(x.c); if (x.px != null) (ev.px = ev.px || {})[x.c.id] = x.px;
+      const dirs = [...new Set(ev.items.map(c => c.dir))]; ev.dir = dirs.length > 1 ? "mixed" : dirs[0];
+    }
+    out.sort((a, b) => a.ts - b.ts);
   }
   return out;
 }
@@ -11582,7 +11638,7 @@ function idStarText(ev){
   const st = s => (ID_STATE[s] || {}).t || s;
   /* 2026-11-10 사용자 지시: %는 '과거 관측 비율'이라고 밝히고, 비용 뺀 평균 순수익을 같이 보인다(이겨도 평균은 손실일 수 있다). */
   const net = c => typeof c.net !== "number" ? "" : ` · ${c.dir === "down" ? "하락 방향 평균(비용 차감)" : "평균 순수익"} ${c.net > 0 ? "+" : ""}${c.net.toFixed(3)}%${c.net < 0 ? " (맞힌 횟수는 많아도 평균은 손실)" : ""}`;
-  const lines = ev.items.map(c => `${c.dir === "down" ? "⚠️ 하락 주의" : "⭐ 상승"} 연구 후보 · ${c.pat}${c.when ? " + " + st(c.when) : ""} · 과거 60일 관측: 15분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}% (${c.n}건)${net(c)} · ${c.verified ? "검증 통과" : "검증 실패 — " + c.why}${c.note ? " · " + c.note : ""}`);
+  const lines = ev.items.map(c => `${c.dir === "down" ? "⚠️ 하락 주의" : "⭐ 상승"} 연구 후보 · ${c.pat}${c.when ? " + " + st(c.when) : ""} · 과거 관측${c.mkt === "kr" ? "(국장)" : ""}: ${c.hz || 15}분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}% (${c.n}건)${c.kind ? " · 무지연 기준" : ""}${c.delayHit ? ` · 국장 20분 지연 기준 ${c.delayHit}%` : ""}${net(c)} · ${c.verified ? "검증 통과" : "검증 실패 — " + c.why}${c.note ? " · " + c.note : ""}`);
   const notes = [];
   if (ev.dir === "mixed") notes.push("⭐ 상승 후보와 ⚠️ 하락 주의 후보가 같은 봉에 함께 나와 방향이 불확실해요");
   if (ev.items.some(c => c.dir === "up")){
@@ -11686,7 +11742,7 @@ function idRender(){
   const rbTxt = z => A.open ? `▲ ${idHM(z.m + 5)} 재돌파 발생 · 현재 ${idHM(nowM)} · 신호 경과 <b>${rbAge(z)}분</b>${rbAge(z) > 5 ? ' · <b class="down">추격 주의</b>' : " · 방금 확정"}` : `▲ ${idHM(z.m + 5)} 재돌파 발생 (지난 사건)`;
   const rbLine = rbLast ? `<div class="id-rbline${rbStale ? " stale" : ""}" data-rbts="${rbLast.ts}" data-rbage="${A.open ? rbAge(rbLast) : ""}">${rbTxt(rbLast)}${rbAll.length > 1 ? ` <span>· 오늘 ▲ ${rbAll.length}번 (${rbAll.map(z => idHM(z.m + 5)).join("·")})</span>` : ""}${rbStale ? `<br><span>연구에서 잰 진입가(재돌파 봉 다음 5분봉 시가)는 이미 지났어요. 지금 사면 재돌파 진입이 아니라 뒤늦은 추격일 수 있어요${A.kr ? " · 국장 시세는 약 20분 늦게 와요" : ""} · 무효화 기준 저가 ${P$(rbLast.low)}</span>` : ""}</div>` : "";
   const rbWarn = rbStale && A.state === "go" ? `<div class="id-rbwarn">⚠️ 단, ▲ 신호가 ${rbAge(rbLast)}분 전이에요 — 지금 매수 후보로 보지 마세요(추격 주의).</div>` : "";
-  if (!c.stars || c.starsAt !== now - (now % 60)){ c.stars = idStarEvents(d, now); c.starsAt = now - (now % 60); }
+  if (!c.stars || c.starsAt !== now - (now % 60)){ c.stars = idStarEvents({ ...d, w52lo: idW52Lo(ID.t) }, now); c.starsAt = now - (now % 60); }
   const SV = c.stars, SS = idStarSummary(SV, A);
   const starLine = SS ? `<div class="id-starline" data-starsum="${SS.ev.ts}" data-stardir="${SS.ev.dir}">${esc(SS.text)}</div>` : "";
   /* 오늘(마지막 거래일) 상승·하락 후보 각각 — 같은 사건 목록(SV)에서만 센다 */
