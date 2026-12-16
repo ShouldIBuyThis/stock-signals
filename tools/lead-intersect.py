@@ -328,7 +328,7 @@ def research_market(M, X, E4, names, reps, tracked=None):
     def cover(c, a, b):
         wm = (d >= a) & (d < b)
         den = prices[wm].sum()
-        return rnd(float(AV[c][wm].sum() / den * 100), 1) if den else None
+        return rnd(float((AV[c] & prices)[wm].sum() / den * 100), 1) if den else None   # 가격이 있는 테마-주 중 조건 자료가 있는 비율
     covers = {c: {"hold": cover(c, HOLD0, HOLD1), "dev": cover(c, DEV0, DEV1), "ref": cover(c, REF0, d.max() + pd.Timedelta(days=1))}
               for c in AV}
     nthemes = {p: int(np.isfinite(M["F"]["T_rs20"][(d >= a) & (d < b)]).any(axis=0).sum())
@@ -360,10 +360,12 @@ def research_market(M, X, E4, names, reps, tracked=None):
             pre.append((s["hit_abs"], s["exc"], pid))
     pre.sort(reverse=True)
     trip_from = [p for _, _, p in pre[:2]]
+    seen_sets = {frozenset(v["conds"]) for v in S.values() if v["kind"] != "count"}
     for pid in trip_from:
         for c in singles + ["L"]:
-            if c in S[pid]["conds"]:
+            if c in S[pid]["conds"] or frozenset(S[pid]["conds"] + [c]) in seen_sets:   # 같은 조건 묶음은 한 번만
                 continue
+            seen_sets.add(frozenset(S[pid]["conds"] + [c]))
             tid = f"{pid}+{c}"
             S[tid] = {"kind": "triple", "conds": S[pid]["conds"] + [c], "ko": f"{S[pid]['ko']} ∩ {COND_KO[c]}", "from": pid}
 
@@ -556,7 +558,7 @@ def research_market(M, X, E4, names, reps, tracked=None):
     return {"show": show_ids(S, res, champ), "conds": {c: COND_KO[c] for c in C}, "covers": covers, "n_themes": nthemes, "inter": res, "wf_all": {"sel": sel_all, "stats": wf_all},
             "champion": champ, "adopted": adopt, "adopt_why": adopt_why, "why": why, "liq_gain": liq, "ablation": abl,
             "triple_from": trip_from, "baseline_all": base_all, "n_configs": n_cfg_total, "live": live,
-            "live_date": str(bk.d[-1].date()), "n_weeks": int(bk.W)}
+            "live_date": str(bk.d[-1].date()), "first_date": str(bk.d[0].date()), "n_weeks": int(bk.W)}
 
 # ───────────────────────────── 실시간 TOP10 ─────────────────────────────
 def show_ids(S, res, champ):
@@ -595,13 +597,13 @@ def live_lists(M, bk, S, res, books, C, SC, champ, names, reps, tracked=None):
                 v = SC.get(c)
                 vv = pct(v[w, j]) if v is not None else None
                 if c == "NP":
-                    why.append(f"{COND_KO[c]} — 60일 상대강도 {F['T_rs60'][w, j] * 100:+.1f}%p")
+                    why.append(f"{COND_KO[c]} — 최근 60거래일 벤치마크 대비 {math.expm1(F['T_rs60'][w, j]) * 100:+.1f}%")
                 elif c == "L":
                     why.append("유동성 확대 국면(시장 전체)")
                 elif c in ("EA", "EI"):
                     why.append(f"{COND_KO[c]} — 실물경제 점수 13주 변화 {F['E_acc'][w, j]:+.2f}")
                 elif c == "UP":
-                    why.append(f"20일 상대강도 {F['T_rs20'][w, j] * 100:+.1f}%p")
+                    why.append(f"최근 20거래일 벤치마크 대비 {math.expm1(F['T_rs20'][w, j]) * 100:+.1f}%")
                 elif c == "COOL":
                     why.append("과열 아님(20일 상대강도·200일선 거리 상위 10% 밖)")
                 elif c == "DIV":
