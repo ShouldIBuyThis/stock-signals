@@ -3,7 +3,7 @@
 
 왜
   예전 배포는 저장소 전체(path: '.')를 올렸다 — 원장 history/(8MB+), 연구 중간 자료(backtest/peak-volume.json 7MB 등),
-  tools/·docs/까지 사이트에 실렸다. 화면은 그중 index.html·econ.js·opex.js·terms.html·signals.json과
+  tools/·docs/까지 사이트에 실렸다. 화면은 그중 index.html·econ.js·opex.js·gloss.js·terms.html·signals.json과
   backtest/의 표시용 JSON 28종만 읽는다. 원장·연구 자료는 저장소에 그대로 남고(삭제 아님), 배포만 뺀다.
 
 방법 (목록을 손으로 관리하지 않는다)
@@ -17,8 +17,8 @@
 """
 import argparse, os, re, shutil, sys
 
-PAGES = ["index.html", "econ.js", "opex.js", "terms.html", "signals.json", ".nojekyll"]
-CODE = ["index.html", "econ.js", "opex.js"]
+PAGES = ["index.html", "econ.js", "opex.js", "gloss.js", "terms.html", "signals.json", ".nojekyll"]
+CODE = ["index.html", "econ.js", "opex.js", "gloss.js"]
 OPTIONAL = {"capacity.json"}   # 배포 때 tools/capacity.py가 _site 안에 만든다(저장소에는 없음). 그 밖의 자료는 전부 있어야 한다
 JSON_RE = re.compile(r"""["'`]((?:\./)?[A-Za-z0-9_\-/]+\.json)["'`?]""")
 

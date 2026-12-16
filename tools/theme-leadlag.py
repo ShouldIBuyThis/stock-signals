@@ -577,10 +577,12 @@ def now_text(k, prof, snap, top_status):
         s.append("주가와 실물경제가 서로 앞서거니 뒤서거니 해요(양방향).")
     elif e == "동행":
         s.append("주가와 실물경제가 같이 움직이는 편이라 실물경제만으로 미리 알기 어려워요(동행).")
+    elif e == "자료 없음":     # 국장 업종 — 업종별 실물경제 지표가 없다(불명확과 구분)
+        s.append("국장 업종은 업종별 실물경제 지표가 없어 실물경제와의 선후 관계는 잴 수 없었어요.")
     else:
         s.append("실물경제와 주가 사이의 선행 관계가 통계로 확인되지 않았어요(불명확) — 실물경제 순위만으로 판단하지 마세요.")
-    if fm and fm["driver"] != "econ":
-        s.append(f"과거 검증에서 가장 먼저 움직인 건 {DRV_KO[fm['driver']]}였어요(약 {fm['lag_days']}거래일 앞).")
+    if fm and fm["driver"] != "econ":   # 조사(이었/였)를 이름 끝 글자에 맞추지 않아도 되게 '이름: …' 꼴로 쓴다
+        s.append(f"과거 검증에서 주가보다 가장 먼저 움직인 지표: {DRV_KO[fm['driver']]}(약 {fm['lag_days']}거래일 앞).")
     if low and r20 is not None:
         s.append("지금 실물경제는 하위권인데 주가는 최근 20일 " + ("오르는 중이에요 — 악재가 먼저 반영됐을 수 있어요(참고)." if r20 > 0 else "내리는 중이에요 — 아직 바닥 확인 전이에요."))
     return " ".join(s[:3])

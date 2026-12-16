@@ -9,5 +9,11 @@ for i, b in enumerate(blocks):
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f: f.write(b); p = f.name
     r = subprocess.run(["node", "--check", p], capture_output=True, text=True)
     if r.returncode: bad += 1; print(f"::error::index.html <script> #{i + 1} 문법 오류\n{r.stderr[-800:]}")
-print(f"inline script {len(blocks)}개 · 문법 오류 {bad}")
+# 지연 로딩하는 화면 파일도 같이 본다(옵션·경제 탭·용어 팝업 — 2026-12-16)
+root = Path(__file__).resolve().parent.parent
+for name in ("econ.js", "opex.js", "gloss.js"):
+    if not (root / name).exists(): continue
+    r = subprocess.run(["node", "--check", str(root / name)], capture_output=True, text=True)
+    if r.returncode: bad += 1; print(f"::error::{name} 문법 오류\n{r.stderr[-800:]}")
+print(f"inline script {len(blocks)}개 + 화면 파일 3개 · 문법 오류 {bad}")
 sys.exit(1 if bad else 0)
