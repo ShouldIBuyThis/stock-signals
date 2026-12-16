@@ -1739,10 +1739,70 @@ function levMark(tk){
 }
 
 /* ══════════ 데이터 정규화 ══════════ */
-function normalize(raw){
+function normalize(raw, opts){
   if (!raw || typeof raw !== "object") throw new Error("형식 오류");
   const arr = Array.isArray(raw.stocks) ? raw.stocks : Array.isArray(raw.items) ? raw.items : null;
   if (!arr) throw new Error("stocks 배열 없음");
+  /* 2026-12-16 원장 읽기 보정 — 사용자 승인 '확정 오류 수정'. 원장 파일(signals.json hist·history/)은 그대로 두고 읽을 때만 고친다.
+     ① 액면분할·역분할(감사 E1): 이웃 거래일 두 행에서 '전날 종가 × (1 + 오늘 등락률)' ÷ '오늘 종가'가 정수 n(±3%)이면
+        그날 n:1 분할이다(야후는 분할을 반영한 이력으로 등락률을 낸다 — SNDK 2026-11-19 8:1, 원장 776.22 → 94.39).
+        그 앞 행들의 가격 단위 필드(종가·시가·이평·MACD 히스토그램·단기 저항·52주 저가)를 n으로 나눈다.
+        한 행 안의 비율은 그대로라 그날 판정은 안 바뀌고, 날짜를 건너는 수익률·전일 비교만 바로잡힌다.
+     ② 국장 행의 미국 지표(감사 E4·D2): VXN·QQQ 20일 수익률의 같은 날짜 미국 값은 국장 마감(15:30 KST) 뒤 다음 날
+        06:00 KST에 나온다 — 미래 참조(국장 3,237행). '그 날짜 전 마지막 미국 거래일' 값으로 바꾼다(미국 행에서 찾는다).
+     ③ 중간 봉 누락 흔적(감사 E2): ①의 비율이 정수배가 아닌데 0.5% 넘게 어긋나면 그날 행은 야후 이력에 봉이 빠진 채
+        계산됐다(SNDK 11-23~27, 09-23 21종목) → 행에 _qa 표시, 검증 표본의 신호일로 쓰지 않는다.
+     opts.raw === true면 보정하지 않는다(보정 전후 비교 도구용). 판정 산식(evaluate)은 그대로다. */
+  const LFX = (() => {
+    const F = Array.isArray(raw.hist_fields) && raw.hist_fields.length ? raw.hist_fields
+            : (typeof HIST_FIELDS_DEFAULT !== "undefined" ? HIST_FIELDS_DEFAULT : []);
+    const ix = k => F.indexOf(k), iD = ix("date"), iP = ix("price"), iC = ix("change_1d"), iV = ix("market_vxn"), iR = ix("market_ret20");
+    const PF = ["price", "open", "ma5", "ma10", "ma20", "ma50", "ma60", "ma120", "ma200", "macd_hist", "res_short", "low_52w"].map(ix).filter(n => n >= 0);
+    const out = { on: false, splits: {}, qa: {}, kr: 0, fix: (t, h) => h, krTop: () => null };
+    if ((opts && opts.raw) || iD < 0 || iP < 0 || iC < 0) return out;
+    out.on = true;
+    const isK = t => /\.(KS|KQ)$/.test(t);
+    const dset = { us: new Set(), kr: new Set() }, usVxn = {};
+    arr.forEach(it => { const t = String(it.ticker || ""), m = isK(t) ? "kr" : "us";
+      (Array.isArray(it.hist) ? it.hist : []).forEach(r => { if (!Array.isArray(r) || !r[iD]) return; const d = String(r[iD]); dset[m].add(d);
+        if (m === "us" && iV >= 0 && r[iV] != null && usVxn[d] == null) usVxn[d] = r[iV]; }); });
+    const ses = raw.sessions || {};
+    const ord = m => (Array.isArray(ses[m]) && ses[m].length ? ses[m].map(String) : [...dset[m]]).slice().sort();
+    const pos = { us: new Map(ord("us").map((d, k) => [d, k])), kr: new Map(ord("kr").map((d, k) => [d, k])) };
+    const q20 = {}; (((raw.market || {}).hist) || []).forEach(x => { if (Array.isArray(x) && x.length >= 4 && x[0]) q20[String(x[0])] = x[3]; });
+    const vK = Object.keys(usVxn).sort(), qK = Object.keys(q20).sort();
+    const before = (K, d) => { let lo = 0, hi = K.length; while (lo < hi) { const m = (lo + hi) >> 1; if (K[m] < d) lo = m + 1; else hi = m; } return lo > 0 ? K[lo - 1] : null; };
+    const usAt = d => { const a = before(vK, d), b = before(qK, d); return { vxn: a != null ? usVxn[a] : null, ret20: b != null && q20[b] != null ? q20[b] : null }; };
+    out.krTop = d => d ? usAt(String(d)) : null;
+    out.fix = (t, hist) => {
+      const m = isK(t) ? "kr" : "us", P = pos[m];
+      let rows = hist, own = false;
+      const w = i => { if (!own) { rows = hist.slice(); own = true; } if (rows[i] === hist[i]) rows[i] = hist[i].slice(); return rows[i]; };
+      if (m === "kr") hist.forEach((r, i) => { if (!Array.isArray(r)) return; const u = usAt(String(r[iD]));
+        const vOld = iV >= 0 ? r[iV] : undefined, rOld = iR >= 0 ? r[iR] : undefined;
+        if ((iV >= 0 && vOld !== u.vxn) || (iR >= 0 && rOld !== u.ret20)) { const x = w(i); if (iV >= 0) x[iV] = u.vxn; if (iR >= 0) x[iR] = u.ret20; out.kr++; } });
+      const ev = [];
+      for (let i = 1; i < hist.length; i++) {
+        const a = hist[i - 1], b = hist[i]; if (!Array.isArray(a) || !Array.isArray(b)) continue;
+        const pa = P.get(String(a[iD])), pb = P.get(String(b[iD])); if (pa == null || pb == null || pb - pa !== 1) continue;
+        const x = +a[iP], y = +b[iP], c = +b[iC]; if (!(x > 0 && y > 0 && isFinite(c) && c > -100)) continue;
+        const f = x * (1 + c / 100) / y; if (Math.abs(f - 1) <= 0.005) continue;
+        let n = 0; for (let k = 2; k <= 50 && !n; k++) { if (Math.abs(f / k - 1) < 0.03) n = k; else if (Math.abs(f * k - 1) < 0.03) n = 1 / k; }
+        if (n) ev.push([i, n, String(b[iD])]);
+        else { w(i)._qa = 1; (out.qa[t] = out.qa[t] || []).push(String(b[iD])); }
+      }
+      if (ev.length) {
+        let fac = 1, e = ev.length - 1;
+        for (let i = hist.length - 1; i >= 0; i--) {
+          while (e >= 0 && ev[e][0] > i) { fac *= ev[e][1]; e--; }
+          if (fac !== 1 && Array.isArray(hist[i])) { const x = w(i), qa = hist[i]._qa || x._qa; PF.forEach(k => { const v = x[k]; if (v != null && isFinite(+v)) x[k] = +v / fac; }); if (qa) x._qa = qa; }
+        }
+        out.splits[t] = ev.map(z => [z[2], z[1] >= 1 ? `${z[1]}:1` : `1:${Math.round(1 / z[1])}`]);
+      }
+      return rows;
+    };
+    return out;
+  })();
   const stamp = raw.generated_at || raw.asof || "";
   /* 오늘 카드에도 항복 바닥 해제(K2)를 적용한다 — histRow의 washoutLevel과 같은 규칙.
      (normalize 시점에는 state.data가 없어 raw에서 직접 읽는다) */
@@ -1767,8 +1827,9 @@ function normalize(raw){
       near_high: !!it.near_high, pct_from_high: num(it.pct_from_high),
       market_weak: (it.market_level === "weak" && qqqWashout) ? false : !!it.market_weak,
       market_level: (it.market_level === "weak" && qqqWashout) ? "neutral" : (it.market_level || null),
-      market_ret20: num(it.market_ret20), atr_pct: num(it.atr_pct),
-      market_vxn: num(it.market_vxn),   /* 그날의 VXN — v12 가점 입력. 빠지면 오늘 카드만 가점이 죽는다 */
+      /* 국장 카드는 그 날짜 전 마지막 미국 거래일 값(원장 읽기 보정 ②) — 같은 날짜 미국 값은 국장 마감 뒤에 나온다 */
+      market_ret20: (LFX.on && isKR(ticker)) ? num((LFX.krTop(it.last_date) || {}).ret20) : num(it.market_ret20), atr_pct: num(it.atr_pct),
+      market_vxn: (LFX.on && isKR(ticker)) ? num((LFX.krTop(it.last_date) || {}).vxn) : num(it.market_vxn),   /* 그날의 VXN — v12 가점 입력. 빠지면 오늘 카드만 가점이 죽는다 */
       ext_pair: num(it.ext_pair), ext_root: num(it.ext_root),   /* 외부 산식 근사 표시(페어 리버설·Root 타격) — 표시 전용 */
       pat: (typeof it.pat === "string") ? it.pat : "",   /* 2026-11-05 패턴 뱃지 코드 — 표시 전용(patternBadges) */
       ohlc60: Array.isArray(it.ohlc60) ? it.ohlc60 : null,   /* 2026-11-06 실제 일봉 차트용(원장 아님) */
@@ -1794,10 +1855,12 @@ function normalize(raw){
       validation_affected_dates: Array.isArray(it.validation_affected_dates) ? it.validation_affected_dates : [],
       market_events: Array.isArray(it.market_events) ? it.market_events : [],
       _prevRaw: it.prev || null,
-      _hist: Array.isArray(it.hist) && it.hist.length ? it.hist : null
+      _hist: Array.isArray(it.hist) && it.hist.length ? LFX.fix(ticker, it.hist) : null
     };
   });
   return { generated_at: stamp, stocks, failed: raw.failed||[], market: raw.market||null,
+           sessions: raw.sessions || null,   /* 거래소 공식 거래일(main.py recent_sessions) — 검증표 '+h일'을 실제 거래일로 */
+           ledger_fix: { on: LFX.on, splits: LFX.splits, qa: LFX.qa, kr_rows: LFX.kr },   /* 원장 읽기 보정 요약 */
            qqq_card: raw.qqq_card || null,
            /* QQQ 전용 30일 원장(연속 하락·VXN 고정). 여기 없으면 흐름 팝업이 '연속 하락 축만'으로
               떨어져 'VXN 과거값 대기'가 영원히 찍힌다(2026-09-03 사용자 지적 — 실제로 그랬다). */
@@ -2803,6 +2866,7 @@ function histRow(s, row, i, total){
   const frozenWeak = (o.market_weak === undefined || o.market_weak === null) ? null : !!o.market_weak;
   return {
     ticker: s.ticker, category: s.category, last_date: o.date || "",
+    _qa: (row && row._qa) || 0,   /* 2026-12-16 중간 봉 누락 흔적(normalize 원장 읽기 보정 ③) — 검증 표본의 신호일로 쓰지 않는다 */
     price: num(o.price), ma5: num(o.ma5), ma10: num(o.ma10), ma20: num(o.ma20), ma50: num(o.ma50), ma60: num(o.ma60),
     rsi: num(o.rsi), macd: num(o.macd_hist),
     macd_cross: o.macd_cross || "none", macd_zero: o.macd_zero || "above",
@@ -8040,12 +8104,14 @@ function strategyValidation(){
   };
 
   const stockHist=new Map(), byDate=new Map();
+  let qaSkipped=0;
   allStocks().forEach(s=>{
     const hs=histStocks(s); if(!hs||!hs.length) return;
     const ew=earningsWindowsForValidation(s,hs), blocked=ew.blocked, affected=ew.affected;
     stockHist.set(s.ticker,{hs,blocked,affected});
     hs.forEach((h,i)=>{
       if(!h.last_date || !has(h.price) || !h.price) return;
+      if(h._qa){ qaSkipped++; return; }   /* 중간 봉 누락 흔적 행 — 그날 이평·등락률이 빠진 봉으로 계산됐다(감사 E2). 종료일 가격으로는 쓴다 */
       const row=Object.assign({},s,h);
       if(i>0) withPrev(row,hs[i-1]);
       row._prevOverallGrade=i>0 ? evaluate(hs[i-1]).grade : null;
@@ -8067,6 +8133,25 @@ function strategyValidation(){
     });
   });
 
+  /* 2026-12-16 감사 E3 — '+h일'은 원장 h칸 뒤가 아니라 그 시장 '거래일' h일 뒤다(사용자 승인 '확정 오류 수정').
+     거래일은 main.py가 넣는 거래소 공식 거래일(state.data.sessions), 없으면 원장 날짜 합집합. 원장에 구멍(수집 실패 —
+     미국 9/30~10/2 등)이 있으면 h칸 뒤는 h+3거래일이 되기도 했다. 그날 행이 없으면 표본에서 빼고 _holes로 센다.
+     참고(감사 C2): 신호 당일 종가 진입이 원래 설계다. 다음 거래일 시가에 샀다면(→ 같은 +h일 종가)도 retOpen으로 같이 담아
+     '참고 통계'로만 보여 준다 — 승률·순위·판정에는 쓰지 않는다. */
+  const SV_SES={};
+  { const ses=(svD&&svD.sessions)||{}, U={us:new Set(),kr:new Set()};
+    stockHist.forEach((p,tk)=>p.hs.forEach(r=>{ if(r.last_date) U[isKR(tk)?"kr":"us"].add(String(r.last_date)); }));
+    ["us","kr"].forEach(m=>{ const L=(Array.isArray(ses[m])&&ses[m].length?ses[m].map(String):[...U[m]]).slice().sort();
+      SV_SES[m]={L,P:new Map(L.map((d,k)=>[d,k]))}; }); }
+  stockHist.forEach((p,tk)=>{ p.m=isKR(tk)?"kr":"us"; p.at=new Map(p.hs.map((r,k)=>[String(r.last_date),k])); });
+  const holes={pull:emptyCounts(),rev:emptyCounts(),multi:emptyCounts(),strong:emptyCounts(),base:emptyCounts()};
+  /* i행에서 h거래일 뒤 행의 위치. -2 = 그날이 아직 안 옴(대기) · -1 = 원장 구멍 */
+  const fwdJ=(p,i,h)=>{ const S=SV_SES[p.m], k=S.P.get(String(p.hs[i].last_date)); if(k==null) return -1;
+    const d=S.L[k+h]; if(d==null) return -2; const j=p.at.get(d);
+    return j==null ? (d>String(p.hs[p.hs.length-1].last_date) ? -2 : -1) : j; };
+  const openRet=(p,i,j)=>{ const j1=fwdJ(p,i,1); if(j1<0||j1>j) return null; const o=num(p.hs[j1].open);
+    return (o&&o>0&&has(p.hs[j].price)) ? (p.hs[j].price/o-1)*100 : null; };
+
   byDate.forEach(entries=>entries.forEach(({row,i})=>{
     const pack=stockHist.get(row.ticker); if(!pack) return;
     const hs=pack.hs, affected=pack.affected;
@@ -8074,19 +8159,21 @@ function strategyValidation(){
       if(def.grade(row.sig)<4) return;
       horizons.forEach(h=>{
         diag[k][h].candidate++;
-        if(i+h>=hs.length || !has(hs[i+h].price)){ diag[k][h].pending++; return; }
-        if(validationWindowTouchesEarnings(affected,hs,i,h)){
+        const j=fwdJ(pack,i,h);
+        if(j===-2 || (j>=0 && !has(hs[j].price))){ diag[k][h].pending++; return; }
+        if(j<0){ holes[k][h]++; return; }
+        if(validationWindowTouchesEarnings(affected,hs,i,j-i)){
           excluded[k][h]++;
           excludedTickers.add(row.ticker);
           excludedSignalSamples.add(`${k}|${row.ticker}|${row.last_date}`);
           noteExcluded(k,row,h);
           return;
         }
-        const endRow=hs[i+h];
+        const endRow=hs[j];
         const ret=(endRow.price/row.price-1)*100;
         out[k][h].push({ret,hit:ret>1,date:row.last_date,endDate:endRow.last_date,ticker:row.ticker,
           buyPrice:row.price,endPrice:endRow.price,horizon:h,
-          tier:def.grade(row.sig)});   // 5=강한매수 4=매수관심
+          tier:def.grade(row.sig), retOpen:openRet(pack,i,j)});   // 5=강한매수 4=매수관심 · retOpen=다음날 시가 진입(참고)
       });
     });
   }));
@@ -8101,9 +8188,11 @@ function strategyValidation(){
     const pack=stockHist.get(row.ticker); if(!pack) return;
     const hs=pack.hs, affected=pack.affected;
     horizons.forEach(h=>{
-      if(i+h>=hs.length || !has(hs[i+h].price)) return;
-      if(validationWindowTouchesEarnings(affected,hs,i,h)) return;
-      baseOut[h].push({ret:(hs[i+h].price/row.price-1)*100, date:row.last_date});
+      const j=fwdJ(pack,i,h);
+      if(j===-2 || (j>=0 && !has(hs[j].price))) return;
+      if(j<0){ holes.base[h]++; return; }
+      if(validationWindowTouchesEarnings(affected,hs,i,j-i)) return;
+      baseOut[h].push({ret:(hs[j].price/row.price-1)*100, date:row.last_date, retOpen:openRet(pack,i,j)});
     });
   }));
 
@@ -8114,12 +8203,14 @@ function strategyValidation(){
     const pack=stockHist.get(row.ticker); if(!pack) return;
     const hs=pack.hs, affected=pack.affected;
     horizons.forEach(h=>{
-      if(i+h>=hs.length || !has(hs[i+h].price)) return;
-      if(validationWindowTouchesEarnings(affected,hs,i,h)) return;
-      const endRow=hs[i+h];
+      const j=fwdJ(pack,i,h);
+      if(j===-2 || (j>=0 && !has(hs[j].price))) return;
+      if(j<0){ holes.strong[h]++; return; }
+      if(validationWindowTouchesEarnings(affected,hs,i,j-i)) return;
+      const endRow=hs[j];
       const ret=(endRow.price/row.price-1)*100;
       const sample={ret,hit:ret>1,date:row.last_date,endDate:endRow.last_date,ticker:row.ticker,
-        buyPrice:row.price,endPrice:endRow.price,horizon:h};
+        buyPrice:row.price,endPrice:endRow.price,horizon:h,retOpen:openRet(pack,i,j)};
       strongBuyOut[h].push(sample);
       if(row.sig.pullGrade===5) strongByStrategyOut.pull[h].push(sample);
       if(row.sig.revGrade===5)  strongByStrategyOut.rev[h].push(sample);
@@ -8141,19 +8232,21 @@ function strategyValidation(){
       const hs=pack.hs, affected=pack.affected;
       horizons.forEach(h=>{
         diag.multi[h].candidate++;
-        if(i+h>=hs.length || !has(hs[i+h].price)){ diag.multi[h].pending++; return; }
-        if(validationWindowTouchesEarnings(affected,hs,i,h)){
+        const j=fwdJ(pack,i,h);
+        if(j===-2 || (j>=0 && !has(hs[j].price))){ diag.multi[h].pending++; return; }
+        if(j<0){ holes.multi[h]++; return; }
+        if(validationWindowTouchesEarnings(affected,hs,i,j-i)){
           excluded.multi[h]++;
           excludedTickers.add(sel.ticker);
           excludedSignalSamples.add(`multi|${sel.ticker}|${ent.row.last_date}`);
           noteExcluded("multi",ent.row,h);
           return;
         }
-        const endRow=hs[i+h];
+        const endRow=hs[j];
         const ret=(endRow.price/p0-1)*100;
         out.multi[h].push({ret,hit:ret>1,date:ent.row.last_date,endDate:endRow.last_date,ticker:sel.ticker,
           buyPrice:p0,endPrice:endRow.price,horizon:h,
-          tier:sel._multiTier});   // 1=💡 강한다중 / 2=일반 다중
+          tier:sel._multiTier, retOpen:openRet(pack,i,j)});   // 1=💡 강한다중 / 2=일반 다중 · retOpen=다음날 시가 진입(참고)
         if(ent.row.sig.nqRebound) nqOut[h].push({ret,date:ent.row.last_date,ticker:sel.ticker,horizon:h});
       });
     });
@@ -8192,6 +8285,11 @@ function strategyValidation(){
   result._excludedDetails=[...excludedDetails.values()].map(o=>({ticker:o.ticker,date:o.date,event:o.event,timing:o.timing,kinds:[...o.kinds],horizons:[...o.horizons].sort((a,b)=>a-b)})).sort((a,b)=>a.date.localeCompare(b.date)||a.ticker.localeCompare(b.ticker));
   result._blockedSignalDetails=[...blockedSignalDetails.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.ticker.localeCompare(b.ticker));
   result._diag=diag;
+  result._holes=holes; result._qaSkipped=qaSkipped;   /* 원장 구멍으로 뺀 표본 수 · 중간 봉 누락 흔적으로 뺀 신호일 수(감사 E3·E2) */
+  /* 다음 거래일 시가 진입 참고 통계(감사 C2) — 같은 표본에서 시가 값이 있는 것만. 판정·순위·승률표 본값에는 안 쓴다. */
+  const statOpen=a=>stat(a.filter(x=>x.retOpen!=null&&isFinite(x.retOpen)).map(x=>({ret:x.retOpen})));
+  result._openRef={strongBuy:{},multi:{},base:{}};
+  horizons.forEach(h=>{ result._openRef.strongBuy[h]=statOpen(strongBuyOut[h]); result._openRef.multi[h]=statOpen(out.multi[h]); result._openRef.base[h]=statOpen(baseOut[h]); });
   /* 황금테두리(엄격 다중)만 따로 집계한다. 표의 "다중" 행은 엄격+일반 합산이므로
      엄격만의 성과를 그 숫자로 대신 쓰면 사실과 다르다. 같은 stat()을 그대로 쓴다. */
   result._strict={};
@@ -8393,9 +8491,20 @@ function validationBlock(){
       <button type="button" class="perfbtn" onclick="openHitRankAll()" title="전체 종목을 예측 적중률로 줄 세운 순위">🎯 적중률 순위</button>
     </div>
     ${BT ? "" : exampleBlock}${diagDetail}${exDetail}`;
+  /* 2026-12-16 감사 C2·E2·E3 — 위 표(신호일 종가 진입 · 원래 설계)는 그대로 두고, 다음 거래일 시가 진입은 참고로만 적는다.
+     원장 읽기 보정(분할·빈 날·중간 봉 누락) 내역도 숫자 그대로 보인다. 판정·순위에는 쓰지 않는다. */
+  const oRef=(v._openRef&&v._openRef.strongBuy)||{};
+  const oRefTxt=[1,3,5].map(h=>{const o=oRef[h]; return o&&o.n?`+${h}일 ${o.rate==null?"—":o.rate+"%"} · 평균 ${av(o.avg)} (${o.n}건)`:`+${h}일 —`;}).join(" / ");
+  const lFix=(typeof state!=="undefined"&&state&&state.data&&state.data.ledger_fix)||{};
+  const splTxt=Object.entries(lFix.splits||{}).map(([t,a])=>(a||[]).map(x=>`${esc(t)} ${esc(String(x[0]).slice(5))} ${esc(x[1])}`).join(", ")).filter(Boolean).join(", ");
+  const hB=(v._holes&&v._holes.base)||{}, hS=(v._holes&&v._holes.strong)||{};
+  const fixStrip=`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);line-height:1.7">
+      📌 <b>참고 · 다음 날 시가에 샀다면</b>(🟢 강한매수): ${oRefTxt}<br><span style="color:var(--faint)">위 표는 원래 설계대로 <b>신호가 뜬 날 종가에 산 것</b>으로 계산해요. 시가 값은 참고만 하세요.</span><br>
+      🧹 <b>자료 점검</b>: ${splTxt?`액면분할 보정 ${splTxt} · `:""}원장에 빈 날이 끼어 뺀 표본 강한매수 ${[1,3,5].map(h=>hS[h]||0).join("·")}건, 기준선 ${[1,3,5].map(h=>hB[h]||0).join("·")}건(+1·+3·+5일) · 야후 중간 봉 누락 흔적이 있는 신호일 ${v._qaSkipped||0}건은 집계에서 뺐어요.</div>`;
   const ledgerStrip=`    <div class="strip" style="margin-top:9px">
       <b>과거 원시지표를 현재 산식으로 재평가한 결과입니다.</b> 산식이 바뀌면 과거 신호와 검증 결과도 함께 바뀔 수 있습니다.<br>
-      카드 데이터는 최근 <b>${histWindowDays()}거래일</b>${histWindowRange()?`(${histWindowRange()})`:""}을 사용합니다. 창은 60거래일까지 늘어나며, 미국 9/30~10/2처럼 자동 갱신이 빠진 날은 그날 본 값이 없어 비워 둡니다. 창이 바뀌면 산식이 같아도 그 기간 장세 때문에 승률이 달라집니다.</div>
+      카드 데이터는 최근 <b>${histWindowDays()}거래일</b>${histWindowRange()?`(${histWindowRange()})`:""}을 사용합니다. 창은 60거래일까지 늘어나며, 미국 9/30~10/2처럼 자동 갱신이 빠진 날은 그날 본 값이 없어 비워 둡니다. 창이 바뀌면 산식이 같아도 그 기간 장세 때문에 승률이 달라집니다.
+      ${fixStrip}</div>
 `;
   if(!BT) return `<div class="section help-block">${ledgerHead}
 ${tableHtml}
