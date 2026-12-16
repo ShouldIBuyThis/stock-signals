@@ -28,6 +28,11 @@
   const pc = (v, d = 0, u = "%") => ok(v) ? `<span class="num">${v.toFixed(d)}${u}</span>` : NAs();
   const nm = (v, d = 2) => ok(v) ? `<span class="num">${v.toFixed(d)}</span>` : NAs();
   const qf = v => ok(v) ? (v < 0.001 ? "<0.001" : v.toFixed(3)) : "—";
+  /* 초보자/전문가 보기 — 옵션·경제 탭(econ.js)과 같은 저장값. 초보자는 표·상세 메뉴를 접고 그래프마다 쉬운 해석을 붙인다.
+     두 보기의 숫자·순위는 같은 자료에서 그대로 나온다(2026-12-16 3단계). */
+  const PRO = () => { if (window.ecMode) return window.ecMode() === "pro"; try { return localStorage.getItem("id_mode") === "pro"; } catch (e) { return false; } };
+  const ez = t => t ? `<div class="ox-ez"><span aria-hidden="true">💬</span> ${t}</div>` : "";
+  const TT = (k, lab) => window.ecTerm ? window.ecTerm(k, lab) : esc(lab);
   const ymd = s => String(s || "").replace(/-/g, "");
   const md = s => { const t = ymd(s); return t.length >= 8 ? (+t.slice(4, 6)) + "/" + (+t.slice(6, 8)) : ""; };
   const dw = s => { const t = ymd(s); return "일월화수목금토"[new Date(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)).getDay()]; };
@@ -169,7 +174,9 @@
     if (!c) return waiting("core");
     const th = c.core && c.core.themes || [];
     if (!S.theme || !th.some(t => t.key === S.theme)) S.theme = ((c.rank.A || {}).order || [])[0] || (th[0] || {}).key;
-    return status(c, ph) + coreCharts(c, ph) + (S.sel ? themeCard(c, S.sel) : "") + optRank(c) + finalTable(c) + more(c) +
+    const pro = PRO();
+    return status(c, ph) + coreCharts(c, ph) + (S.sel ? themeCard(c, S.sel) : "") + optRank(c) +
+      (pro ? finalTable(c) + more(c) : `<div class="ox-ezmore">테마 종합표(만기 반응·옵션 위험·기간별 상승 확률 전체)와 '자세히 보기'(이벤트 스터디·가설 검정·행사가별 미결제약정 등)는 🔵 전문가 보기에 있어요 — 위 보기 단추로 바꿀 수 있어요.</div>`) +
       `<div class="ox-foot">연구 자료(원장 아님) · 사이트 판정 점수와 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>`;
   }
 
@@ -186,6 +193,14 @@
       ? `<div class="ox-sum">SPY 과거 분기 만기(${esc(m.period_ext || "")}, n=${q("D").n}): 만기일 당일 평균 ${sg(q("D").mean, 2)} (일반 거래일 ${sg(n("D").mean, 2)}) · 만기 후 5거래일 ${sg(q("D+5").mean, 2)} (일반 ${sg(n("D+5").mean, 2)}) · 20거래일 ${sg(q("D+20").mean, 2)} (일반 ${sg(n("D+20").mean, 2)})<br>
          구간 수익 차이 검정 ${sig.n_tests || "—"}건 중 다중검정(BH) 보정 후 유의: 시장 ${ok(sig.mkt) ? sig.mkt : "—"}건 · 테마 ${ok(sig.theme) ? sig.theme : "—"}/${sig.theme_total || "—"}건${ok(sig.mkt) && sig.mkt === 0 ? " — 시장 전체로는 '만기라서 다르다'는 근거가 없습니다" : ""}</div>`
       : "";
+    if (!PRO()) {
+      const d0 = q("D"), d5 = q("D+5");
+      const ezLine = ok(d0.mean)
+        ? `<div class="ox-sum">과거 미국 ${TT("witch", "분기 동시만기")} ${d0.n}번을 보면, SPY는 만기일 당일 평균 ${sg(d0.mean, 2)}(보통 날 ${sg(n("D").mean, 2)}), 만기 후 5거래일 평균 ${sg(d5.mean, 2)}(보통 ${sg(n("D+5").mean, 2)})였어요.
+           ${ok(sig.mkt) && sig.mkt === 0 ? "여러 번 시험한 것까지 보정하면 <b>시장 전체로는 '만기라서 다르다'는 근거가 없어요.</b>" : ok(sig.mkt) ? `보정 뒤에도 차이가 남은 시장 구간 ${sig.mkt}건 — 전문가 보기에서 확인하세요.` : ""} 테마별로는 ${ok(sig.theme) ? sig.theme : "—"}건만 남았어요(${sig.theme_total || "—"}건 시험).</div>`
+        : "";
+      return `<div class="ox-st">가격: <b>${esc(m.price_asof || "—")}</b> 미국 장 마감값(실시간 아님) · 옵션: ${esc(m.options_fetched_et || "")} 수집(미결제약정은 하루 늦은 집계)${warn}</div>${ezLine}`;
+    }
     return `<div class="ox-st">가격: <b>${esc(m.price_asof || "—")} 미국 정규장 종가</b>${off ? ` (${off})` : ""} · 전일 종가 기준(실시간 아님)<br>
       옵션: 야후 지연 스냅샷 ${esc(m.options_fetched_et || "")} 수집 · OI는 직전 거래일 OCC 집계${m.market_open_at_fetch ? " · 장중 수집이라 거래량은 진행 중 값" : ""}${warn}</div>${line}`;
   }
@@ -198,14 +213,23 @@
     const sel = S.tab === "c3" ? "" : `<label class="ox-pick">테마 <select data-oxsel="theme">${byA.map(k =>
       `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></label>`;
     const t = th.find(x => x.key === S.theme) || th[0];
-    let inner = "";
-    if (S.tab === "c1") inner = chart1(c, t, ph);
-    else if (S.tab === "c2") inner = chart2(c, t, ph);
-    else inner = chart3(c);
+    let inner = "", cap = "";
+    if (S.tab === "c1") { inner = chart1(c, t, ph); cap = c1Ez(t); }
+    else if (S.tab === "c2") { inner = chart2(c, t, ph); cap = "위 그래프: 테마 종목 중 최근 20일 신고가를 낸 비율(오를수록 강함)과 신저가를 낸 비율(오를수록 약함)이에요. 아래 막대: 최근 5일 수익이 그 전 5일보다 좋아졌으면 빨강(가속), 나빠졌으면 파랑(둔화)이에요. 회색 칸은 이번 만기 주간이에요."; }
+    else { inner = chart3(c); cap = "점은 과거 분기 만기 뒤 5거래일 동안 그 테마가 올랐던 비율이고, 가로선은 그 비율의 95% 범위예요. 가운데 세로 점선(50%)을 걸치면 동전 던지기와 구분되지 않아요. 막대는 이번 만기에 옵션 계약이 얼마나 몰렸는지예요 — 두 값을 합친 점수는 없어요."; }
     return `<div class="ox-box" id="oxCharts">
       <div class="tf2-seg ox-seg">${[["c1", "① <span class=\"ox-wide\">만기 전후 </span>초과수익"], ["c2", "② 신고가·신저가<span class=\"ox-wide\">·모멘텀</span>"], ["c3", "③ 반등 확률<span class=\"ox-wide\">·옵션 집중</span>"]].map(([k, l]) =>
         `<button data-ox="tab:${k}" class="${S.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      ${sel}${inner}</div>`;
+      ${sel}${inner}${ez(cap)}</div>`;
+  }
+  /* ① 그래프 쉬운 해석 — 그래프에 그린 값(과거 평균·95% 범위·이번 실제)을 그대로 읽어 준다(새 계산 없음) */
+  function c1Ez(t) {
+    if (!t) return "";
+    const a = (t.avg || [])[26], lo = (t.lo || [])[26], hi = (t.hi || [])[26], act = t.actual || [], la = act.length - 1;
+    const p = ["점선은 과거 분기 만기 평균 경로, 그늘은 그 95% 범위, 실선은 이번 만기 실제 경로예요. 0보다 위면 그 테마가 SPY보다 나았다는 뜻이에요."];
+    if (ok(a)) p.push(`과거 평균으로 <b>${esc(t.name)}</b>은(는) 만기 후 5거래일(D+5)에 SPY보다 ${sg(a, 1, "%")}였어요${ok(lo) && ok(hi) ? (lo <= 0 && hi >= 0 ? " — 그늘이 0을 걸쳐 우연과 구분되지 않아요." : " — 그늘이 0을 걸치지 않아요(그래도 과거 평균이에요).") : "."}`);
+    if (la >= 0 && ok(act[la])) p.push(`이번 만기 실제는 지금(${dlab(la - 21)}) ${sg(act[la], 1, "%")}예요.`);
+    return p.join(" ");
   }
 
   /* ① 테마별 만기 전후 누적 초과수익률(SPY 대비) — 이번 만기 실제(실선) vs 과거 분기 만기 평균(점선)·95% 신뢰구간 */
@@ -375,7 +399,7 @@
       list = `<div class="ox-tw"><table class="ox-t"><thead><tr><th>테마</th><th>점수(0~100)</th><th class="ox-l">근거 값</th></tr></thead><tbody>${rows}</tbody></table></div>` + (r.validation ? valTable(r.validation) : "");
     }
     return `<div class="ox-tabs">${OR.map(([k, l]) => `<button data-ox="or:${k}" class="${S.or === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <div class="ox-sub"><b>${esc(r.title || "")}</b> · ${esc(r.kind || "")}<br>산식: ${esc(r.formula || "")}</div>${list}
+      <div class="ox-sub"><b>${esc(r.title || "")}</b> · ${esc(r.kind || "")}${PRO() ? `<br>산식: ${esc(r.formula || "")}` : ""}</div>${PRO() ? "" : ez("옵션 계약 자료로 매긴 테마 순위예요. 과거 만기에서 실제 수익과 관계가 확인된 지표만 점수에 들어가요. 확인된 지표가 없으면 순위를 매기지 않아요.")}${list}
       <div class="ox-cap">옵션 자료는 ${esc((c.meta || {}).options_fetched_et || "")} 한 번의 스냅샷입니다. 딜러의 실제 포지션은 공개 OI로 알 수 없어 감마는 시나리오 A(딜러 콜 롱·풋 숏)·B(전부 숏)로만 추정합니다. 콜이 많다는 것은 상승 예측이 아닙니다.</div>`;
   }
   function valTable(v) {
@@ -431,6 +455,26 @@
   const DT = [["es", "④ 이벤트 스터디·히트맵"], ["hyp", "가설 ①~⑨"], ["reg", "⑭ 설명력·예측력"], ["rank", "순위 A~I 전체"], ["oi", "⑥ 행사가별 OI"],
     ["gex", "⑦ 감마 노출"], ["q5", "⑤ 분위수 수익"], ["sc", "⑧ 산점도"], ["hz", "⑨ 기간별 상승 확률"], ["rot", "⑩ 순위 변화"], ["quad", "⑪ 4분면"],
     ["div", "⑫ 다이버전스"], ["dec", "⑬ 12월 만기 분포"], ["house", "주택·NAIL"], ["adr", "ADR·신규 테마"], ["audit", "사이트 순위 검증"], ["lim", "출처·한계"]];
+  /* 자세히 보기 — 항목마다 한두 문장 쉬운 해석(그래프·표를 읽는 법). 전문가 보기에서만 열리지만 같이 보여 준다. */
+  const EZ_DT = {
+    es: "만기일을 D로 놓고 그 앞뒤 며칠 동안의 평균 수익을 모은 거예요. 칸 색이 진할수록 평균이 0에서 멀어요 — 표본이 적은 칸은 우연일 수 있어요.",
+    hyp: "'만기 앞뒤로 무슨 일이 생긴다'는 가설을 하나씩 시험한 결과예요. 여러 개를 한꺼번에 시험해서 우연히 맞는 것을 걸러낸(보정한) 뒤의 판정을 보세요.",
+    reg: "만기 뒤 오르내림을 가격 지표로 얼마나 가려냈는지(AUC)예요. 0.5면 동전 던지기, 1에 가까울수록 잘 가려낸 거예요. 옵션 지표는 과거 이력이 없어 아직 못 쟀어요.",
+    rank: "여러 기준으로 매긴 테마 순위 전체예요. 설명용 순위는 지금 상태를 줄 세운 것이고, 예측용 순위는 과거 검증을 통과한 지표만 써요(통과한 지표가 없으면 비어 있어요).",
+    oi: "행사가별로 남아 있는 옵션 계약(미결제약정)이에요. 막대가 높은 가격대에 계약이 몰려 있어요 — 그 가격이 꼭 지지선·저항선이 된다는 검증은 없어요.",
+    gex: "주가가 1% 움직일 때 딜러가 사고팔아야 하는 양을 추정한 감마예요. 딜러 포지션은 공개되지 않아 가정에 따라 값이 달라져요.",
+    q5: "만기 전 지표(만기 전 20일 초과수익·RSI·신고가율 변화 등) 크기로 5묶음을 나눠, 묶음별 만기 뒤 평균 초과수익과 상승 비율을 비교한 거예요. 계단처럼 고르게 오르내려야 관계가 있다고 볼 수 있어요.",
+    sc: "점 하나가 '테마 하나의 만기 한 번'이에요. 오른쪽 위로 모여 있으면 두 값이 같이 움직인 거예요 — 같이 움직인다고 원인은 아니에요.",
+    hz: "만기일 종가보다 며칠 뒤 종가가 높았던 비율이에요. 보통 날의 비율(기준선)과 붙어 있으면 '만기 뒤라서' 오른다는 근거가 없어요.",
+    rot: "현재 시장 주도 순위를 5거래일마다 다시 계산해 칸으로 늘어놓은 거예요. 칸이 진할수록 상위권이에요.",
+    quad: "두 점수(0~100)로 테마를 네 칸에 나눠 본 거예요. 오른쪽 위가 두 점수 모두 높은 테마예요 — 지금 상태 설명이지 예측이 아니에요.",
+    div: "주가와 지표가 서로 다른 방향으로 간 구간이에요. 이것이 만기 뒤 수익을 예측하는지는 '가설' 항목에서 따로 검정해요.",
+    dec: "눈금 하나가 한 해의 12월 만기예요. 10번 안팎뿐이라 평균은 우연에 크게 흔들려요 — 양쪽 끝(크게 오르거나 내린 해)도 같이 보세요.",
+    house: "주택 관련 테마와 3배 레버리지 ETF(NAIL)의 만기 전후 흐름이에요. 레버리지 ETF는 오래 들고 있으면 지수 3배와 크게 달라질 수 있어요.",
+    adr: "해외 본사 종목(ADR)을 넣었을 때와 뺐을 때 테마 성적·순위가 달라지는지, 그리고 미국 산업 ETF 중 새로 강해진 테마 후보예요.",
+    audit: "이 사이트의 기존 테마 순위가 만기 전후에도 잘 맞았는지 점검한 결과예요.",
+    lim: "자료 출처와 한계예요. 무료 지연 자료라 실시간 값과 다를 수 있어요."
+  };
   function more(c) {
     const open = !!S.open.more;
     let v = "";
@@ -438,6 +482,7 @@
       const f = { es: vES, hyp: vHyp, reg: vReg, rank: vRank, oi: vOI, gex: vGEX, q5: vQ5, sc: vSC, hz: vHZ, rot: vRot, quad: vQuad, div: vDiv,
         dec: vDec, house: vHouse, adr: vADR, audit: vAudit, lim: vLim }[S.dt] || vES;
       try { v = f(c); } catch (e) { v = `<div class="ox-note">이 항목을 그리지 못했습니다(${esc(e.message)}).</div>`; }
+      v += ez(EZ_DT[S.dt] || "");
     }
     return `<details class="cr-box" data-oxd="more"${open ? " open" : ""}><summary>🔬 <b>자세히 보기</b><span class="sub">이벤트 스터디·가설 검정·회귀·옵션 상세·주택(NAIL) — 항목을 고르면 그 표·그래프만 열립니다</span></summary>
       ${open ? `<div class="ox-tabs">${DT.map(([k, l]) => `<button data-ox="dt:${k}" class="${S.dt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="ox-view">${v}</div>` : ""}</details>`;
@@ -938,7 +983,9 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
 .ox-val summary{font-size:11.5px;color:var(--muted);cursor:pointer;margin-top:4px}
 .ox-ul{margin:4px 0 8px 18px;padding:0;font-size:12px;line-height:1.7}
 .ox-foot{font-size:11px;color:var(--faint);margin-top:8px}
-@media(max-width:520px){.ox-c3h,.ox-c3r,.ox-fir,.ox-fih{grid-template-columns:78px 1fr 62px;gap:6px}.ox-kv{grid-template-columns:1fr}.ox-wide{display:none}.ox-fac{max-width:180px}}`;
+@media(max-width:520px){.ox-c3h,.ox-c3r,.ox-fir,.ox-fih{grid-template-columns:78px 1fr 62px;gap:6px}.ox-kv{grid-template-columns:1fr}.ox-wide{display:none}.ox-fac{max-width:180px}}
+.ox-ez{font-size:12px;line-height:1.65;background:var(--surface2);border-radius:8px;padding:5px 9px;margin:6px 0 4px}
+.ox-ezmore{font-size:12px;color:var(--muted);line-height:1.7;margin:10px 0 4px;padding:7px 10px;border:1px dashed var(--line);border-radius:10px}`;
     document.head.appendChild(s);
   }
 
