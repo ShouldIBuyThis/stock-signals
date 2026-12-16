@@ -7,7 +7,7 @@
   · 받은 숫자를 고치거나 채워 넣지 않는다. 결측은 결측으로 둔다.
 반환 형식: pandas Series (index = 관측 시점 Timestamp, 월간은 그달 1일) 또는 {이름: Series}.
 """
-import io, json, re, time, zipfile, urllib.request, urllib.error
+import io, json, re, time, urllib.request, urllib.error
 import numpy as np, pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}

@@ -5,8 +5,6 @@
 # 장중/시간 불명확/외국기업 6-K/ETF는 억지 추정하지 않고 제외·미확인 처리.
 import json, re, time, urllib.request, urllib.error, csv
 from pathlib import Path
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 ROOT=Path.cwd()
 START="2025-08-11"

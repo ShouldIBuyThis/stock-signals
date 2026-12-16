@@ -4,7 +4,7 @@
 정답(성과)은 항상 화면 테마 행의 fwd(U0)로만 잰다. U1(대표 ETF 상위 보유종목 추가)은 지표 계산에만 쓴다.
 사용: python tools/theme-redesign-lab.py /tmp/theme.json
 """
-import json, sys, math, re
+import json, sys, re
 from itertools import combinations, product
 import numpy as np, pandas as pd, yfinance as yf
 

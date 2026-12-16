@@ -16,7 +16,7 @@
   · 시험 결과를 본 뒤 다시 조정하지 않는다(코드 오류 수정만 허용, 그때도 선택 규칙은 그대로).
 원장 아님 · 사이트 판정(evaluate)·등급과 무관 · 현재 구성 종목을 과거로 소급(생존 편향).
 """
-import argparse, importlib.util, json, math, os, sys, time, warnings
+import argparse, importlib.util, math, os, sys, time, warnings
 import datetime as dt
 import numpy as np, pandas as pd
 from scipy import stats as sst

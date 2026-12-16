@@ -26,7 +26,7 @@ R["half"] = np.where(R["d"] < MID, 0, 1)
 
 
 sys.path.insert(0, "tools")
-from mtf_feats import rsi, A_KEYS, B_KEYS, KNM, TFN, bars, tf_feats   # 2026-11-18 공용 모듈로 옮김(식 그대로)
+from mtf_feats import A_KEYS, B_KEYS, KNM, TFN, bars, tf_feats  # 2026-11-18 공용 모듈로 옮김(식 그대로)
 
 FEAT_COLS = None; KIND = {}; SPLITS = {}; DFS = {}
 pieces = []

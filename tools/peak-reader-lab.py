@@ -2,7 +2,7 @@
 조건 정의는 pattern_flags.peak_reader_flags 한 곳(재구현 없음). 성과는 평가에만 쓰는 미래값.
 사용: python tools/peak-reader-lab.py --emit backtest/peak-reader.json
 """
-import argparse, importlib.util, json, re, sys
+import argparse, importlib.util, json, sys
 from datetime import datetime, timezone
 import numpy as np, pandas as pd
 ROOT = __file__.rsplit("/", 2)[0]; sys.path.insert(0, ROOT)

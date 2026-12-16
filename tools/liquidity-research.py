@@ -306,7 +306,7 @@ def to_cal(sig, cal, shift_days=0):
 def add_liquidity(M, B, sigc):
     """M['F']에 유동성 특징을 더한다(그 주 마지막 거래일까지의 자료만). 원값은 M['Lraw']에 둔다(실시간 표 설명용)."""
     cal, keys, P, sd = M["cal"], M["keys"], M["P"], M["dates"]
-    W, J = len(sd), len(keys)
+    J = len(keys)
     wk = cal.to_series().groupby(cal.to_period("W-FRI")).max()
     wd = pd.DatetimeIndex(wk.values)
     Pw = np.log(P.reindex(wd))

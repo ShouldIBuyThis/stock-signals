@@ -1089,14 +1089,6 @@ def econ_market(Z, IND, keys, names, reps, today, rank_hist, mkt, val_label):
               for k, v in ((k, now.get(k)) for k in keys)}
     return lists, detail
 
-def pit_history(Z, keys, start="2016-01-31"):
-    """월말마다 '통상 발표 지연(REG lag, 가정)'을 적용해 다시 계산한 테마 점수(z) — 검증·괴리 추세용.
-    ⚠ 감사 D(2026-12-16): 실제 수집 지연이 가정보다 긴 시리즈가 있다(소매판매·원자력 생산·일부 고용). 그 구간은 그 날짜에 없던 값이
-    섞일 수 있고 개정치(최종치)를 쓴다 — 결과 해석은 '예측력 미확인' 판정과 함께 본다."""
-    dates = pd.date_range(start, pd.Timestamp.today().normalize(), freq="ME")
-    return pd.DataFrame({d: {k: (v or {}).get("z") if (v and v.get("wsum", 0) >= 0.5) else None
-                             for k, v in theme_scores_at(d, Z, keys).items()} for d in dates}).T.astype(float)
-
 # ═════════════════════════ 3. 기술(가격) 테마 순위 — 화면 산식(themeRowsAt) 그대로 ═════════════════════════
 def site_const_set(repo, name):
     """index.html 상수(Set 리터럴)를 그대로 읽는다 — 목록을 두 번 적지 않는다."""
@@ -2123,7 +2115,6 @@ def main():
     px = {t: d.loc[:asof] if not is_kr(t) else d for t, d in px.items()}
     C = closes(px)
     log(f"  가격 {len(px)}/{len(tickers)}종목")
-    res = {}
     opt = econ = geo = cross = None
     if "options" in parts:
         try:

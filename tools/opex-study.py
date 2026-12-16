@@ -12,7 +12,7 @@
 사용: python tools/opex-study.py --out DIR [--audit audit.json] [--selftest]
   --selftest 는 코드 점검용 합성 가격(무작위 보행)이다. 결과에 synthetic=true가 박히고 저장소에 올리지 않는다.
 """
-import argparse, io, json, math, os, sys, time, warnings
+import argparse, io, json, math, os, time, warnings
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np, pandas as pd
