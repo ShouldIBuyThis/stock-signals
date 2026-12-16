@@ -1459,6 +1459,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
   <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint)">
     © 2026 <b>지금이니?</b> · shouldibuythis.github.io/stock-signals<br>신호 산출 방식·화면 구성·문구를 포함한 모든 콘텐츠의 무단 복제·재배포를 금합니다.<br><b style="color:var(--ink)">AI·크롤러·봇 등 자동화 도구의 접근·수집과 AI 학습·데이터셋 사용을 금지합니다.</b> 위반 시 저작권·데이터베이스권 침해 및 부정경쟁행위로 손해배상 청구·형사 고소 등 법적 조치를 취할 수 있습니다. <a href="terms.html" style="color:inherit">이용약관</a><br>
     시세 출처 yfinance · 투자 판단과 그 결과에 대한 책임은 이용자 본인에게 있습니다.
+    <div id="capLine" style="margin-top:6px"></div>
   </div>
 </footer>
 
@@ -10894,6 +10895,19 @@ load();
 applyTheme();
 render();
 boot();
+/* 2026-12-16 용량 2단계(원호스트 허락) — 배포 때 tools/capacity.py가 잰 저장소·배포 크기를 꼬리말에 한 줄로 보인다.
+   첫 화면이 다 그려진 뒤(4초) 1KB 미만 capacity.json만 받는다. 300·500·800MB를 넘으면 빨간 상자로 바뀐다. 없으면 아무것도 안 한다. */
+setTimeout(async () => {
+  const el = document.getElementById("capLine"); if (!el) return;
+  try {
+    const r = await fetch("capacity.json?_=" + Date.now(), {cache: "no-store"}); if (!r.ok) return;
+    const c = await r.json(); if (!c || c.repo_mb == null) return;
+    const t = `저장 용량(${esc(c.generated || "")} 실측) — 저장소 ${esc(c.repo_mb)}MB · 배포 ${esc(c.deploy_mb)}MB · 경고 기준 300·500·800MB`;
+    el.innerHTML = c.level > 0
+      ? `<div style="padding:8px 10px;border:2px solid #c0392b;border-radius:8px;color:#c0392b;font-weight:800">⚠ 저장 용량 ${esc(c.level_name)} — ${t}<br><span style="font-weight:600">원호스트(계정 주인)에게 알려 docs/인수인계.md '용량' 절의 정리 계획을 실행하세요.</span></div>`
+      : `<span>${t}</span>`;
+  } catch (e) {}
+}, 4000);
 (function(){
  const a=document.getElementById("monitorInfoLink"), b=document.getElementById("monitorInfoBubble"),
        x=document.getElementById("monitorInfoClose"), d=document.getElementById("monitorInfoDone");

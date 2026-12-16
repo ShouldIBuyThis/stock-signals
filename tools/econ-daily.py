@@ -14,7 +14,7 @@
   backtest/option_daily.json      일일 옵션 수급(오늘 스냅샷·변화·순위)
   backtest/alternative_data.json  실물경제·대체자료·지정학(지표·테마 점수·순위·출처 상태)
   backtest/cross_analysis.json    기술×옵션×실물경제 교차 순위·시각화 자료·검증 결과
-  backtest/option_history/YYYY-MM-DD.json   거래일별 옵션 스냅샷(압축 필드)
+  backtest/option_history/YYYY/MM/YYYY-MM-DD.json   거래일별 옵션 스냅샷(요약 필드만 · 원시 옵션 체인은 저장 안 함 · 연·월 폴더)
   backtest/economic_history/<지표>.json     관측일·최초 수집일·개정일을 따로 적은 지표 이력(실시간 검증용)
   backtest/econ_rank_history.json  순위 이력(전일·전주 대비 순위 변화)
 사용: python tools/econ-daily.py --repo . --out DIR [--parts options,econ,geo,cross] [--force] [--selftest]
@@ -335,15 +335,27 @@ def theme_opt_rows(m, per):
         rows[key] = o
     return rows
 
-def load_opt_history(repo, before):
+def opt_history_files(repo):
+    """backtest/option_history의 거래일 파일 경로를 날짜순으로. 2026-12-16부터 YYYY/MM/YYYY-MM-DD.json(연·월 폴더)에 쓴다
+    (용량 2단계 — 한 폴더에 몇 년치가 쌓이지 않게). 예전 평평한 경로도 같이 읽는다."""
     d = os.path.join(repo, "backtest", "option_history")
-    out = []
+    fs = []
     if os.path.isdir(d):
-        for f in sorted(os.listdir(d)):
-            if f.endswith(".json") and f[:10] < before:
-                j = jload(os.path.join(d, f))
-                if j and j.get("th"):
-                    out.append(j)
+        for r, _, names in os.walk(d):
+            fs += [os.path.join(r, f) for f in names if f.endswith(".json") and re.match(r"\d{4}-\d{2}-\d{2}\.json$", f)]
+    return sorted(fs, key=os.path.basename)
+
+def opt_history_path(base, day):
+    """day(YYYY-MM-DD) 스냅샷의 저장 경로 — base/option_history/YYYY/MM/YYYY-MM-DD.json"""
+    return os.path.join(base, "option_history", day[:4], day[5:7], f"{day}.json")
+
+def load_opt_history(repo, before):
+    out = []
+    for p in opt_history_files(repo):
+        if os.path.basename(p)[:10] < before:
+            j = jload(p)
+            if j and j.get("th"):
+                out.append(j)
     return out
 
 def prev_snap(hist, k, cur_oi=None):
@@ -2119,7 +2131,7 @@ def main():
     if "options" in parts:
         try:
             opt, snap = run_options(repo, px, asof, sess_all, rank_hist, reps, synthetic=synth)
-            jsave(os.path.join(out, "option_history", f"{asof.date()}.json"), snap)
+            jsave(opt_history_path(out, str(asof.date())), snap)
         except Exception as e:
             fail("options", e)
             opt = keep_prev(repo, "option_daily.json", str(e))
@@ -2144,8 +2156,8 @@ def main():
             tech = run_tech(repo, C, asof, kr_groups, tmp)
             cross = run_cross(tech, opt, (econ or {}).get("us", {}).get("detail"), C, asof, reps, site, Z, [t["key"] for t in THEMES], rank_hist, today)
             cross["kr"] = run_cross_kr(tech, (econ or {}).get("kr", {}).get("detail"), kr_groups)
-            oh = os.path.join(repo, "backtest", "option_history")      # 같은 거래일을 다시 돌면 파일이 이미 있으므로 거래일 집합으로 센다
-            days = {f[:10] for f in os.listdir(oh) if f.endswith(".json")} if os.path.isdir(oh) else set()
+            # 같은 거래일을 다시 돌면 파일이 이미 있으므로 거래일 집합으로 센다(연·월 폴더 포함)
+            days = {os.path.basename(f)[:10] for f in opt_history_files(repo)}
             if opt:
                 days.add(str(asof.date()))
             n_opt = len(days)

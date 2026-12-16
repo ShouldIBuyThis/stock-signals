@@ -3066,8 +3066,9 @@ def main():
         # 2026-12-16 거래소 공식 거래일(최근 160일) — 화면 검증표가 '+h일'을 원장 칸이 아니라 실제 거래일로 센다(감사 E3).
         "sessions": {"us": recent_sessions("us"), "kr": recent_sessions("kr")},
     }
+    # 2026-12-16 용량 2단계: 공백 없이 쓴다(4.97MB → 4.30MB, 휴대폰 해석 시간 −13%). 값·순서는 같다 — 읽는 쪽은 모두 json 파서.
     with open("signals.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False)
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
 
     # ── 신호 이력 보관 (나중에 백테스트/승률 분석용) ──────────────
     # 규칙 세 가지:

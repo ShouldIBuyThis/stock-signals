@@ -53,6 +53,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: 배포 폴더(화면이 읽는 파일만) · 저장 용량 점검(300/500/800MB 경고)
+        # 2026-12-16 용량 2단계(원호스트 허락): 예전엔 저장소 전체('.')를 올렸다 — 원장 history/·연구 중간 자료·tools/·docs/까지.
+        # 이제 화면이 읽는 파일만 _site로 모은다(tools/build-site.py). 목록 점검이 실패하면 이번만 예전처럼 전체를 올린다(배포가 막히지 않게).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! python3 tools/build-site.py --out _site; then
+            echo "::warning::배포 목록 점검 실패 — 이번만 저장소 전체를 배포합니다"
+            rm -rf _site && mkdir -p _site
+            git ls-files -z | grep -zv '^\.github/' | xargs -0 cp --parents -t _site
+          fi
+          python3 tools/capacity.py --site _site --summary "$GITHUB_STEP_SUMMARY" || echo "용량 점검 실패 — 배포는 계속"
+
       - name: Pages 설정
         uses: actions/configure-pages@v5
       - name: 실행별 Pages 아티팩트 이름
@@ -62,7 +75,7 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.artifact_name.outputs.value }}
-          path: '.'
+          path: '_site'
 
   # 업로드와 배포를 다른 작업으로 나눈다(update.yml과 같은 구조). 한 작업 안에서 업로드 0.5초 뒤 배포하면
   # 아티팩트 목록이 아직 비어 'No artifacts named "github-pages"'로 실패했다(2026-12-15 17:22·18:00 UTC 연속 —

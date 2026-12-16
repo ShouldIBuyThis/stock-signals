@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Pages 배포 폴더(_site)를 화면이 실제로 읽는 파일만으로 만든다 (2026-12-16 용량 2단계 · 원호스트 허락).
+
+왜
+  예전 배포는 저장소 전체(path: '.')를 올렸다 — 원장 history/(8MB+), 연구 중간 자료(backtest/peak-volume.json 7MB 등),
+  tools/·docs/까지 사이트에 실렸다. 화면은 그중 index.html·econ.js·opex.js·terms.html·signals.json과
+  backtest/의 표시용 JSON 28종만 읽는다. 원장·연구 자료는 저장소에 그대로 남고(삭제 아님), 배포만 뺀다.
+
+방법 (목록을 손으로 관리하지 않는다)
+  1) 화면 파일(PAGES)을 복사한다.
+  2) 화면 코드(index.html·econ.js·opex.js)에 문자열로 적힌 *.json 이름을 모두 찾아,
+     그 경로 그대로 또는 backtest/<이름>에서 찾아 같은 상대 경로로 복사한다.
+  3) 화면이 부르는데 저장소에 없는 파일이 있으면 실패한다(깨진 화면을 내보내지 않는다).
+     단 자동 생성 전이라 아직 없을 수 있는 파일은 OPTIONAL에 적고 경고만 한다.
+
+사용  python3 tools/build-site.py [--out _site] [--check]   (--check: 복사 없이 점검만)
+"""
+import argparse, os, re, shutil, sys
+
+PAGES = ["index.html", "econ.js", "opex.js", "terms.html", "signals.json", ".nojekyll"]
+CODE = ["index.html", "econ.js", "opex.js"]
+OPTIONAL = {"capacity.json"}   # 배포 때 tools/capacity.py가 _site 안에 만든다(저장소에는 없음). 그 밖의 자료는 전부 있어야 한다
+JSON_RE = re.compile(r"""["'`]((?:\./)?[A-Za-z0-9_\-/]+\.json)["'`?]""")
+
+
+def referenced_json(root):
+    names = set()
+    for f in CODE:
+        p = os.path.join(root, f)
+        if os.path.exists(p):
+            names.update(m.lstrip("./") for m in JSON_RE.findall(open(p, encoding="utf-8").read()))
+    return sorted(names)
+
+
+def resolve(root, name):
+    for cand in (name, os.path.join("backtest", name)):
+        if os.path.isfile(os.path.join(root, cand)):
+            return cand
+    return None
+
+
+def plan(root):
+    files, missing = [], []
+    for f in PAGES:
+        if os.path.isfile(os.path.join(root, f)):
+            files.append(f)
+        elif f != ".nojekyll":
+            missing.append(f)
+    for n in referenced_json(root):
+        if n in PAGES:
+            continue
+        r = resolve(root, n)
+        if r:
+            if r not in files:
+                files.append(r)
+        elif n not in OPTIONAL:
+            missing.append(n)
+    return files, missing
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--out", default="_site")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    files, missing = plan(a.root)
+    size = sum(os.path.getsize(os.path.join(a.root, f)) for f in files)
+    print(f"배포 파일 {len(files)}개 · {size / 1048576:.2f} MB (화면 {sum(1 for f in files if '/' not in f)} · 자료 {sum(1 for f in files if '/' in f)})")
+    if missing:
+        print("::error::화면이 부르는데 저장소에 없는 파일: " + ", ".join(missing))
+        sys.exit(1)
+    if a.check:
+        return
+    out = a.out
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    for f in files:
+        dst = os.path.join(out, f)
+        os.makedirs(os.path.dirname(dst) or out, exist_ok=True)
+        shutil.copy2(os.path.join(a.root, f), dst)
+    if not os.path.exists(os.path.join(out, ".nojekyll")):
+        open(os.path.join(out, ".nojekyll"), "w").close()
+    print(f"→ {out}/ 작성")
+
+
+if __name__ == "__main__":
+    main()
