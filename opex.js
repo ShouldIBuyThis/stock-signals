@@ -499,7 +499,7 @@
 
   /* ══ 자세히 보기(상세 분석 메뉴) ══ */
   const DT = [["es", "④ 이벤트 스터디·히트맵"], ["hyp", "가설 ①~⑨"], ["reg", "⑭ 설명력·예측력"], ["rank", "순위 A~I 전체"], ["oi", "⑥ 행사가별 OI"],
-    ["gex", "⑦ 감마 노출"], ["q5", "⑤ 분위수 수익"], ["sc", "⑧ 산점도"], ["hz", "⑨ 기간별 상승 확률"], ["rot", "⑩ 순위 변화"], ["quad", "⑪ 4분면"],
+    ["gex", "⑦ 감마 노출"], ["q5", "⑤ 분위수 수익"], ["sc", "⑧ 산점도"], ["hz", "⑨ 기간별 상승 비율(과거)"], ["rot", "⑩ 순위 변화"], ["quad", "⑪ 4분면"],
     ["div", "⑫ 다이버전스"], ["dec", "⑬ 12월 만기 분포"], ["house", "주택·NAIL"], ["adr", "ADR·신규 테마"], ["audit", "사이트 순위 검증"], ["lim", "출처·한계"]];
   /* 자세히 보기 — 항목마다 한두 문장 쉬운 해석(그래프·표를 읽는 법). 전문가 보기에서만 열리지만 같이 보여 준다. */
   const EZ_DT = {
@@ -533,6 +533,17 @@
     return `<details class="cr-box" data-oxd="more"${open ? " open" : ""}><summary>🔬 <b>자세히 보기</b><span class="sub">이벤트 스터디·가설 검정·회귀·옵션 상세·주택(NAIL) — 항목을 고르면 그 표·그래프만 열립니다</span></summary>
       ${open ? `<div class="ox-tabs">${DT.map(([k, l]) => `<button data-ox="dt:${k}" class="${S.dt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="ox-view">${v}</div>` : ""}</details>`;
   }
+  /* 표 하나를 볼 테마 고르기 단추(2026-12-16 G — 드롭다운 대신). 표는 테마 하나씩이라 한 개만 켠다 · 기본 = 종합 순위 A의 TOP5 + 지수 3 · '전체'로 나머지. */
+  function esPick(c, cur) {
+    const RA = (c.rank && c.rank.A && c.rank.A.order) || [], fk = (c.final || []).map(f => f.key);
+    const order = RA.filter(k => fk.includes(k)).concat(fk.filter(k => !RA.includes(k)));
+    const nm = k => k[0] === "@" ? k.slice(1) + "(지수)" : ((c.final || []).find(f => f.key === k) || {}).name || k;
+    let show = S.esAll ? order.slice() : order.slice(0, 5);
+    if (cur && cur[0] !== "@" && !show.includes(cur)) show.push(cur);
+    show = show.concat(["@SPY", "@QQQ", "@IWM"]);
+    return `<div class="ox-ctl ox-pickrow" role="group" aria-label="표에 보일 테마(하나)"><span class="ox-sub">표에 보일 테마</span>${show.map(k => `<button type="button" class="chip${k === cur ? " on" : ""}" aria-pressed="${k === cur}" data-ox="es:${esc(k)}">${esc(nm(k))}</button>`).join("")}
+      <button type="button" class="chip" data-ox="esall:1">${S.esAll ? "TOP5만 ▲" : `전체 ${order.length}개 ▼`}</button></div>`;
+  }
   const themeOpts = (c, cur, extra) => (extra || []).concat((c.final || []).map(f => [f.key, f.name])).map(([k, n]) => `<option value="${esc(k)}"${k === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
 
   /* ④ 이벤트 스터디 — 구간별 평균·중앙값·상승확률·초과·MDD·표준편차·95% CI·n, 분기 vs 월간/금요일/일반일 검정 */
@@ -541,7 +552,7 @@
     if (!e) return waiting("es");
     const F = e.es_fields, ix = f => F.indexOf(f), k = S.es, per = S.per;
     const blk = ((e.es || {})[k] || {})[per];
-    const ctl = `<div class="ox-ctl"><select data-oxsel="es">${themeOpts(c, k, [["@SPY", "SPY(S&P500)"], ["@QQQ", "QQQ(나스닥100)"], ["@IWM", "IWM(러셀2000)"]])}</select>
+    const ctl = `${esPick(c, k)}<div class="ox-ctl">
       <button class="chip ${per === "ext" ? "on" : ""}" data-ox="per:ext">확장 ${esc(c.meta.period_ext)}</button><button class="chip ${per === "main" ? "on" : ""}" data-ox="per:main">기본 ${esc(c.meta.period_main)}</button>
       <button class="chip ${S.heat === "ex" ? "on" : ""}" data-ox="heat:ex">히트맵: 초과</button><button class="chip ${S.heat === "mean" ? "on" : ""}" data-ox="heat:mean">히트맵: 수익</button></div>`;
     if (!blk) return ctl + NA();
@@ -761,26 +772,38 @@
   function vHZ(c) {
     const e = need("es");
     if (!e) return waiting("es");
-    const F = e.es_fields, iu = F.indexOf("up"), inn = F.indexOf("n"), per = S.per, k = S.es;
-    const blk = ((e.es || {})[k] || {})[per] || {};
+    const F = e.es_fields, iu = F.indexOf("up"), inn = F.indexOf("n"), per = S.per;
     const hz = ["D+1", "D+3", "D+5", "D+10", "D+20"], wi = w => e.wins.indexOf(w);
-    const val = (ty, w) => { const a = (blk[ty] || [])[wi(w)]; return a ? [a[iu], a[inn]] : [null, null]; };
-    const W = 360, H = 190, L = 30, R = 8, T = 10, B = 22, X = i => L + (W - L - R) * (i + 0.5) / hz.length, Y = v => T + (H - T - B) * (100 - v) / 100;
-    let g = "";
-    [0, 25, 50, 75, 100].forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 50 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`; });
-    hz.forEach((w, i) => {
-      const [q, nq] = val("Q", w), [nn] = val("N", w);
-      g += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle">${esc(w.replace("D+", "") + "일")}</text>`;
-      if (ok(nn)) g += `<rect x="${X(i) - 9}" y="${Y(nn) - 1}" width="18" height="2" class="ox-base"><title>${esc(w + " 일반 거래일 " + nn.toFixed(1) + "%")}</title></rect>`;
-      if (ok(q)) g += `<circle cx="${X(i)}" cy="${Y(q)}" r="4" class="ox-actdot"><title>${esc(w + " 분기 만기 후 " + q.toFixed(1) + "% (n=" + nq + ")")}</title></circle><text x="${X(i) + 7}" y="${Y(q) + 3}" class="ox-lbl">${q.toFixed(0)}%</text>`;
-    });
     const nameOf = kk => kk[0] === "@" ? kk.slice(1) : ((c.final || []).find(f => f.key === kk) || {}).name || kk;
-    const all = (c.final || []).map(f => `<tr data-ox="es:${esc(f.key)}"><td>${esc(f.name)}</td><td>${pc(f.pu1)}</td><td>${pc(f.pu3)}</td><td>${pc(f.pu5)}</td><td>${pc(f.pu10)}</td><td>${pc(f.pu20)}</td><td>${f.n_q}</td></tr>`).join("");
-    return `<div class="ox-ctl"><select data-oxsel="es">${themeOpts(c, k, [["@SPY", "SPY(S&P500)"], ["@QQQ", "QQQ(나스닥100)"], ["@IWM", "IWM(러셀2000)"]])}</select></div>
+    /* 테마 여러 개 고르기(2026-12-16 G — 드롭다운 대신) — 기본 = 종합 순위 A의 TOP5 · 지수 3개는 맨 뒤. 고른 것마다 작은 그래프 하나. */
+    const RA = (c.rank && c.rank.A && c.rank.A.order) || [], fk = (c.final || []).map(f => f.key);
+    const order = RA.filter(k => fk.includes(k)).concat(fk.filter(k => !RA.includes(k))).concat(["@SPY", "@QQQ", "@IWM"]).filter(k => (e.es || {})[k]);
+    const MS = window.GL && window.GL.ms;
+    const keys = MS ? MS.get("ox-hz", order, 5) : [S.es];
+    const sel = MS ? MS.bar("ox", "ox-hz", order.map(k => [k, k[0] === "@" ? nameOf(k) + "(지수)" : nameOf(k)]), 5)
+      : `<div class="ox-ctl"><select data-oxsel="es">${themeOpts(c, S.es, [["@SPY", "SPY(S&P500)"], ["@QQQ", "QQQ(나스닥100)"], ["@IWM", "IWM(러셀2000)"]])}</select></div>`;
+    const W = 360, H = keys.length > 1 ? 150 : 190, L = 30, R = 8, T = 10, B = 22, X = i => L + (W - L - R) * (i + 0.5) / hz.length, Y = v => T + (H - T - B) * (100 - v) / 100;
+    const one = k => {
+      const blk = ((e.es || {})[k] || {})[per] || {};
+      const val = (ty, w) => { const a = (blk[ty] || [])[wi(w)]; return a ? [a[iu], a[inn]] : [null, null]; };
+      let g = "", up = 0, cnt = 0;
+      [0, 25, 50, 75, 100].forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 50 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`; });
+      hz.forEach((w, i) => {
+        const [q, nq] = val("Q", w), [nn] = val("N", w);
+        g += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle">${esc(w.replace("D+", "") + "일")}</text>`;
+        if (ok(nn)) g += `<rect x="${X(i) - 9}" y="${Y(nn) - 1}" width="18" height="2" class="ox-base"><title>${esc(nameOf(k) + " " + w + " 일반 거래일 " + nn.toFixed(1) + "%")}</title></rect>`;
+        if (ok(q)) { g += `<circle cx="${X(i)}" cy="${Y(q)}" r="4" class="ox-actdot"><title>${esc(nameOf(k) + " " + w + " 분기 만기 후 " + q.toFixed(1) + "% (n=" + nq + ")" + (ok(nn) ? " · 일반 거래일 " + nn.toFixed(1) + "%" : ""))}</title></circle><text x="${X(i) + 7}" y="${Y(q) + 3}" class="ox-lbl">${q.toFixed(0)}%</text>`;
+          if (ok(nn)) { cnt++; if (q - nn >= 5) up++; } }
+      });
+      return `<div class="ox-mct">${esc(nameOf(k))} <span class="ox-sub">${cnt ? `기준선보다 5%p 이상 높은 구간 ${up}/${cnt}` : "자료 부족"}</span></div>
+        <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(nameOf(k))} 기간별 상승 비율">${g}</svg>`;
+    };
+    const all = (c.final || []).map(f => `<tr data-ox="es:${esc(f.key)}:hz"><td>${esc(f.name)}</td><td>${pc(f.pu1)}</td><td>${pc(f.pu3)}</td><td>${pc(f.pu5)}</td><td>${pc(f.pu10)}</td><td>${pc(f.pu20)}</td><td>${f.n_q}</td></tr>`).join("");
+    return `${sel}
       <div class="ox-lg"><span><i class="ox-sw dot"></i>분기 만기 후 상승 비율</span><span><i class="ox-sw base"></i>일반 거래일 기준선</span></div>
-      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(nameOf(k))} 기간별 상승 확률">${g}</svg>
-      <div class="ox-cap">${esc(nameOf(k))} · 단위 % · 기간 ${esc(per === "ext" ? c.meta.period_ext : c.meta.period_main)} · 만기일 종가에서 k거래일 뒤 종가가 높았던 비율 · 기준선과 붙어 있으면 '만기 뒤라서'라는 근거가 없습니다</div>
-      <div class="ox-h4">⑨ 전체 테마 — 분기 만기 후 상승 비율(%)</div>
+      ${!keys.length ? `<div class="ox-note">위에서 테마를 하나 이상 고르세요.</div>` : keys.length > 1 ? `<div class="ox-mult">${keys.map(k => `<div class="ox-mc">${one(k)}</div>`).join("")}</div>` : one(keys[0])}
+      <div class="ox-cap">단위 % · 기간 ${esc(per === "ext" ? c.meta.period_ext : c.meta.period_main)} · 만기일 종가에서 k거래일 뒤 종가가 높았던 비율(과거 빈도 — 앞으로의 확률 아님) · 점이 기준선과 붙어 있으면 '만기 뒤라서'라는 근거가 없어요 · 그래프를 누르면 값이 아래에 보여요</div>
+      <div class="ox-h4">⑨ 전체 테마 — 분기 만기 후 상승 비율(%) <span class="ox-sub">행을 누르면 위 그래프가 그 테마만 보여요</span></div>
       <div class="ox-tw"><table class="ox-t"><thead><tr><th>테마</th><th>1일</th><th>3일</th><th>5일</th><th>10일</th><th>20일</th><th>n</th></tr></thead><tbody>${all}</tbody></table></div>`;
   }
   /* ⑩ 최근 60거래일 A 순위 변화(순환매) */
@@ -960,6 +983,8 @@
 .ox-mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px 12px;margin:4px 0}
 .ox-mc{min-width:0;border:1px solid var(--line);border-radius:10px;padding:5px 7px;background:var(--surface)}
 .ox-mct{font-size:12.5px;font-weight:700;margin:0 0 2px}
+.ox-pickrow{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center}
+.ox-pickrow .chip{font-size:11.5px;padding:3px 9px}
 .ox-pick select,.ox-ctl select,.ox-ctl input{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
 .ox-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .ox-ctl input{flex:1 1 160px;min-width:0}
@@ -1066,7 +1091,8 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
     else if (a === "sort") { if (S.sort === v) S.dir = -S.dir; else { S.sort = v; S.dir = v === "A" || v === "name" || v === "type" || v === "site" ? 1 : -1; } }
     else if (a === "per") S.per = v;
     else if (a === "heat") S.heat = v;
-    else if (a === "es") S.es = v;
+    else if (a === "es") { S.es = v; if (p[2] === "hz" && window.GL && window.GL.ms) window.GL.ms.set("ox-hz", [v]); }
+    else if (a === "esall") S.esAll = !S.esAll;
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else return;
     rerender();

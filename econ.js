@@ -454,6 +454,9 @@
       <div class="hm-lgs">${lg}</div>
       <div class="ec-mut ec-unit">${esc(H.rule || "")} 숫자는 그 지표 안 순위(전문가 보기에서 '/전체 수')이고, 제목을 누르면 그 지표 순으로 정렬해요. 기술·옵션·실물경제는 전체 순위, 유동성·AI 종합은 TOP10만 공개돼 나머지는 '밖'으로 적었어요${mk === "kr" ? " · 국장은 옵션·실물경제 자료가 아직 없어요" : ""}.</div>`;
   }
+  /* 카드 ↔ 아래 상세 아코디언 연결(같은 순위를 두 번 싣지 않고 한 기능으로 묶는다) */
+  const DKGO = { c1: ["a5", "교집합 과거 검증"], c2: ["a5", "교집합 과거 검증"], c4: ["a5", "교집합 과거 검증"], c3: ["aL", "유동성·복합 모형 상세"], s1: ["aL", "유동성 상세"],
+    s2: ["a3", "개선·악화·변동성 위험 순위와 지수 옵션 표"], s3: ["a4", "실물경제 지표 상세"], s4: ["a4", "실물경제 지표 상세"] };
   function dkCard(c, pro) {
     if (!c) return "";
     const rows = c.rows || [], id = "dk-" + c.id, all = Math.min(rows.length, 10), n = S.more[id] ? all : Math.min(5, all);
@@ -479,7 +482,7 @@
       <div class="dk-meta">${hz} · 기준 ${esc(md(c.asof))}${pro ? ` · <span class="ec-mut">${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}</span>` : ""}</div>
       ${list}${all > 5 ? `<button class="ec-more" data-ec="more:${esc(id)}">${S.more[id] ? "TOP5만 ▲" : `TOP${all} 보기 ▼`}</button>` : ""}
       ${valid}
-      <div class="dk-use"><span class="ec-mut">쓰임</span> ${esc(c.use || "")} · 점수는 확률이 아니에요</div></div>`;
+      <div class="dk-use"><span class="ec-mut">쓰임</span> ${esc(c.use || "")} · 점수는 확률이 아니에요${DKGO[c.id] ? ` · <button type="button" class="ec-link" data-ec="go:${DKGO[c.id][0]}">${esc(DKGO[c.id][1])} ›</button>` : ""}</div></div>`;
   }
   function dkBlock(D) {
     if (!D) return S.st.dash === "err" ? wait("dash") : `<div class="ec-note">오늘의 시장 상황과 핵심 순위를 불러오는 중…</div>`;
@@ -532,18 +535,41 @@
       ${modeBar(true)}${termStrip()}
       ${dkBlock(D)}
       <div class="dk-h">상세 분석 <span class="ec-mut">— 위 순위를 다시 싣지 않고 표·그래프·산식만 · 펼칠 때 불러와요</span></div>
-      ${acc("aN", "🔭", "나스닥 중장기 전망", "<b class=\"ec-warn\">미구현</b> · 아직 연구·검증 전이라 전망을 내지 않아요", () => nasdaqAcc(D), false)}
       ${acc("a2", "🧙", "네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
             () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">네 마녀의 날 패널을 불러오지 못했어요.</div>`, ph.active)}
       ${acc("a3", "🧩", "일일 옵션 상세 추적", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))} · 지수 옵션 표·개선/악화/변동성 위험 순위` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))}
       ${acc("a4", "🏭", "실물경제 상세 추적", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
       ${acc("aL", "💧", "유동성 상세 추적", S.data.lq ? lqSub(S.data.lq) : "TGA·역레포·연준 자산·지준·국채 발행·SOFR·M2 · 재무부·연준·뉴욕 연은 공식 자료 · 펼치면 불러와요", () => need("lq") ? lqBlock(S.data.lq) : wait("lq"))}
       ${acc("a5", "🔀", "교집합 및 과거 검증", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제 교차 · 과거 적중률·통계 검증 · 선행 테마 연구(표본 외)` : "불러오는 중", () => xvAcc(alt))}
+      ${acc("aT", "🧭", "테마별 선행·후행 연구", S.data.tl ? `테마 ${Object.keys(S.data.tl.themes || {}).length}개 · 실물경제·유동성·옵션·금리·신용·지정학 중 무엇이 먼저 움직였나 · 검증 ${Object.values(S.data.tl.themes || {}).filter(t => t.verified).length}개` : "주가·실물경제·유동성·옵션·금리 중 무엇이 먼저 움직였나 · 펼치면 불러와요", () => need("tl") ? tlAcc(S.data.tl) : wait("tl"))}
       ${acc("a9", "🌱", "경기 바닥·악재 선반영 발굴", S.data.tl ? `기준 ${esc(md((S.data.tl.screen || {}).asof))} · 연구 후보 · 검증 미통과는 참고용 · 주택건설 시차` : "실물경제 하위권에서 주가가 먼저 바닥을 만드는지 · 주택건설 시차 · 펼치면 불러와요", () => need("tl") ? a9(S.data.tl) : wait("tl"))}
-      ${acc("aS", "🎯", "실물경제 적중 개별 종목 순위", "<b class=\"ec-warn\">미구현</b> · 아직 연구 전이라 순위를 만들지 않았어요", () => stockAcc(), false)}
       ${acc("aM", "📊", "분석 모델별 예측력·활용도 비교", S.data.mdl ? `연구 모델 ${(S.data.mdl.models || []).length}개 · 승률·초과·표본으로 정렬` : "연구 모델 전부 · 독립 검증 먼저 · 펼치면 불러와요", () => need("mdl") ? modelTable(S.data.mdl) : wait("mdl"), false)}
       <div class="ec-foot">연구 자료(원장 아님) · 사이트 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>
     </section>`;
+  }
+  /* 테마별 선행·후행 연구 한눈에(2026-12-16 G) — theme-leadlag.json을 그대로 표로(새 계산 없음). 테마 이름 = 선행지표 특성 팝업.
+     '일반 특성'(업종 분류 — 일반 지식)과 '검증 통계'(이 사이트 연구 통과)를 칸을 나눠 섞지 않는다. */
+  const TLD = ["econ", "liq", "opt", "rate", "credit", "geo"], TLDK = { econ: "실물경제", liq: "유동성", opt: "옵션", rate: "금리", credit: "신용", geo: "지정학" };
+  const CATK = { early: "경기 초기 반등형", late: "경기 후반·원자재형", growth: "성장·기술형", defensive: "방어형", rate: "금리 민감형", policy: "정책·수주형", safe: "안전자산형", freight: "운임·물동량형" };
+  function tlAcc(A) {
+    const mk = S.mk === "kr" ? "kr" : "us", th = A.themes || {}, dk = A.drivers_ko || {};
+    const L = Object.entries(th).filter(([, t]) => t.mkt === mk).map(([k, t]) => ({ k, ...t }))
+      .sort((a, b) => (b.verified - a.verified) || (a.name || "").localeCompare(b.name || "", "ko"));
+    const mkSeg = seg([btn("mk:us", "🇺🇸 미장", mk === "us"), btn("mk:kr", "🇰🇷 국장", mk === "kr")]);
+    if (!L.length) return mkSeg + `<div class="ec-note">이 시장의 선행·후행 연구 자료가 없어요.</div>`;
+    const ty = t => (t || "자료 없음");
+    const grp = (lab, f) => { const x = L.filter(f); return x.length ? `<li><b>${lab}</b> ${x.length}개 — ${x.slice(0, 8).map(t => `<button type="button" class="hm-nm" data-glp="tl" data-glk="${esc(t.k)}" data-tln="${esc(t.name)}">${esc(t.name)}</button>`).join(" · ")}${x.length > 8 ? " …" : ""}</li>` : ""; };
+    const any = (t, v) => TLD.some(d => (t.types || {})[d] === v);
+    const ez = `<ul class="ec-ul tl-grp">${grp("지표가 주가보다 먼저 움직인 테마", t => any(t, "지표 선행"))}${grp("주가가 실물경제보다 먼저 움직인 테마", t => (t.types || {}).econ === "주가 선행")}
+      ${grp("실물경제와 주가가 서로 영향(양방향)", t => (t.types || {}).econ === "양방향")}${grp("옵션(변동성 지수)과 같이 움직임(동행)", t => (t.types || {}).opt === "동행")}
+      ${grp("선후가 통계로 확인되지 않음(불명확·자료 없음)", t => !t.verified)}</ul>`;
+    const tbl = `<div class="ec-scroll"><table class="ec-tbl ec-tight tl-acc"><thead><tr><th>테마</th><th>일반 특성 <span class="ec-mut">(일반 지식)</span></th>${TLD.map(d => `<th>${esc(TLDK[d])}</th>`).join("")}<th>먼저 움직인 지표 <span class="ec-mut">(검증)</span></th></tr></thead><tbody>
+      ${L.map(t => `<tr><td><button type="button" class="hm-nm" data-glp="tl" data-glk="${esc(t.k)}" data-tln="${esc(t.name)}">${esc(t.name)}</button>${t.verified ? ` <span class="ec-tag va">검증</span>` : ""}</td><td class="ec-mut">${esc(CATK[t.cat] || "—")}</td>
+        ${TLD.map(d => `<td>${tlType(ty((t.types || {})[d]))}</td>`).join("")}<td>${t.first ? `${esc(dk[t.first.driver] || t.first.driver)} 약 ${t.first.lag_days}거래일 먼저` : `<span class="ec-mut">없음</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+    return `${mkSeg}<div class="ec-mut ec-unit">칸 = 그 지표와 테마 주가(시장 대비)의 선후 관계(2012~2019에서 방향을 정하고 2020~에서 확인). <b>주가 선행</b> = 주가가 먼저 · <b>지표 선행</b> = 지표가 먼저 · <b>동행</b> = 같이 · <b>불명확</b> = 통계로 확인 안 됨.
+      경기민감 업종(예: 주택건설)은 실물경제가 낮을 때 주가가 먼저 오르는 일이 많아 실물경제 순위가 낮다고 곧 나쁜 신호는 아니에요 — 테마 이름을 누르면 7항목 설명과 그래프가 나와요.</div>
+      ${PRO() ? tbl : ez + `<div class="ec-mut ec-unit">전문가 보기로 바꾸면 테마 × 지표 표 전체가 나와요.</div>`}
+      <div class="ec-foot">연구 자료(원장 아님) · '일반 특성'은 업종에 대해 흔히 알려진 설명이고 검증 통계가 아니에요 · 지금 구성 종목으로 과거를 잰 값(생존 편향) · 매주 토요일 갱신 · 갱신 ${esc(((A.meta || {}).generated_et) || "—")}</div>`;
   }
   /* 교집합 및 과거 검증 — 예전 ⑤ 교차 분석 · ⑥ 과거 적중률 · ⑧ 선행 테마 연구를 한 아코디언으로(같은 함수 그대로, 순위 반복 없음) */
   function xvAcc(alt) {
@@ -552,19 +578,6 @@
       ${sub("x6", "과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"), false)}
       ${sub("x7", "선행 테마 연구 — 표본 외 검증", S.data.lr ? a7sub(S.data.lr) : "실물경제·옵션·지정학·기술 · 목표 표본 외 60% · 교집합 v2 · 펼치면 불러와요", () => need("lr") ? a7(S.data.lr) : wait("lr"), false)}`;
   }
-  /* 나스닥 중장기 전망 — 검증된 예측 모형이 없어 비워 둔다(완료된 것처럼 보이지 않게). 연구용 국면 종합 점수는 전망이 아니라 따로 표시. */
-  function nasdaqAcc(D) {
-    const m = (D && D.market) || {}, N = m.nasdaq || {}, RL = m.regime_lab;
-    return `<div class="ec-warnbox"><b>미구현</b> — ${esc(N.note || "나스닥 1·3·6·12개월 전망 모형은 아직 연구·검증 전이에요.")} 확률·목표가를 보여 주지 않아요.</div>
-      ${RL ? `<div class="ec-h4">참고: 국면 재설계 연구의 종합 점수(전망 아님)</div><div class="ec-note">${esc(md(RL.date))} 종합 점수 ${sn(RL.cmp, 2)} · 운영 국면에는 반영하지 않아요(${esc(RL.note || "")}).</div>` : ""}
-      <div class="ec-mut ec-unit">전망 모형이 생기면 1·3·6·12개월 상승 빈도와 하락장 탈출 가능성을 '과거 비슷한 국면의 빈도'로 보여 줄 자리예요(fcCard). 그 전까지는 위 '오늘의 시장 상황'의 현재 상태만 보세요.</div>`;
-  }
-  /* 실물경제 적중 개별 종목 순위 — 아직 연구하지 않았다. 지어내지 않고 상태만 적는다. */
-  function stockAcc() {
-    return `<div class="ec-warnbox"><b>미구현</b> — 실물경제 지표와 개별 종목 주가가 실제로 함께 움직였는지(적중)를 종목마다 잰 연구가 아직 없어요. 근거 없는 순위를 만들지 않으려고 비워 둡니다.</div>
-      <div class="ec-mut ec-unit">지금은 테마 단위 결과만 있어요 — 위 '실물경제 강세'·'실물경제 성장 가속' 카드(대표 종목 포함)와 '실물경제 상세 추적'을 보세요.</div>`;
-  }
-
   /* 어려운 말 모음 — 누르면 같은 팝업(gloss.js)에 쉬운 설명과 개념 그림이 나온다(2026-12-16 E-1). */
   const termStrip = () => window.GL ? `<div class="ec-terms"><span class="ec-mut">어려운 말 눌러 보기</span>${[["econind", "실물경제 지표"], ["leadfind", "선행 발굴"], ["reverse", "악재 선반영"],
     ["leadlag", "선행·후행"], ["liq", "유동성"], ["optflow", "옵션 수급"], ["gamma", "감마"], ["inter", "교집합"], ["ci", "신뢰구간"], ["mregime", "시장 국면"]]
@@ -1911,6 +1924,8 @@ html[data-theme="dark"] .hm-w{background:#4a2525;color:#ffcaca}
 .hm-lgs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .hm-lg{font-size:10.5px;border-radius:5px;padding:1px 6px}
 .hm-asof{font-size:11px}
+.tl-grp li{margin:3px 0;line-height:1.6}
+.tl-acc td,.tl-acc th{font-size:11px}
 .dk-mv b{font-size:12.5px}
 .dk-mvc{font-size:11px}
 @media (max-width:560px){.dk-tiles{grid-template-columns:1fr 1fr;gap:6px}.dk-tile{padding:6px 7px}.dk-tile.dk-liq,.dk-tile.dk-mvt{grid-column:1/-1}.dk-tile.dk-mvt{order:1}.dk-tile b{font-size:12.5px}.dk-tile small{font-size:10.5px;line-height:1.45}.dk-tile .ec-mut{font-size:11.5px}}
