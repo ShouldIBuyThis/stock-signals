@@ -562,9 +562,9 @@ def housing(hpx, mort, house_raw, synth):
     return out
 
 # ───────────────────────────── 화면용 해석 ─────────────────────────────
-def now_text(k, prof, snap, top_status):
+def now_text(k, prof, snap, top_status, mkt="us"):
     d = prof.get("drivers", {})
-    e = (d.get("econ") or {}).get("type")
+    e = (d.get("econ") or {}).get("type") or ("자료 없음" if mkt == "kr" else None)   # 화면 econ_type과 같은 규칙
     fm = prof.get("first_mover")
     rk, eacc, r20 = snap.get("rank_pct"), snap.get("eacc"), snap.get("r20")
     low = rk is not None and rk <= 30
@@ -689,7 +689,7 @@ def main():
                 res["themes"][k] = {"name": p["name"], "mkt": m, "cat": cat, "gen": gtxt, "econ_type": ec.get("type") or ("자료 없음" if m == "kr" else "불명확"),
                                     "types": {dn: (p["drivers"].get(dn) or {}).get("type") or (p["drivers"].get(dn) or {}).get("status") for dn in DRV},
                                     "first": p.get("first_mover"), "verified": any((p["drivers"].get(dn) or {}).get("type") in ("지표 선행", "주가 선행", "양방향") for dn in DRV),
-                                    "snap": snap, "text": now_text(k, p, snap, None)}
+                                    "snap": snap, "text": now_text(k, p, snap, None, m)}
                 # 상세: 비교 그래프용 2주 간격 3년 정규화 시계열
                 tail = slice(max(0, len(sd) - 156), len(sd), 2)
                 def ser(a):
