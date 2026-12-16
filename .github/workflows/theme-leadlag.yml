@@ -1,0 +1,60 @@
+name: 테마별 선행·후행 특성 연구 (주간)
+
+# 연구 자료(원장 아님) — backtest/theme-leadlag.json(화면 요약)·backtest/theme-leadlag-detail.json(팝업 상세)만 커밋한다.
+# 사전 등록: docs/2026-12-16-theme-leadlag.md (tools/theme-leadlag.py와 같다). 2026-12-16 원호스트 허락 요청.
+# 실물경제 순위·evaluate·signals.json·history/·index.html은 건드리지 않는다. 규칙은 결과를 본 뒤 바꾸지 않는다.
+# 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(이전 자료 유지).
+on:
+  workflow_dispatch:
+  schedule:
+    # 토요일 뉴욕 13:00 — 금요일 종가 확정 뒤, 교집합 연구(12:00)와 겹치지 않게
+    - cron: '0 13 * * 6'
+      timezone: 'America/New_York'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: theme-leadlag
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 연구 실행
+        run: python tools/theme-leadlag.py --repo . --out "$RUNNER_TEMP/theme-leadlag.json" --detail-out "$RUNNER_TEMP/theme-leadlag-detail.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/theme-leadlag.json"; D="$RUNNER_TEMP/theme-leadlag-detail.json"
+          [ -s "$O" ] && [ -s "$D" ] || { echo "::error::결과 파일 없음"; exit 1; }
+          python3 - "$O" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          n = sum(1 for v in d.get("themes", {}).values() if v.get("mkt") == "us")
+          print("미장 테마", n, "· 오류", d.get("errors"))
+          sys.exit(0 if n >= 20 and not d["meta"].get("synthetic") else 1)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BR="${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C leadlag-out "origin/$BR"
+            cp "$O" backtest/theme-leadlag.json; cp "$D" backtest/theme-leadlag-detail.json
+            git add backtest/theme-leadlag.json backtest/theme-leadlag-detail.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 테마별 선행·후행 연구 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
