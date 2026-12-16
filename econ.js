@@ -394,7 +394,8 @@
     const spy = O.spy || {};
     return `<div class="dk-say"><span aria-hidden="true">💬</span> ${(m.say || []).map(plain).join(" ") || "요약을 불러오는 중이에요."}</div>
       <div class="dk-tiles">
-      ${tile("시장 국면(운영 기준)", `<b>${esc(R.ko || "—")}</b> <span class="ec-mut">${esc(R.detail || "")}</span>`, `나스닥(QQQ) ${esc(md(R.date))} · 20일 ${sg(R.ret20, 1, "%")} · 사이트 매수 판정이 쓰는 국면`)}
+      ${tile("시장 국면(운영 기준)", `<b>${esc(R.ko || "—")}</b> <span class="ec-mut">${esc(R.detail || "")}</span>`, `나스닥(QQQ) ${esc(md(R.date))} · 20일 ${sg(R.ret20, 1, "%")} · 사이트 매수 판정이 쓰는 국면`
+        + (m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 20거래일 안 −7% 하락 예보는 운영 국면보다 나았지만 매매 성적은 개선되지 않아 운영에 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} → ${esc(({ strong: "강세", neutral: "중립", caution: "주의", weak: "약세" })[(m.regime_lab.labels || {}).CMP] || "—")} · 하락 위험 예보용 · 운영 미반영</span>` : ""))}
       ${tile(`${T("liq", "유동성")}(순유동성)`, `<b>${esc(L.word || "—")}</b> ${regTag(L.now)}${L.since ? ` <span class="ec-mut">${esc(md(L.since))}부터</span>` : ""}<div class="dk-chgs">${chg}</div>`,
         (drv ? `${drv}<br>` : "") + `기준 ${esc(md(L.asof))} · 과거 변화(앞으로의 예측 아님)`)}
       ${tile(`${T("optflow", "옵션")} 분위기 · 변동성 위험`, `<b>${plain((O.flow || {}).label || "—")}</b><div class="ec-mut">${plain((O.vol || {}).label || "")}</div>`,

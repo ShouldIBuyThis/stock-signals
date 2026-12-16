@@ -357,15 +357,36 @@ def models(bt):
                   "ind": rs(g(CB, "independent", "new"), "독립 2024~", g(CB, "independent", "ops_strong", "20", "win")),
                   "wf": rs(g(CB, "walkforward", "new"), "워크포워드 2019-07~2023", g(CB, "walkforward", "ops_strong", "20", "win")),
                   "metric": "20거래일 뒤 비용 뺀 수익 플러스 비율 · 같은 날 미국 종목 평균 대비 초과 · 기준선 = 운영 강한매수",
-                  "adopted": False, "verdict": "채택 후보(운영 반영은 별도 승인)" if g(B, "judge", "candidate") else "미통과", "src": "regime-formula.json",
+                  "adopted": False, "verdict": "채택 후보(운영 반영은 별도 승인)" if g(B, "judge", "candidate") else
+                  "미통과 — " + ("독립 기간 유효 지표 0개라 선정 0건" if not g(CB, "independent", "new", "20", "n") else "독립 기간 기준 미달")
+                  + (f" · 워크포워드 운영 강한매수 대비 20일 초과 {dd:+.2f}%p" if isinstance(dd := g(CB, "walkforward", "diff_new_vs_strong", "20", "diff"), (int, float)) else ""),
+                  "src": "regime-formula.json",
                   "asof": g(S, "meta", "window", default=[None, None])[1]})
+        AS = g(rf, "market", "schemes") or {}
+        AF = g(S, "A_final", "CMP") or {}
+        if AS.get("CMP") and AS.get("C0"):
+            o1, o0 = AS["CMP"].get("oos") or {}, AS["C0"].get("oos") or {}
+            yb = AS["CMP"].get("years_better_than_c0") or [None, None]
+            fail = [k.split(")")[0] + ")" for k, v in (AF.get("rule") or {}).items() if v is False]
+            M.append({"grp": "국면 재설계", "id": "rf-A", "name": "종합 국면 점수 CMP(추세·변동성·폭·신용·유동성·실물·옵션)", "unit": "시장", "h": 20,
+                      "purpose": "시장 국면 판정 대안",
+                      "ind": None, "wf": None,
+                      "metric": f"20거래일 안 −7% 하락 예보 BSS {o1.get('bss')} vs 운영 {o0.get('bss')} · AUC {o1.get('auc')} vs {o0.get('auc')} · "
+                                f"운영보다 나은 해 {yb[0]}/{yb[1]} — 승률 기준 아님",
+                      "adopted": False, "verdict": "채택 후보(운영 반영은 별도 승인)" if AF.get("candidate") else
+                      "미통과 — 예보는 개선, 같은 evaluate()에 넣은 매매 성적은 개선 없음" + (f"(규칙 {'·'.join(fail)})" if fail else ""),
+                      "src": "regime-formula.json", "asof": g(rf, "market", "now", "date")})
         C = S.get("C") or {}
         CC = C.get("compare") or {}
         M.append({"grp": "국면 재설계", "id": "rf-C", "name": "국면별 맞춤 산식(국면마다 따로 학습)", "unit": "종목", "h": 20, "purpose": "국면에 따라 산식 바꾸기",
                   "ind": rs(g(CC, "independent", "total", "regime_switch"), "독립 2024~", g(CC, "independent", "total", "pooled_learned", "20", "win")),
                   "wf": rs(g(CC, "walkforward", "total", "regime_switch"), "워크포워드 2019-07~2023", g(CC, "walkforward", "total", "pooled_learned", "20", "win")),
                   "metric": "20거래일 비용 뺀 수익 · 기준선 = 같은 방식으로 학습한 공통 산식",
-                  "adopted": False, "verdict": "채택 후보(운영 반영은 별도 승인)" if g(C, "judge", "candidate") else "미통과", "src": "regime-formula.json",
+                  "adopted": False, "verdict": "채택 후보(운영 반영은 별도 승인)" if g(C, "judge", "candidate") else
+                  "미통과 — 공통 산식 대비 20일 초과 차이 " + " · ".join(f"{lab} {x['diff']:+.2f}%p[{x['lo']:+.2f}~{x['hi']:+.2f}]" for lab, x in
+                  (("독립", g(CC, "independent", "diff_switch_vs_pooled", "20")), ("워크포워드", g(CC, "walkforward", "diff_switch_vs_pooled", "20"))) if isinstance(x, dict) and x.get("diff") is not None)
+                  + " — 둘 다 하한 > 0이어야 함",
+                  "src": "regime-formula.json",
                   "asof": g(S, "meta", "window", default=[None, None])[1]})
     # 자동 연동 — 새 연구가 model_cards를 내면 그대로 합류
     for p in sorted(glob.glob(os.path.join(bt, "*.json"))):
