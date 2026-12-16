@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
-  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json" };
+  const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json" };
   const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
               mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null, lt: null,
               lqm: null, lqh: "20", lqk: "us", lqb: "20", lqc: "20" };
@@ -25,13 +25,19 @@
   const big = v => !ok(v) ? "—" : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(1) + "십억" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "백만" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "천" : v.toFixed(v % 1 ? 2 : 0);
   const mv = (prev, rank, w) => prev == null ? `<span class="ec-flat" title="${w ? `${w} 순위 없음(첫 기록 또는 미산출)` : "전 거래일 순위 없음(첫 기록 또는 전일 미산출)"}">·</span>`
     : prev === rank ? `<span class="ec-flat" title="변화 없음">–</span>` : prev > rank ? `<span class="up num" title="${w || "전일"} ${prev}위">▲${prev - rank}</span>` : `<span class="down num" title="${w || "전일"} ${prev}위">▼${rank - prev}</span>`;
+  const mvr = (r, w) => r && "prev" in r ? mv(r.prev, r.rank, w) : "";
   const TAG = { ob: `<span class="ec-tag ob" title="실제 관측값(실시간·일별 자료)">관측</span>`,
                 es: `<span class="ec-tag es" title="가정에 따른 추정(예: 딜러 포지션 가정 감마)">가정</span>`,
                 va: `<span class="ec-tag va" title="과거 자료로 검증한 통계">검증</span>`,
                 nv: `<span class="ec-tag nv" title="아직 검증되지 않음 — 예측이 아니라 서술">미검증</span>` };
   const qcls = q => q === "높음" ? "hi" : q === "보통" ? "mid" : "lo";
   const Q = q => q ? `<span class="ec-q ${qcls(String(q).slice(0, 2))}">${esc(q)}</span>` : NA("—");
-  const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(esc).join(" · ")}</span>` : "";
+  /* 대표 종목: 국장 코드(035420.KS 등)는 사이트 자료(state.data.stocks)의 종목명으로 보여 준다 — 표시만, 이름이 없으면 코드 그대로 */
+  let TKN = null;
+  const tkName = t => {
+    if (!TKN) { try { const st = typeof state !== "undefined" && state && state.data && state.data.stocks; if (st && st.length) { TKN = {}; st.forEach(x => { if (x && x.ticker && x.name) TKN[x.ticker] = x.name; }); } } catch (e) { /* 자료 전 */ } }
+    return TKN && /\.(KS|KQ)$/.test(t) && TKN[t] ? TKN[t] : t; };
+  const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(t => { const n = tkName(t); return n === t ? esc(t) : `<span title="${esc(t)}">${esc(n)}</span>`; }).join(" · ")}</span>` : "";
   const md = s => { const t = String(s || ""); return t.length >= 10 ? `${+t.slice(5, 7)}/${+t.slice(8, 10)}` : t; };
   /* 다음 발표 추정(감사 D, 2026-12-16) — 예전 release_est는 '이미 받은 달'의 발표 추정일이라 지난 날짜(10/20 등)가 '다음 발표'로 보였다.
      다음 달 = (관측 달 + 1)의 말일 + 같은 지연. 새 파일은 release_next를 직접 준다. 예정일이 지났는데 아직 없으면 지연으로 적는다. */
@@ -104,7 +110,13 @@
     gdelt: ["뉴스 보도량(GDELT)", "전 세계 공개 뉴스에서 그 주제 기사가 차지하는 비중이에요. 1.0배 = 평소(지난 180일 평균)만큼, 1.5배 이상이면 평소보다 눈에 띄게 많이 보도된 거예요."],
     bounce: ["만기 후 상승 비율", "과거 분기 만기 뒤 정한 기간의 수익이 플러스였던 비율이에요. 조건 없는 과거 평균이라 50% 근처면 동전 던지기와 비슷해요."],
     es: ["이벤트 스터디", "같은 종류의 날(여기서는 옵션 만기일) 전후 수익을 여러 번 모아 평균을 낸 분석이에요."],
-    tech: ["기술 순위(주가 흐름)", "이 사이트 테마 화면의 산식(주가 흐름)으로 매긴 테마 순위예요."]
+    tech: ["기술 순위(주가 흐름)", "이 사이트 테마 화면의 산식(주가 흐름)으로 매긴 테마 순위예요."],
+    wf: ["워크포워드", "해마다 그 전까지의 자료로만 규칙을 다시 고르고 바로 다음 해에 시험해 이어 붙이는 방식이에요. 미래 자료를 보고 고르는 일을 막아요(여기서는 2016~2020년을 한 해씩)."],
+    hold: ["숨긴 과거 구간", "규칙을 고를 때 전혀 보지 않고 숨겨 둔 기간(여기서는 2005~2011년)이에요. 마지막에 1등 조합 하나만 딱 한 번 시험해서 과거에 끼워 맞춘 규칙을 걸러내요."],
+    inter: ["교집합", "여러 조건이 동시에 맞는 테마만 고르는 거예요. 예: 실물경제가 강하면서 주가는 아직 덜 오른 테마."],
+    pval: ["p값", "실제로는 효과가 없는데 이만큼 좋은 결과가 우연히 나올 확률이에요. 작을수록 우연이 아닐 가능성이 커요. 이 연구는 0.025 미만을 합격 기준으로 미리 정했어요."],
+    base: ["기준선", "아무 테마나 같은 기간 들고 있었을 때의 성적이에요. 고른 테마가 이것보다 나아야 '고르는 실력'이라고 볼 수 있어요."],
+    champ: ["챔피언", "워크포워드 기준을 넘은 조합 가운데 초과수익이 가장 큰 1개예요. 숨긴 과거 합격 시험은 이 하나만 해요(여러 개를 시험하면 우연히 붙는 게 섞여요)."]
   };
   const T = (k, lab) => GLOSS[k] ? `<button type="button" class="ec-term" data-term="${esc(k)}">${esc(lab || GLOSS[k][0])}</button>` : esc(lab || k);
   /* 자료 문장(이유·요약) 속 전문용어를 찾아 눌러 보기 단추로 — 문장마다 같은 용어는 처음 한 번만 */
@@ -113,7 +125,8 @@
     ["근월물", "front"], ["변동성 지수", "vix"], ["VIX", "vix"], ["백분위", "pctl"], ["표준점수", "z"], ["전년 대비", "yoy"], ["가속도", "accel"],
     ["표본 외", "oos"], ["사전 등록", "prereg"], ["사전등록", "prereg"], ["초과수익", "exc"], ["신뢰구간", "ci"], ["관망", "abstain"],
     ["역레포", "rrp"], ["TGA", "tga"], ["순유동성", "nl"], ["SOFR", "sofr"], ["지급준비금", "res"], ["GPR", "gpr"], ["안전자산", "safe"],
-    ["상대강도", "rs"], ["생존 편향", "surv"], ["민감도", "sens"], ["GSCPI", "gscpi"], ["MDD", "mdd"], ["네 마녀의 날", "witch"]];
+    ["상대강도", "rs"], ["생존 편향", "surv"], ["민감도", "sens"], ["GSCPI", "gscpi"], ["MDD", "mdd"], ["네 마녀의 날", "witch"],
+    ["워크포워드", "wf"], ["숨긴 과거", "hold"], ["교집합", "inter"], ["기준선", "base"], ["챔피언", "champ"], ["p값", "pval"]];
   const TM_K = {};
   TM.forEach(([w, k]) => { TM_K[w] = k; });
   const TM_RX = new RegExp(TM.map(x => x[0]).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -127,7 +140,8 @@
                   alt: d => d && d.meta && d.meta.updated && d.us, cx: d => d && Array.isArray(d.rows) && d.lists,
                   lr: d => d && d.meta && d.markets && !d.meta.synthetic,
                   lq: d => d && d.meta && d.latest && d.daily && d.regime && !d.meta.synthetic,
-                  lqr: d => d && d.meta && d.markets && !d.meta.synthetic };
+                  lqr: d => d && d.meta && d.markets && !d.meta.synthetic,
+                  lx: d => d && d.meta && d.markets && !d.meta.synthetic };
   const ERRAT = {};
   function load(k) {
     if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
@@ -854,11 +868,7 @@
     const famTbl = `<div class="ec-h3">가족별 결과 — 검증(2016~2020)으로 고른 설정을 시험(${yr}~)에서 한 번 평가</div><div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족 · 모형</th><th>지평</th><th>검증 적중 · 초과수익</th><th>시험 절대 · 초과 적중</th><th>시험 초과수익(비용 차감)</th><th>시험 픽</th><th>q(BH)</th><th>판정</th></tr></thead><tbody>${fams.map(famRow).join("")}</tbody></table></div>
       <div class="ec-mut ec-unit">'참고(오염)' = 기술·종합 v1은 2021~ 시험 구간을 선행 테마 연구(⑧)에서 이미 봐서 깨끗한 표본 외가 아니에요. 채택 판단은 유동성·종합 v2만 해요.</div>`;
     const liveTbl = f => { const L = (R.live || {})[f]; if (!L) return ""; if (!L.rows) return `<div class="ec-note">${esc(L.status || "순위 없음")}</div>`;
-      const rows = L.rows.map(x => { const th = x.th || {}; return `<tr><td class="num">${x.rank}</td><td><b>${esc(x.name)}</b>${x.picked ? ` <span class="ec-tag ob" title="이번 주 실제 픽(관망 규칙 적용)">픽</span>` : ""}${reps(x.reps)}</td><td class="num">${fx(x.score, 0)}</td>
-        <td>${L.calibrated && ok(x.p_up) ? `<b class="num">${x.p_up.toFixed(0)}%</b>` : `<span class="ec-mut" title="채택됐고 보정이 기준보다 나을 때만 확률을 보여요">—</span>`}</td><td>${sn(x.beta_nl, 2)}</td><td>${sg(x.regm, 2, "%")}</td>
-        <td>${th.n ? `${fx(th.hit_abs, 0, "%")} · ${sg(th.exc, 2, "%")}<div class="ec-mut">픽 ${th.n}${nGrade(th.n)}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td><td>${(x.why || []).map(esc).join(" · ") || "—"}</td><td>${(x.risk || []).map(esc).join(" · ") || "—"}</td><td>${grade(x.grade)}</td></tr>`; }).join("");
-      const tbl = `<div class="ec-mut ec-unit">${esc(NM[L.model] || L.model)} · 선행 ${L.h}거래일${L.q != null ? ` · 관망 q${L.q}` : ""}${L.abstain ? " · 이번 주는 관망(1위 점수가 문턱 아래)" : ""} · 기준 ${esc(md(R.live_date))} 종가 · 그 주 국면 ${regTag((R.live_regime || {}).reg)}</div>
-        <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>테마</th><th>점수</th><th>확률(보정)</th><th>순유동성 민감도 β</th><th>같은 국면 과거 주간 초과</th><th>시험 성적(이 테마)</th><th>주요 근거</th><th>위험</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const tbl = lqTbl(dr, R, L);
       return L.adopted ? `<div class="ec-h3">${esc(LQF[f])} TOP10 ${lqWeak(R, f) ? `<span class="ec-tag va">사전 기준 통과</span> <span class="ec-tag nv">확정 아님</span>` : TAG.va}</div>${tbl}` : sub(`lqr-${mk}-${f}`, `${LQF[f]} TOP10 — 예측력 미검증 · 참고용`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함`, () => tbl, f === "liquidity"); };
     const RA = R.regimeA || {}, ah = ["5", "20", "60"].includes(S.lqh) ? S.lqh : "20", A = RA[ah] || {};
     const regA = () => { const b = A.bench || {}, bd = b.dev || {}, bt = b.test || {};
@@ -906,6 +916,40 @@
       ${sub("lqr-ab", "가족 빼기 실험 · 확률 보정", "검증 구간", () => abl() + calib(), false)}
       ${sub("lqr-f", "전진 기록(깨끗한 표본 외 검증)", "2026-12-16~ 매주 기록 · 만기 후 채점", fwd, false)}
       ${sub("lqr-m", "방법 · 사전 등록 · 한계", "결과를 보기 전에 고정한 규칙", methodR, false)}`;
+  }
+  /* 유동성·종합 v2 TOP10 — ⑦ 연구 칸과 ⑧ 목록이 같이 쓴다(같은 파일·같은 행·같은 순서라 두 곳 순위가 늘 같다).
+     변화 = 지난주 마지막 거래일 순위 대비(2026-12-16 원호스트 허락 요청 · 계산·순위와 무관한 표시 칸). */
+  function lqTbl(dr, R, L) {
+    const NM = (dr.names && dr.names.model) || {};
+    const rows = L.rows.map(x => { const th = x.th || {}; return `<tr><td class="num">${x.rank}</td><td>${mvr(x, "지난주")}</td><td><b>${esc(x.name)}</b>${x.picked ? ` <span class="ec-tag ob" title="이번 주 실제 픽(관망 규칙 적용)">픽</span>` : ""}${reps(x.reps)}</td><td class="num">${fx(x.score, 0)}</td>
+      <td>${L.calibrated && ok(x.p_up) ? `<b class="num">${x.p_up.toFixed(0)}%</b>` : `<span class="ec-mut" title="채택됐고 보정이 기준보다 나을 때만 확률을 보여요">—</span>`}</td><td>${sn(x.beta_nl, 2)}</td><td>${sg(x.regm, 2, "%")}</td>
+      <td>${th.n ? `${fx(th.hit_abs, 0, "%")} · ${sg(th.exc, 2, "%")}<div class="ec-mut">픽 ${th.n}${nGrade(th.n)}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td><td>${(x.why || []).map(esc).join(" · ") || "—"}</td><td>${(x.risk || []).map(esc).join(" · ") || "—"}</td><td>${grade(x.grade)}</td></tr>`; }).join("");
+    return `<div class="ec-mut ec-unit">${esc(NM[L.model] || L.model)} · 선행 ${L.h}거래일${L.q != null ? ` · 관망 q${L.q}` : ""}${L.abstain ? " · 이번 주는 관망(1위 점수가 문턱 아래)" : ""} · 기준 ${esc(md(R.live_date))} 종가 · 그 주 국면 ${regTag((R.live_regime || {}).reg)}</div>
+      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>변화</th><th>테마</th><th>점수</th><th>확률(보정)</th><th>순유동성 민감도 β</th><th>같은 국면 과거 주간 초과</th><th>시험 성적(이 테마)</th><th>주요 근거</th><th>위험</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  /* 초보자용 같은 목록 — 같은 행·같은 순서를 쉬운 말로(확률은 채택·보정 통과 때만) */
+  function lqEz(dr, R, L, f) {
+    const NM = (dr.names && dr.names.model) || {}, wk = L.adopted ? lqWeak(R, f) : "";
+    return `<div class="ec-mut ec-unit">기준 ${esc(md(R.live_date))} 종가 · ${esc(NM[L.model] || L.model)} · 예상 ${T("lead", "선행 기간")} ${L.h}거래일(${hzKo(L.h)})${L.abstain ? " · 이번 주는 관망(1위 점수가 문턱 아래라 쉬어요)" : ""} · 그 주 유동성 국면 ${regTag((R.live_regime || {}).reg)}</div>
+      ${L.adopted ? (wk ? `<div class="ec-note">${wk}</div>` : "") : `<div class="ec-note">이 순위를 만든 모형은 ${T("oos", "표본 외")} 시험 기준을 넘지 못해 <b>예측력이 검증되지 않았어요</b> — 참고용이에요.</div>`}
+      ${ezList(L.rows, x => { const th = x.th || {};
+        return `<b>${esc(x.name)}</b> ${mvr(x, "지난주")}${x.picked ? ` <span class="ec-tag ob" title="이번 주 실제 픽(관망 규칙 적용)">이번 주 픽</span>` : ""} ${grade(x.grade)}${reps(x.reps)}
+          <div class="ez-why">올라갈 근거: ${(x.why || []).map(plain).join(" · ") || "—"}</div>
+          <div class="ez-why">내려갈 위험: ${(x.risk || []).map(plain).join(" · ") || "—"}</div>
+          <div class="ez-why">이 테마의 과거 검증: ${th.n ? `${fx(th.hit_abs, 0, "%")} 적중 · ${T("nsamp", "표본")} ${th.n}${nGrade(th.n)}` : "시험 기간에 뽑힌 적이 없어 검증 자료 없음"}${L.calibrated && ok(x.p_up) ? ` · 상승 확률(보정) ${x.p_up.toFixed(0)}%` : ""}</div>`; }, 10)}`;
+  }
+  /* ⑧ 안의 유동성·종합 v2 TOP10 — 펼칠 때만 ⑦ 연구 파일(liquidity-research.json)을 불러온다. */
+  function lq8(mk, f, pro) {
+    const d = S.data.lqr, R = d && (d.markets || {})[mk], L = R && (R.live || {})[f];
+    const st = !L ? "" : L.adopted ? (lqWeak(R, f) ? " — 사전 기준 통과 · 확정 아님" : " — 검증 통과") : " — 예측력 미검증 · 참고용";
+    const subt = !d ? "⑦ 유동성 연구와 같은 자료 · 펼치면 불러와요" : L ? `예상 선행 ${L.h}거래일 · ${L.calibrated ? "확률(보정) 표시" : "확률 표시 안 함"} · ⑦과 같은 순위` : "이 시장 순위 없음";
+    return sub(`lr8-${mk}-${f}`, `${LQF[f] || f} TOP10${st}`, subt, () => {
+      const d2 = need("lqr"); if (!d2) return wait("lqr");
+      const R2 = (d2.markets || {})[mk] || {}, L2 = (R2.live || {})[f];
+      if (!L2) return `<div class="ec-note">${esc(R2.status || "이 시장에는 이 순위가 없어요.")}</div>`;
+      if (!L2.rows) return `<div class="ec-note">${esc(L2.status || "순위 없음")}</div>`;
+      return pro ? lqTbl(d2, R2, L2) : lqEz(d2, R2, L2, f);
+    }, false);
   }
   /* 펜타곤 피자 지수 — 자동 수집·재게시하지 않는 이유(tools/econ-daily.py PIZZA, 확인일 표시)와 공식 대체 자료(재무부 DTS 국방부 현금 지출). */
   function pizzaBlock(pz) {
@@ -999,13 +1043,13 @@
       const s = sel(f), t = s.test || {};
       const line = `<div class="ec-mut ec-unit">${esc(NM[L.model] || L.model)} · 선행 ${L.h}거래일 · 시험 ${esc(String(meta.test_start || "").slice(0, 4))}~ 픽 ${t.n || 0}개 적중 ${fx(t.hit_abs, 1, "%")} · 비용(${ok(cost) ? cost.toFixed(2) : "—"}%) 차감 초과수익 ${sg(t.exc, 2, "%")} · 기준 ${esc(md(R.live_date))} 종가</div>`;
       const rows = L.rows.map(r => { const th = r.th || {}, tn = th.n || 0; return `<tr>
-        <td class="num">${r.rank}</td><td><b>${esc(r.name)}</b>${reps(r.reps)}</td><td class="num">${fx(r.score, 0)}</td>
+        <td class="num">${r.rank}</td><td>${mvr(r, "지난주")}</td><td><b>${esc(r.name)}</b>${reps(r.reps)}</td><td class="num">${fx(r.score, 0)}</td>
         <td>${L.adopted && ok(r.p_up) ? `<b class="num">${r.p_up.toFixed(0)}%</b><div class="ec-mut">초과 ${fx(r.p_exc, 0, "%")}</div>` : `<span class="ec-mut" title="검증 미통과 모형은 확률을 내지 않아요">—</span>`}</td>
         <td>${tn ? `${fx(th.hit_abs, 0, "%")}<div class="ec-mut">${esc(nGrade(tn).replace(" · ", "") || "사용 가능")}${th.ci ? ` · 단순 95% ${th.ci[0]}~${th.ci[1]}%` : ""}${ok(th.mdd) ? ` · MDD ${sn(th.mdd, 1, "%")}` : ""}</div>` : `<span class="ec-mut">시험에서 안 뽑힘</span>`}</td>
         <td class="num">${tn}</td><td class="num">${L.h}거래일</td><td>${tn ? sg(th.exc, 2, "%") : "—"}</td>
         <td>${(r.why || []).map(esc).join(" · ") || "—"}</td><td>${(r.risk || []).map(esc).join(" · ") || "—"}</td>
         <td><span class="ec-mut">가격 ${esc(md((r.fresh || {}).px))}${(r.fresh || {}).econ ? ` · 실물 ${esc(r.fresh.econ)}(${r.fresh.econ_age}일)` : ""}</span></td><td>${grade(r.grade)}</td></tr>`; }).join("");
-      const tbl = `${line}<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>테마 · 대표 종목</th><th>점수(0~100)</th><th>예상 상승 확률(보정)</th><th>과거 검증 승률(이 테마)</th><th>표본 수</th><th>예상 선행</th><th>평균 초과수익(비용 차감)</th><th>주요 상승 근거</th><th>하락 위험</th><th>자료 신선도</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const tbl = `${line}<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>변화</th><th>테마 · 대표 종목</th><th>점수(0~100)</th><th>예상 상승 확률(보정)</th><th>과거 검증 승률(이 테마)</th><th>표본 수</th><th>예상 선행</th><th>평균 초과수익(비용 차감)</th><th>주요 상승 근거</th><th>하락 위험</th><th>자료 신선도</th><th>신뢰</th></tr></thead><tbody>${rows}</tbody></table></div>`;
       return L.adopted ? `<div class="ec-h3">${esc(LF[f])} TOP10 ${TAG.va}</div>${tbl}`
         : sub(`lr-${mk}-${f}`, `${LF[f]} TOP10 — 검증 미통과 · 운영 순위 아님`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함 · 참고용`, () => tbl, false);
     };
@@ -1055,8 +1099,9 @@
     return `${head}${box}
       <div class="ec-h3">가족별 결과 — 검증으로 고른 설정을 시험에서 한 번 평가 ${TAG.va}</div>
       <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족 · 모형</th><th>지평</th><th>검증 적중 · 초과수익</th><th>시험 절대 적중 · 초과 적중</th><th>시험 초과수익(비용 차감)</th><th>시험 픽</th><th>손익비 · MDD</th><th>q(BH)</th><th>판정</th></tr></thead><tbody>${fams.map(famRow).join("")}</tbody></table></div>
-      ${(mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"]).map(liveTbl).join("")}
+      ${LST8(mk).map(f => LQ8[f] ? lq8(mk, f, true) : liveTbl(f)).join("")}
       ${mk === "kr" ? `<div class="ec-note">${esc((d.data || {}).kr_econ_note || "")}</div>` : ""}
+      ${lx8(mk, true)}
       ${sub("lr-cmp", "모형 비교 (지평별)", "모멘텀·기술·옵션·실물경제·지정학·종합 · 고정·동적 가중 · 로지스틱 · 조건부 확률 · 트리 · 앙상블", cmp, false)}
       ${sub("lr-th", "테마별 시험 성적", "픽 · 적중 · 95% 구간 · 평균 · 초과수익 · 손익비 · MDD", thStats, false)}
       ${sub("lr-reg", "국면별 · 전후반", "상승·하락·횡보·고변동 · 시험 구간", regimes, false)}
@@ -1270,14 +1315,15 @@
     const now = adopted.length
       ? `목표(나중 기간 ${T("hit", "적중률")} 60% 이상·비용 뺀 ${T("exc", "초과수익")} 플러스 등 사전 기준)를 넘은 모형: <b>${adopted.map(f => esc(LF[f] || f)).join(" · ")}</b>. 그래도 과거 통계예요.`
       : `<b>아직 목표에 못 미쳤어요.</b> ${yr}년부터의 ${T("oos", "표본 외")} 시험에서 적중률 60% 이상·비용 뺀 초과수익 플러스 등 ${T("prereg", "사전 등록")} 기준을 모두 넘은 운영 순위가 없어요${pass.length ? `(계산상 통과한 설정 ${pass.length}개는 구현 차이 등으로 확정이 아니에요 — 전문가 보기 설명 참고)` : ""}. 아래 순위는 <b>참고용</b>이에요.`;
-    const lists = (mk === "us" ? ["econ", "options", "composite"] : ["options", "composite"]).map(f => {
+    const lists = LST8(mk).map(f => {
+      if (LQ8[f]) return lq8(mk, f, false);
       const L = (R.live || {})[f];
       if (!L) return "";
       const D = R.display[f] || {}, t = ((((R.selected || {})[f] || {})[String(D.h)]) || {}).test || {};
       const body = () => !L.rows ? `<div class="ec-note">${esc(L.status || "순위 없음")}</div>`
         : `<div class="ec-mut ec-unit">기준 ${esc(md(R.live_date))} 종가 · 예상 ${T("lead", "선행 기간")} ${L.h}거래일 · 이 모형의 시험 성적: 적중 ${fx(t.hit_abs, 1, "%")} · 비용(${ok(cost) ? cost.toFixed(2) : "—"}%) 뺀 초과수익 ${sg(t.exc, 2, "%")}</div>
           ${ezList(L.rows, r => { const th = r.th || {}, tn = th.n || 0;
-            return `<b>${esc(r.name)}</b> ${grade(r.grade)}${reps(r.reps)}
+            return `<b>${esc(r.name)}</b> ${mvr(r, "지난주")} ${grade(r.grade)}${reps(r.reps)}
               <div class="ez-why">올라갈 근거: ${(r.why || []).map(plain).join(" · ") || "—"}</div>
               <div class="ez-why">내려갈 위험: ${(r.risk || []).map(plain).join(" · ") || "—"}</div>
               <div class="ez-why">이 테마의 과거 검증: ${tn ? `${fx(th.hit_abs, 0, "%")} 적중 · ${T("nsamp", "표본")} ${tn}${nGrade(tn)}` : "시험 기간에 뽑힌 적이 없어 검증 자료 없음"}${L.adopted && ok(r.p_up) ? ` · 상승 확률(보정) ${r.p_up.toFixed(0)}%` : ""}</div>`; }, 10)}`;
@@ -1287,7 +1333,162 @@
       [`순위는 갱신마다 바뀌어요(지금 기준 ${esc(md(R.live_date))}).`, `${T("grade", "신뢰 등급")} A·B만 사전 기준을 통과한 모형이에요.`],
       [`지금 구성 종목으로 과거를 재서 ${T("surv", "생존 편향")}이 섞여 있어요 — 실제보다 좋게 나올 수 있어요.`,
         `적중률에는 오차 범위(${T("ci", "95% 구간")})가 있어요 — 하단이 60%보다 낮으면 '60% 이상'이 확정된 게 아니에요.`],
-      "모형 비교·기간별(1~60거래일) 성적·사전 등록 기준 표는");
+      "모형 비교·기간별(1~60거래일) 성적·사전 등록 기준 표는") + lx8(mk, false);
+  }
+
+  /* ⑧ 목록 순서 — 옵션·실물경제·유동성·종합(+종합 v2). 유동성·종합 v2는 ⑦ 연구 파일에서 온다(같은 순위). */
+  const LQ8 = { liquidity: 1, composite2: 1 };
+  const LST8 = mk => mk === "us" ? ["econ", "options", "liquidity", "composite", "composite2"] : ["options", "liquidity", "composite", "composite2"];
+
+  /* ── ⑧ 교집합 연구 v2 — tools/lead-intersect.py · 사전 등록 docs/2026-12-16-lead-intersect.md (2026-12-16 원호스트 허락 요청) ──
+     조건이 '동시에' 맞은 테마만 고르면 더 잘 맞나. 2012~2020으로만 고르고(해마다 워크포워드), 숨겨 둔 2005~2011에서 1등 하나만 한 번 시험.
+     운영 산식(판정·테마 점수·전체 순위)과 무관 · 원장 아님 · 검증된 확률이 없어 확률은 안 보인다. 두 보기는 같은 파일·같은 행·같은 순서. */
+  const hzKo = h => h >= 60 ? "약 3개월" : h >= 20 ? "약 1개월" : h >= 10 ? "약 2주" : h >= 5 ? "약 1주" : `${h}거래일`;
+  const abKo = a => a === "W" ? "주간 관망" : a === "P" ? "픽별 관망" : "관망 없음";
+  const cfgTxt = f => f ? `${f.h}거래일 · 상위 ${f.k}개 · ${abKo(f.ab)}` : "적격 설정 없음";
+  const LXP = { hold: "숨긴 과거 2005~2011", dev: "개발 2012~2020", ref: "참고 2021~" };
+  const lxBase = (R, per, h) => (((R.baseline_all || {})[per] || {})[String(h)]) || {};
+  /* 숨긴 과거 시험 불가 — 연구 코드와 같은 규칙(채움률 50% 미만 또는 유동성 조건 사용) */
+  const lxNoHold = (R, I) => (I.cover_hold != null && I.cover_hold < 50) || (I.conds || []).some(c => c === "L" || c === "LT");
+  const hv2 = a => (a || []).map(v => ok(v) ? v : "—").join("/");
+  /* 탈락 사유(연구 파일의 사전 등록 문구)를 쉬운 말로 — 숫자는 그대로 옮긴다 */
+  const lxWhy = s => { const t = String(s || ""); let m;
+    if ((m = t.match(/^단측 p ([\d.]+|None)/))) return `비용 뺀 초과수익이 우연과 구분될 만큼 크지 않았어요(${T("pval", "p값")} ${esc(m[1] === "None" ? "계산 불가" : m[1])} — 미리 정한 기준은 0.025 미만)`;
+    if (/^숨긴 구간 검증 불가/.test(t)) { const c = (t.match(/채움률 ([\d.]+)%/) || [])[1];
+      return `이 조합에 필요한 자료가 2005~2011년에는 모자라(유동성 자료는 2009년부터${c ? ` · 조건 자료 채움률 ${esc(c)}%` : ""}) 숨긴 과거에서 다시 시험할 수 없었어요 — 그래서 확정할 수 없어요`; }
+    if ((m = t.match(/^숨긴 구간 픽 (\d+)/))) return `숨긴 과거에서 고른 횟수가 ${esc(m[1])}번뿐이라 판단하기 일러요(기준 50번)`;
+    if ((m = t.match(/^숨긴 구간 절대 적중 ([\d.]+|None)%/))) return `숨긴 과거 적중 ${esc(m[1])}% — 목표 60%에 못 미쳤어요`;
+    if ((m = t.match(/^숨긴 구간 초과 적중 ([\d.]+|None)%/))) return `시장보다 나았던 비율 ${esc(m[1])}% — 기준 50%에 못 미쳤어요`;
+    if ((m = t.match(/^숨긴 구간 초과수익 ([-\d.]+|None)%/))) return `비용 뺀 초과수익 ${esc(m[1])}% — 플러스가 아니었어요`;
+    if ((m = t.match(/^숨긴 구간 전반\/후반 (.+?)% \(/))) return `숨긴 과거 앞·뒤 절반 적중 ${esc(m[1])}% — 한쪽이 55%에 못 미쳤어요`;
+    return plain(t); };
+  /* 신뢰 등급 — A·B 숨긴 과거까지 통과(픽 200+/50+) · C 워크포워드만 통과 · D 미달 · 단일 조건(비교 기준)·겹침 수 순위는 등급 없음 */
+  const lxGrade = (R, x) => { const I = (R.inter || {})[x];
+    if (!I || I.kind === "single") return "";
+    if (x === R.champion && R.adopted) return ((I.hold || {}).n || 0) >= 200 ? "A" : "B";
+    return (R.why || {})[x] && !R.why[x].length ? "C" : "D"; };
+  const lxG = g => g ? `<span class="ec-q ${g === "A" ? "hi" : g === "B" ? "mid" : "lo"}" title="A·B = 숨긴 과거까지 사전 기준 통과(숨긴 과거 픽 200개 이상 / 50개 이상) · C = 워크포워드(2016~2020) 기준만 통과 · D = 워크포워드 기준 미달 · 확률이 아니에요">${g}</span>` : "";
+  function lxNow(R) {
+    const ids = Object.keys(R.why || {}), np = ids.filter(x => !R.why[x].length).length;
+    const c = R.champion && (R.inter || {})[R.champion];
+    if (!c) return `<b>조건을 겹친 조합 ${ids.length}개 가운데 ${T("wf", "워크포워드")}(2016~2020) 기준을 넘은 것이 없어요.</b> 아래 순위는 참고용이에요.`;
+    const w = c.wf || {}, h = c.hold || {}, f = c.final || {}, b = lxBase(R, "hold", f.h);
+    const head = `조건을 겹친 조합 ${ids.length}개 중 ${np}개가 ${T("wf", "워크포워드")}(2016~2020) 기준을 넘었어요. 1등(${T("champ", "챔피언")}) 조합: <b>${esc(c.ko)}</b> — 적중 ${fx(w.hit_abs, 1, "%")} · 비용 뺀 ${T("exc", "초과수익")} ${sg(w.exc, 2, "%")}.`;
+    if (R.adopted) return `🎯 ${head} 규칙을 정할 때 ${T("hold", "숨겨 둔 과거")}(2005~2011)에서도 적중 ${fx(h.hit_abs, 1, "%")}(아무 테마나 ${fx(b.hit_abs, 1, "%")}) · 초과수익 ${sg(h.exc, 2, "%")}로 사전 기준을 모두 넘었어요. 그래도 과거 통계예요.`;
+    if (lxNoHold(R, c)) return `<b>아직 60% 목표를 확정하지 못했어요.</b> ${head} 하지만 ${(R.adopt_why || []).map(lxWhy).join(" · ")}.`;
+    const dd = ok(h.hit_abs) && ok(b.hit_abs) ? h.hit_abs - b.hit_abs : NaN;
+    return `<b>아직 60% 목표를 확정하지 못했어요.</b> ${head} 규칙을 정할 때 ${T("hold", "숨겨 둔 과거")}(2005~2011)에서 다시 재 보니 적중 ${fx(h.hit_abs, 1, "%")}였고, 같은 기간 아무 테마나 ${f.h}거래일 들고 있었을 때(${T("base", "기준선")})는 ${fx(b.hit_abs, 1, "%")}였어요${isFinite(dd) ? ` — ${Math.abs(dd) < 3 ? "거의 같아요" : dd > 0 ? "기준선보다 높아요" : "기준선보다 낮아요"}(차이 ${sg(dd, 1, "%p")})` : ""}. 떨어진 이유: ${(R.adopt_why || []).map(lxWhy).join(" · ")}.`;
+  }
+  /* 조합 하나의 지금 순위(접기) — 초보자: 쉬운 목록 · 전문가: 표. 같은 행·같은 순서. */
+  function lxList(d, R, mk, x, pro) {
+    const L = (R.live || {})[x]; if (!L) return "";
+    const I = (R.inter || {})[x] || {}, fc = L.final || I.final || null, f = fc || {}, w = I.wf || {}, h = I.hold || {}, cnt = x === "_count";
+    const NC = (d.names || {}).cond || {}, nh = lxNoHold(R, I), b = lxBase(R, "hold", f.h), g = lxGrade(R, x);
+    const N = k => { const z = (R.inter || {})[k]; return z ? `${esc(z.ko)} — 워크포워드 ${fx((z.wf || {}).hit_abs, 1, "%")} · 숨긴 과거 ${z.hold && !lxNoHold(R, z) ? fx(z.hold.hit_abs, 1, "%") : "시험 못 함"}` : ""; };
+    const title = cnt ? `겹침 수 순위 — 조건 1개 이상 맞는 테마 ${L.n_qual || 0}개` : `${L.champion ? "🏆 " : ""}${L.ko}`;
+    const subt = cnt ? `${esc((L.cset || []).map(c => NC[c] || c).join("·"))} 중 몇 개가 맞나 · 서술형 순위(검증 대상 아님)`
+      : `지금 맞는 테마 ${L.n_qual || 0}개 · 예상 선행 ${f.h ? `${hzKo(f.h)}(${f.h}거래일)` : "—"} · 워크포워드 ${fx(w.hit_abs, 0, "%")} · 숨긴 과거 ${I.hold && !nh ? fx(h.hit_abs, 0, "%") : "시험 못 함"}${g ? ` · 신뢰 ${g}` : ""}`;
+    const line = cnt
+      ? `<div class="ec-mut ec-unit">기준 ${esc(md(R.live_date))} 종가 · 맞은 조건 수로 줄 세우고, 같으면 조건 점수 평균으로 정했어요. ${T("obs", "서술형 순위")}예요 — 2개 이상 겹친 테마를 고르는 조합과 3개 이상은 따로 시험했어요: ${[N("N2"), N("N3")].filter(Boolean).join(" / ")}.</div>`
+      : `<div class="ec-mut ec-unit">기준 ${esc(md(R.live_date))} 종가 · 규칙: ${esc(cfgTxt(fc))}${fc ? "" : "(2012~2020에서 기준을 넘은 설정이 없어 이번 주 픽은 정하지 않아요)"} · 이 조합의 과거 성적: ${T("wf", "워크포워드")}(2016~2020) 적중 ${fx(w.hit_abs, 1, "%")} · ${T("hold", "숨긴 과거")}(2005~2011) ${I.hold && !nh ? `${fx(h.hit_abs, 1, "%")}(${T("base", "기준선")} ${fx(b.hit_abs, 1, "%")}) · 비용 뺀 초과수익 ${sg(h.exc, 2, "%")}` : "자료 부족으로 시험 못 함"}${g ? ` · 신뢰 ${lxG(g)}` : ""}${L.tracked ? " · 전진 기록 추적 중" : ""}</div>`;
+    const body = () => {
+      if (!(L.rows || []).length) return `${line}<div class="ec-note">지금은 이 조건을 동시에 만족하는 테마가 없어요 — 그래서 이번 주 픽도 없어요.</div>`;
+      if (pro) return `${line}<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>순위</th><th>변화</th><th>테마 · 대표 종목</th><th>${cnt || I.kind === "count" ? "겹친 조건" : "조건 점수"}</th><th>맞은 조건(근거)</th><th>위험</th><th>이번 주 픽</th></tr></thead><tbody>${L.rows.map(r => `<tr><td class="num">${r.rank}</td><td>${mvr(r, "지난주")}</td><td><b>${esc(r.name)}</b>${reps(r.reps)}</td><td class="num">${cnt ? `${r.n_cond}개` : I.kind === "count" ? `${Math.round(r.score / 10)}개` : ok(r.score) ? Math.round((r.score + 0.5) * 100) : "—"}</td><td>${(r.why || []).map(esc).join(" · ") || "—"}</td><td>${(r.risk || []).map(esc).join(" · ") || "—"}</td><td>${r.pick == null ? `<span class="ec-mut">—</span>` : r.pick ? "★" : ""}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ec-mut ec-unit">조건 점수 = 맞은 조건들의 테마 간 백분위 평균(0~100)${cnt || I.kind === "count" ? " · 겹침 수 순위는 맞은 개수가 먼저" : ""} · ★ = 규칙대로 이번 주 실제로 고른 테마 · 확률이 아니에요.</div>`;
+      return line + ezList(L.rows, r => `<b>${esc(r.name)}</b> ${mvr(r, "지난주")}${r.pick ? ` <span class="ec-tag ob" title="이번 주 실제로 고른 테마(그 조합의 상위 몇 개·관망 규칙 적용)">★ 이번 주 픽</span>` : ""}${cnt ? ` <span class="ec-mut">${r.n_cond}개 겹침</span>` : ""}${reps(r.reps)}
+        <div class="ez-why">맞은 조건: ${(r.why || []).map(plain).join(" · ") || "—"}</div>
+        <div class="ez-why">내려갈 위험: ${(r.risk || []).map(plain).join(" · ") || "—"}</div>`, 10);
+    };
+    return sub(`lx-${mk}-${x}`, title, subt, body, false);
+  }
+  function lxEz(d, R, mk) {
+    const others = (R.show || []).filter(x => x !== R.champion).map(x => (R.inter || {})[x]).filter(Boolean);
+    const b60 = p => lxBase(R, p, 60).hit_abs;
+    const oth = others.length ? `<div class="ez-sec"><b>🥈 다른 후보(워크포워드 상위)</b><ul>${others.map(x => { const w = x.wf || {}, h = x.hold || {}, b = lxBase(R, "hold", (x.final || {}).h);
+        return `<li><b>${esc(x.ko)}</b> — 워크포워드 적중 ${fx(w.hit_abs, 1, "%")} → 숨긴 과거 ${x.hold && !lxNoHold(R, x) ? `${fx(h.hit_abs, 1, "%")}(기준선 ${fx(b.hit_abs, 1, "%")}) · 비용 뺀 초과수익 ${sg(h.exc, 2, "%")}` : "자료 부족으로 시험 못 함"}</li>`; }).join("")}</ul>
+        <div class="ec-mut ec-unit">합격 시험은 미리 정한 대로 1등 하나만 해요 — 여러 개를 시험하면 우연히 붙는 게 섞여요. 그래서 다른 후보의 숨긴 과거 숫자는 참고예요.</div></div>` : "";
+    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => lxList(d, R, mk, x, false)).join("");
+    return ezBox(lxNow(R), `${oth}<div class="ec-h4">지금 조건이 겹친 테마 (조합별로 접혀 있어요)</div>${lists}`,
+      ["★ 이번 주 픽 = 그 조합의 규칙(상위 몇 개·관망)대로 실제로 고른 테마예요.",
+        `2026-12-16부터 매주 마지막 거래일 픽을 고치지 않고 기록해 만기 뒤 채점해요(전진 기록) — 진짜 ${T("oos", "표본 외")} 검증은 여기서 나와요${(d.forward || {}).n ? ` · 지금까지 ${d.forward.n}줄` : " · 아직 기록 전"}.`],
+      [`아무 테마나 60거래일(약 3개월) 들고 있어도 오른 비율이 2005~2011 ${fx(b60("hold"), 1, "%")} · 2012~2020 ${fx(b60("dev"), 1, "%")}였어요 — '60%'만으로는 실력이 아니라 ${T("base", "기준선")}과 비교해야 해요.`,
+        `지금 구성 종목으로 과거를 재서 ${T("surv", "생존 편향")}이 섞여 있어요 — 실제보다 좋게 나올 수 있어요.`,
+        "이 연구는 사이트의 매수·매도 판정·테마 점수·전체 순위에 넣지 않았어요. 검증된 확률이 없어 확률은 표시하지 않아요."],
+      "조합별 표·기준선·빼기 실험·유동성 효과·사전 등록 규칙은");
+  }
+  function lxPro(d, R, mk) {
+    const meta = d.meta || {}, NC = (d.names || {}).cond || {}, NK = (d.names || {}).kind || {}, cost = (meta.cost_pct || {})[mk];
+    const I = R.inter || {}, ids = Object.keys(I), multi = ids.filter(x => I[x].kind !== "single"), pass = multi.filter(x => (R.why || {})[x] && !R.why[x].length);
+    const c = R.champion && I[R.champion], ch = (c && c.hold) || {}, cb = c ? lxBase(R, "hold", (c.final || {}).h) : {};
+    const cs = ok(cost) ? cost.toFixed(2) : "—";
+    const box = R.adopted && c
+      ? `<div class="ec-okbox"><b>채택</b> — ${esc(c.ko)}(${esc(cfgTxt(c.final))}): 숨긴 과거(2005~2011) 적중 ${fx(ch.hit_abs, 1, "%")} · 초과 적중 ${fx(ch.hit_exc, 1, "%")} · 초과수익 ${sg(ch.exc, 2, "%")} · 단측 p ${ok(ch.p) ? ch.p : "—"} · 전후반 ${hv2(ch.halves)}%. 그래도 과거 통계이고, 깨끗한 검증은 전진 기록이에요.</div>`
+      : `<div class="ec-warnbox"><b>${c ? "미채택" : "챔피언 없음"}</b> — 조합 ${multi.length}개(단일 비교 기준 ${ids.length - multi.length}개 별도 · 설정 ${esc(String(R.n_configs || "—"))}개) 중 워크포워드 기준(픽 50·절대 적중 60%·초과수익 &gt; 0·2016~18/2019~20 각 55%·고원)을 넘은 조합 ${pass.length}개${c ? `. 그중 초과수익 1위 <b>${esc(c.ko)}</b>(${esc(cfgTxt(c.final))})를 숨긴 과거에서 한 번 시험: ${lxNoHold(R, c) ? `자료 부족으로 시험 불가(채움률 ${ok(c.cover_hold) ? c.cover_hold + "%" : "—"})` : `적중 ${fx(ch.hit_abs, 1, "%")}${ch.ci ? `(95% ${ch.ci[0]}~${ch.ci[1]}%)` : ""} · 기준선 ${fx(cb.hit_abs, 1, "%")} · 초과 적중 ${fx(ch.hit_exc, 1, "%")} · 비용(${cs}%) 뺀 초과수익 ${sg(ch.exc, 2, "%")} · 단측 p ${ok(ch.p) ? ch.p : "—"} · q ${ok(ch.q) ? ch.q : "—"} · 전후반 ${hv2(ch.halves)}% · PF ${fx(ch.pf, 2)} · MDD ${sn(ch.mdd, 1, "%")}`}` : ""}.
+        <div style="margin-top:6px">탈락 사유(사전 등록 문구 그대로): ${(R.adopt_why || []).map(esc).join(" · ") || "—"}</div></div>`;
+    const order = ids.slice().sort((a, b) => (I[a].kind === "single") - (I[b].kind === "single") || (b === R.champion) - (a === R.champion) || (((I[b].wf || {}).exc ?? -99) - ((I[a].wf || {}).exc ?? -99)));
+    const per = s => !s || !s.n ? NA("—") : `<b>${fx(s.hit_abs, 1, "%")}</b> · ${sg(s.exc, 2, "%")}<div class="ec-mut">픽 ${s.n}${nGrade(s.n)}${ok(s.p) ? ` · p ${s.p}` : ""}${ok(s.q) ? ` · q ${s.q}` : ""}${s.halves ? ` · 전후반 ${hv2(s.halves)}%` : ""}</div>`;
+    const row = x => { const r = I[x], w = r.wf || {}, wy = (R.why || {})[x];
+      return `<tr><td><b>${esc(r.ko)}</b>${x === R.champion ? ` <span class="ec-tag va">챔피언</span>` : ""}<div class="ec-mut">${esc(x)} · ${esc(NK[r.kind] || r.kind)}${(r.minus || []).length ? ` · 뺀 조건 ${esc(r.minus.map(k => NC[k] || k).join("·"))}` : ""}</div></td>
+        <td>${esc(cfgTxt(r.final))}${r.plateau ? `<div class="ec-mut">이웃 ${r.plateau.map(p => `${p.h}일·${p.k}개 ${ok(p.hit_abs) ? p.hit_abs + "%" : "—"}`).join(" / ")} ${r.plateau_ok ? "✓ 고원" : "✗"}</div>` : ""}</td>
+        <td>${w.n ? `<b>${fx(w.hit_abs, 1, "%")}</b>${w.ci ? `<span class="ec-mut"> (${w.ci[0]}~${w.ci[1]})</span>` : ""} · 초과 적중 ${fx(w.hit_exc, 1, "%")} · ${sg(w.exc, 2, "%")}<div class="ec-mut">픽 ${w.n}${nGrade(w.n)} · PF ${fx(w.pf, 2)} · MDD ${sn(w.mdd, 1, "%")} · 전후반 ${hv2(w.halves)}%${ok(w.p) ? ` · p ${w.p}` : ""}</div>` : NA("픽 없음")}</td>
+        <td>${lxNoHold(R, r) ? `<span class="ec-mut">검증 불가(채움률 ${ok(r.cover_hold) ? r.cover_hold + "%" : "—"}${(r.conds || []).some(k => k === "L" || k === "LT") ? " · 유동성 2009~" : ""})</span>` : per(r.hold)}</td>
+        <td>${per(r.ref)}</td>
+        <td class="num">${fx(r.qual_week, 1)}개<div class="ec-mut">1개 이상 ${fx(r.qual_any, 0, "%")} · 픽 주 ${fx(w.freq, 0, "%")}</div></td>
+        <td class="ec-why">${r.kind === "single" ? `<span class="ec-mut">비교 기준</span>` : !wy ? "—" : !wy.length ? `<span class="ec-tag va">워크포워드 통과</span>` : `<span class="ec-mut">${wy.map(esc).join(" · ")}</span>`}</td></tr>`; };
+    const nShow = S.more["lx-" + mk] ? order.length : Math.min(12, order.length);
+    const tbl = `<div class="ec-h3">조합별 결과 — 고르기 2012~2020 · 숨긴 과거 합격 시험은 1등만(나머지는 참고)</div>
+      <div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>조합</th><th>최종 설정(개발 2012~2020)</th><th>워크포워드 2016~2020</th><th>숨긴 과거 2005~2011</th><th>참고 2021~</th><th>신호 빈도(주당 만족 테마)</th><th>판정</th></tr></thead><tbody>${order.slice(0, nShow).map(row).join("")}</tbody></table></div>${moreBtn("lx-" + mk, order.length, 12)}
+      <div class="ec-mut ec-unit">칸 = 절대 적중(95% 구간) · 초과 적중 · 비용(${cs}%) 뺀 평균 초과수익 · 진입 = 신호 다음 거래일 종가 · p = 주간 평균 초과수익의 단측 HAC t 검정 · q = BH 보정(모든 조합의 최종 설정) · MDD = 겹치지 않게 ⌈h/5⌉주 간격 복리 · 전후반 = 워크포워드 2016~18/2019~20 · 숨긴 과거 2005~08/2009~11 · 고원 = 이웃 설정 4개 중 2개 이상 55% 이상.</div>`;
+    const H = (meta.horizons || [1, 3, 5, 10, 20, 60]).map(String);
+    const base = () => `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>기간</th>${H.map(h => `<th>${h}거래일</th>`).join("")}</tr></thead><tbody>${["hold", "dev", "ref"].map(p => `<tr><td><b>${LXP[p]}</b><div class="ec-mut">테마 ${(R.n_themes || {})[p] || "—"}개</div></td>${H.map(h => { const z = lxBase(R, p, h); return `<td>${fx(z.hit_abs, 1, "%")}<div class="ec-mut">초과 ${fx(z.hit_exc, 0, "%")} · ${sg(z.exc, 2, "%")}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">기준선 = 그 기간 모든 테마·모든 주를 고르지 않고 신호 다음 거래일 종가에 사서 h거래일 들고 있었을 때 · 위 = 절대 적중, 아래 = 초과 적중 · 비용 뺀 초과수익. 고른 조합이 이 줄보다 나아야 '고르는 실력'이에요.</div>`;
+    const WA = R.wf_all || {}, wa = WA.stats || {};
+    const wfa = () => `<div class="ec-kv">${Object.entries(WA.sel || {}).map(([y, z]) => `${esc(y)}: ${z ? `<b>${esc((I[z[0]] || {}).ko || z[0])}</b> ${z[1]}일·${z[2]}개·${esc(abKo(z[3]))}` : "적격 없음"}`).join(" · ")}</div>
+      <div class="ec-kv">이어 붙인 성적: 픽 ${wa.n || 0} · 절대 적중 ${fx(wa.hit_abs, 1, "%")}${wa.ci ? `(95% ${wa.ci[0]}~${wa.ci[1]}%)` : ""} · 초과 적중 ${fx(wa.hit_exc, 1, "%")} · 초과수익 ${sg(wa.exc, 2, "%")} · 단측 p ${ok(wa.p) ? wa.p : "—"} · PF ${fx(wa.pf, 2)} · MDD ${sn(wa.mdd, 1, "%")} · 전후반 ${hv2(wa.halves)}%</div>
+      <div class="ec-mut ec-unit">해마다 그 전까지 자료로 '모든 조합 × 설정' 중 하나를 다시 고르고 그해만 시험해 이어 붙였어요 — 교집합을 찾는 절차 자체의 표본 외 성적이라 조합별 워크포워드보다 덜 낙관적이에요.</div>`;
+    const AB = R.ablation || {}, sti = z => z && z.n ? `${fx(z.hit_abs, 1, "%")} · ${sg(z.exc, 2, "%")} <span class="ec-mut">(${z.n})</span>` : NA("—");
+    const abl = () => `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>짝</th><th>둘 다(교집합)</th><th>한 조건만 ①</th><th>한 조건만 ②</th></tr></thead><tbody>${Object.keys(AB).filter(k => AB[k].both).map(k => { const z = AB[k], o = Object.keys(z).filter(q => q.indexOf("only_") === 0);
+        return `<tr><td><b>${esc((I[k] || {}).ko || k)}</b></td><td>${sti(z.both)}</td>${[0, 1].map(i => `<td>${o[i] ? `<span class="ec-mut">${esc(NC[o[i].slice(5)] || o[i].slice(5))}</span><br>${sti(z[o[i]])}` : "—"}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">개발 2012~2020 · 같은 기준 설정(${esc(cfgTxt(meta.ref_cfg))}) · 칸 = 절대 적중 · 비용 뺀 초과수익(픽). '둘 다'가 한 조건만보다 나아야 교집합이 도움이 된 거예요.</div>
+      ${["N2", "N3"].filter(k => AB[k] && AB[k].without).map(k => { const z = AB[k], cw = Object.keys(z.without);
+        return `<div class="ec-h4">${esc((I[k] || {}).ko || k)} — 조건 하나씩 빼 보기</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>전부</th>${cw.map(q => `<th>${esc(NC[q] || q)} 빼면</th>`).join("")}</tr></thead><tbody><tr><td>${sti(z.base)}</td>${cw.map(q => `<td>${sti(z.without[q])}</td>`).join("")}</tr></tbody></table></div>
+        <div class="ec-mut ec-unit">빼서 좋아진(해로운) 조건 — 2012~2020 전체로 판단: ${(z.harmful_full || []).map(q => esc(NC[q] || q)).join("·") || "없음"} · 워크포워드 해마다(그해 전 자료로 판단): ${Object.entries(z.harmful_by_year || {}).map(([y, a]) => `${esc(y)} ${(a || []).map(q => esc(NC[q] || q)).join("·") || "없음"}`).join(" / ")}. 해로운 조건을 뺀 조합은 '조건 뺀 겹침 수'로 따로 시험했어요(위 표).</div>`; }).join("")}`;
+    const LG = R.liq_gain || {};
+    const liq = () => Object.keys(LG).length ? `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>비교</th><th>개발(기준 설정): 없이 → 유동성 더함</th><th>워크포워드: 없이 → 유동성 더함</th></tr></thead><tbody>${Object.entries(LG).map(([k, z]) => { const [a, b2] = k.split("→");
+        return `<tr><td><b>${esc((I[a] || {}).ko || a)}</b><br>→ <b>${esc((I[b2] || {}).ko || b2)}</b></td><td>${sti(z.base)}<br>→ ${sti(z.with)}</td><td>${sti(z.wf_base)}<br>→ ${sti(z.wf_with)}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">유동성 자료는 2009년부터라 숨긴 과거(2005~2011)로는 시험할 수 없어요 — 개발·워크포워드 숫자만 있어요. 칸 = 절대 적중 · 비용 뺀 초과수익(픽).</div>` : `<div class="ec-note">유동성 비교 결과가 없어요.</div>`;
+    const early = () => `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>조합</th><th>픽 중 '아직 안 오른' 비율</th><th>그중 60거래일 뒤 시장보다 나은 비율</th><th>숨긴 과거(같은 두 비율)</th></tr></thead><tbody>${order.filter(x => I[x].kind !== "single" && (I[x].wf || {}).n).slice(0, 12).map(x => { const w = I[x].wf, h = I[x].hold || {};
+        return `<tr><td><b>${esc(I[x].ko)}</b></td><td>${fx(w.early, 0, "%")}</td><td>${fx(w.early_win60, 1, "%")}</td><td>${h.n && !lxNoHold(R, I[x]) ? `${fx(h.early, 0, "%")} · ${fx(h.early_win60, 1, "%")}` : "—"}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">워크포워드(2016~2020) · '아직 안 오른' = 고르기 직전 60거래일 상대강도 0 이하. 오르기 전에 잡았는지 보는 표예요. 조기 발굴 조합(실물경제 강세 ∩ 경제가 주가보다 앞섬 ∩ 막 오르기 시작 ∩ 과열 아님)은 이 비율을 높이려고 만든 조합이에요.</div>`;
+    const cov = () => `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>조건</th><th>숨긴 과거</th><th>개발</th><th>참고</th></tr></thead><tbody>${Object.entries(R.covers || {}).map(([k, v]) => `<tr><td>${esc(NC[k] || k)}</td>${["hold", "dev", "ref"].map(p => `<td class="num">${ok(v[p]) ? v[p] + "%" : "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="ec-mut ec-unit">채움률 = 가격이 있는 테마-주 가운데 그 조건 자료가 있는 비율. 숨긴 과거 채움률이 50% 미만이거나 유동성 조건을 쓰는 조합은 숨긴 과거 시험을 '검증 불가'로 처리해요. 테마 수: 숨긴 과거 ${(R.n_themes || {}).hold || "—"} · 개발 ${(R.n_themes || {}).dev || "—"} · 참고 ${(R.n_themes || {}).ref || "—"}${R.econ_sub_n && Object.keys(R.econ_sub_n).length ? ` · 실물경제 하위 점수 지표 수 ${Object.entries(R.econ_sub_n).map(([k, v]) => `${esc(NC[k] || k)} ${v}`).join(" · ")}` : ""}</div>`;
+    const fw = d.forward || {}, trk = Object.keys(R.live || {}).filter(k => (R.live[k] || {}).tracked);
+    const method = () => `<ul class="ec-ul">${(d.prereg || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <ul class="ec-ul ec-mut"><li>생존 편향: 지금 테마 구성 종목을 과거로 소급했어요. 실물경제 과거 값은 개정치예요(발표 지연은 보수적으로 적용).</li>
+      <li>사전 등록 ${esc(meta.prereg_version || "")} · 계산 ${esc(meta.generated_et || "")} · 표본 ${R.first_date ? `${esc(R.first_date)}~` : ""}${esc(R.live_date || "")} 주간 ${R.n_weeks || 0}개 · 문서 ${esc(meta.prereg_doc || "")}</li>
+      <li>가격 없음: ${(meta.missing_prices || []).map(esc).join(", ") || "없음"} · 실물경제 식 점검(econ-daily와 최대 차이) ${esc(String(((d.data || {}).econ_check || {}).max_abs_diff ?? "—"))}</li>
+      <li>전진 기록: ${fw.n || 0}줄${fw.updated_et ? ` · 갱신 ${esc(fw.updated_et)}` : ""} · 추적 묶음 ${trk.map(k => esc(k)).join("·") || "—"}${R.forward_note ? ` · ${esc(R.forward_note)}` : ""}</li></ul>
+      ${Object.keys(fw.summary || {}).length ? `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>시장:조합</th><th>채점된 주</th><th>픽</th><th>절대 적중</th><th>초과 적중</th><th>평균 초과수익</th><th>등급</th></tr></thead><tbody>${Object.entries(fw.summary).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.weeks}</td><td class="num">${v.n}</td><td>${fx(v.hit_abs, 1, "%")}</td><td>${fx(v.hit_exc, 1, "%")}</td><td>${sg(v.exc, 2, "%")}</td><td class="ec-mut">${esc(v.grade)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="ec-mut ec-unit">아직 채점된 전진 기록이 없어요(첫 청산은 신호 후 지평만큼 지나야 해요).</div>`}`;
+    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => lxList(d, R, mk, x, true)).join("");
+    return `${box}<div class="ec-h3">지금 조건이 겹친 테마 — 조합별 TOP10 (기준 ${esc(md(R.live_date))} 종가 · 확률 아님)</div>${lists}${tbl}
+      ${sub(`lx-${mk}-base`, "기준선 — 아무 테마나 들고 있었을 때", "숨긴 과거·개발·참고 × 1~60거래일", base, false)}
+      ${sub(`lx-${mk}-wfa`, "교집합 찾기 절차 전체의 워크포워드", "해마다 다시 고른 조합 · 이어 붙인 성적", wfa, false)}
+      ${sub(`lx-${mk}-abl`, "빼기 실험 — 교집합 vs 한 조건만 · 조건 하나씩 빼기", "개발 2012~2020 · 같은 기준 설정", abl, false)}
+      ${sub(`lx-${mk}-liq`, "유동성을 더한 효과", "기술 → 기술 ∩ 유동성 · 겹침 수 → 겹침 수 ∩ 유동성", liq, false)}
+      ${sub(`lx-${mk}-early`, "오르기 전에 잡았나(조기 발굴)", "픽 직전 60거래일 상대강도 ≤ 0 비율", early, false)}
+      ${sub(`lx-${mk}-cov`, "조건 자료 채움률 · 테마 수", "숨긴 과거 시험 가능 여부", cov, false)}
+      ${sub(`lx-${mk}-m`, "방법 · 사전 등록 · 전진 기록 · 한계", "결과를 보기 전에 고정한 규칙", method, false)}`;
+  }
+  /* ⑧ 안의 교집합 v2 칸 — 펼칠 때(기본 펼침) lead-intersect.json을 불러온다. */
+  function lx8(mk, pro) {
+    const d = S.data.lx, R = d && (d.markets || {})[mk];
+    const st = !R ? "펼치면 불러와요 · 2005~2011 숨긴 과거로 다시 시험" : R.adopted ? "사전 기준 통과" : R.champion ? "60% 목표 확정 못 함" : "기준 넘은 조합 없음";
+    return sub(`lx8-${mk}`, "🧩 교집합 연구 v2 — 조건이 겹친 테마만 고르면 더 잘 맞을까", `${esc(st)} · 운영 산식과 무관 · 확률 표시 안 함`, () => {
+      const d2 = need("lx"); if (!d2) return wait("lx");
+      const R2 = (d2.markets || {})[mk];
+      if (!R2 || !R2.inter) return `<div class="ec-note">${esc((R2 || {}).status || "이 시장 결과가 아직 없어요.")}</div>`;
+      return pro ? lxPro(d2, R2, mk) : lxEz(d2, R2, mk);
+    }, true);
   }
 
   function css() {
