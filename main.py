@@ -18,6 +18,7 @@ import pattern_flags
 import json
 import exchange_calendars as xcals
 from datetime import datetime, date, timedelta, time as dtime
+import bisect
 from zoneinfo import ZoneInfo
 
 PERIOD = "1y"    # 52주 신고가 계산 위해 1년
@@ -143,6 +144,25 @@ def market_hist_map(mkt):
     return out
 
 
+_US_BEFORE_KEYS = {}
+
+
+def us_value_before(series_map, day):
+    """국장 행용 미국 지표: day(국장 날짜)보다 앞선 마지막 미국 거래일의 값.
+    같은 날짜 미국 값(VXN·QQQ 20일 수익률)은 국장 마감(15:30 KST) 뒤 다음 날 06:00 KST에 나온다 → 쓰면 미래 참조다.
+    2026-12-16 감사 E4·D2 확인: 국장 hist 3,363행 중 3,237행의 market_vxn, 2,547행의 market_ret20이 같은 날짜 값이었다
+    (국장 16:10 갱신 때는 비어 있다가 다음 날 미장 갱신이 같은 날짜 값으로 채웠다). 사용자 승인 '확정 오류 수정'."""
+    if not series_map or not day:
+        return None
+    key = id(series_map)
+    ks = _US_BEFORE_KEYS.get(key)
+    if ks is None or ks[0] is not series_map or ks[1] != len(series_map):
+        ks = (series_map, len(series_map), sorted(str(k) for k in series_map))
+        _US_BEFORE_KEYS[key] = ks
+    i = bisect.bisect_left(ks[2], str(day))
+    return series_map.get(ks[2][i - 1]) if i > 0 else None
+
+
 def market_event_map(events):
     """날짜별 주요 미국 시장 이벤트. 표시/히스토리 경고 전용이며 점수에는 절대 사용하지 않는다."""
     out = {}
@@ -227,6 +247,51 @@ def _session_str(v):
         return pd.Timestamp(v).strftime("%Y-%m-%d")
     except Exception:
         return None
+
+# 2026-12-16 KRX 특별 거래시간 (감사 D1 · 사용자 승인 '확정 오류 수정').
+# exchange_calendars 4.13.4는 2025-11-13 수능일(10:00~16:30)까지만 알고 2026-11-19 수능일은 평일(09:00~15:30)로 본다.
+# 그러면 16:10 KST 첫 갱신이 장중 가격을 '확정 종가'로 원장에 고정할 수 있다(2026-11-19는 22:16 KST 실행분이 저장돼
+# 실제 피해는 없었다 — 다음 날 등락률로 되짚은 종가와 국장 57종목 전부 일치, tools/ledger-audit.py).
+# 매년 봄 교육부 '대학수학능력시험 시행 기본계획'에 나오는 수능일을 여기 더한다(그날 KRX 개장 10:00 · 마감 16:30).
+KRX_SPECIAL_HOURS = {
+    "2026-11-19": (dtime(10, 0), dtime(16, 30)),   # 2027학년도 수능
+}
+
+
+def kr_close_time(day):
+    """그 날짜 KRX 정규장 마감 시각(서울). 특별 거래시간 표 → 거래소 달력 → 15:30 순."""
+    sp = KRX_SPECIAL_HOURS.get(str(day))
+    if sp:
+        return sp[1]
+    try:
+        s = pd.Timestamp(str(day))
+        if _KR_CAL.is_session(s):
+            return _KR_CAL.session_close(s).tz_convert("Asia/Seoul").time()
+    except Exception:
+        pass
+    return dtime(15, 30)
+
+
+def _maybe_csat(day):
+    """표에 없는 수능일일 수 있는 날(11월 8~25일 목요일)."""
+    try:
+        d = pd.Timestamp(str(day))
+        return d.month == 11 and 8 <= d.day <= 25 and d.weekday() == 3
+    except Exception:
+        return False
+
+
+def recent_sessions(market, n=160):
+    """그 시장의 최근 거래일 목록(거래소 공식 달력, 오늘 포함). 화면 검증표가 '+h일'을 원장 칸 수가 아니라
+    실제 거래일로 세는 데 쓴다(감사 E3 — 원장 구멍을 건너뛰어 +5일이 +8거래일이 되던 것)."""
+    cal = _KR_CAL if market == "kr" else _US_CAL
+    end = pd.Timestamp(datetime.now(_KST if market == "kr" else _NY).date())
+    try:
+        ss = cal.sessions_in_range(end - pd.Timedelta(days=int(n * 1.6) + 15), end)
+        return [_session_str(x) for x in ss][-n:]
+    except Exception as e:
+        print("거래일 목록 실패:", market, e)
+        return []
 
 def _as_us_session(day, direction="next"):
     try:
@@ -1182,8 +1247,9 @@ def drop_unclosed(df, ticker):
     # 홍콩은 16:00 마감 + 종가 동시호가 10분 → 현지 16:10이 지나야 오늘 봉을 확정으로 본다.
     is_hk = ticker.endswith(".HK")
     tz = ZoneInfo("Asia/Seoul") if is_kr else ZoneInfo("Asia/Hong_Kong") if is_hk else ZoneInfo("America/New_York")
-    close_t = dtime(15, 30) if is_kr else dtime(16, 10) if is_hk else dtime(16, 0)     # 한국 15:30, 홍콩 16:10, 미국 16:00(현지)
     now = datetime.now(tz)
+    # 한국 15:30(수능일 등 특별 거래시간은 KRX_SPECIAL_HOURS), 홍콩 16:10, 미국 16:00(현지)
+    close_t = kr_close_time(now.date().isoformat()) if is_kr else dtime(16, 10) if is_hk else dtime(16, 0)
     last_date = df.index[-1].date()
     if last_date < now.date():
         return df                                          # 과거 봉 → 이미 확정
@@ -1235,7 +1301,11 @@ def latest_closed_kr_session(now=None):
         raise ValueError("now must be timezone-aware")
     day = now.tz_convert(_KST).date()
     session = _KR_CAL.date_to_session(pd.Timestamp(day), direction="previous")
-    if now.tz_convert("UTC") < _KR_CAL.session_close(session):
+    close = _KR_CAL.session_close(session)
+    sp = KRX_SPECIAL_HOURS.get(_session_str(session))
+    if sp:   # 수능일 등 — 달력이 모르는 늦은 마감
+        close = pd.Timestamp(datetime.combine(pd.Timestamp(session).date(), sp[1])).tz_localize("Asia/Seoul")
+    if now.tz_convert("UTC") < close.tz_convert("UTC"):
         session = _KR_CAL.previous_session(session)
     return _session_str(session)
 
@@ -1328,8 +1398,14 @@ def kr_official_close_gate(results, expected, quote=None):
         if not isinstance(ts, (int, float)) or not isinstance(qp, (int, float)):
             bad.append(f"{tk} quote에 마지막 체결 시각·가격 없음"); continue
         qt = datetime.fromtimestamp(ts, _KST)
-        if qt.strftime("%Y-%m-%d") != expected or qt.time() < dtime(15, 30):
-            bad.append(f"{tk} 마지막 체결 {qt:%m-%d %H:%M} — {expected} 15:30 공식 종가 전"); continue
+        ct = kr_close_time(expected)
+        if qt.strftime("%Y-%m-%d") != expected or qt.time() < ct:
+            bad.append(f"{tk} 마지막 체결 {qt:%m-%d %H:%M} — {expected} {ct:%H:%M} 공식 종가 전"); continue
+        # 표에 없는 수능일일 수 있는 날(11월 8~25일 목요일): 마지막 체결이 마감보다 15분 넘게 늦으면
+        # 장이 아직 열려 있던 것이다 → 쓰지 않는다(KRX_SPECIAL_HOURS에 그날을 넣고 다시 돌린다).
+        if expected not in KRX_SPECIAL_HOURS and _maybe_csat(expected) and \
+                qt.time() >= (datetime.combine(qt.date(), ct) + timedelta(minutes=15)).time():
+            bad.append(f"{tk} 마지막 체결 {qt:%H:%M} — 마감 {ct:%H:%M}보다 늦음(수능일 등 특별 거래시간일 수 있음 · KRX_SPECIAL_HOURS 확인)"); continue
         px = r.get("price")
         if not isinstance(px, (int, float)) or abs(float(px) - float(qp)) > 0.5 + 1e-6 * abs(float(qp)):
             bad.append(f"{tk} 일봉 종가 {px} ≠ 공식 종가 {qp}")
@@ -1709,10 +1785,103 @@ def ext_root_strike(C, H, L, O, end):
                 return 1 if m == k else 0
     return 0
 
+# ── 2026-12-16 중간 봉 누락 탐지·재수집 (감사 E2 · 사용자 승인 '확정 오류 수정') ─────────────────
+# 야후가 분할 처리 중이거나 일시 장애일 때 일봉 이력 '중간'의 거래일 봉을 빼고 줄 때가 있다.
+# 2026-11-24~27 SNDK: 11-20·11-23 봉이 빠진 이력으로 이평·등락률이 계산돼 원장에 고정됐다
+# (11-24 등락률 −17.4% → 실제 −11.1%). 2026-09-23에도 미국 21종목이 같은 흔적(tools/ledger-audit.py).
+# 그 종목 첫 봉~마지막 봉 사이의 거래소 거래일 중 빠진 날을 찾아 날짜 범위로 한 번 더 받는다.
+# 그래도 빠져 있으면 행에 _bar_gaps만 남기고, 루프가 끝난 뒤 시장 전체를 보고 판단한다(bar_gap_postpass).
+# 값을 멈추지는 않는다 — 거래가 없는 날 야후가 봉을 안 주는 얇은 ETF(예: MAGA, 87일 중 11일)는
+# '누락'이 진짜 무거래일이라, 직전 값으로 묶으면 최대 10거래일 동안 카드가 멈춘다.
+# 대신 그 종목 행에 bar_gaps(최근 누락 날짜)를 남겨 원장에서 추적하고, 화면 검증은 읽을 때
+# 이웃 거래일 쌍 대조(normalize의 LFX)로 어긋난 신호일을 표본에서 뺀다.
+GAP_LOOKBACK = 70     # 이 거래일 수 안의 누락만 본다(60일선·ATR·스토캐스틱 창)
+GAP_RECENT = 10       # 가장 최근 누락이 이 거래일 안일 때만 표시한다(오래된 영구 누락·거래정지는 로그만)
+GAP_COMMON = 0.8      # 그 시장 종목의 80% 이상이 같은 날 빠졌으면 휴장·달력 차이로 본다
+
+
+def _internal_missing_sessions(df, ticker):
+    if df is None or len(df) < 3 or str(ticker).endswith(".HK"):
+        return []
+    cal = _KR_CAL if is_kr_ticker(ticker) else _US_CAL
+    have = {d.strftime("%Y-%m-%d") for d in df.index}
+    first, last = df.index[0].strftime("%Y-%m-%d"), df.index[-1].strftime("%Y-%m-%d")
+    try:
+        sess = [_session_str(x) for x in cal.sessions_in_range(pd.Timestamp(first), pd.Timestamp(last))]
+    except Exception:
+        return []
+    return [d for d in sess[-GAP_LOOKBACK:] if d not in have]
+
+
+def _refetch_if_gaps(df, ticker):
+    """중간 봉 누락이면 날짜 범위로 한 번 더 받아 메운다. 반환 (df, 남은 누락 날짜). 점검 자체가 실패하면 그대로 통과."""
+    try:
+        miss = _internal_missing_sessions(df, ticker)
+        if not miss:
+            return df, []
+        print(f"중간 봉 누락: {ticker} {len(miss)}개 ({', '.join(miss[-4:])}) — 날짜 범위로 재수집")
+        end = datetime.now(_NY).date() + timedelta(days=1)
+        alt = yf.Ticker(ticker).history(start=str(end - timedelta(days=520)), end=str(end), interval="1d", auto_adjust=False)
+        alt = drop_invalid_price_rows(drop_unclosed(alt, ticker), ticker)
+        if alt is not None and len(alt) >= 0.9 * len(df) and _valid_last_day(alt) >= _valid_last_day(df):
+            m2 = _internal_missing_sessions(alt, ticker)
+            if len(m2) < len(miss):
+                print(f"   재수집으로 {len(miss) - len(m2)}개 메움 (남은 {len(m2)}개)")
+                df, miss = alt, m2
+        return df, miss
+    except Exception as e:
+        print(f"중간 봉 점검 생략: {ticker} — {e}")
+        return df, []
+
+
+def bar_gap_postpass(results):
+    """analyze()가 남긴 _bar_gaps를 시장 단위로 판단한다. 반환: 표시할 [(티커, 누락 날짜)].
+    · 그 시장 종목 80% 이상이 같은 날 빠짐 → 휴장·달력 차이(거래소 달력이 모르는 임시휴장 등) → 무시
+    · 몇 종목만 빠졌고 가장 최근 누락이 최근 10거래일 안 → 그 종목 행에 bar_gaps를 남긴다(값은 그대로 갱신)
+    · 더 오래된 누락 → 로그만
+    점검이 실패해도 갱신은 그대로 간다."""
+    from collections import Counter
+    out = []
+    try:
+        by_mk = {"us": [], "kr": []}
+        for r in results:
+            if r.get("data_status") or not r.get("ticker") or str(r["ticker"]).endswith(".HK"):
+                continue
+            by_mk["kr" if is_kr_ticker(r["ticker"]) else "us"].append(r)
+        for mk, rows in by_mk.items():
+            n = len(rows)
+            cnt = Counter(d for r in rows for d in (r.get("_bar_gaps") or []))
+            common = {d for d, c in cnt.items() if n >= 10 and c >= GAP_COMMON * n}
+            if common:
+                print(f"[{mk}] {len(common)}일은 종목 80% 이상이 같이 비어 휴장·달력 차이로 보고 넘어감: {sorted(common)[-4:]}")
+            cal = _KR_CAL if mk == "kr" else _US_CAL
+            for r in rows:
+                g = [d for d in (r.get("_bar_gaps") or []) if d not in common]
+                if not g:
+                    continue
+                last = str(r.get("last_date") or "")
+                try:
+                    ss = [_session_str(x) for x in cal.sessions_in_range(pd.Timestamp(last) - pd.Timedelta(days=30), pd.Timestamp(last))]
+                    recent = set(ss[-GAP_RECENT:])
+                except Exception:
+                    recent = set()
+                if any(d in recent for d in g):
+                    out.append((r["ticker"], g))
+                else:
+                    print(f"   {r['ticker']} 오래된 중간 봉 누락 {g[-3:]} — 경고만(최근 {GAP_RECENT}거래일 밖)")
+    except Exception as e:
+        print("중간 봉 누락 후처리 생략:", e)
+    finally:
+        for r in results:
+            r.pop("_bar_gaps", None)
+    return out
+
+
 def analyze(ticker, name, category):
     df = _fetch_daily(ticker)
     df = drop_unclosed(df, ticker)
     df = drop_invalid_price_rows(df, ticker)
+    df, bar_gaps = _refetch_if_gaps(df, ticker)
     need = MIN_BARS_OVERRIDE.get(ticker, MIN_BARS)
     if df is None or len(df) < need: raise ValueError(f"데이터 부족 ({0 if df is None else len(df)}봉 < {need})")
     close, high, low, vol = df["Close"], df["High"], df["Low"], df["Volume"]
@@ -2058,6 +2227,8 @@ def analyze(ticker, name, category):
                         print(f"  ⚠ {ticker} 거래량 조합 계산 실패: {e}")
     except Exception as e:
         print(f"  ⚠ {ticker} 고점판독기 계산 실패: {e}")
+    if bar_gaps:
+        row["_bar_gaps"] = bar_gaps   # bar_gap_postpass()가 시장 단위로 판단한 뒤 지운다(원장·payload에 안 남음)
     return row
 
 # evaluate() 재현에 필요한 입력값을 모두 보관한다. 점수 자체는 저장하지 않는다.
@@ -2297,7 +2468,7 @@ def freeze_signal_hist(results, prev_rows, mkt=None, market_events=None, market_
         # snapshot에도 없던 시장 입력만 그날 QQQ 값으로 채우고 이후 영구 고정한다.
         ilv, iwk, irt = idx["market_level"], idx["market_weak"], idx["market_ret20"]
         if h[ilv] is None or h[irt] is None:
-            q = qmap.get(str(d))
+            q = us_value_before(qmap, d) if is_kr_ticker(tk or "") else qmap.get(str(d))
             if q:
                 lv, wk, rt = market_inputs_for(tk, q[0], q[1])
                 if h[ilv] is None: h[ilv] = lv;  backfilled["market_level"] += 1
@@ -2314,7 +2485,7 @@ def freeze_signal_hist(results, prev_rows, mkt=None, market_events=None, market_
         # 여기서도 한 번 채운다. 값이 있으면 건드리지 않는다.
         ivx = idx.get("market_vxn")
         if ivx is not None and h[ivx] is None:
-            v = vmap.get(str(d))
+            v = us_value_before(vmap, d) if is_kr_ticker(tk or "") else vmap.get(str(d))
             if v is not None:
                 h[ivx] = v
                 backfilled["market_vxn"] += 1
@@ -2527,11 +2698,13 @@ def attach_historical_market(results, mkt, vxn_series=None):
             while len(h) <= need: h.append(None)
             # VXN은 뒤늦게 추가된 열이라 국면이 이미 고정된 옛 행에도 채워야 한다.
             # 값이 있으면 절대 덮지 않는다(append-only) — 없을 때만 한 번 채운다.
+            kr = is_kr_ticker(tk or "")
             if h[ivx] is None:
-                v = vmap.get(str(h[idate]))
+                # 국장 행은 그 날짜 전 마지막 미국 거래일 값(같은 날짜 값은 국장 마감 뒤에 나온다 — us_value_before)
+                v = us_value_before(vmap, h[idate]) if kr else vmap.get(str(h[idate]))
                 if v is not None: h[ivx] = v
             if h[ilv] is not None and h[irt] is not None: continue   # 이미 고정됨
-            q = qmap.get(str(h[idate]))
+            q = us_value_before(qmap, h[idate]) if kr else qmap.get(str(h[idate]))
             if not q: continue
             lv, wk, rt = market_inputs_for(tk, q[0], q[1])
             if h[ilv] is None: h[ilv] = lv
@@ -2741,12 +2914,16 @@ def main():
                 # 시장 필터: 미국 종목이고 QQQ가 약세면 표시 (대시보드가 -0.5 반영)
                 # 이 값은 오늘 hist 행에도 그대로 실려 그날의 시장 입력으로 고정된다.
                 lv, wk, rt = market_inputs_for(tk, mkt_level, mkt.get("ret20") if isinstance(mkt, dict) else None)
+                if is_kr:   # 국장 행은 그 날짜 전 마지막 미국 거래일의 QQQ 20일 수익률(미래 참조 방지 — us_value_before)
+                    q_kr = us_value_before(market_hist_map(mkt), new_day)
+                    rt = q_kr[1] if q_kr else None
                 row["market_level"] = lv
                 row["market_weak"] = wk
                 row["market_ret20"] = rt
                 # 그날의 VXN — v12 공포 구간 가점의 입력. hist 행에는 attach_historical_market()가
                 # 같은 시계열로 채우므로 출처가 하나다(야후 소급 수정에도 hist가 기준).
-                row["market_vxn"] = vxn_series.get(new_day)
+                # 국장 행은 그 날짜 전 마지막 미국 거래일 값(국장 마감 15:30 KST에 알 수 있던 값).
+                row["market_vxn"] = us_value_before(vxn_series, new_day) if is_kr else vxn_series.get(new_day)
                 results.append(row); print("OK", tk)
             except Exception as e:
                 # 실패해도 대시보드에서 사라지지 않게 직전 값을 유지한다
@@ -2761,6 +2938,12 @@ def main():
                     print("SKIP→KEEP", tk, e)
                 else:
                     failed.append(f"{tk} ({nm}) — {e}"); print("SKIP", tk, e)
+    # 중간 봉 누락(감사 E2): 재수집해도 최근 봉이 빠진 종목은 값을 멈추지 않고 누락 날짜만 남긴다(위 GAP_* 설명).
+    for tk_gap, gap_days in bar_gap_postpass(results):
+        for r in results:
+            if r.get("ticker") == tk_gap:
+                r["bar_gaps"] = gap_days[-5:]
+        print("GAP→NOTE", tk_gap, gap_days[-3:])
     # 현재 카드에도 그 종가 날짜의 시장 이벤트를 붙인다. 경고 표시 전용이며 점수에는 사용하지 않는다.
     if market_events_ok:
         for r in results:
@@ -2882,6 +3065,8 @@ def main():
         "sectors": sectors,
         "stocks": results, "failed": failed,
         "cand_track": cand_track,
+        # 2026-12-16 거래소 공식 거래일(최근 160일) — 화면 검증표가 '+h일'을 원장 칸이 아니라 실제 거래일로 센다(감사 E3).
+        "sessions": {"us": recent_sessions("us"), "kr": recent_sessions("kr")},
     }
     with open("signals.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
