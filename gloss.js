@@ -29,7 +29,7 @@
     z: ["표준점수", "평소(평균)에서 얼마나 떨어져 있는지를 표준편차 단위로 나타낸 값이에요. 0이 평소, +1이면 꽤 높은 편, +2면 매우 높은 편이에요."],
     yoy: ["전년 대비", "1년 전 같은 달(같은 주)과 비교한 변화율이에요. 계절 영향을 덜 받아요."],
     accel: ["가속도", "최근 변화가 그 전 변화보다 빨라졌는지(플러스, 가속) 느려졌는지(마이너스, 둔화)예요."],
-    obs: ["서술형 관찰 순위", "지금 상태를 줄 세운 것일 뿐 앞으로 오를 확률이 아니에요. 예측력은 ⑥·⑧에서 따로 검증해요."],
+    obs: ["서술형 관찰 순위", "지금 상태를 줄 세운 것일 뿐 앞으로 오를 확률이 아니에요. 예측력은 '교집합 및 과거 검증'에서 따로 검증해요."],
     oos: ["표본 외 검증", "규칙을 정할 때 쓰지 않은 나중 기간에서 성적을 다시 재는 거예요. 과거에 끼워 맞춘 규칙을 걸러내는 가장 중요한 시험이에요."],
     prereg: ["사전 등록", "결과를 보기 전에 규칙과 합격 기준을 먼저 문서로 고정해 두는 거예요. 결과를 보고 기준을 바꾸는 일을 막아요."],
     hit: ["적중률(승률)", "고른 테마가 정한 기간 뒤 올랐던 비율(절대 적중) 또는 시장보다 나았던 비율(초과 적중)이에요. 50% 근처면 동전 던지기와 비슷해요.", "ci"],
@@ -281,7 +281,17 @@ html[data-theme="dark"] .gl-fig{--g-px:#3b82f6}
 #glTip .gl-ul{margin:4px 0 6px;padding-left:18px}
 #glTip .gl-badge{display:inline-block;font-size:10.5px;border:1px solid var(--line,#e5e7eb);border-radius:999px;padding:0 7px;margin-left:4px;color:var(--muted,#6b7280);vertical-align:1px}
 .gl-term{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px}
-.gl-term:focus-visible{outline:2px solid var(--buy,#2563eb);outline-offset:1px;border-radius:2px}`;
+.gl-term:focus-visible{outline:2px solid var(--buy,#2563eb);outline-offset:1px;border-radius:2px}
+.gl-ms{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;margin:4px 0 6px;font-size:12px}
+.gl-ms-h{color:var(--muted,#6b7280);margin-right:2px}
+.gl-ms-c{display:flex;flex-wrap:wrap;gap:4px;width:100%}
+.gl-msb,.gl-msc{font:inherit;font-size:11.5px;line-height:1.2;min-height:28px;padding:3px 9px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--surface,#fff);color:var(--ink,#111);cursor:pointer}
+.gl-msb{font-weight:600;background:var(--surface2,#f6f7f9)}
+.gl-msb.on,.gl-msc.on{background:var(--buy,#2563eb);border-color:var(--buy,#2563eb);color:#fff}
+.gl-msc:not(.on){color:var(--muted,#6b7280)}
+.gl-msb:focus-visible,.gl-msc:focus-visible{outline:2px solid var(--buy,#2563eb);outline-offset:1px}
+.gl-pv{font-size:12px;line-height:1.5;margin:3px 0 6px;padding:4px 9px;border-radius:8px;background:var(--surface2,#f6f7f9);border:1px solid var(--line,#e5e7eb)}
+#ecTab svg rect[class*="hit"],#ecTab svg rect[class*="hv"]{cursor:pointer}`;
     document.head.appendChild(s);
   }
   function box() {
@@ -387,5 +397,61 @@ html[data-theme="dark"] .gl-fig{--g-px:#3b82f6}
     return true;
   }
   const isOpen = () => !!ST.b;
-  window.GL = { terms: TERMS, T, show, open, update, hide, isOpen, fig: figHtml, esc };
+
+  /* ── 테마 여러 개 고르기 단추(2026-12-16 F-U2) — econ.js·opex.js가 같이 쓴다(한 개만 고르던 드롭다운 대신).
+     기본 = 그 그래프 순위 TOP5 · '전체' · '초기화'(모두 끔). 고른 것은 이번 방문 동안 화면을 다시 그려도 남는다.
+     단추를 누르면 그 화면이 등록한 다시 그리기(GL.ms.on)를 부른다 — 판정·순위 계산과 무관(보여 줄 테마만 고른다). */
+  const MS = {}, MSR = {};
+  const msGet = (id, keys, top) => MS[id] ? MS[id].filter(k => keys.indexOf(k) >= 0) : keys.slice(0, top || 5);
+  function msBar(ns, id, items, top) {
+    css();
+    top = top || 5;
+    const keys = items.map(x => x[0]), sel = msGet(id, keys, top), isAll = !!MS[id] && sel.length === keys.length;
+    return `<div class="gl-ms" data-msns="${esc(ns)}" data-msid="${esc(id)}" data-mstop="${top}" role="group" aria-label="그래프에 보일 테마 고르기">
+      <span class="gl-ms-h">보일 테마 <b>${sel.length}</b>/${keys.length}</span>
+      <button type="button" class="gl-msb${MS[id] ? "" : " on"}" data-ms="top" title="순위 위쪽 ${Math.min(top, keys.length)}개(기본)">TOP${Math.min(top, keys.length)}</button>
+      <button type="button" class="gl-msb${isAll ? " on" : ""}" data-ms="all">전체 선택</button>
+      <button type="button" class="gl-msb" data-ms="none" title="모두 끄고 하나씩 고르기">초기화</button>
+      <span class="gl-ms-c">${items.map(([k, n]) => { const on = sel.indexOf(k) >= 0;
+        return `<button type="button" class="gl-msc${on ? " on" : ""}" aria-pressed="${on}" data-ms="t" data-k="${esc(k)}">${esc(n)}</button>`; }).join("")}</span></div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-ms]") : null;
+    const box = b && b.closest(".gl-ms");
+    if (!box) return;
+    const id = box.dataset.msid, ns = box.dataset.msns, top = +box.dataset.mstop || 5, a = b.dataset.ms;
+    const keys = Array.prototype.map.call(box.querySelectorAll(".gl-msc"), x => x.dataset.k), cur = msGet(id, keys, top);
+    if (a === "top") delete MS[id];
+    else if (a === "all") MS[id] = keys.slice();
+    else if (a === "none") MS[id] = [];
+    else if (a === "t") { const k = b.dataset.k; MS[id] = cur.indexOf(k) >= 0 ? cur.filter(x => x !== k) : keys.filter(x => x === k || cur.indexOf(x) >= 0); }
+    if (MSR[ns]) { try { MSR[ns](); } catch (er) { if (typeof console !== "undefined") console.error(er); } }
+  });
+
+  /* 그래프를 누르면 그 지점 값을 그래프 바로 아래에 적는다 — 마우스를 올릴 수 없는 휴대폰에서도 보이게(옵션·경제 탭 안).
+     값은 그래프가 이미 가진 설명(<title>) 그대로다(새 계산 없음). */
+  document.addEventListener("click", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const svg = t.closest("svg");
+    if (!svg || !svg.closest("#ecTab") || t.closest("#glTip")) return;
+    let el = t, ttl = null;
+    for (; el && !ttl; el = el.parentNode) {
+      ttl = Array.prototype.find.call(el.children || [], c => String(c.tagName).toLowerCase() === "title") || null;
+      if (el === svg) break;
+    }
+    if (!ttl || !ttl.textContent.trim()) return;
+    let out = svg.nextElementSibling;
+    if (!out || !out.classList.contains("gl-pv")) {
+      css();
+      out = document.createElement("div");
+      out.className = "gl-pv";
+      out.setAttribute("aria-live", "polite");
+      svg.parentNode.insertBefore(out, svg.nextSibling);
+    }
+    out.textContent = "📍 " + ttl.textContent.trim();
+  });
+
+  window.GL = { terms: TERMS, T, show, open, update, hide, isOpen, fig: figHtml, esc,
+    ms: { bar: msBar, get: msGet, set: (id, arr) => { MS[id] = arr; }, on: (ns, fn) => { MSR[ns] = fn; } } };
 })();

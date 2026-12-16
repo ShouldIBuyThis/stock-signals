@@ -11,8 +11,9 @@
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
   const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
-                  tl: "theme-leadlag.json", tld: "theme-leadlag-detail.json" };
-  const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "strong", el: "A", gl: "georisk", cl: "triple", vz: "quad_oe",
+                  tl: "theme-leadlag.json", tld: "theme-leadlag-detail.json",
+                  dash: "econ_dash.json", mdl: "econ_models.json" };   // 2026-12-16 F — 첫 화면 대시보드 요약 · 모델 비교표(tools/econ-dash.py)
+  const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "improve", el: "C", msort: "win", gl: "georisk", cl: "triple", vz: "quad_oe",
               mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null, lt: null,
               lqm: null, lqh: "20", lqk: "us", lqb: "20", lqc: "20" };
 
@@ -24,8 +25,8 @@
   const sg = (v, d = 1, u = "") => ok(v) ? `<span class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
   const sn = (v, d = 1, u = "") => ok(v) ? `<span class="num">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
   const big = v => !ok(v) ? "—" : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(1) + "십억" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "백만" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "천" : v.toFixed(v % 1 ? 2 : 0);
-  const mv = (prev, rank, w) => prev == null ? `<span class="ec-flat" title="${w ? `${w} 순위 없음(첫 기록 또는 미산출)` : "전 거래일 순위 없음(첫 기록 또는 전일 미산출)"}">·</span>`
-    : prev === rank ? `<span class="ec-flat" title="변화 없음">–</span>` : prev > rank ? `<span class="up num" title="${w || "전일"} ${prev}위">▲${prev - rank}</span>` : `<span class="down num" title="${w || "전일"} ${prev}위">▼${rank - prev}</span>`;
+  /* 순위 변화는 어디서나 '23위→1위(22계단 상승)' 한 형식(2026-12-16 F) — 지난 기록 대비(과거)이고 예측 기간과 다르다. */
+  const mv = (prev, rank, w) => RCH(prev, rank, w || "전일");
   const mvr = (r, w) => r && "prev" in r ? mv(r.prev, r.rank, w) : "";
   const TAG = { ob: `<span class="ec-tag ob" title="실제 관측값(실시간·일별 자료)">관측</span>`,
                 es: `<span class="ec-tag es" title="가정에 따른 추정(예: 딜러 포지션 가정 감마)">가정</span>`,
@@ -91,7 +92,8 @@
                   lq: d => d && d.meta && d.latest && d.daily && d.regime && !d.meta.synthetic,
                   lqr: d => d && d.meta && d.markets && !d.meta.synthetic,
                   lx: d => d && d.meta && d.markets && !d.meta.synthetic,
-                  tl: d => d && d.meta && d.themes && !d.meta.synthetic, tld: d => d && d.meta && d.themes && !d.meta.synthetic };
+                  tl: d => d && d.meta && d.themes && !d.meta.synthetic, tld: d => d && d.meta && d.themes && !d.meta.synthetic,
+                  dash: d => d && d.market && Array.isArray(d.core) && Array.isArray(d.sub), mdl: d => d && Array.isArray(d.models) };
   const ERRAT = {};
   function load(k) {
     if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
@@ -130,6 +132,7 @@
     if (el) el.outerHTML = tab();
     try { tlRefresh(); } catch (e) { /* 팝업 갱신 실패는 화면에 영향 없음 */ }
   }
+  if (window.GL && window.GL.ms) window.GL.ms.on("ec", rerender);   // 테마 여러 개 고르기 단추(gloss.js)가 누르면 다시 그린다
 
   /* ── 아코디언 ── */
   function acc(id, icon, title, sub, inner, defOpen) {
@@ -210,9 +213,14 @@
           <text x="${(x + (bw - 4) / 2).toFixed(1)}" y="${H - B + 12}" text-anchor="middle" class="ec-ax">${r.lag > 0 ? "+" + r.lag : r.lag}</text></g>`; }).join("")}
       <text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" class="ec-axl">시차(개월) — 양수 = 실물경제 점수가 수익보다 먼저</text></svg>`;
   }
+  /* 그래프에 보일 테마 여러 개 고르기(gloss.js 공용 단추 · 기본 TOP5) — gloss.js를 못 받으면 전부 보인다 */
+  const MSB = (id, items, top) => window.GL && window.GL.ms ? window.GL.ms.bar("ec", id, items, top) : "";
+  const MSG = (id, keys, top) => window.GL && window.GL.ms ? window.GL.ms.get(id, keys, top) : keys;
   function divLines(div) {
     if (!(div || []).length) return `<div class="ec-note">괴리 추세를 그릴 자료가 없어요(실물경제 이력 부족).</div>`;
-    return `<div class="ec-mult">${div.map(d => {
+    const items = div.map(d => [d.key || d.name, d.name]), on = MSG("ec-div", items.map(x => x[0]), 5);
+    const shown = div.filter(d => on.indexOf(d.key || d.name) >= 0);
+    return MSB("ec-div", items, 5) + (!shown.length ? `<div class="ec-note">위에서 테마를 하나 이상 고르세요.</div>` : "") + `<div class="ec-mult">${shown.map(d => {
       const pts = d.pts.filter(p => ok(p[1]));
       if (pts.length < 3) return "";
       const W = 160, H = 64, X = i => 4 + i * (W - 8) / (pts.length - 1), Y = v => 6 + (100 - v) / 200 * (H - 12);
@@ -220,7 +228,8 @@
       const last = pts[pts.length - 1][1];
       return `<div class="ec-mc"><div class="ec-mt">${esc(d.name)} <span class="num ${last > 0 ? "up" : last < 0 ? "down" : ""}">${last > 0 ? "+" : ""}${last}</span></div>
         <svg viewBox="0 0 ${W} ${H}" class="ec-mini" role="img" aria-label="${esc(d.name)} 가격-실물경제 괴리"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="ec-axis"/>
-        <path d="${path}" class="ec-ln"/><title>${esc(pts[0][0])} ${pts[0][1]} → ${esc(pts[pts.length - 1][0])} ${last}</title></svg></div>`; }).join("")}</div>`;
+        <path d="${path}" class="ec-ln"/><title>${esc(pts[0][0])} ${pts[0][1]} → ${esc(pts[pts.length - 1][0])} ${last}</title>${pts.map((p, i) => { const sw = (W - 8) / Math.max(1, pts.length - 1);
+          return `<rect x="${(X(i) - sw / 2).toFixed(1)}" y="0" width="${sw.toFixed(1)}" height="${H}" class="lq-hv"><title>${esc(d.name)} ${esc(p[0])} 괴리 ${p[1] > 0 ? "+" : ""}${p[1]}</title></rect>`; }).join("")}</svg></div>`; }).join("")}</div>`;
   }
 
   /* ══ 탭 ══ */
@@ -230,7 +239,6 @@
      실물경제 하위권이라는 이유만으로 나쁘게 말하지 않는다 — 테마별 선후 관계(theme-leadlag 연구)를 보고 해석한다. */
   const BRF = o => o && (o.now || o.watch) ? `<div class="ec-brief" role="note"><span class="ec-brief-h">💡 한눈에 해설</span>${[["지금", o.now], ["주목", o.watch], ["이유", o.why], ["위험", o.risk]]
     .filter(x => x[1]).map(([k, v]) => `<span class="ec-brief-p"><i class="ec-brief-k">${k}</i> ${v}</span>`).join("")}<span class="ec-brief-n">자료로 자동 작성 · 참고용(예측 아님)</span></div>` : "";
-  const LVK = { strong: "강세", neutral: "중립", caution: "주의", weak: "약세" };
   const mkLevel = () => { try { return (typeof state !== "undefined" && state && state.data && state.data.market && state.data.market.level) || null; } catch (e) { return null; } };
   const tlOf = k => (((S.data.tl || {}).themes) || {})[k] || null;
   const bn = rows => rows.filter(Boolean).slice(0, 3).map(r => `<b>${esc(r.name)}</b>`).join(", ");   // 이름 안에 '·'가 있어 쉼표로 구분
@@ -241,34 +249,12 @@
     return s + (has ? a : b);
   }
   const cxRows = (cx, code) => cx ? (((cx.lists || {})[code] || {}).keys || []).map(k => (cx.rows || []).find(r => r.key === k)).filter(Boolean) : [];
-  function tone() {
-    const opt = lite("opt"), alt = lite("alt"), sum = (S.data.sum && S.data.sum.summary) || (opt && opt.summary) || (alt && alt.summary) || null, idx = (opt && opt.index && opt.index.SPY) || {}, lv = mkLevel();
-    const pos = [], neg = [];
-    if (lv === "weak" || lv === "caution") neg.push(`나스닥 국면 ${LVK[lv]}`); else if (lv === "strong") pos.push("나스닥 국면 강세");
-    const fl = (sum && sum.flow && sum.flow.label) || "";
-    if (fl.indexOf("불안") === 0) neg.push("옵션 수급 불안"); else if (fl.indexOf("안정") === 0) pos.push("옵션 수급 안정");
-    if (ok(idx.vix_pctl) && idx.vix_pctl >= 80) neg.push(`변동성 높음(VIX ${Math.round(idx.vix_pctl)}백분위)`); else if (ok(idx.vix_pctl) && idx.vix_pctl <= 30) pos.push("변동성 낮음");
-    const el = (sum && sum.econ && sum.econ.label) || "";
-    if (el === "개선 우위") pos.push("실물경제 개선 우위"); else if (el === "둔화 우위") neg.push("실물경제 둔화 우위");
-    return { pos, neg, vixp: idx.vix_pctl, lv };
-  }
-  const toneNow = ({ pos, neg }) => pos.length && neg.length ? `${neg.join(" · ")}인데 ${pos.join(" · ")} — 지표가 <b>엇갈리는</b> 구간이에요.`
-    : neg.length ? `${neg.join(" · ")} — 지표들이 같은 쪽(<b>조심</b>)을 가리켜요.` : pos.length ? `${pos.join(" · ")} — 지표들이 같은 쪽(<b>우호적</b>)을 가리켜요.` : "";
   /* 실물경제 하위권인데 주가가 먼저 움직이는(주가 선행) 테마가 시장보다 강하면 '악재 선반영' 후보(참고) */
   const preRev = () => Object.values(((S.data.tl || {}).themes) || {}).filter(t => t.mkt === "us" && t.econ_type === "주가 선행" && ok((t.snap || {}).rank_pct) && t.snap.rank_pct <= 30 && ok(t.snap.r20) && t.snap.r20 > 0);
   const typeWord = t => t ? ({ "주가 선행": "주가가 먼저 움직이는 테마", "지표 선행": "실물경제가 먼저 움직이는 테마", "양방향": "주가·실물이 앞서거니 뒤서거니 하는 테마", "동행": "주가·실물이 같이 움직이는 테마" }[t.econ_type] || "") : "";
-  const riskTail = tn => [tn.vixp >= 80 ? "변동성이 역사적 상위권이라 하루 흔들림이 커요" : "", tn.lv === "weak" ? "약세 국면에서는 사이트 매수 신호 기준도 엄격해져요" : ""].filter(Boolean).join(" · ");
   function brief(id) {
-    if (id === "a1" || id === "a4" || id === "a5" || id === "aL" || id === "a9") need("tl");   // 테마별 선후 관계(요약 56KB) — 해석에 쓴다
-    const tn = tone(), opt = lite("opt"), alt = lite("alt"), cx = lite("cx");
-    if (id === "a1") {
-      const tri = cxRows(cx, "triple"), lead = cxRows(cx, "lead"), pr = preRev();
-      const lead2 = lead.filter(r => { const t = tlOf(r.key); return !t || t.econ_type !== "주가 선행"; });
-      return { now: toneNow(tn),
-        watch: tri.length ? `${bn(tri)} — 주가·옵션·실물경제 셋 다 상위` : lead2.length ? `${bn(lead2)} — 실물경제는 좋은데 주가는 아직(${T("leadfind", "선행 발굴")} 후보)` : "",
-        why: tri.length ? `근거가 세 가지로 겹쳐요${lead2.length ? ` · 실물만 좋은 ${jo(bn(lead2.slice(0, 2)), "은", "는")} 주가가 따라오는지 볼 후보` : ""}.` : lead2.length ? "실물경제가 먼저 좋아진 테마는 주가가 뒤따라온 적이 있어요(테마마다 달라 ⓘ로 확인)." : "",
-        risk: [(riskTail(tn).split(" · ")[0]) || "", tri.length ? "셋 다 상위면 이미 많이 오른 상태일 수도 있어요" : "", pr.length ? `하위권 ${jo(bn(pr), "은", "는")} 주가가 먼저 움직이는 테마라 악재가 이미 반영됐을 수 있어요(참고)` : ""].filter(Boolean).slice(0, 2).join(" · ") };
-    }
+    if (id === "a4" || id === "a5" || id === "aL" || id === "a9") need("tl");   // 테마별 선후 관계(요약 56KB) — 해석에 쓴다
+    const opt = lite("opt"), alt = lite("alt"), cx = lite("cx");
     if (id === "a3" && opt) {
       const R = opt.rank || {}, st = ((R.strong || {}).rows) || [], im = ((R.improve || {}).rows) || [], vr = ((R.volrisk || {}).rows) || [];
       const idx = (opt.index || {}).SPY || {}, ng = ok(idx.gexA_adv) && idx.gexA_adv < 0;
@@ -383,74 +369,159 @@
       <div class="ec-foot">연구 자료(원장 아님) · 지금 구성 종목으로 과거를 잰 값(생존 편향) · 실물경제는 발표일 이후에만 사용 · 매주 토요일 갱신.</div>`;
   }
 
+  /* ── 종합 대시보드 (2026-12-16 F, 원호스트 허락 요청) — 오늘의 시장 상황 · 핵심 순위 4 · 보조 순위 4 ──
+     값은 전부 backtest/econ_dash.json(tools/econ-dash.py가 각 연구 결과 파일에서 그대로 복사 — 새 계산 없음).
+     같은 순위가 두 곳에 나오지 않게: 핵심·보조 순위는 여기서만, 아래 아코디언은 상세(표·그래프·산식)만 보여 준다.
+     점수는 확률이 아니다. 검증 통과 여부·관망(이번 주 실제 픽 없음)·작은 표본은 카드마다 따로 표시한다. */
+  const RCH = (prev, rank, w) => {
+    if (!ok(rank)) return "";
+    if (prev == null || !ok(+prev)) return `<span class="ec-mut dk-rc" title="${esc(w || "직전")} 순위 없음(첫 기록·미산출)">신규</span>`;
+    const d = +prev - rank;
+    return d === 0 ? `<span class="ec-mut dk-rc">${esc(jo(w || "직전", "과", "와"))} 같음</span>`
+      : `<span class="num dk-rc ${d > 0 ? "up" : "down"}" title="${esc(w || "직전")} ${prev}위 → 지금 ${rank}위">${prev}위→${rank}위(${Math.abs(d)}계단 ${d > 0 ? "상승" : "하락"})</span>`;
+  };
+  const pctS = v => ok(v) ? `${Math.round(v * 10) / 10}%` : "—";
+  const GRD = { "사용 가능": "va", "방향만": "nv", "참고": "nv", "신뢰 불가": "es" };
+  const grdTag = g => g ? `<span class="ec-tag ${GRD[g] || "nv"}" title="표본 등급(방법론 §5-1): 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가">표본 ${esc(g)}</span>` : "";
+  function dkStat(s, pro) {
+    if (!s) return `<span class="ec-na">검증 자료 없음</span>`;
+    const base = ok(s.base) ? ` · 같은 기간 ${T("base", "기준선")} ${pctS(s.base)}` : "";
+    if (!pro) return `${esc(s.lab)} <b>${pctS(s.win)}</b>${base} ${grdTag(s.grade)}`;
+    return `<b>${esc(s.lab)}</b> 적중 <b>${pctS(s.win)}</b>${s.ci ? ` [${s.ci[0]}~${s.ci[1]}]` : ""}${base} · 비용 뺀 ${T("exc", "초과수익")} ${sg(s.exc, 2, "%")} · n ${s.n} ${grdTag(s.grade)}${ok(s.mdd) ? ` · ${T("mdd", "MDD")} ${sn(s.mdd, 1, "%")}` : ""}${ok(s.p) ? ` · p ${s.p}` : ""}${s.halves ? ` · 전후반 ${s.halves.map(x => ok(x) ? x : "—").join("/")}%` : ""}`;
+  }
+  /* 아래 상세 아코디언에서 위 카드와 같은 순위를 다시 그리지 않는다 — 같은 자료·같은 순서라 안내 한 줄로 바꾼다. */
+  const DUPC = { "o-strong": "s2", "e-us-A": "s3", "e-us-B": "s4", "lq-us-liquidity": "s1", "lq-us-composite2": "c3", "lx-us-X5": "c1", "lx-us-X9": "c2", "lx-us-N3": "c4" };
+  const DKN = { c1: "실물경제 강세 + 주가 미반영", c2: "초기 상승 발굴", c3: "AI 종합 분석(v2)", c4: "다중조건 교집합", s1: "유동성 수혜", s2: "일일 옵션 수급", s3: "실물경제 강세", s4: "실물경제 성장 가속" };
+  const dupNote = cid => `<div class="ec-note dk-dup">↑ 이 순위는 위 <button type="button" class="ec-link" data-ec="dk:${esc(cid)}">'${esc(DKN[cid] || cid)}'</button> 카드에 있어요 — 같은 자료·같은 순서라 여기서는 다시 싣지 않아요.</div>`;
+  function dkMarket(D) {
+    const m = (D && D.market) || {}, L = m.liq || {}, O = m.opt || {}, E = m.econ || {}, G = m.geo || {}, R = m.regime || {}, ch = L.chg || {};
+    const tile = (k, body, foot) => `<div class="dk-tile"><span class="k">${k}</span>${body}${foot ? `<small>${foot}</small>` : ""}</div>`;
+    const chg = ["1", "5", "20", "60"].map(h => `<span class="dk-chg"><i>${h}일</i>${sUsd(ch[h])}</span>`).join("");
+    const drv = (L.drivers || []).filter(x => x.full).slice(0, 2).map(x => esc(x.full)).join("<br>");
+    const spy = O.spy || {};
+    return `<div class="dk-say"><span aria-hidden="true">💬</span> ${(m.say || []).map(plain).join(" ") || "요약을 불러오는 중이에요."}</div>
+      <div class="dk-tiles">
+      ${tile("시장 국면(운영 기준)", `<b>${esc(R.ko || "—")}</b> <span class="ec-mut">${esc(R.detail || "")}</span>`, `나스닥(QQQ) ${esc(md(R.date))} · 20일 ${sg(R.ret20, 1, "%")} · 사이트 매수 판정이 쓰는 국면`
+        + (m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 20거래일 안 −7% 하락 예보는 운영 국면보다 나았지만 매매 성적은 개선되지 않아 운영에 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} → ${esc(({ strong: "강세", neutral: "중립", caution: "주의", weak: "약세" })[(m.regime_lab.labels || {}).CMP] || "—")} · 하락 위험 예보용 · 운영 미반영</span>` : ""))}
+      ${tile(`${T("liq", "유동성")}(순유동성)`, `<b>${esc(L.word || "—")}</b> ${regTag(L.now)}${L.since ? ` <span class="ec-mut">${esc(md(L.since))}부터</span>` : ""}<div class="dk-chgs">${chg}</div>`,
+        (drv ? `${drv}<br>` : "") + `기준 ${esc(md(L.asof))} · 과거 변화(앞으로의 예측 아님)`)}
+      ${tile(`${T("optflow", "옵션")} 분위기 · 변동성 위험`, `<b>${plain((O.flow || {}).label || "—")}</b><div class="ec-mut">${plain((O.vol || {}).label || "")}</div>`,
+        `${ok(spy.pcr_oi) ? `${T("pcr", "PCR(OI)")} ${spy.pcr_oi.toFixed(2)} · ` : ""}${esc(md(O.session))} 마감 · 딜러 포지션은 가정`)}
+      ${tile(`${T("econind", "실물경제")} 강도 · 가속`, `<b>${plain(E.label || "—")}</b><div class="ec-mut">${plain(E.text || "")}</div>`,
+        `강세 ${esc((E.strong || []).join("·") || "—")} · 가속 ${esc((E.accel || []).join("·") || "—")}<br>갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요`)}
+      ${tile(`지정학 위험(${T("gpr", "GPR")})`, `<b class="num">${fx(G.ma30, 0)}</b> <span class="ec-mut">30일 평균 · 10년 중 ${fx(G.pctl10y, 0)}백분위</span>`,
+        `${ok(G.riskoff_share) ? `${T("safe", "안전자산")} 중 S&P500보다 강한 비율 ${Math.round(G.riskoff_share)}% · ` : ""}${esc(md(G.asof))}`)}
+      </div>`;
+  }
+  function dkCard(c, pro) {
+    if (!c) return "";
+    const rows = c.rows || [], id = "dk-" + c.id, all = Math.min(rows.length, 10), n = S.more[id] ? all : Math.min(5, all);
+    const obs = !!c.obs, w = obs ? (c.prev_w || "직전") : "지난주";
+    const hz = ok(c.h) ? `앞으로 ${c.h}거래일(${hzKo(c.h)}) 기준` : "지금 상태 관찰(예측 기간 없음)";
+    const tags = obs ? `<span class="ec-tag nv">관찰 순위 · 예측력 미검증</span>`
+      : `${c.adopted ? TAG.va : `<span class="ec-tag nv">미채택 · 예측 확정 아님</span>`}${c.abstain ? ` <span class="ec-tag es" title="이 모형의 관망 규칙: 1위 점수가 문턱 아래면 그 주는 고르지 않는다">관망 — 이번 주 실제 픽 없음</span>` : ""}`;
+    const valid = obs ? `<div class="dk-v">${esc(c.val_note || "예측력 미확인")}</div>`
+      : `<div class="dk-v"><span class="ec-mut">과거 검증(모형 전체 · 픽 기준)</span><br>${dkStat(c.ind, pro)}${pro || !c.ind ? `<br>${dkStat(c.wf, pro)}` : ""}${pro && c.ref ? `<br>${dkStat(c.ref, pro)}` : ""}
+        ${!c.adopted && (c.why_not || []).length ? `<div class="ec-mut">미채택 이유: ${(c.why_not || []).slice(0, pro ? 4 : 1).map(plain).join(" · ")}</div>` : ""}
+        ${!c.adopted && !(c.why_not || []).length && !c.champion && c.src.indexOf("lead-intersect") === 0 ? `<div class="ec-mut">워크포워드는 넘었지만 독립 시험은 1등 조합만 해서 위 독립 숫자는 참고예요.</div>` : ""}</div>`;
+    const why = r => (r.why || []).slice(0, 1).map(plain).join("") || (r.acc ? esc(r.acc) : "");
+    const th = r => r.th ? `<span class="ec-mut" title="이 테마만 따로 잰 과거 성적(테마별) — 모형 전체 숫자와 다름">테마별 ${pctS(r.th.win)}·n${r.th.n}${r.th.n < 30 ? `(${esc(r.th.grade)})` : ""}</span>` : "";
+    const val = r => obs && ok(r.v) ? `<span class="ec-mut num">${c.unit === "점" ? fx(r.v, c.id === "s2" ? 2 : 0) + "점" : sn(r.v, 2)}</span>` : "";
+    const list = !rows.length ? `<div class="ec-note">${c.status && c.status !== "ok" ? esc(c.status) : "지금 조건을 만족하는 테마가 없어요 — 그래서 순위도 없어요."}</div>`
+      : pro ? `<div class="ec-scroll"><table class="ec-tbl dk-tbl"><thead><tr><th>#</th><th>${esc(w)} 대비</th><th>테마 · 대표 종목</th><th>근거(한 줄)</th>${obs ? "<th>값</th>" : "<th>위험</th>"}${c.theme_win ? "<th>테마별 과거</th>" : ""}${obs ? "" : "<th>픽</th>"}</tr></thead><tbody>
+        ${rows.slice(0, n).map(r => `<tr><td class="num"><b>${r.rank}</b></td><td>${RCH(r.prev, r.rank, w)}</td><td>${TLN(r)}${reps(r.reps)}</td><td>${why(r)}</td>${obs ? `<td>${val(r)}</td>` : `<td class="ec-mut">${(r.risk || []).map(plain).join("") || "—"}</td>`}${c.theme_win ? `<td>${th(r) || "—"}</td>` : ""}${obs ? "" : `<td>${r.pick ? "★" : ""}</td>`}</tr>`).join("")}</tbody></table></div>`
+        : `<ol class="dk-list">${rows.slice(0, n).map(r => `<li><div class="dk-l1"><b class="num">${r.rank}</b> ${TLN(r)}${r.pick ? ` <span class="ec-tag ob" title="모형 규칙대로 이번 주 실제로 고른 테마">★ 픽</span>` : ""} ${RCH(r.prev, r.rank, w)} ${val(r)}</div>
+          <div class="dk-l2">${reps(r.reps)}${why(r) ? ` — ${why(r)}` : ""} ${th(r)}</div></li>`).join("")}</ol>`;
+    return `<div class="dk-card${obs ? " obs" : ""}" id="${esc(id)}">
+      <div class="dk-ct">${esc(c.title)} ${tags}</div>
+      <div class="dk-def">${esc(c.def)}</div>
+      <div class="dk-meta">${hz} · 기준 ${esc(md(c.asof))}${pro ? ` · <span class="ec-mut">${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}</span>` : ""}</div>
+      ${list}${all > 5 ? `<button class="ec-more" data-ec="more:${esc(id)}">${S.more[id] ? "TOP5만 ▲" : `TOP${all} 보기 ▼`}</button>` : ""}
+      ${valid}
+      <div class="dk-use"><span class="ec-mut">쓰임</span> ${esc(c.use || "")} · 점수는 확률이 아니에요</div></div>`;
+  }
+  function dkBlock(D) {
+    if (!D) return S.st.dash === "err" ? wait("dash") : `<div class="ec-note">오늘의 시장 상황과 핵심 순위를 불러오는 중…</div>`;
+    const pro = PRO();
+    return `<div class="dk" id="ecDash">
+      <div class="dk-h">오늘의 시장 상황 <span class="ec-mut">— 미국 장 마감 기준 · 기존 매수/매도 판정과 별개</span></div>
+      ${safe(() => dkMarket(D))}
+      <div class="dk-h">핵심 순위 <span class="ec-mut">— 테마 후보를 좁히는 연구 순위 4개 · 각 TOP5(누르면 TOP10)</span></div>
+      <div class="dk-grid${pro ? " pro" : ""}">${(D.core || []).map(c => safe(() => dkCard(c, pro))).join("")}</div>
+      <div class="dk-h">보조 순위 <span class="ec-mut">— 유동성·옵션·실물경제 한 가지씩 본 순위</span></div>
+      <div class="dk-grid${pro ? " pro" : ""}">${(D.sub || []).map(c => safe(() => dkCard(c, pro))).join("")}</div>
+      <div class="ec-mut ec-unit">순위 변화는 지난 기록 대비(과거)이고, '앞으로 N거래일'은 그 모형이 보는 기간이에요 — 둘을 헷갈리지 마세요. 핵심·보조 순위의 상세 표·그래프·산식은 아래 아코디언에 있어요. 연구 자료(원장 아님) · 지금 구성 종목으로 과거를 잰 값(생존 편향).</div>
+    </div>`;
+  }
+
+  /* ── 분석 모델별 예측력·활용도 비교 (2026-12-16 F) — backtest/econ_models.json(연구 결과 파일에서 자동으로 모음, 하드코딩 없음).
+     독립 검증을 워크포워드보다 먼저 보인다. 기간·기준이 연구마다 달라 칸마다 적는다. 활용도는 주관(통계 아님)이라 따로 둔다. */
+  const MSORT = { win: "승률", exc: "초과", n: "표본" };
+  const mPri = x => x.ind || x.all || x.wf || null;
+  const mUse = x => x.adopted ? ["높음", "검증 통과 — 그래도 과거 통계"] : (() => { const p = mPri(x); return p && p.n >= 50 && ok(p.win) && ok(p.base) && p.win >= p.base + 3 ? ["보통", "후보를 좁히는 참고용"] : ["낮음", "참고만"]; })();
+  function modelTable(M) {
+    const rows = ((M && M.models) || []).slice(), k = S.msort || "win";
+    const key = x => { const p = mPri(x) || {}; return k === "n" ? (p.n || 0) : ok(p[k === "exc" ? "exc" : "win"]) ? p[k === "exc" ? "exc" : "win"] : -1e9; };
+    rows.sort((a, b) => key(b) - key(a));
+    const n = S.more.mtab ? rows.length : Math.min(rows.length, 20);
+    const cell = s => !s ? `<span class="ec-na">—</span>` : `<b>${ok(s.win) ? pctS(s.win) : ok(s.auc) ? "AUC " + s.auc : "—"}</b>${ok(s.base) ? `<span class="ec-mut">/${pctS(s.base)}</span>` : ""} · ${sn(s.exc, 2, "%")}<div class="ec-mut">n ${s.n}${s.unit_n ? esc(s.unit_n) : ""} ${esc(s.grade || "")}${ok(s.mdd) ? ` · MDD ${s.mdd}%` : ""}${s.ci && ok(s.ci[0]) ? ` · [${s.ci[0]}~${s.ci[1]}]` : ""}</div><div class="ec-mut">${esc(s.lab || "")}</div>`;
+    return `<div class="ec-mut ec-unit">정렬 ${seg(Object.entries(MSORT).map(([kk, lab]) => btn("msort:" + kk, lab, k === kk)))} · 승률 칸의 '/숫자'는 같은 기간 ${T("base", "기준선")}(아무거나 골랐을 때) · 초과 = 비용 뺀 초과수익(연구마다 비교 대상이 달라 '기준'에 적었어요)</div>
+      <div class="ec-scroll"><table class="ec-tbl mt-tbl"><thead><tr><th>연구 · 모델</th><th>독립 검증</th><th>${T("wf", "워크포워드")}</th><th>기간·기준</th><th>통계 판정</th><th>활용도(주관)</th></tr></thead><tbody>
+      ${rows.slice(0, n).map(x => { const u = mUse(x); return `<tr><td><span class="ec-tag nv">${esc(x.grp)}</span> <b>${esc(x.name)}</b><div class="ec-mut">${esc(x.purpose || "")}${ok(x.h) ? ` · ${x.h}거래일` : ""} · ${esc(x.unit || "")}</div></td>
+        <td>${cell(x.ind || x.all)}</td><td>${cell(x.wf)}</td><td class="ec-mut">${esc(x.metric || "")}<div>${esc(x.src || "")} · ${esc(md(x.asof))}</div></td>
+        <td>${x.adopted ? TAG.va : ""} ${esc(x.verdict || "—")}</td><td><b>${u[0]}</b><div class="ec-mut">${u[1]}</div></td></tr>`; }).join("")}</tbody></table></div>
+      ${rows.length > 20 ? `<button class="ec-more" data-ec="more:mtab">${S.more.mtab ? "20개만 ▲" : `전체 ${rows.length}개 보기 ▼`}</button>` : ""}
+      <div class="ec-mut ec-unit">독립 검증 = 규칙을 정할 때 안 본 기간(연구마다 2005~2011 숨긴 과거 · 2021~ 표본 외 · 2024~ 고정 산식 등). 표본 외 칸이 없는 연구(교차 분석·경기 바닥·네 마녀·국면)는 전체 기간 값을 같은 칸에 두고 그렇게 적었어요.
+        활용도(주관)는 '이 사이트에서 어떻게 쓰면 좋을지'에 대한 의견이에요 — 검증 통과면 높음, 독립 표본 50+에서 기준선보다 3%p 넘게 높으면 보통, 나머지는 낮음. 통계 판정과 따로 보세요.
+        새 연구가 결과 파일에 model_cards를 넣으면 이 표에 자동으로 붙어요. 사이트 원장(실제 기록) 승률은 소급 연구와 섞지 않아 이 표에 없어요.</div>`;
+  }
+
   function tab() {
-    const opt = lite("opt"), alt = lite("alt"), cx = lite("cx");      // 첫 화면은 요약 사본으로 — 큰 파일은 아래 아코디언을 펼칠 때
+    const opt = lite("opt"), alt = lite("alt"), cx = lite("cx"), D = need("dash");   // 첫 화면 = 요약 두 개(수십 KB) — 큰 파일은 아래 아코디언을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     const ph = typeof window.opexPhaseInfo === "function" ? window.opexPhaseInfo() : { active: false };
-    const summ = (S.data.sum && S.data.sum.summary) || (opt && opt.summary) || (alt && alt.summary) || (cx && cx.summary) || null;
     return `<section class="section ec" id="ecTab">
-      <div class="section-h"><h2>옵션·경제</h2><span class="pill">관찰 자료</span><span class="sub">기존 판정·테마 점수·전체순위와 별개 · 미국 거래일마다 미장 마감 뒤 갱신</span></div>
-      ${modeBar(true)}${termStrip()}${sumLine(summ)}
-      ${acc("a1", "🧭", "① 시장 종합 요약", "TOP5 한눈에 · 자료 기준일", () => a1(opt, alt, cx), true)}
-      ${acc("a2", "🧙", "② 네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
+      <div class="section-h"><h2>옵션·경제</h2><span class="pill">관찰·연구 자료</span><span class="sub">기존 판정·테마 점수·전체순위와 별개 · 미국 거래일마다 미장 마감 뒤 갱신</span></div>
+      ${modeBar(true)}${termStrip()}
+      ${dkBlock(D)}
+      <div class="dk-h">상세 분석 <span class="ec-mut">— 위 순위를 다시 싣지 않고 표·그래프·산식만 · 펼칠 때 불러와요</span></div>
+      ${acc("aN", "🔭", "나스닥 중장기 전망", "<b class=\"ec-warn\">미구현</b> · 아직 연구·검증 전이라 전망을 내지 않아요", () => nasdaqAcc(D), false)}
+      ${acc("a2", "🧙", "네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
             () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">네 마녀의 날 패널을 불러오지 못했어요.</div>`, ph.active)}
-      ${acc("a3", "🧩", "③ 일일 옵션 수급 추적기", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))}` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))}
-      ${acc("a4", "🏭", "④ 실물경제 추적기 (LEVEL 4)", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
-      ${acc("a5", "🔀", "⑤ 옵션·경제 교차 분석", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제` : "불러오는 중", () => need("cx") ? a5(S.data.cx) : wait("cx"))}
-      ${acc("a6", "🧪", "⑥ 과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"))}
-      ${acc("aL", "💧", "⑦ 미국 유동성 추적기", S.data.lq ? lqSub(S.data.lq) : "TGA·역레포·연준 자산·지준·국채 발행·SOFR·M2 · 재무부·연준·뉴욕 연은 공식 자료 · 펼치면 불러와요", () => need("lq") ? lqBlock(S.data.lq) : wait("lq"))}
-      ${acc("a7", "🔬", "⑧ 선행 테마 연구 — 표본 외 검증", S.data.lr ? a7sub(S.data.lr) : "실물경제·옵션·지정학·기술 · 목표 표본 외 60% · 펼치면 불러와요", () => need("lr") ? a7(S.data.lr) : wait("lr"))}
-      ${acc("a9", "🌱", "⑨ 경기 바닥 발굴 연구 — 악재 선반영 TOP10 · 주택건설 시차", S.data.tl ? `기준 ${esc(md((S.data.tl.screen || {}).asof))} · 연구 후보 · 검증 미통과는 참고용` : "실물경제 하위권에서 주가가 먼저 바닥을 만드는지 · 펼치면 불러와요", () => need("tl") ? a9(S.data.tl) : wait("tl"))}
+      ${acc("a3", "🧩", "일일 옵션 상세 추적", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))} · 지수 옵션 표·개선/악화/변동성 위험 순위` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))}
+      ${acc("a4", "🏭", "실물경제 상세 추적", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt"))}
+      ${acc("aL", "💧", "유동성 상세 추적", S.data.lq ? lqSub(S.data.lq) : "TGA·역레포·연준 자산·지준·국채 발행·SOFR·M2 · 재무부·연준·뉴욕 연은 공식 자료 · 펼치면 불러와요", () => need("lq") ? lqBlock(S.data.lq) : wait("lq"))}
+      ${acc("a5", "🔀", "교집합 및 과거 검증", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제 교차 · 과거 적중률·통계 검증 · 선행 테마 연구(표본 외)` : "불러오는 중", () => xvAcc(alt))}
+      ${acc("a9", "🌱", "경기 바닥·악재 선반영 발굴", S.data.tl ? `기준 ${esc(md((S.data.tl.screen || {}).asof))} · 연구 후보 · 검증 미통과는 참고용 · 주택건설 시차` : "실물경제 하위권에서 주가가 먼저 바닥을 만드는지 · 주택건설 시차 · 펼치면 불러와요", () => need("tl") ? a9(S.data.tl) : wait("tl"))}
+      ${acc("aS", "🎯", "실물경제 적중 개별 종목 순위", "<b class=\"ec-warn\">미구현</b> · 아직 연구 전이라 순위를 만들지 않았어요", () => stockAcc(), false)}
+      ${acc("aM", "📊", "분석 모델별 예측력·활용도 비교", S.data.mdl ? `연구 모델 ${(S.data.mdl.models || []).length}개 · 승률·초과·표본으로 정렬` : "연구 모델 전부 · 독립 검증 먼저 · 펼치면 불러와요", () => need("mdl") ? modelTable(S.data.mdl) : wait("mdl"), false)}
       <div class="ec-foot">연구 자료(원장 아님) · 사이트 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다.</div>
     </section>`;
+  }
+  /* 교집합 및 과거 검증 — 예전 ⑤ 교차 분석 · ⑥ 과거 적중률 · ⑧ 선행 테마 연구를 한 아코디언으로(같은 함수 그대로, 순위 반복 없음) */
+  function xvAcc(alt) {
+    return `<div class="ec-mut ec-unit">위 핵심 순위의 '다중조건 교집합'·'실물경제 강세 + 주가 미반영'은 이 교차 분석을 발전시켜 과거 검증까지 한 버전이에요. 여기 교차 분석의 유형별 목록은 매일 바뀌는 단순 규칙판(검증 전)이에요.</div>
+      ${sub("x5", "기술 × 옵션 × 실물경제 교차 분석", "유형별 목록 · 교차 표 · 시각화", () => need("cx") ? a5(S.data.cx) : wait("cx"), true)}
+      ${sub("x6", "과거 적중률 및 통계 검증", "예측력 확인 전에는 '미확인'으로 표시", () => need("cx") ? a6(S.data.cx, alt) : wait("cx"), false)}
+      ${sub("x7", "선행 테마 연구 — 표본 외 검증", S.data.lr ? a7sub(S.data.lr) : "실물경제·옵션·지정학·기술 · 목표 표본 외 60% · 교집합 v2 · 펼치면 불러와요", () => need("lr") ? a7(S.data.lr) : wait("lr"), false)}`;
+  }
+  /* 나스닥 중장기 전망 — 검증된 예측 모형이 없어 비워 둔다(완료된 것처럼 보이지 않게). 연구용 국면 종합 점수는 전망이 아니라 따로 표시. */
+  function nasdaqAcc(D) {
+    const m = (D && D.market) || {}, N = m.nasdaq || {}, RL = m.regime_lab;
+    return `<div class="ec-warnbox"><b>미구현</b> — ${esc(N.note || "나스닥 1·3·6·12개월 전망 모형은 아직 연구·검증 전이에요.")} 확률·목표가를 보여 주지 않아요.</div>
+      ${RL ? `<div class="ec-h4">참고: 국면 재설계 연구의 종합 점수(전망 아님)</div><div class="ec-note">${esc(md(RL.date))} 종합 점수 ${sn(RL.cmp, 2)} · 운영 국면에는 반영하지 않아요(${esc(RL.note || "")}).</div>` : ""}
+      <div class="ec-mut ec-unit">전망 모형이 생기면 1·3·6·12개월 상승 빈도와 하락장 탈출 가능성을 '과거 비슷한 국면의 빈도'로 보여 줄 자리예요(fcCard). 그 전까지는 위 '오늘의 시장 상황'의 현재 상태만 보세요.</div>`;
+  }
+  /* 실물경제 적중 개별 종목 순위 — 아직 연구하지 않았다. 지어내지 않고 상태만 적는다. */
+  function stockAcc() {
+    return `<div class="ec-warnbox"><b>미구현</b> — 실물경제 지표와 개별 종목 주가가 실제로 함께 움직였는지(적중)를 종목마다 잰 연구가 아직 없어요. 근거 없는 순위를 만들지 않으려고 비워 둡니다.</div>
+      <div class="ec-mut ec-unit">지금은 테마 단위 결과만 있어요 — 위 '실물경제 강세'·'실물경제 성장 가속' 카드(대표 종목 포함)와 '실물경제 상세 추적'을 보세요.</div>`;
   }
 
   /* 어려운 말 모음 — 누르면 같은 팝업(gloss.js)에 쉬운 설명과 개념 그림이 나온다(2026-12-16 E-1). */
   const termStrip = () => window.GL ? `<div class="ec-terms"><span class="ec-mut">어려운 말 눌러 보기</span>${[["econind", "실물경제 지표"], ["leadfind", "선행 발굴"], ["reverse", "악재 선반영"],
     ["leadlag", "선행·후행"], ["liq", "유동성"], ["optflow", "옵션 수급"], ["gamma", "감마"], ["inter", "교집합"], ["ci", "신뢰구간"], ["mregime", "시장 국면"]]
     .map(([k, l]) => T(k, l)).join("")}</div>` : "";
-  function sumLine(s) {
-    if (!s) return `<div class="ec-sumline"><div><span class="k">요약</span><b>${S.st.sum === "err" && S.st.opt === "err" && S.st.alt === "err" ? "준비 중" : "불러오는 중…"}</b></div></div>`;
-    const u = s.updated || {};
-    const cell = (k, o) => `<div><span class="k">${k}</span><b>${plain((o || {}).label || "자료 없음")}</b><small>${plain((o || {}).text || "")}</small></div>`;
-    return `<div class="ec-sumline">
-      ${cell("시장 수급 환경", s.flow)}${cell("변동성 위험", s.vol)}${cell("실물경제 환경", s.econ)}
-      <div><span class="k">주요 변화</span>${(s.changes || []).map(x => `<small class="ec-chg">${plain(x)}</small>`).join("")}</div>
-      <div><span class="k">마지막 갱신일</span><small>옵션 ${esc(u.options || "—")} · 실물경제 ${esc(u.econ || "—")}<br>지정학 ${esc(u.geo || "—")} · 교차 ${esc(u.cross || "—")}</small></div>
-    </div>`;
-  }
-
-  /* ── ① 시장 종합 요약 ── */
-  function a1(opt, alt, cx) {
-    if (!PRO()) return a1e(opt, alt, cx);
-    const card = (title, tag, rows, go, foot) => `<div class="ec-card"><div class="ec-ct">${title} ${tag || ""}</div>
-      ${rows.length ? `<ol class="ec-top">${rows.join("")}</ol>` : NA("순위 산출 불가 · 누적 중")}${foot || ""}
-      ${go ? `<button class="ec-link" data-ec="${go}">전체 보기 →</button>` : ""}</div>`;
-    const oRows = opt ? ((opt.rank || {}).strong || {}).rows || [] : [];
-    const eRows = alt ? (((alt.us || {}).lists || {}).A || {}).rows || [] : [];
-    const xRow = code => cx ? (((cx.lists || {})[code] || {}).keys || []).slice(0, 5).map(k => (cx.rows || []).find(r => r.key === k)).filter(Boolean) : [];
-    const geo = alt && alt.geo, g = geo && geo.state && geo.state.gpr, sh = geo && geo.lists && geo.lists.safehaven;
-    return `<div class="ec-legend">${TAG.ob} 실제 관측값 · ${TAG.es} 가정에 따른 추정(딜러 포지션 가정 감마 등) · ${TAG.va} 과거 자료로 검증한 통계 · ${TAG.nv} 검증 전 서술형 관찰</div>
-      <div class="ec-cards">
-      ${card(`${T("optflow", "옵션 수급")} 강세 TOP5`, TAG.nv, oRows.slice(0, 5).map(r => `<li>${TLN(r)} ${mv(r.prev, r.rank)} <span class="num ec-mut">${fx(r.val, 2)}</span></li>`), "go:a3:ol:strong",
-             opt ? `<div class="ec-mini-n">기준 ${esc(opt.meta.session)} 마감 · 상승 확률 아님</div>` : wait("opt"))}
-      ${card(`${T("econind", "실물경제")} 강세 TOP5 (미국)`, TAG.nv, eRows.slice(0, 5).map(r => `<li>${TLN(r)} ${mv(r.prev, r.rank)} <span class="num ec-mut">${fx(r.score, 0)}점</span> <span class="ec-mut">${esc(r.acc_lab || "")}</span></li>`), "go:a4:el:A",
-             alt ? `<div class="ec-mini-n">0~100 = 자기 역사 대비 위치(50 = 평균)</div>` : wait("alt"))}
-      ${card(`① 삼중 ${T("inter", "교차")} 강세`, TAG.nv, xRow("triple").map(r => `<li>${TLN(r)} <span class="ec-mut">기술 ${r.tech || "—"} · 옵션 ${r.opt || "—"} · 경제 ${r.econ || "—"}위</span></li>`), "go:a5:cl:triple", cx ? "" : wait("cx"))}
-      ${card(`② ${T("leadfind", "선행 발굴")} 후보`, TAG.nv, xRow("lead").map(r => `<li>${TLN(r)} <span class="ec-mut">경제 ${fx(r.econ_score, 0)}점 · 기술 ${r.tech || "—"}위</span></li>`), "go:a5:cl:lead", "")}
-      ${card("지정학·안전자산", TAG.ob, [
-        g ? `<li>지정학 위험(GPR) 30일 평균 <b class="num">${fx(g.ma30, 0)}</b> · 10년 중 <b>${fx(g.pctl10y, 0)}</b>백분위 <span class="ec-mut">(${esc(md(g.last))})</span></li>` : `<li>${NA("GPR 수집 실패")}</li>`,
-        ...(sh && sh.rows || []).slice(0, 3).map(r => `<li>${esc(r.name)} <span class="ec-mut">20일 상대강도</span> ${sg(r.rs20, 1, "%p")}</li>`),
-        sh && ok(sh.riskoff_share) ? `<li class="ec-mut">안전자산 ${(sh.rows || []).length}개 중 ${Math.round(sh.riskoff_share * (sh.rows || []).length / 100)}개가 S&P500보다 강함(20일)</li>` : ""].filter(Boolean),
-        "go:a4:geo", "")}
-      </div>
-      <div class="ec-fresh"><b>자료 기준일</b> · 옵션: ${opt ? `${esc(opt.meta.session)} 마감(미결제약정 ${esc(opt.meta.oi_asof)} — OCC가 다음 날 아침 공개)` : "—"}
-        · 실물경제: ${alt ? `${esc(alt.meta.updated)} 수집(지표마다 발표 시차가 다름 — ④ 표의 '관측 월')` : "—"}
-        · 지정학: ${alt && alt.geo ? esc(alt.geo.asof) : "—"} · 교차: ${cx ? esc(cx.asof) : "—"}
-        ${opt && opt.meta && opt.meta.intraday ? `<br><b class="ec-warn">⚠ 이번 옵션 자료는 장중에 수집됐어요(가격·호가가 마감값이 아님).</b>` : ""}
-        ${[opt, alt, cx].some(x => x && x.meta && x.meta.stale) ? `<br><b class="ec-warn">⚠ 일부 자료는 이번 갱신에 실패해 이전 자료를 보여 줘요.</b>` : ""}</div>`;
-  }
-
   /* ── ③ 일일 옵션 수급 추적기 ── */
   const OL = [["strong", "옵션 수급 강세"], ["improve", "개선"], ["worsen", "악화"], ["volrisk", "변동성 위험"], ["flip", "감마 전환 가격 접근"]];
   /* 순위표 맨 위 한 줄 해설(E-5) — 1위·가장 많이 오른/내린 테마 + 1위 테마의 선후 관계(연구)로 읽는 법. 순위 산식과 무관. */
@@ -463,6 +534,7 @@
     return `<div class="ec-rkb"><span aria-hidden="true">💬</span> 1위 <b>${esc(rows[0].name)}</b>${tw ? `(${tw})` : t && t.econ_type === "불명확" ? "(실물경제와 주가의 선후는 불명확)" : ""}${up ? ` · 가장 많이 오른 <b>${esc(up.r.name)}</b> ▲${up.d}` : ""}${dn ? ` · 가장 많이 내린 <b>${esc(dn.r.name)}</b> ▼${-dn.d}` : ""} <span class="ec-mut">· 순위 해설 · 참고</span></div>`;
   }
   function rankRows(id, L, cols, topN) {
+    if (DUPC[id]) return dupNote(DUPC[id]);
     if (!L) return NA("순위 산출 불가");
     if (L.status && L.status !== "ok" && !(L.rows || []).length) return `<div class="ec-note">${esc(L.status)} — ${esc(L.note || "")}</div>`;
     const rows = L.rows || [], n = S.more[id] ? Math.min(rows.length, L.top || 10) : Math.min(rows.length, topN || 5);
@@ -718,10 +790,10 @@
     }
     if (S.vz === "chg") {
       const R = [...(cx.rows || [])].filter(r => ok(r.tech)).sort((a, b) => a.tech - b.tech);
-      const bar = x => ok(x) ? `<span class="ec-dv"><span class="ec-dvf ${x > 0 ? "p" : x < 0 ? "n" : ""}" style="width:${Math.min(50, Math.abs(x) * 2)}%;${x >= 0 ? "left:50%" : `left:${50 - Math.min(50, Math.abs(x) * 2)}%`}"></span></span><span class="num ${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "▲" + x : x < 0 ? "▼" + (-x) : "–"}</span>` : NA("—");
+      const bar = (r, x, h) => ok(x) ? `<span class="ec-dv"><span class="ec-dvf ${x > 0 ? "p" : x < 0 ? "n" : ""}" style="width:${Math.min(50, Math.abs(x) * 2)}%;${x >= 0 ? "left:50%" : `left:${50 - Math.min(50, Math.abs(x) * 2)}%`}"></span></span>${RCH(r.tech + x, r.tech, h + "거래일 전")}` : NA("—");
       return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마(기술 순위)</th><th>20거래일</th><th>60거래일</th><th>120거래일</th></tr></thead><tbody>
-        ${R.map(r => `<tr><td><span class="num">${r.tech}</span> ${esc(r.name)}</td><td>${bar(r.ch20)}</td><td>${bar(r.ch60)}</td><td>${bar(r.ch120)}</td></tr>`).join("")}</tbody></table></div>
-        <div class="ec-mut ec-unit">기술 순위(화면 테마 산식)의 변화. ▲ = 순위 상승.</div>${ez("▲는 주가 흐름 순위가 그만큼 올라간 것, ▼는 내려간 것이에요. 막대가 길수록 많이 바뀐 거예요.")}`;
+        ${R.map(r => `<tr><td><span class="num">${r.tech}</span> ${esc(r.name)}</td><td>${bar(r, r.ch20, 20)}</td><td>${bar(r, r.ch60, 60)}</td><td>${bar(r, r.ch120, 120)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ec-mut ec-unit">기술 순위(화면 테마 산식)의 과거 변화 — N거래일 전 순위 → 지금 순위. 앞으로의 예측이 아니에요.</div>${ez("'15위→3위(12계단 상승)'은 그 기간 동안 주가 흐름 순위가 그만큼 올라간 거예요. 막대가 길수록 많이 바뀐 거예요(오른쪽 = 상승).")}`;
     }
     return divLines(v.div) + `<div class="ec-mut ec-unit">값 = 기술 순위 백분위 − 실물경제 순위 백분위(월말). +면 가격이 경제보다 앞서고, −면 경제가 가격보다 앞서요. 괴리가 큰 8개 테마.</div>${ez("선이 0보다 위면 주가가 경제보다 앞서 가는 중, 아래면 경제가 주가보다 앞서 가는 중이에요. 0 쪽으로 돌아오는지는 아직 검증 전이에요.")}`;
   }
@@ -730,7 +802,7 @@
     return `<div class="ec-mut ec-unit">기준 ${esc(k.asof || "—")} · 국장 업종(사이트 분류) — 미국 자료와 섞지 않아요.</div>
       <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>업종</th><th>기술 순위</th><th>20일 수익률</th><th>20일선 위</th><th>20일 순위 변화</th><th>옵션</th><th>실물경제</th><th>대표 종목</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${TLN({ name: r.name, key: r.key || "kr:" + r.name })} <span class="ec-mut">${r.n}종목</span></td><td>${ok(r.tech) ? `<span class="num">${r.tech}</span><span class="ec-mut">/${r.tech_n}</span>` : NA("순위 산출 불가")}</td>
-        <td>${sg(r.m20, 1, "%")}</td><td>${fx(r.br, 0, "%")}</td><td>${ok(r.ch20) ? (r.ch20 > 0 ? `<span class="up">▲${r.ch20}</span>` : r.ch20 < 0 ? `<span class="down">▼${-r.ch20}</span>` : "–") : "—"}</td>
+        <td>${sg(r.m20, 1, "%")}</td><td>${fx(r.br, 0, "%")}</td><td>${ok(r.ch20) && ok(r.tech) ? RCH(r.tech + r.ch20, r.tech, "20거래일 전") : "—"}</td>
         <td>${NA("자료 없음")}</td><td>${ok(r.econ) ? fx(r.econ, 0) + "점" : `<span class="ec-na">${esc(r.econ_status)}</span>`}</td><td>${reps(r.rep)}</td></tr>`).join("")}</tbody></table></div>
       <ul class="ec-ul ec-mut">${(k.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   }
@@ -957,7 +1029,7 @@
       part = `<div class="ec-mut ec-unit">과거(2012~2020) ${REGKO[r]} 국면일 때 성적이 반대 국면보다 가장 좋았던 미국 테마 5개예요 — 20거래일 동안 S&P500 대비 초과수익(비용 차감) 평균.</div>
         <ul class="ec-ul">${top.map(x => `<li>${TLN(x)} — ${REGKO[r]} 국면 ${sg(((x.dev.by || {})[g] || {}).mean, 2, "%")} · 반대 국면 ${sg(((x.dev.by || {})[o2] || {}).mean, 2, "%")} ${st(x)}</li>`).join("")}</ul>`;
     } else part = `<div class="ec-note">지금은 중립 국면이라 확대·축소 국면별 차이를 적용하지 않아요.</div>`;
-    const lv = live.rows ? `<div class="ec-h4">유동성 기반 선행 테마 TOP10 ${live.adopted ? TAG.va : `<span class="ec-tag nv">예측력 미검증 · 참고용</span>`}</div>
+    const lv = live.rows && DUPC["lq-us-liquidity"] ? `<div class="ec-h4">유동성 기반 선행 테마 TOP10</div>${dupNote(DUPC["lq-us-liquidity"])}` : live.rows ? `<div class="ec-h4">유동성 기반 선행 테마 TOP10 ${live.adopted ? TAG.va : `<span class="ec-tag nv">예측력 미검증 · 참고용</span>`}</div>
       <div class="ec-kv">${live.rows.map(x => `${x.rank}. ${esc(x.name)}${x.picked ? " ★" : ""}`).join(" · ")}</div>
       <div class="ec-mut ec-unit">${live.adopted ? `표본 외(2021~) 사전 등록 기준을 통과한 모형이에요(${live.h}거래일). 그래도 과거 통계예요.` : `이 순위를 만든 모형(${esc(live.model_ko || live.model || "")}, ${live.h || "—"}거래일)은 표본 외(2021~) 기준(적중 60%·초과수익 > 0 등)을 통과하지 못해 <b>예측력이 검증되지 않았어요</b>.`} ★ = 이번 주 실제 픽(관망 규칙 적용) · 기준 ${esc(md(R.live_date))}.</div>` : `<div class="ec-note">${esc(live.status || "유동성 TOP10이 아직 없어요.")}</div>`;
     return `${part}<div class="ec-mut ec-unit">테마 ${rows.length}개 중 '확대 − 축소' 차이가 2012~2020과 2021년 이후 모두에서 확인된 테마: <b>${nConf}개</b>${nConf ? "" : " — 위 목록은 참고용이에요"}. 과거 관계는 미래를 보장하지 않아요.</div>${lv}`;
@@ -990,7 +1062,7 @@
         <td>${sg(t.exc, 2, "%")}</td><td class="num">${t.n || 0}<div class="ec-mut">신호 주 ${fx(t.freq, 0, "%")}${nGrade(t.n || 0)}</div></td><td class="num">${ok(t.q_bh) ? t.q_bh : "—"}</td>
         <td class="ec-why">${D.adopted ? `<span class="ec-tag va">채택</span>` : D.contaminated ? `<span class="ec-tag nv">참고(오염)</span>${D.ref_pass ? ` <span class="ec-mut">계산상 기준 통과</span>` : ""}` : `<span class="ec-tag nv">미채택</span>`}<div class="ec-mut">${(s.why || []).map(esc).join(" · ")}</div></td></tr>`; };
     const famTbl = `<div class="ec-h3">가족별 결과 — 검증(2016~2020)으로 고른 설정을 시험(${yr}~)에서 한 번 평가</div><div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>가족 · 모형</th><th>지평</th><th>검증 적중 · 초과수익</th><th>시험 절대 · 초과 적중</th><th>시험 초과수익(비용 차감)</th><th>시험 픽</th><th>q(BH)</th><th>판정</th></tr></thead><tbody>${fams.map(famRow).join("")}</tbody></table></div>
-      <div class="ec-mut ec-unit">'참고(오염)' = 기술·종합 v1은 2021~ 시험 구간을 선행 테마 연구(⑧)에서 이미 봐서 깨끗한 표본 외가 아니에요. 채택 판단은 유동성·종합 v2만 해요.</div>`;
+      <div class="ec-mut ec-unit">'참고(오염)' = 기술·종합 v1은 2021~ 시험 구간을 선행 테마 연구에서 이미 봐서 깨끗한 표본 외가 아니에요. 채택 판단은 유동성·종합 v2만 해요.</div>`;
     const liveTbl = f => { const L = (R.live || {})[f]; if (!L) return ""; if (!L.rows) return `<div class="ec-note">${esc(L.status || "순위 없음")}</div>`;
       const tbl = lqTbl(dr, R, L);
       return L.adopted ? `<div class="ec-h3">${esc(LQF[f])} TOP10 ${lqWeak(R, f) ? `<span class="ec-tag va">사전 기준 통과</span> <span class="ec-tag nv">확정 아님</span>` : TAG.va}</div>${tbl}` : sub(`lqr-${mk}-${f}`, `${LQF[f]} TOP10 — 예측력 미검증 · 참고용`, `${esc(NM[L.model] || L.model)} · 확률 표시 안 함`, () => tbl, f === "liquidity"); };
@@ -1019,7 +1091,7 @@
         ${Object.keys(MM).map(nm => { const r2 = (MM[nm] || {})[ch] || {}, v = r2.val || {}, t = r2.test || {}; return `<tr><td><b>${esc(NM[nm] || nm)}</b></td><td class="ec-mut">${esc(LQF[MF[nm]] || MF[nm] || "")}</td><td>${fx(v.hit_abs, 1, "%")} · ${sg(v.exc, 2, "%")}</td><td>${fx(t.hit_abs, 1, "%")} · ${fx(t.hit_exc, 1, "%")}</td><td>${sg(t.exc, 2, "%")}</td><td class="num">${t.n || 0}</td></tr>`; }).join("")}
         <tr><td><b>기준: 모든 테마 평균</b></td><td></td><td>${fx(bv.all_hit_abs, 1, "%")} · ${sg(bv.all_exc, 2, "%")}</td><td>${fx(bt.all_hit_abs, 1, "%")} · ${fx(bt.all_hit_exc, 1, "%")}</td><td>${sg(bt.all_exc, 2, "%")}</td><td class="num">${bt.n_theme_weeks || 0}</td></tr>
         </tbody></table></div>${G ? `<div class="ec-kv">유동성을 더한 효과(검증 구간, ${ch}거래일): 종합 로지스틱 v2 ${sg(G.exc_v2, 2, "%")} vs v1 ${sg(G.exc_v1, 2, "%")} → 차이 ${sg(G.diff, 2, "%p")}</div>` : ""}
-        <div class="ec-mut ec-unit">관망 없이 매주 점수 상위 3개 · 다음 거래일 종가 진입 · 비용 차감. 참고(오염) 모형의 시험 성적은 ⑧에서 이미 본 구간이에요.</div>`; };
+        <div class="ec-mut ec-unit">관망 없이 매주 점수 상위 3개 · 다음 거래일 종가 진입 · 비용 차감. 참고(오염) 모형의 시험 성적은 선행 테마 연구(교집합 및 과거 검증 안)에서 이미 본 구간이에요.</div>`; };
     const abl = () => { const A2 = R.ablation || {}, FK = { T: "기술", O: "옵션", E: "실물경제", G: "지정학", M: "시장 변동성", L: "유동성" };
       return `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>지평</th><th>전부</th>${Object.keys(FK).map(k => `<th>${FK[k]} 빼면</th>`).join("")}</tr></thead><tbody>
         ${Object.keys(A2).map(h => `<tr><td class="num">${h}일</td>${["full", ...Object.keys(FK)].map(k => { const z = A2[h][k]; return `<td>${z ? `${sg(z.exc, 2, "%")}<div class="ec-mut">AUC ${ok(z.auc) ? z.auc : "—"}</div>` : "—"}</td>`; }).join("")}</tr>`).join("")}
@@ -1033,7 +1105,7 @@
       <ul class="ec-ul ec-mut"><li>유동성 특징 채움률(2012~): ${Object.entries(R.liq_cover || {}).map(([k, v]) => `${esc(((dr.names || {}).feature || {})[k] || k)} ${v}%`).join(" · ")}</li>
       <li>생존 편향: 지금 테마 구성 종목을 과거로 소급했어요. M2·H.8 과거 값은 수정치예요(수정 전 값 이력은 키 없이 받을 수 없어요).</li>
       <li>사전 등록 ${esc(meta.prereg_version || "")} · 계산 ${esc(meta.generated_et || "")} · 유동성 자료 기준 ${esc(meta.liq_asof || "")} · 문서 ${esc(meta.prereg_doc || "")}</li></ul>`;
-    return `${head}${box}${famTbl}${["liquidity", "composite2"].map(liveTbl).join("")}
+    return `${head}${box}${famTbl}${["liquidity", "composite2"].map(f => DUPC[`lq-${mk}-${f}`] ? dupNote(DUPC[`lq-${mk}-${f}`]) : liveTbl(f)).join("")}
       ${sub("lqr-a", "국면별 테마 수익 (연구 A)", "확대·중립·축소 국면의 비용 차감 초과수익 · 개발 2012~2020 vs 시험 " + yr + "~", regA, false)}
       ${sub("lqr-b", "선행 시차 (연구 B)", "0·1·2·4·8·13주 앞당김 · 시장·테마 간", leadT, false)}
       ${sub("lqr-c", "모형 비교 · 유동성을 더한 효과", "5·10·20·60거래일 · v1 종합 대비", cmp, false)}
@@ -1064,9 +1136,10 @@
   }
   /* ⑧ 안의 유동성·종합 v2 TOP10 — 펼칠 때만 ⑦ 연구 파일(liquidity-research.json)을 불러온다. */
   function lq8(mk, f, pro) {
+    if (DUPC[`lq-${mk}-${f}`]) return dupNote(DUPC[`lq-${mk}-${f}`]);
     const d = S.data.lqr, R = d && (d.markets || {})[mk], L = R && (R.live || {})[f];
     const st = !L ? "" : L.adopted ? (lqWeak(R, f) ? " — 사전 기준 통과 · 확정 아님" : " — 검증 통과") : " — 예측력 미검증 · 참고용";
-    const subt = !d ? "⑦ 유동성 연구와 같은 자료 · 펼치면 불러와요" : L ? `예상 선행 ${L.h}거래일 · ${L.calibrated ? "확률(보정) 표시" : "확률 표시 안 함"} · ⑦과 같은 순위` : "이 시장 순위 없음";
+    const subt = !d ? "유동성 상세 추적의 연구와 같은 자료 · 펼치면 불러와요" : L ? `예상 선행 ${L.h}거래일 · ${L.calibrated ? "확률(보정) 표시" : "확률 표시 안 함"} · 유동성 상세 추적과 같은 순위` : "이 시장 순위 없음";
     return sub(`lr8-${mk}-${f}`, `${LQF[f] || f} TOP10${st}`, subt, () => {
       const d2 = need("lqr"); if (!d2) return wait("lqr");
       const R2 = (d2.markets || {})[mk] || {}, L2 = (R2.live || {})[f];
@@ -1086,7 +1159,7 @@
       ${pz.basis ? `<div class="ec-kv">${esc(pz.basis)}</div>` : ""}${src.length ? two : ""}${tbl}
       <ul class="ec-ul">${(pz.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
       <div class="ec-links">${(pz.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(l.name)} ↗</a>`).join("")}</div>
-      ${sub("pz-dod", "공식 대체 자료 — 국방부 일일 현금 지출(재무부 DTS)", "실제 집행액 · 군사 활동 예측 지표 아님 · ⑦ 유동성 추적기와 같은 자료", () => need("lq") ? dodCard(S.data.lq) : wait("lq"), true)}`;
+      ${sub("pz-dod", "공식 대체 자료 — 국방부 일일 현금 지출(재무부 DTS)", "실제 집행액 · 군사 활동 예측 지표 아님 · 유동성 상세 추적과 같은 자료", () => need("lq") ? dodCard(S.data.lq) : wait("lq"), true)}`;
   }
   function dodCard(d) {
     const LT = d.latest || {}, dd = d.dod || {}, ya = d.yago || {}, x = LT.dod20 || {}, m = d.meta || {}, pend = pendTxt(d, ["flows"]);
@@ -1252,7 +1325,7 @@
   const names = (rows, n) => (rows || []).slice(0, n || 3).map(r => `<b>${esc(r.name)}</b>`).join(" · ");
   const dataWarn = (...ds) => [ds.some(x => x && x.meta && x.meta.intraday) ? "옵션 자료가 장중에 수집돼 마감값과 다를 수 있어요." : "",
     ds.some(x => x && x.meta && x.meta.stale) ? "일부 자료는 이번 갱신에 실패해 이전 값을 보여 줘요." : ""];
-  const OBSN = () => `여기 순위는 지금 상태를 줄 세운 ${T("obs", "관찰 순위")}예요 — 앞으로 오를 확률이 아니고, 예측력은 ⑥·⑧에서 따로 검증해요.`;
+  const OBSN = () => `여기 순위는 지금 상태를 줄 세운 ${T("obs", "관찰 순위")}예요 — 앞으로 오를 확률이 아니고, 예측력은 '교집합 및 과거 검증'에서 따로 검증해요.`;
   const ACC = { "가속": "빨라지는 중", "둔화": "느려지는 중", "보합": "비슷한 속도" };
   const lagEz = rows => {
     rows = (rows || []).filter(r => ok(r.rho));
@@ -1261,52 +1334,6 @@
     return `막대가 위(+)로 길면 그 시차에서 실물경제 점수와 주가가 같은 방향이었다는 뜻이에요. 진한 막대만 우연이 아닐 가능성이 높아요(p&lt;0.05). ${sig.length
       ? `실물경제가 먼저인 쪽(+시차)의 진한 막대: ${sig.map(r => "+" + r.lag + "개월").join(" · ")}.` : "실물경제가 먼저인 쪽(+시차)에는 진한 막대가 없어요 — 주가보다 앞서 알려 준다는 근거가 약해요."}`;
   };
-  const geoMini = alt => {
-    if (!alt) return wait("alt");
-    const geo = alt.geo || {}, g = (geo.state || {}).gpr, sh = (geo.lists || {}).safehaven, rows = (sh && sh.rows) || [], a = [];
-    a.push(g && ok(g.pctl10y) ? `${T("gpr", "지정학 위험 지수")} 30일 평균 ${fx(g.ma30, 0)} — 지난 10년 중 ${T("pctl", "백분위")} ${g.pctl10y.toFixed(0)}${g.pctl10y >= 80 ? " <b>(긴장이 높은 편)</b>" : g.pctl10y <= 20 ? " (조용한 편)" : " (보통)"}` : NA("지정학 위험 지수 수집 실패"));
-    if (rows.length && ok(sh.riskoff_share)) {
-      const k = Math.round(sh.riskoff_share * rows.length / 100);
-      a.push(`${T("safe", "안전자산")} ${rows.length}개 중 <b>${k}개</b>가 최근 20일 S&P500보다 강해요${k * 2 > rows.length ? " — 흔히 위험을 피하려는 분위기로 읽어요" : ""}`);
-    }
-    return `<ul class="ez-ul">${a.map(x => `<li>${x}</li>`).join("")}</ul>`;
-  };
-
-  /* ① 초보자 */
-  function a1e(opt, alt, cx) {
-    const s = (S.data.sum && S.data.sum.summary) || (opt && opt.summary) || (alt && alt.summary) || (cx && cx.summary) || null;
-    const spy = ((opt || {}).index || {}).SPY, R = (opt || {}).rank || {};
-    const lists = alt ? (((alt.us || {}).lists) || {}) : {};
-    const xr = code => cx ? (((cx.lists || {})[code] || {}).keys || []).map(k => (cx.rows || []).find(r => r.key === k)).filter(Boolean) : [];
-    const g = alt && alt.geo && alt.geo.state && alt.geo.state.gpr;
-    const now = [
-      spy && ok(spy.pcr_oi) ? `미국 대표 지수(S&P500) 옵션은 하락 대비 풋이 상승 쪽 콜의 <b>${spy.pcr_oi.toFixed(2)}배</b>예요${ok(spy.gexA_adv) ? ` · 딜러 ${T("gamma", "감마")} 추정은 <b>${spy.gexA_adv < 0 ? "마이너스(흔들림이 커지기 쉬운 쪽)" : "플러스(흔들림이 눌리기 쉬운 쪽)"}</b>` : ""}.`
-        : s && s.flow ? `시장 수급: <b>${plain(s.flow.label || "")}</b> — ${plain(s.flow.text || "")}` : "",
-      spy && ok(spy.vix_pctl) ? `${T("vix", "공포 지수(VIX)")} ${fx(spy.vix, 1)} — 지난 1년 중 ${T("pctl", "백분위")} ${spy.vix_pctl.toFixed(0)}${spy.vix_pctl >= 80 ? " <b>(평소보다 불안한 편)</b>" : spy.vix_pctl <= 20 ? " (평소보다 차분한 편)" : " (보통)"}.`
-        : s && s.vol ? `변동성: <b>${plain(s.vol.label || "")}</b> — ${plain(s.vol.text || "")}` : "",
-      s && s.econ ? `실물경제: <b>${plain(s.econ.label || "")}</b> — ${plain(s.econ.text || "")}(50점 = 평소)` : ""].filter(Boolean).join("<br>");
-    const card = (title, sub2, list, go) => `<div class="ec-card ez-card"><div class="ec-ct">${title}</div><div class="ec-mut ez-sub">${sub2}</div>${list}${go ? `<button class="ec-link" data-ec="${go}">자세히 →</button>` : ""}</div>`;
-    const cards = `<div class="ec-cards">
-      ${card(`${T("optflow", "옵션")} 분위기가 좋은 테마 TOP5`, "옵션 거래로 본 상승 쪽 자리 · 관찰 순위", opt ? ezList(((R.strong || {}).rows) || [], r => `${TLN(r)} ${mv(r.prev, r.rank)}${reps(r.rep)}`, 5) : wait("opt"), "go:a3:ol:strong")}
-      ${card(`${T("econind", "실물경제 지표")}가 좋은 테마 TOP5 (미국)`, "공장·고용·판매 같은 실제 경제 지표 · 50점 = 평소", alt ? ezList((lists.A || {}).rows || [], r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ec-mut">${fx(r.score, 0)}점${r.acc_lab ? " · " + esc(ACC[r.acc_lab] || r.acc_lab) : ""}</span>${reps(r.rep)}`, 5) : wait("alt"), "go:a4:el:A")}
-      ${card(`주가·옵션·실물경제 셋 다 강한 테마(${T("inter", "교집합")})`, "세 가지가 한꺼번에 상위권인 테마", cx ? ezList(xr("triple"), r => `${TLN(r)}${reps(r.rep)}`, 5) : wait("cx"), "go:a5:cl:triple")}
-      ${card(`경제는 좋은데 주가는 아직인 테마(${T("leadfind", "선행 발굴")})`, "실물경제 점수는 높은데 주가 흐름 순위는 아래쪽 — 먼저 찾아보는 후보(검증 전)", cx ? ezList(xr("lead"), r => `${TLN(r)} <span class="ec-mut">경제 ${fx(r.econ_score, 0)}점 · 주가 흐름 ${r.tech || "—"}위</span>${reps(r.rep)}`, 5) : "", "go:a5:cl:lead")}
-      ${card("지정학·안전자산", "전쟁·긴장 뉴스와 금·국채 같은 안전자산의 흐름", geoMini(alt), "go:a4:geo")}
-    </div>
-    <div class="ec-fresh"><b>자료 기준</b> · 옵션 ${opt ? `${esc((opt.meta || {}).session || "—")} 마감` : "—"} · 실물경제 ${alt ? `${esc((alt.meta || {}).updated || "—")} 수집(지표마다 발표가 늦어요)` : "—"} · 지정학 ${alt && alt.geo ? esc(alt.geo.asof || "—") : "—"} · 교차 ${cx ? esc(cx.asof || "—") : "—"}</div>`;
-    const watch = [((R.improve || {}).rows || []).length ? `옵션 분위기가 하루 새 가장 좋아진 테마: ${names(R.improve.rows)}` : "",
-      ((lists.B || {}).rows || []).length ? `실물경제 지표가 빨라지는(가속) 테마: ${names(lists.B.rows)}` : "",
-      xr("rebound").length ? `주가 흐름 순위가 바닥권에서 빠르게 올라온 테마: ${names(xr("rebound"))}` : "",
-      "실물경제 지표는 발표가 늦어요(대개 몇 주~두 달) — 지표별 관측 월과 다음 발표 예정일은 ④를 전문가 보기로 보면 있어요."];
-    const risk = [xr("hot").length ? `주가가 경제보다 앞서간(과열·괴리 주의) 테마: ${names(xr("hot"), 5)}` : "",
-      xr("weak").length ? `주가·옵션·경제가 함께 약한 테마: ${names(xr("weak"), 5)}` : "",
-      ((R.volrisk || {}).rows || []).length ? `급등락 대비가 가장 몰린 테마: ${names(R.volrisk.rows)}` : "",
-      spy && ok(spy.vix_pctl) && spy.vix_pctl >= 80 ? "공포 지수가 1년 중 높은 편이라 하루 등락이 커질 수 있어요." : "",
-      g && ok(g.pctl10y) && g.pctl10y >= 80 ? "지정학 긴장이 10년 중 높은 편이에요 — 관련 뉴스에 민감한 테마는 크게 흔들릴 수 있어요." : "",
-      ...dataWarn(opt, alt, cx), OBSN()];
-    return ezBox(now || "요약 자료를 불러오는 중이에요.", cards, watch, risk, "");
-  }
-
   /* ③ 초보자 */
   const OLE = { strong: ["분위기 좋음", "옵션 거래로 본 상승 쪽 자리가 강한 테마예요"], improve: ["좋아지는 중", "하루 사이 옵션 분위기가 가장 좋아진 테마예요"],
     worsen: ["나빠지는 중", "하루 사이 옵션 분위기가 가장 나빠진 테마예요"], volrisk: ["흔들림 위험", "급등락에 대비하는 거래가 몰린 테마예요"],
@@ -1324,7 +1351,7 @@
       return `<li><b>${esc(t)}</b> — ${p.join(" · ") || NA("자료 없음")}</li>`;
     };
     const nm = k => names(((R[k] || {}).rows) || []);
-    const list = rkLine((L && L.rows) || []) + ezList((L && L.rows) || [], r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ec-mut">자료 신뢰도</span> ${Q(r.q)}${reps(r.rep)}
+    const list = DUPC["o-" + S.ol] ? dupNote(DUPC["o-" + S.ol]) : rkLine((L && L.rows) || []) + ezList((L && L.rows) || [], r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ec-mut">자료 신뢰도</span> ${Q(r.q)}${reps(r.rep)}
       <div class="ez-why">${(r.why || []).map(plain).join(" · ")}</div>${(r.flags || []).length ? `<div class="ec-flag">${r.flags.map(esc).join(" · ")}</div>` : ""}`, 10);
     return ezBox(`<b>${esc(m.session || "")}</b> 마감 기준 옵션 시장이에요(${T("oi", "미결제약정")}은 ${esc(m.oi_asof || "")} 기준 — 하루 늦게 공개돼요).<ul class="ez-ul">${["SPY", "QQQ", "IWM"].map(one).join("")}</ul>`,
       `<div class="ec-h3">테마 순위 TOP10 — ${esc((OLE[S.ol] || [""])[0])}</div>${seg(OL.map(([k]) => btn("ol:" + k, (OLE[k] || [k])[0], S.ol === k)))}
@@ -1346,13 +1373,13 @@
     const now = S.mk === "kr" && !rows.length
       ? "한국 실물경제 순위는 아직 <b>준비 중</b>이에요 — 관세청 수출입 자료(무료 서비스 키)가 들어오면 다음 갱신부터 채워져요."
       : `공장 가동·고용·판매·건설 같은 <b>실제 경제 지표</b>로 테마를 줄 세웠어요(${esc(L ? L.title : "")}). 점수 50 = 그 테마 지표들의 평소 수준, 100에 가까울수록 평소보다 훨씬 좋아요.`;
-    const list = rkLine(rows) + ezList(rows, r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ez-score"><span class="ec-barw"><span class="ec-barf" style="width:${ok(r.score) ? r.score : 0}%"></span></span> <b class="num">${fx(r.score, 0)}점</b></span>${r.acc_lab ? ` <span class="ec-mut">${esc(ACC[r.acc_lab] || r.acc_lab)}</span>` : ""}${reps(r.rep)}
+    const list = DUPC[`e-${S.mk}-${S.el}`] ? dupNote(DUPC[`e-${S.mk}-${S.el}`]) : rkLine(rows) + ezList(rows, r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ez-score"><span class="ec-barw"><span class="ec-barf" style="width:${ok(r.score) ? r.score : 0}%"></span></span> <b class="num">${fx(r.score, 0)}점</b></span>${r.acc_lab ? ` <span class="ec-mut">${esc(ACC[r.acc_lab] || r.acc_lab)}</span>` : ""}${reps(r.rep)}
       <div class="ez-why">${r.up ? `점수를 올린 지표: ${esc(r.up.name)}` : ""}${r.up && r.down ? " · " : ""}${r.down ? `내린 지표: ${esc(r.down.name)}` : ""}${!r.up && !r.down ? "크게 움직인 지표 없음" : ""} · 최근 발표 ${esc(r.latest || "—")} · 자료 신뢰도 ${Q(r.q)}</div>`, 10);
     const geoS = sub("s7", "🌐 지정학·원자재·안전자산", (alt.geo || {}).asof ? `기준 ${esc(md(alt.geo.asof))} · 쉬운 말 요약` : "자료 없음", () => geoEasy(alt));
     return `${alt.meta && alt.meta.stale ? `<div class="ec-warn">⚠ ${esc(alt.meta.stale)}</div>` : ""}${head}` + ezBox(now, `<div class="ec-h3">테마 순위 TOP10</div>${list}${geoS}`,
       [S.el !== "B" && ((LS.B || {}).rows || []).length ? `실물경제가 빨라지는(가속) 테마: ${names(LS.B.rows)}` : "",
         "지표마다 발표가 늦어요(대개 몇 주~두 달) — 오늘 순위는 그만큼 지난 경제 상태를 보여 줘요."],
-      ["실물경제가 좋아도 주가에는 이미 반영됐을 수 있어요(⑤에서 '경제는 좋은데 주가는 아직'인 테마를 따로 봐요).",
+      ["실물경제가 좋아도 주가에는 이미 반영됐을 수 있어요(위 '실물경제 강세 + 주가 미반영' 카드에서 따로 봐요).",
         S.el !== "C" && ((LS.C || {}).rows || []).length ? `실물경제가 느려지는(둔화) 테마: ${names(LS.C.rows)}` : "",
         "자료 신뢰도 '낮음'은 그 테마에 쓸 수 있는 지표가 적다는 뜻이에요.", OBSN()],
       "지표별 표(무역·위성·물류·소매·채용·산업)·산식과 가중치·출처와 수집 상태는");
@@ -1385,7 +1412,7 @@
     if (S.mk === "kr") {
       const k = cx.kr || {}, rows = k.rows || [];
       return seg([btn("mk:us", "🇺🇸 미국", false), btn("mk:kr", "🇰🇷 한국", true)]) + ezBox(`국장 업종(사이트 분류)을 주가 흐름으로 줄 세웠어요(기준 ${esc(k.asof || "—")}). 한국은 옵션·실물경제 자료가 아직 없어 주가 흐름만 봐요.`,
-        ezList(rows, r => `${TLN(r)} <span class="ec-mut">${ok(r.tech) ? `주가 흐름 ${r.tech}위` : "순위 산출 불가"}</span> ${ok(r.ch20) ? (r.ch20 > 0 ? `<span class="up">▲${r.ch20}</span>` : r.ch20 < 0 ? `<span class="down">▼${-r.ch20}</span>` : "–") : ""}${reps(r.rep)}
+        ezList(rows, r => `${TLN(r)} <span class="ec-mut">${ok(r.tech) ? `주가 흐름 ${r.tech}위` : "순위 산출 불가"}</span> ${ok(r.ch20) && ok(r.tech) ? RCH(r.tech + r.ch20, r.tech, "20거래일 전") : ""}${reps(r.rep)}
           <div class="ez-why">최근 20일 ${sg(r.m20, 1, "%")} · 20일 평균선 위 종목 ${fx(r.br, 0, "%")}</div>`, 10),
         [], ["한국 실물경제 순위는 관세청 자료 키가 들어오기 전까지 준비 중이에요.", OBSN()], "업종별 전체 표는");
     }
@@ -1400,7 +1427,7 @@
     const vzE = [["quad_re", "주가 vs 경제"], ["quad_oe", "옵션 vs 경제"], ["heat", "색 지도"], ["chg", "순위 변화"], ["div", "괴리 추세"]];
     return seg([btn("mk:us", "🇺🇸 미국", true), btn("mk:kr", "🇰🇷 한국", false)]) + ezBox(`주가 흐름(${T("tech", "기술 순위")})·옵션·실물경제 세 가지를 겹쳐 테마를 여섯 묶음으로 나눴어요(기준 ${esc(cx.asof || "—")}). 미리 정한 규칙으로 고른 관찰 목록이에요.`,
       `<div class="ec-cards">${cards}</div><div class="ec-h3">그래프로 보기</div>${seg(vzE.map(([k, lab]) => btn("vz:" + k, lab, S.vz === k)))}${safe(() => viz(cx))}`,
-      ["'경제는 좋은데 주가는 아직'(선행 후보)이 나중에 실제로 올랐는지는 ⑧ 선행 테마 연구에서 따로 검증해요."],
+      ["'경제는 좋은데 주가는 아직'(선행 후보)이 나중에 실제로 올랐는지는 '교집합 및 과거 검증' 안 선행 테마 연구에서 따로 검증해요."],
       ["'과열·괴리 주의' 테마는 좋은 소식이 이미 가격에 반영됐을 수 있어요.", "묶음은 미리 정한 규칙(상위 1/3 등)으로 나눈 관찰이에요 — 오를 확률이 아니에요."],
       "교차 분석 전체 표(테마별 기존·기술·옵션·실물경제 순위와 정렬)는");
   }
@@ -1531,7 +1558,7 @@
     const oth = others.length ? `<div class="ez-sec"><b>🥈 다른 후보(워크포워드 상위)</b><ul>${others.map(x => { const w = x.wf || {}, h = x.hold || {}, b = lxBase(R, "hold", (x.final || {}).h);
         return `<li><b>${esc(x.ko)}</b> — 워크포워드 적중 ${fx(w.hit_abs, 1, "%")} → 숨긴 과거 ${x.hold && !lxNoHold(R, x) ? `${fx(h.hit_abs, 1, "%")}(기준선 ${fx(b.hit_abs, 1, "%")}) · 비용 뺀 초과수익 ${sg(h.exc, 2, "%")}` : "자료 부족으로 시험 못 함"}</li>`; }).join("")}</ul>
         <div class="ec-mut ec-unit">합격 시험은 미리 정한 대로 1등 하나만 해요 — 여러 개를 시험하면 우연히 붙는 게 섞여요. 그래서 다른 후보의 숨긴 과거 숫자는 참고예요.</div></div>` : "";
-    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => lxList(d, R, mk, x, false)).join("");
+    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => DUPC[`lx-${mk}-${x}`] ? dupNote(DUPC[`lx-${mk}-${x}`]) : lxList(d, R, mk, x, false)).join("");
     return ezBox(lxNow(R), `${oth}<div class="ec-h4">지금 조건이 겹친 테마 (조합별로 접혀 있어요)</div>${lists}`,
       ["★ 이번 주 픽 = 그 조합의 규칙(상위 몇 개·관망)대로 실제로 고른 테마예요.",
         `2026-12-16부터 매주 마지막 거래일 픽을 고치지 않고 기록해 만기 뒤 채점해요(전진 기록) — 진짜 ${T("oos", "표본 외")} 검증은 여기서 나와요${(d.forward || {}).n ? ` · 지금까지 ${d.forward.n}줄` : " · 아직 기록 전"}.`],
@@ -1593,7 +1620,7 @@
       <li>가격 없음: ${(meta.missing_prices || []).map(esc).join(", ") || "없음"} · 실물경제 식 점검(econ-daily와 최대 차이) ${esc(String(((d.data || {}).econ_check || {}).max_abs_diff ?? "—"))}</li>
       <li>전진 기록: ${fw.n || 0}줄${fw.updated_et ? ` · 갱신 ${esc(fw.updated_et)}` : ""} · 추적 묶음 ${trk.map(k => esc(k)).join("·") || "—"}${R.forward_note ? ` · ${esc(R.forward_note)}` : ""}</li></ul>
       ${Object.keys(fw.summary || {}).length ? `<div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>시장:조합</th><th>채점된 주</th><th>픽</th><th>절대 적중</th><th>초과 적중</th><th>평균 초과수익</th><th>등급</th></tr></thead><tbody>${Object.entries(fw.summary).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.weeks}</td><td class="num">${v.n}</td><td>${fx(v.hit_abs, 1, "%")}</td><td>${fx(v.hit_exc, 1, "%")}</td><td>${sg(v.exc, 2, "%")}</td><td class="ec-mut">${esc(v.grade)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="ec-mut ec-unit">아직 채점된 전진 기록이 없어요(첫 청산은 신호 후 지평만큼 지나야 해요).</div>`}`;
-    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => lxList(d, R, mk, x, true)).join("");
+    const lists = (R.show || []).concat("_count").filter((x, i, a) => (R.live || {})[x] && a.indexOf(x) === i).map(x => DUPC[`lx-${mk}-${x}`] ? dupNote(DUPC[`lx-${mk}-${x}`]) : lxList(d, R, mk, x, true)).join("");
     return `${box}<div class="ec-h3">지금 조건이 겹친 테마 — 조합별 TOP10 (기준 ${esc(md(R.live_date))} 종가 · 확률 아님)</div>${lists}${tbl}
       ${sub(`lx-${mk}-base`, "기준선 — 아무 테마나 들고 있었을 때", "숨긴 과거·개발·참고 × 1~60거래일", base, false)}
       ${sub(`lx-${mk}-wfa`, "교집합 찾기 절차 전체의 워크포워드", "해마다 다시 고른 조합 · 이어 붙인 성적", wfa, false)}
@@ -1777,7 +1804,37 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
 .ez-ul{margin:4px 0 6px;padding-left:18px;font-size:12.5px;line-height:1.7}
 .ez-card .ez-sub{font-size:11.5px;margin:-2px 0 6px;line-height:1.5}
 .ez-card .ez-list>li{font-size:12.5px;padding:4px 0}
-.ez-score{white-space:nowrap}`;
+.ez-score{white-space:nowrap}
+.dk{margin:2px 0 4px;min-width:0}
+.dk-h{font-size:14px;font-weight:800;margin:12px 0 6px;line-height:1.4}
+.dk-h .ec-mut{font-size:11.5px;font-weight:400}
+.dk-say{font-size:13px;line-height:1.65;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--reason);border-radius:10px;padding:8px 11px;margin:0 0 8px}
+.dk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.dk-tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-width:0}
+.dk-tile .k{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.dk-tile b{font-size:13.5px}
+.dk-tile small{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
+.dk-chgs{display:flex;flex-wrap:wrap;gap:2px 9px;margin-top:3px;font-size:11.5px}
+.dk-chg i{font-style:normal;color:var(--muted);margin-right:3px}
+.dk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.dk-grid.pro{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.dk-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0;box-shadow:var(--shadow)}
+.dk-card.obs{background:var(--surface2)}
+.dk-ct{font-size:13.5px;font-weight:800;line-height:1.45}
+.dk-def{font-size:11.5px;color:var(--muted);line-height:1.5;margin:2px 0 3px}
+.dk-meta{font-size:11px;color:var(--reason);margin-bottom:4px;line-height:1.5}
+.dk-list{margin:0;padding:0;list-style:none}
+.dk-list li{padding:4px 0;border-top:1px dashed var(--line)}
+.dk-list li:first-child{border-top:0}
+.dk-l1{font-size:13px;line-height:1.45;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}
+.dk-l2{font-size:11.5px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.dk-rc{font-size:11px;white-space:nowrap}
+.dk-v{font-size:11.5px;line-height:1.6;margin-top:6px;padding-top:5px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.dk-use{font-size:11px;color:var(--muted);margin-top:3px}
+.dk-tbl th,.dk-tbl td{font-size:11.5px}
+.dk-dup{font-size:12px}
+.mt-tbl th,.mt-tbl td{font-size:11px;line-height:1.45;vertical-align:top}
+.mt-tbl td:first-child{min-width:180px}`;
     document.head.appendChild(s);
   }
 
@@ -1809,6 +1866,8 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
     else if (a === "lqb") S.lqb = v;
     else if (a === "lqc") S.lqc = v;
     else if (a === "more") S.more[v] = !S.more[v];
+    else if (a === "msort") S.msort = v;
+    else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {
       openAcc(v);
@@ -1878,7 +1937,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
       ${ends.map(e => `<text x="${W - 58}" y="${(e.y + 3.5).toFixed(1)}" class="gl-t">${esc(e.lab)}</text>`).join("")}
       <text x="8" y="${H - 4}" class="gl-t gl-tm">${esc(d0 || "")}</text><text x="${W - 62}" y="${H - 4}" text-anchor="end" class="gl-t gl-tm">${esc(d1 || "")}</text></svg>
       <div class="gl-key"><span><i class="gl-k tl-kp"></i>주가(${mkt === "kr" ? "코스피200" : "S&P500"} 대비)</span>${mkt === "us" ? `<span><i class="gl-k tl-ke"></i>실물경제</span>` : ""}<span><i class="gl-k tl-kl"></i>순유동성(점선)</span><span><i class="gl-k tl-ko"></i>변동성 지수(긴 점선)</span></div>
-      <p class="gl-mut">최근 3년 · 2주 간격 · 넷을 같은 눈금(표준점수, 0 = 3년 평균)으로 맞췄어요${clipped ? " · ±3을 넘는 값은 위·아래 끝에 붙여 그렸어요" : ""}. 선이 같이 오르내리면 '동행', 한쪽이 먼저 꺾이면 '선행'이에요. 그림만으로 선행을 판단하지 말고 ⑤의 검증 결과를 보세요.</p>`;
+      <p class="gl-mut">최근 3년 · 2주 간격 · 넷을 같은 눈금(표준점수, 0 = 3년 평균)으로 맞췄어요${clipped ? " · ±3을 넘는 값은 위·아래 끝에 붙여 그렸어요" : ""}. 선이 같이 오르내리면 '동행', 한쪽이 먼저 꺾이면 '선행'이에요. 그림만으로 선행을 판단하지 말고 아래 검증 결과를 보세요.</p>`;
   }
   /* 지금 지표(연구 자료의 snap)를 좋은 쪽·나쁜 쪽으로 나누고, 그 테마의 검증된 선후 관계로 엇갈림을 해석한다 */
   const ivName = s => String(s.iv || "변동성 지수").replace(/^\^/, "");
@@ -1955,7 +2014,8 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
     const d = Dd && Dd.themes && Dd.themes[key];
     const dk = A.drivers_ko || {};
     const sec = (n, title, badge, body) => `<div class="tl-sec"><div class="tl-st"><b>${n} ${title}</b> ${badge || ""}</div>${body}</div>`;
-    const GEN = `<span class="gl-badge">일반 지식 · 검증 아님</span>`, VER = `<span class="gl-badge tl-ver">검증 통계</span>`, REF = `<span class="gl-badge">참고</span>`;
+    const GEN = `<span class="gl-badge">일반 지식 · 검증 아님</span>`, VER = `<span class="gl-badge tl-ver">검증 통계</span>`, REF = `<span class="gl-badge">참고</span>`,
+      HYP = `<span class="gl-badge" title="검증된 선후 관계에 지금 값을 맞춰 본 해석이에요. 그 해석이 맞는지는 따로 검증하지 않았어요.">해석 · 가설(검증 아님)</span>`;
     const genTxt = t.gen || (t.cat && (A.gen_cat || {})[t.cat]) || "이 테마에 대한 일반적인 설명은 아직 없어요.";
     const types = Object.entries(t.types || {}).map(([dn, ty]) => `<span class="tl-chip">${esc(dk[dn] || dn)} ${tlType(ty)}</span>`).join("");
     const fm = t.first;
@@ -1979,7 +2039,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
       ${sec("③", "평균·중앙 선행 기간", REF, lagHtml)}
       ${sec("④", "실물경제·주가·유동성·옵션 비교 그래프", "", d ? tlGraph(d.graph, t.mkt) : `<p class="gl-mut">상세 자료를 불러오는 중…</p>`)}
       ${sec("⑤", "과거 적중률·표본 수·신뢰구간", VER, hitHtml)}
-      ${sec("⑥", "지금 지표가 일치·충돌하는 이유", REF, tlNow(t))}
+      ${sec("⑥", "지금 지표가 일치·충돌하는 이유", HYP, tlNow(t))}
       ${sec("⑦", "초보자용 종합 해석", `<span class="gl-badge">참고용 · 예측 아님</span>`, `<p class="tl-sum">${esc(tlSay(t))}</p>`)}
       ${PRO() && d ? sec("+", "시차별 표(5·10·20·60·120·250거래일)", VER, tlGrid(d.drivers)) : !PRO() ? `<p class="gl-mut">전문가 보기로 바꾸면 5·10·20·60·120·250거래일 시차별 표가 나와요.</p>` : ""}
       <p class="gl-mut">현재 구성 종목으로 과거를 잰 값이라 생존 편향이 있어요 · 옵션은 변동성 지수(VIX·VXN 등)로 대신 · 실물경제는 발표일 이후에만 써요(미래 정보 차단) · 매주 토요일 갱신. 판정·순위·원장과 무관해요.</p>`;

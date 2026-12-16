@@ -117,6 +117,7 @@
     const el = document.getElementById("oxPanel");
     if (el) el.outerHTML = panel();
   }
+  if (window.GL && window.GL.ms) window.GL.ms.on("ox", rerender);   // 테마 여러 개 고르기 단추(gloss.js)가 누르면 다시 그린다
 
   /* ── SVG 도우미 ── */
   function ticks(lo, hi, n) {
@@ -210,17 +211,55 @@
     const th = c.core.themes;
     const byA = ((c.rank.A || {}).order || []).concat(th.map(t => t.key)).filter((k, i, a) => a.indexOf(k) === i);
     const nameOf = k => (th.find(t => t.key === k) || {}).name || k;
-    const sel = S.tab === "c3" ? "" : `<label class="ox-pick">테마 <select data-oxsel="theme">${byA.map(k =>
+    /* 테마 여러 개 고르기(2026-12-16 F-U2 · gloss.js 공용 단추) — 기본 = 종합 순위 A의 TOP5. 하나면 자세한 그래프, 여럿이면 같은 눈금의 작은 그래프를 나란히.
+       gloss.js를 못 받았으면 예전 드롭다운(한 개)으로 돌아간다. */
+    const MS = window.GL && window.GL.ms;
+    const sel = S.tab === "c3" ? "" : MS ? MS.bar("ox", "ox-core", byA.map(k => [k, nameOf(k)]), 5) : `<label class="ox-pick">테마 <select data-oxsel="theme">${byA.map(k =>
       `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></label>`;
-    const t = th.find(x => x.key === S.theme) || th[0];
+    const ts = (MS ? MS.get("ox-core", byA, 5) : [S.theme]).map(k => th.find(x => x.key === k)).filter(Boolean);
+    const t = ts[0] || (MS ? null : th[0]);
     let inner = "", cap = "";
-    if (S.tab === "c1") { inner = chart1(c, t, ph); cap = c1Ez(t); }
+    if (S.tab !== "c3" && !t) inner = `<div class="ox-note">위에서 테마를 하나 이상 고르세요.</div>`;
+    else if (S.tab !== "c3" && ts.length > 1) { inner = multiCharts(c, ts, ph); cap = S.tab === "c1" ? c1EzMulti(ts) : c2EzMulti(c, ts); }
+    else if (S.tab === "c1") { inner = chart1(c, t, ph); cap = c1Ez(t); }
     else if (S.tab === "c2") { inner = chart2(c, t, ph); cap = "위 그래프: 테마 종목 중 최근 20일 신고가를 낸 비율(오를수록 강함)과 신저가를 낸 비율(오를수록 약함)이에요. 아래 막대: 최근 5일 수익이 그 전 5일보다 좋아졌으면 빨강(가속), 나빠졌으면 파랑(둔화)이에요. 회색 칸은 이번 만기 주간이에요."; }
     else { inner = chart3(c); cap = "점은 과거 분기 만기 뒤 5거래일 동안 그 테마가 올랐던 비율이고, 가로선은 그 비율의 95% 범위예요. 가운데 세로 점선(50%)을 걸치면 동전 던지기와 구분되지 않아요. 막대는 이번 만기에 옵션 계약이 얼마나 몰렸는지예요 — 두 값을 합친 점수는 없어요."; }
     return `<div class="ox-box" id="oxCharts">
       <div class="tf2-seg ox-seg">${[["c1", "① <span class=\"ox-wide\">만기 전후 </span>초과수익"], ["c2", "② 신고가·신저가<span class=\"ox-wide\">·모멘텀</span>"], ["c3", "③ 반등 확률<span class=\"ox-wide\">·옵션 집중</span>"]].map(([k, l]) =>
         `<button data-ox="tab:${k}" class="${S.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>
       ${sel}${inner}${ez(cap)}</div>`;
+  }
+  /* 여러 테마 나란히(작은 그래프) — ①은 같은 세로 눈금으로 맞춰 크기를 비교할 수 있게 한다. 범례·단위는 한 번만. */
+  function multiCharts(c, ts, ph) {
+    const m = c.meta || {};
+    if (S.tab === "c1") {
+      const all = [].concat(...ts.map(t => [].concat(t.avg || [], t.lo || [], t.hi || [], t.actual || []))).filter(ok);
+      const yr = all.length ? [Math.min(0, ...all), Math.max(0, ...all)] : null;
+      return `<div class="ox-lg"><span><i class="ox-li act"></i>이번 만기 실제</span><span><i class="ox-li avg"></i>과거 분기 만기 평균</span><span><i class="ox-li bandk"></i>평균의 95% 신뢰구간</span><span>세로 눈금 공통</span></div>
+        <div class="ox-mult">${ts.map(t => `<div class="ox-mc"><div class="ox-mct">${esc(t.name)} <span class="ox-sub">n=${t.n_paths || 0}</span></div>${chart1(c, t, ph, { yr, bare: true })}</div>`).join("")}</div>
+        <div class="ox-cap">단위: SPY 대비 누적 초과수익(%p), D−21 종가 = 0 · x축: 실제 거래일(D = 만기일 ${md(m.cur_exp)}) · 그래프를 누르면 그날 값이 아래에 보여요</div>`;
+    }
+    return `<div class="ox-lg"><span><i class="ox-li nh"></i>20일 신고가 종목 비율</span><span><i class="ox-li nl"></i>20일 신저가 종목 비율</span><span><i class="ox-li win"></i>이번 만기 주간</span><span><span class="up">빨강</span>/<span class="down">파랑</span> 막대 = 상승 모멘텀 가속/둔화</span></div>
+      <div class="ox-mult">${ts.map(t => `<div class="ox-mc"><div class="ox-mct">${esc(t.name)}</div>${chart2(c, t, ph, { bare: true })}</div>`).join("")}</div>
+      <div class="ox-cap">단위: 종목 비율(%) · 가속도(%p, 테마마다 눈금 다름) · 최근 40거래일 · 데이터 기준일 ${esc(m.price_asof || "")} 종가 · 그래프를 누르면 그날 값이 아래에 보여요</div>`;
+  }
+  /* 여러 테마 쉬운 해석 — 그린 값만 읽는다(새 계산 없음). 과거 평균(D+5)과 이번 실제(지금)를 따로 말한다 — 둘을 섞지 않는다. */
+  function c1EzMulti(ts) {
+    const past = ts.map(t => ({ t, v: (t.avg || [])[26], lo: (t.lo || [])[26], hi: (t.hi || [])[26] })).filter(x => ok(x.v)).sort((a, b) => b.v - a.v);
+    const now = ts.map(t => { const a = t.actual || []; return { t, v: a[a.length - 1], i: a.length - 1 }; }).filter(x => ok(x.v)).sort((a, b) => b.v - a.v);
+    const p = [];
+    if (past.length) p.push(`과거 분기 만기 평균으로 만기 후 5거래일(D+5)에 SPY보다 가장 나았던 테마는 <b>${esc(past[0].t.name)}</b>(${sg(past[0].v, 1, "%p")}), 가장 약했던 테마는 <b>${esc(past[past.length - 1].t.name)}</b>(${sg(past[past.length - 1].v, 1, "%p")})예요.`
+      + ` 그늘(95% 범위)이 0을 걸치는 테마가 ${past.filter(x => ok(x.lo) && ok(x.hi) && x.lo <= 0 && x.hi >= 0).length}/${past.length}개라 대부분 우연과 구분되지 않아요.`);
+    if (now.length) p.push(`이번 만기 실제로는 지금 <b>${esc(now[0].t.name)}</b>이(가) ${sg(now[0].v, 1, "%p")}로 가장 앞서 있어요(과거 평균과는 다른 값 — 이번 한 번의 실제).`);
+    return p.join(" ") || "고른 테마들의 과거 평균·이번 실제 값이 아직 부족해요.";
+  }
+  function c2EzMulti(c, ts) {
+    const last = a => { const v = (a || []).filter(ok); return v.length ? v[v.length - 1] : null; };
+    const r = ts.map(t => ({ t, h: last(t.nh20), l: last(t.nl20) })).filter(x => ok(x.h) && ok(x.l)).sort((a, b) => (b.h - b.l) - (a.h - a.l));
+    if (!r.length) return "고른 테마에 구성 종목 자료가 없어 신고가·신저가 비율을 비교할 수 없어요.";
+    const top = r[0].h - r[0].l > 0 ? `지금 신고가 비율이 신저가 비율보다 가장 크게 앞선 테마는 <b>${esc(r[0].t.name)}</b>(신고가 ${r[0].h.toFixed(0)}% · 신저가 ${r[0].l.toFixed(0)}%)`
+      : `고른 테마 중 신고가 비율이 신저가 비율보다 높은 테마는 없어요 — 가장 덜 약한 테마는 <b>${esc(r[0].t.name)}</b>(신고가 ${r[0].h.toFixed(0)}% · 신저가 ${r[0].l.toFixed(0)}%)`;
+    return `${top}, 가장 약한 테마는 <b>${esc(r[r.length - 1].t.name)}</b>(${r[r.length - 1].h.toFixed(0)}% · ${r[r.length - 1].l.toFixed(0)}%)예요. 과거 40거래일의 상태이고 예측이 아니에요.`;
   }
   /* ① 그래프 쉬운 해석 — 그래프에 그린 값(과거 평균·95% 범위·이번 실제)을 그대로 읽어 준다(새 계산 없음) */
   function c1Ez(t) {
@@ -233,13 +272,16 @@
   }
 
   /* ① 테마별 만기 전후 누적 초과수익률(SPY 대비) — 이번 만기 실제(실선) vs 과거 분기 만기 평균(점선)·95% 신뢰구간 */
-  function chart1(c, t, ph) {
+  function chart1(c, t, ph, o) {
     const m = c.meta || {};
+    o = o || {};
     if (!t) return NA();
     const avg = t.avg, lo = t.lo, hi = t.hi, act = t.actual;
     const vals = [].concat(avg || [], lo || [], hi || [], act || []).filter(ok);
     if (!vals.length) return `<div class="ox-note">${esc(t.name)}: 과거 분기 만기 경로가 5회 미만이고 이번 실제값도 없어 그릴 수 없습니다(데이터 부족).</div>`;
     let y0 = Math.min(0, ...vals), y1 = Math.max(0, ...vals);
+    if (o.yr) { y0 = Math.min(y0, o.yr[0]); y1 = Math.max(y1, o.yr[1]); }   // 여러 테마를 나란히 볼 때 같은 눈금
+
     const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
     const n = 42, W = 360, H = 212, L = 30, R = 8, T = 10, B = 22;
     const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (y1 - v) / (y1 - y0);
@@ -268,16 +310,19 @@
       g += `<rect x="${(X(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc(dlab(o) + " · " + a + " · " + b)}</title></rect>`;
     }
     const lastDate = (c.core.dates40 || []).slice(-1)[0] || m.price_asof;
+    const svg = `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(t.name)} 만기 전후 누적 초과수익">${g}</svg>`;
+    if (o.bare) return svg;
     return `<div class="ox-lg"><span><i class="ox-li act"></i>이번 만기 실제 (${md(m.cur_exp)} 기준 ${esc(md(lastDate))}까지)</span>
         <span><i class="ox-li avg"></i>과거 분기 만기 평균 ${t.n_paths ? `(n=${t.n_paths})` : "(부족)"}</span><span><i class="ox-li bandk"></i>평균의 95% 신뢰구간</span></div>
-      <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(t.name)} 만기 전후 누적 초과수익">${g}</svg>
+      ${svg}
       <div class="ox-cap">단위: SPY 대비 누적 초과수익(%p), D−21 종가 = 0 · x축: 실제 거래일(D = 만기일 ${md(m.cur_exp)}) · 기간: ${esc(m.period_ext || "")} 분기 동시만기 ${t.n_paths || 0}회 · 데이터 기준일 ${esc(m.price_asof || "")} 종가 · 대표 시계열 ${esc(srcOf(c, t.key))}</div>`;
   }
   const srcOf = (c, k) => ((c.themes || []).find(x => x.key === k) || {}).src || "";
 
   /* ② 신고가율·신저가율(20일) 교차 + 상승 모멘텀(가속도) — 최근 40거래일 */
-  function chart2(c, t, ph) {
+  function chart2(c, t, ph, o) {
     const m = c.meta || {}, ds = c.core.dates40 || [];
+    o = o || {};
     if (!t) return NA();
     const nh = t.nh20, nl = t.nl20, acc = t.acc;
     const hasB = (nh || []).some(ok) || (nl || []).some(ok);
@@ -299,8 +344,8 @@
       g += xl(H) + `<path d="${path(nh, X, Y)}" class="ox-nh"/><path d="${path(nl, X, Y)}" class="ox-nl"/>`;
       const step = (W - L - R) / Math.max(1, n - 1);
       for (let i = 0; i < n; i++) g += `<rect x="${(X(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc(md(ds[i]) + " · 20일 신고가 " + (ok(nh[i]) ? nh[i].toFixed(0) + "%" : "부족") + " · 20일 신저가 " + (ok(nl[i]) ? nl[i].toFixed(0) + "%" : "부족"))}</title></rect>`;
-      top = `<div class="ox-lg"><span><i class="ox-li nh"></i>20일 신고가 종목 비율</span><span><i class="ox-li nl"></i>20일 신저가 종목 비율</span><span><i class="ox-li win"></i>이번 만기 주간(D−5~D)</span></div>
-        <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="신고가·신저가 비율">${g}</svg>`;
+      top = `${o.bare ? "" : `<div class="ox-lg"><span><i class="ox-li nh"></i>20일 신고가 종목 비율</span><span><i class="ox-li nl"></i>20일 신저가 종목 비율</span><span><i class="ox-li win"></i>이번 만기 주간(D−5~D)</span></div>`}
+        <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(t.name)} 신고가·신저가 비율">${g}</svg>`;
     } else {
       top = `<div class="ox-note">${esc(t.name)}: 구성 종목이 없는 ETF 단독 테마라 신고가·신저가 비율은 산출 불가입니다.</div>`;
     }
@@ -313,10 +358,11 @@
       acc.forEach((v, i) => { if (!ok(v)) return; const y = Math.min(Y(0), Y(v)), h = Math.max(0.8, Math.abs(Y(v) - Y(0)));
         g += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1" class="${v >= 0 ? "ox-bu" : "ox-bd"}"><title>${esc(md(ds[i]) + " · 가속도 " + (v > 0 ? "+" : "") + v.toFixed(1) + "%p")}</title></rect>`; });
       g += xl(H);
-      bot = `<div class="ox-lg" style="margin-top:6px"><span>상승 모멘텀 변화 = 최근 5일 수익률 − 직전 5일 수익률(%p) · <span class="up">빨강 가속</span> · <span class="down">파랑 둔화</span></span></div>
+      bot = `${o.bare ? "" : `<div class="ox-lg" style="margin-top:6px"><span>상승 모멘텀 변화 = 최근 5일 수익률 − 직전 5일 수익률(%p) · <span class="up">빨강 가속</span> · <span class="down">파랑 둔화</span></span></div>`}
         <svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="상승 모멘텀 변화">${g}</svg>`;
     }
     const f = (c.final || []).find(x => x.key === t.key) || {};
+    if (o.bare) return top + bot;
     return top + bot + `<div class="ox-cap">단위: 종목 비율(%) · 가속도(%p) · 기간: 최근 40거래일(${md(ds[0])}~${md(ds[n - 1])}) · 데이터 기준일 ${esc(m.price_asof || "")} 종가 · 구성 ${f.top ? esc(f.top.join("·")) + " 등 " : ""}${(c.themes.find(x => x.key === t.key) || {}).n_members || 0}종목 · 상승 둔화율(20일 상승 테마의 직전 5일−최근 5일, +면 둔화) ${f.decel != null ? dc(f.decel) : NA("해당 없음(20일 하락)")}</div>`;
   }
 
@@ -784,31 +830,42 @@
   function vDiv(c) {
     const d = need("det");
     if (!d) return waiting("det");
-    const ks = Object.keys(d.divergence || {});
+    const ks = Object.keys(d.divergence || {}), ds = d.dates60 || [];
     if (!ks.includes(S.theme)) S.theme = ks[0];
-    const x = (d.divergence || {})[S.theme] || {}, ds = d.dates60 || [];
     const nameOf = k => ((c.final || []).find(f => f.key === k) || {}).name || k;
-    const sel = `<div class="ox-ctl"><select data-oxsel="theme">${ks.map(k => `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></div>`;
-    const n = (x.r10 || []).length;
-    if (!n) return sel + NA();
-    const W = 360, L = 30, R = 8, X = i => L + (W - L - R) * i / Math.max(1, n - 1);
-    const mk = (arr, H, cls, unit) => {
+    /* 테마 여러 개 고르기(2026-12-16 F-U2) — 기본 = 종합 순위 A의 TOP5. gloss.js가 없으면 예전 드롭다운. */
+    const RA = (c.rank.A || {}).order || [], order = RA.filter(k => ks.includes(k)).concat(ks.filter(k => !RA.includes(k)));
+    const MS = window.GL && window.GL.ms;
+    const sel = MS ? MS.bar("ox", "ox-div", order.map(k => [k, nameOf(k)]), 5)
+      : `<div class="ox-ctl"><select data-oxsel="theme">${ks.map(k => `<option value="${esc(k)}"${k === S.theme ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></div>`;
+    const keys = MS ? MS.get("ox-div", order, 5) : [S.theme];
+    if (!keys.length) return sel + `<div class="ox-note">위에서 테마를 하나 이상 고르세요.</div>`;
+    const W = 360, L = 30, R = 8;
+    const mk = (x, arr, H, cls, unit, lab) => {
+      const n = arr.length, X = i => L + (W - L - R) * i / Math.max(1, n - 1);
       const v = arr.filter(ok); if (!v.length) return NA();
       let y0 = Math.min(0, ...v), y1 = Math.max(0, ...v); const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
-      const T = 6, B = 18, Y = q => T + (H - T - B) * (y1 - q) / (y1 - y0);
+      const T = 6, B = 18, Y = q => T + (H - T - B) * (y1 - q) / (y1 - y0), step = (W - L - R) / Math.max(1, n - 1);
       let g = "";
       ticks(y0, y1, 3).forEach(q => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(q).toFixed(1)}" y2="${Y(q).toFixed(1)}" class="${q === 0 ? "ox-zero" : "ox-grid"}"/><text x="${L - 3}" y="${(Y(q) + 3).toFixed(1)}" text-anchor="end">${fmtT(q)}</text>`; });
       (x.neg || []).forEach((f, i) => { if (f === 1) g += `<rect x="${(X(i) - 2).toFixed(1)}" y="${T}" width="4" height="${H - T - B}" class="ox-neg"/>`; });
       (x.pos || []).forEach((f, i) => { if (f === 1) g += `<rect x="${(X(i) - 2).toFixed(1)}" y="${T}" width="4" height="${H - T - B}" class="ox-pos"/>`; });
       g += `<path d="${path(arr, X, Y)}" class="${cls}"/>`;
       [0, Math.floor((n - 1) / 2), n - 1].forEach(i => { g += `<text x="${X(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${md(ds[i] || "")}</text>`; });
-      return `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img">${g}</svg>`;
+      arr.forEach((q, i) => { g += `<rect x="${(X(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" class="ox-hit"><title>${esc(md(ds[i] || "") + " · " + lab + " " + (ok(q) ? (q > 0 ? "+" : "") + q.toFixed(1) + unit : "부족") + ((x.neg || [])[i] === 1 ? " · 부정 다이버전스" : "") + ((x.pos || [])[i] === 1 ? " · 긍정 다이버전스" : ""))}</title></rect>`; });
+      return `<svg viewBox="0 0 ${W} ${H}" class="ox-svg" role="img" aria-label="${esc(lab)}">${g}</svg>`;
     };
-    const cntN = (x.neg || []).filter(v => v === 1).length, cntP = (x.pos || []).filter(v => v === 1).length;
-    return sel + `<div class="ox-lg"><span><i class="ox-sw neg"></i>부정 다이버전스(가격↑·신고가율↓ 또는 신저가율↑) ${cntN}일</span><span><i class="ox-sw pos"></i>긍정 다이버전스(가격↓·신저가율↓·상승 종목↑ 또는 거래대금↑) ${cntP}일</span></div>
-      <div class="ox-h4">가격: 10일 수익(%)</div>${mk(x.r10 || [], 120, "ox-act", "%")}
-      <div class="ox-h4">내부 강도: 20일 신고가 − 신저가 비율(%p)</div>${mk(x.net20 || [], 110, "ox-avg2", "%p")}
-      <div class="ox-cap">${esc(nameOf(S.theme))} · 최근 60거래일 · 기준일 ${esc(c.meta.price_asof)} · 다이버전스가 만기 후 수익을 예측하는지는 '가설 ⑤·⑥'에서 검정(보정 후 유의하지 않으면 참고만)</div>`;
+    const one = k => {
+      const x = (d.divergence || {})[k] || {};
+      if (!(x.r10 || []).length) return `<div class="ox-note">${esc(nameOf(k))}: 자료 없음</div>`;
+      const cntN = (x.neg || []).filter(v => v === 1).length, cntP = (x.pos || []).filter(v => v === 1).length;
+      return `<div class="ox-mct">${esc(nameOf(k))} <span class="ox-sub">부정 ${cntN}일 · 긍정 ${cntP}일</span></div>
+        <div class="ox-h4">가격: 10일 수익(%)</div>${mk(x, x.r10 || [], keys.length > 1 ? 100 : 120, "ox-act", "%", "10일 수익")}
+        <div class="ox-h4">내부 강도: 20일 신고가 − 신저가 비율(%p)</div>${mk(x, x.net20 || [], keys.length > 1 ? 92 : 110, "ox-avg2", "%p", "신고가−신저가")}`;
+    };
+    return sel + `<div class="ox-lg"><span><i class="ox-sw neg"></i>부정 다이버전스(가격↑·신고가율↓ 또는 신저가율↑)</span><span><i class="ox-sw pos"></i>긍정 다이버전스(가격↓·신저가율↓·상승 종목↑ 또는 거래대금↑)</span></div>
+      ${keys.length > 1 ? `<div class="ox-mult">${keys.map(k => `<div class="ox-mc">${one(k)}</div>`).join("")}</div>` : one(keys[0])}
+      <div class="ox-cap">최근 60거래일 · 기준일 ${esc(c.meta.price_asof)} · 테마마다 세로 눈금이 달라요 · 그래프를 누르면 그날 값이 아래에 보여요 · 다이버전스가 만기 후 수익을 예측하는지는 '가설 ⑤·⑥'에서 검정(보정 후 유의하지 않으면 참고만)</div>`;
   }
   /* ⑬ 과거 12월 분기 만기 후 수익 분포 */
   function vDec(c) {
@@ -900,6 +957,9 @@
 .ox-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 10px 10px}
 .ox-seg{margin-bottom:8px}
 .ox-pick{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin:0 0 4px}
+.ox-mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px 12px;margin:4px 0}
+.ox-mc{min-width:0;border:1px solid var(--line);border-radius:10px;padding:5px 7px;background:var(--surface)}
+.ox-mct{font-size:12.5px;font-weight:700;margin:0 0 2px}
 .ox-pick select,.ox-ctl select,.ox-ctl input{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
 .ox-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .ox-ctl input{flex:1 1 160px;min-width:0}
@@ -998,7 +1058,7 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
     if (a === "tab") S.tab = v;
     else if (a === "pick") { S.sel = v; S.theme = v; S.es = v; rerender(); scrollTo("oxCard"); return; }
     else if (a === "close") S.sel = null;
-    else if (a === "chart") { S.theme = v; S.tab = p[2] || "c1"; rerender(); scrollTo("oxCharts"); return; }
+    else if (a === "chart") { S.theme = v; if (window.GL && window.GL.ms) window.GL.ms.set("ox-core", [v]); S.tab = p[2] || "c1"; rerender(); scrollTo("oxCharts"); return; }
     else if (a === "c3") S.c3 = v;
     else if (a === "c3all") S.c3all = !S.c3all;
     else if (a === "or") S.or = v;
