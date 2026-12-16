@@ -381,13 +381,18 @@
       : `<span class="num dk-rc ${d > 0 ? "up" : "down"}" title="${esc(w || "직전")} ${prev}위 → 지금 ${rank}위">${prev}위→${rank}위(${Math.abs(d)}계단 ${d > 0 ? "상승" : "하락"})</span>`;
   };
   const pctS = v => ok(v) ? `${Math.round(v * 10) / 10}%` : "—";
+  /* MDD는 연구마다 정의가 달라 같은 칸에 섞이면 비교가 틀린다 — econ_dash.json의 mdd_k로 이름·설명을 나눈다 */
+  const MDDK = { 곡선: ["MDD", "자산 곡선 최대 낙폭 — 겹치지 않게 이어 붙인 픽들의 동일가중 곡선이 고점에서 가장 크게 떨어진 폭. 0%는 이어 붙인 구간에서 손실이 한 번도 없었거나(픽이 적을 때 흔함) 픽 없는 구간(현금)뿐이었다는 뜻"],
+    누적: ["MDD(누적)", "누적 초과수익 곡선의 최대 낙폭(%p) — 기준선 대비 성과가 고점에서 가장 크게 밀린 폭"],
+    평균: ["평균 낙폭", "신호마다 보유 기간 안 최저가까지 떨어진 폭의 평균 — 곡선 MDD와 다른 값이라 직접 비교하지 마세요"] };
+  const mddT = s => { if (!s || !ok(s.mdd)) return ""; const d = MDDK[s.mdd_k] || ["MDD", "낙폭 정의는 연구마다 달라요"]; return ` · <span class="mdd-k" title="${esc(d[1])}">${d[0]} ${sn(s.mdd, 1, s.mdd_k === "누적" ? "%p" : "%")}</span>`; };
   const GRD = { "사용 가능": "va", "방향만": "nv", "참고": "nv", "신뢰 불가": "es" };
   const grdTag = g => g ? `<span class="ec-tag ${GRD[g] || "nv"}" title="표본 등급(방법론 §5-1): 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가">표본 ${esc(g)}</span>` : "";
   function dkStat(s, pro) {
     if (!s) return `<span class="ec-na">검증 자료 없음</span>`;
     const base = ok(s.base) ? ` · 같은 기간 ${T("base", "기준선")} ${pctS(s.base)}` : "";
     if (!pro) return `${esc(s.lab)} <b>${pctS(s.win)}</b>${base} ${grdTag(s.grade)}`;
-    return `<b>${esc(s.lab)}</b> 적중 <b>${pctS(s.win)}</b>${s.ci ? ` [${s.ci[0]}~${s.ci[1]}]` : ""}${base} · 비용 뺀 ${T("exc", "초과수익")} ${sg(s.exc, 2, "%")} · n ${s.n} ${grdTag(s.grade)}${ok(s.mdd) ? ` · ${T("mdd", "MDD")} ${sn(s.mdd, 1, "%")}` : ""}${ok(s.p) ? ` · p ${s.p}` : ""}${s.halves ? ` · 전후반 ${s.halves.map(x => ok(x) ? x : "—").join("/")}%` : ""}`;
+    return `<b>${esc(s.lab)}</b> 적중 <b>${pctS(s.win)}</b>${s.ci ? ` [${s.ci[0]}~${s.ci[1]}]` : ""}${base} · 비용 뺀 ${T("exc", "초과수익")} ${sg(s.exc, 2, "%")} · n ${s.n} ${grdTag(s.grade)}${mddT(s)}${ok(s.p) ? ` · p ${s.p}` : ""}${s.halves ? ` · 전후반 ${s.halves.map(x => ok(x) ? x : "—").join("/")}%` : ""}`;
   }
   /* 아래 상세 아코디언에서 위 카드와 같은 순위를 다시 그리지 않는다 — 같은 자료·같은 순서라 안내 한 줄로 바꾼다. */
   const DUPC = { "o-strong": "s2", "e-us-A": "s3", "e-us-B": "s4", "lq-us-liquidity": "s1", "lq-us-composite2": "c3", "lx-us-X5": "c1", "lx-us-X9": "c2", "lx-us-N3": "c4" };
@@ -464,7 +469,7 @@
     const key = x => { const p = mPri(x) || {}; return k === "n" ? (p.n || 0) : ok(p[k === "exc" ? "exc" : "win"]) ? p[k === "exc" ? "exc" : "win"] : -1e9; };
     rows.sort((a, b) => key(b) - key(a));
     const n = S.more.mtab ? rows.length : Math.min(rows.length, 20);
-    const cell = s => !s ? `<span class="ec-na">—</span>` : `<b>${ok(s.win) ? pctS(s.win) : ok(s.auc) ? "AUC " + s.auc : "—"}</b>${ok(s.base) ? `<span class="ec-mut">/${pctS(s.base)}</span>` : ""} · ${sn(s.exc, 2, "%")}<div class="ec-mut">n ${s.n}${s.unit_n ? esc(s.unit_n) : ""} ${esc(s.grade || "")}${ok(s.mdd) ? ` · MDD ${s.mdd}%` : ""}${s.ci && ok(s.ci[0]) ? ` · [${s.ci[0]}~${s.ci[1]}]` : ""}</div><div class="ec-mut">${esc(s.lab || "")}</div>`;
+    const cell = s => !s ? `<span class="ec-na">—</span>` : `<b>${ok(s.win) ? pctS(s.win) : ok(s.auc) ? "AUC " + s.auc : "—"}</b>${ok(s.base) ? `<span class="ec-mut">/${pctS(s.base)}</span>` : ""} · ${sn(s.exc, 2, "%")}<div class="ec-mut">n ${s.n}${s.unit_n ? esc(s.unit_n) : ""} ${esc(s.grade || "")}${mddT(s)}${s.ci && ok(s.ci[0]) ? ` · [${s.ci[0]}~${s.ci[1]}]` : ""}</div><div class="ec-mut">${esc(s.lab || "")}</div>`;
     return `<div class="ec-mut ec-unit">정렬 ${seg(Object.entries(MSORT).map(([kk, lab]) => btn("msort:" + kk, lab, k === kk)))} · 승률 칸의 '/숫자'는 같은 기간 ${T("base", "기준선")}(아무거나 골랐을 때) · 초과 = 비용 뺀 초과수익(연구마다 비교 대상이 달라 '기준'에 적었어요)</div>
       <div class="ec-scroll"><table class="ec-tbl mt-tbl"><thead><tr><th>연구 · 모델</th><th>독립 검증</th><th>${T("wf", "워크포워드")}</th><th>기간·기준</th><th>통계 판정</th><th>활용도(주관)</th></tr></thead><tbody>
       ${rows.slice(0, n).map(x => { const u = mUse(x); return `<tr><td><span class="ec-tag nv">${esc(x.grp)}</span> <b>${esc(x.name)}</b><div class="ec-mut">${esc(x.purpose || "")}${ok(x.h) ? ` · ${x.h}거래일` : ""} · ${esc(x.unit || "")}</div></td>
@@ -472,6 +477,7 @@
         <td>${x.adopted ? TAG.va : ""} ${esc(x.verdict || "—")}</td><td><b>${u[0]}</b><div class="ec-mut">${u[1]}</div></td></tr>`; }).join("")}</tbody></table></div>
       ${rows.length > 20 ? `<button class="ec-more" data-ec="more:mtab">${S.more.mtab ? "20개만 ▲" : `전체 ${rows.length}개 보기 ▼`}</button>` : ""}
       <div class="ec-mut ec-unit">독립 검증 = 규칙을 정할 때 안 본 기간(연구마다 2005~2011 숨긴 과거 · 2021~ 표본 외 · 2024~ 고정 산식 등). 표본 외 칸이 없는 연구(교차 분석·경기 바닥·네 마녀·국면)는 전체 기간 값을 같은 칸에 두고 그렇게 적었어요.
+        낙폭은 연구마다 정의가 달라 이름을 나눴어요 — <b>MDD</b> = 겹치지 않게 이은 픽 곡선의 최대 낙폭(0%는 이은 구간에 손실이 없었다는 뜻, 픽이 적을 때 흔함) · <b>MDD(누적)</b> = 누적 초과수익 곡선의 낙폭(%p) · <b>평균 낙폭</b> = 신호마다 보유 기간 안 최저가 낙폭의 평균. 서로 다른 값이라 직접 비교하지 마세요(이름에 마우스를 올리면 설명).
         활용도(주관)는 '이 사이트에서 어떻게 쓰면 좋을지'에 대한 의견이에요 — 검증 통과면 높음, 독립 표본 50+에서 기준선보다 3%p 넘게 높으면 보통, 나머지는 낮음. 통계 판정과 따로 보세요.
         새 연구가 결과 파일에 model_cards를 넣으면 이 표에 자동으로 붙어요. 사이트 원장(실제 기록) 승률은 소급 연구와 섞지 않아 이 표에 없어요.</div>`;
   }

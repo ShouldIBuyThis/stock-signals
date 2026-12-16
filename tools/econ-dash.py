@@ -10,7 +10,7 @@
 
   python tools/econ-dash.py --repo .            # backtest/econ_dash.json · backtest/econ_models.json
 """
-import argparse, glob, json, os, sys
+import argparse, glob, json, os, re, sys
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,7 +49,7 @@ def st(s, lab, base=None, h=None, ci_key="ci"):
         return None
     ci = s.get(ci_key) or s.get("ci_abs")
     return {"lab": lab, "n": s.get("n"), "win": num(s.get("hit_abs")), "win_exc": num(s.get("hit_exc")), "exc": num(s.get("exc")),
-            "mdd": num(s.get("mdd")), "ci": ci if isinstance(ci, list) else None, "p": num(s.get("p")), "base": num(base),
+            "mdd": num(s.get("mdd")), "mdd_k": "곡선", "ci": ci if isinstance(ci, list) else None, "p": num(s.get("p")), "base": num(base),
             "halves": s.get("halves") or ([s["h1_abs"], s["h2_abs"]] if "h1_abs" in s else None), "grade": grade(s.get("n")), "h": h}
 
 
@@ -278,10 +278,10 @@ def models(bt):
         M.append({"grp": "교집합 v2", "id": iid, "name": I.get("ko"), "unit": "테마", "h": h, "purpose": LX_USE.get(I.get("kind"), NK.get(I.get("kind"), "")),
                   "ind": st(I.get("hold"), "숨긴 과거 2005~2011", g(R, "baseline_all", "hold", str(h), "hit_abs"), h),
                   "wf": st(I.get("wf"), "워크포워드 2016~2020", g(R, "baseline_all", "dev", str(h), "hit_abs"), h),
-                  "metric": f"{h}거래일 뒤 플러스 비율(픽 기준) · 비용 뺀 S&P500 대비 초과수익",
+                  "metric": (f"{h}거래일 뒤 " if h else "보유 기간 미정(워크포워드 픽 0) · ") + "플러스 비율(픽 기준) · 비용 뺀 S&P500 대비 초과수익",
                   "adopted": bool(R.get("adopted")) and iid == R.get("champion"),
                   "verdict": ("채택" if R.get("adopted") and iid == R.get("champion") else
-                              ("챔피언 · 미채택 — " if iid == R.get("champion") else "워크포워드 통과 · 독립 시험 대상 아님(1등만 시험)" if not why else "미통과 — ") + " · ".join(why[:2])),
+                              ("챔피언 · 미채택 — " if iid == R.get("champion") else "워크포워드 통과 · 독립 시험 대상 아님(1등만 시험)" if not why else "미통과 — ") + re.sub(r"\bNone\b", "—", " · ".join(map(str, why[:2])))),
                   "src": "lead-intersect.json", "asof": R.get("live_date")})
     for fn, grp, fams in (("lead-research.json", "선행 테마 v1", {"tech": "기술 모멘텀 순위", "options": "옵션시장(변동성 지수) 순위", "econ": "실물경제 순위",
                                                                  "geo": "지정학 순위", "composite": "종합 고정가중 순위"}),
@@ -312,7 +312,7 @@ def models(bt):
                 continue
             M.append({"grp": "교차 분석", "id": f"cx-{k}", "name": f"{nm} 점수 상위 5", "unit": "테마", "h": int(h), "purpose": "테마 점수 순위의 월별 예측력 점검",
                       "all": {"lab": f"월별 {V.get('first', '')[:7]}~ 전체(표본 외 아님)", "n": x.get("n"), "win": num(x.get("hit5")), "exc": num(x.get("top5_net")),
-                              "mdd": num(x.get("mdd")), "p": num(x.get("p")), "grade": grade(x.get("n")), "unit_n": "개월"},
+                              "mdd": num(x.get("mdd")), "mdd_k": "누적", "p": num(x.get("p")), "grade": grade(x.get("n")), "unit_n": "개월"},
                       "metric": "상위 5 테마의 20거래일 플러스 비율 · 비용 뺀 전체 평균 대비 초과(%) · n=개월",
                       "adopted": False, "verdict": x.get("verdict") or "—", "src": "cross_analysis.json", "asof": V.get("last")})
     tl = J(bt, "theme-leadlag.json")
@@ -323,7 +323,7 @@ def models(bt):
             continue
         M.append({"grp": "경기 바닥 발굴", "id": f"tl-{k}", "name": f"조건 {v.get('conds', k)}", "unit": "테마", "h": 60, "purpose": "악재 선반영·경기 바닥 후보",
                   "all": {"lab": "2012~ 주간(개발 ~2019 · 시험 2020~ 평균만 따로)", "n": x.get("n_weeks"), "win": num(x.get("win")), "exc": num(x.get("mean")),
-                          "mdd": num(x.get("mdd60")), "ci": [x.get("win_lo"), x.get("win_hi")], "p": num(x.get("p")), "grade": grade(x.get("n_weeks")),
+                          "mdd": num(x.get("mdd60")), "mdd_k": "평균", "ci": [x.get("win_lo"), x.get("win_hi")], "p": num(x.get("p")), "grade": grade(x.get("n_weeks")),
                           "base": num(g(sc, "baseline", "60", "win")), "unit_n": "주"},
                   "metric": "S&P500 대비 초과 승률(60거래일) · 평균 초과수익",
                   "adopted": bool(x.get("pass")), "verdict": "표본 밖 기준 통과" if x.get("pass") else "미통과", "src": "theme-leadlag.json", "asof": sc.get("asof")})
@@ -349,7 +349,7 @@ def models(bt):
             t = (x or {}).get("20") or {}
             if not t.get("n"):
                 return None
-            return {"lab": lab, "n": t.get("n"), "win": num(t.get("win")), "exc": num(t.get("ex")), "mdd": num(t.get("mdd")), "loss": num(t.get("loss")),
+            return {"lab": lab, "n": t.get("n"), "win": num(t.get("win")), "exc": num(t.get("ex")), "mdd": num(t.get("mdd")), "mdd_k": "평균", "loss": num(t.get("loss")),
                     "base": num(base), "grade": grade(t.get("n")), "h": 20}
         B = S.get("B") or {}
         CB = B.get("compare") or {}

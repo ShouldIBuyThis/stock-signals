@@ -16,6 +16,11 @@ warnings.filterwarnings("ignore")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+
+def _nv(x):
+    """사유 문장에 파이썬 None이 그대로 찍히지 않게(표시 전용)."""
+    return "—" if x is None else x
+
 def _load(name, fn):
     sp = importlib.util.spec_from_file_location(name, os.path.join(HERE, fn))
     m = importlib.util.module_from_spec(sp)
@@ -487,12 +492,12 @@ def research_market(M, X, E4, names, reps, tracked=None):
         if w.get("n", 0) < N_ELIG:
             reasons.append(f"워크포워드 픽 {w.get('n', 0)} < 50")
         if (w.get("hit_abs") or 0) < HIT_ELIG:
-            reasons.append(f"워크포워드 절대 적중 {w.get('hit_abs')}% < 60%")
+            reasons.append(f"워크포워드 절대 적중 {_nv(w.get('hit_abs'))}% < 60%")
         if (w.get("exc") or -1) <= 0:
             reasons.append(f"워크포워드 초과수익 {w.get('exc')}% ≤ 0")
         hv = w.get("halves") or [None, None]
         if not all(x is not None and x >= 55 for x in hv):
-            reasons.append(f"2016~2018/2019~2020 {hv[0]}/{hv[1]}% (55% 미만 구간)")
+            reasons.append(f"2016~2018/2019~2020 {_nv(hv[0])}/{_nv(hv[1])}% (55% 미만 구간)")
         if not r.get("final"):
             reasons.append("개발 전체에서 적격 설정 없음")
         elif not r.get("plateau_ok"):
@@ -511,14 +516,14 @@ def research_market(M, X, E4, names, reps, tracked=None):
             if hd.get("n", 0) < N_ELIG:
                 adopt_why.append(f"숨긴 구간 픽 {hd.get('n', 0)} < 50")
             if (hd.get("hit_abs") or 0) < HIT_ELIG:
-                adopt_why.append(f"숨긴 구간 절대 적중 {hd.get('hit_abs')}% < 60%")
+                adopt_why.append(f"숨긴 구간 절대 적중 {_nv(hd.get('hit_abs'))}% < 60%")
             if (hd.get("hit_exc") or 0) < 50:
                 adopt_why.append(f"숨긴 구간 초과 적중 {hd.get('hit_exc')}% < 50%")
             if (hd.get("exc") or -1) <= 0:
                 adopt_why.append(f"숨긴 구간 초과수익 {hd.get('exc')}% ≤ 0")
             hv = hd.get("halves") or [None, None]
             if not all(x is not None and x >= 55 for x in hv):
-                adopt_why.append(f"숨긴 구간 전반/후반 {hv[0]}/{hv[1]}% (55% 미만 구간)")
+                adopt_why.append(f"숨긴 구간 전반/후반 {_nv(hv[0])}/{_nv(hv[1])}% (55% 미만 구간)")
             if hd.get("p") is None or hd["p"] >= 0.025:
                 adopt_why.append(f"단측 p {hd.get('p')} ≥ 0.025")
             adopt = not adopt_why
