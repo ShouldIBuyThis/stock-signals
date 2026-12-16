@@ -25,8 +25,8 @@
   const sg = (v, d = 1, u = "") => ok(v) ? `<span class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
   const sn = (v, d = 1, u = "") => ok(v) ? `<span class="num">${v > 0 ? "+" : ""}${v.toFixed(d)}${u}</span>` : NA("—");
   const big = v => !ok(v) ? "—" : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(1) + "십억" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "백만" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "천" : v.toFixed(v % 1 ? 2 : 0);
-  const mv = (prev, rank, w) => prev == null ? `<span class="ec-flat" title="${w ? `${w} 순위 없음(첫 기록 또는 미산출)` : "전 거래일 순위 없음(첫 기록 또는 전일 미산출)"}">·</span>`
-    : prev === rank ? `<span class="ec-flat" title="변화 없음">–</span>` : prev > rank ? `<span class="up num" title="${w || "전일"} ${prev}위">▲${prev - rank}</span>` : `<span class="down num" title="${w || "전일"} ${prev}위">▼${rank - prev}</span>`;
+  /* 순위 변화는 어디서나 '23위→1위(22계단 상승)' 한 형식(2026-12-16 F) — 지난 기록 대비(과거)이고 예측 기간과 다르다. */
+  const mv = (prev, rank, w) => RCH(prev, rank, w || "전일");
   const mvr = (r, w) => r && "prev" in r ? mv(r.prev, r.rank, w) : "";
   const TAG = { ob: `<span class="ec-tag ob" title="실제 관측값(실시간·일별 자료)">관측</span>`,
                 es: `<span class="ec-tag es" title="가정에 따른 추정(예: 딜러 포지션 가정 감마)">가정</span>`,
@@ -132,6 +132,7 @@
     if (el) el.outerHTML = tab();
     try { tlRefresh(); } catch (e) { /* 팝업 갱신 실패는 화면에 영향 없음 */ }
   }
+  if (window.GL && window.GL.ms) window.GL.ms.on("ec", rerender);   // 테마 여러 개 고르기 단추(gloss.js)가 누르면 다시 그린다
 
   /* ── 아코디언 ── */
   function acc(id, icon, title, sub, inner, defOpen) {
@@ -212,9 +213,14 @@
           <text x="${(x + (bw - 4) / 2).toFixed(1)}" y="${H - B + 12}" text-anchor="middle" class="ec-ax">${r.lag > 0 ? "+" + r.lag : r.lag}</text></g>`; }).join("")}
       <text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" class="ec-axl">시차(개월) — 양수 = 실물경제 점수가 수익보다 먼저</text></svg>`;
   }
+  /* 그래프에 보일 테마 여러 개 고르기(gloss.js 공용 단추 · 기본 TOP5) — gloss.js를 못 받으면 전부 보인다 */
+  const MSB = (id, items, top) => window.GL && window.GL.ms ? window.GL.ms.bar("ec", id, items, top) : "";
+  const MSG = (id, keys, top) => window.GL && window.GL.ms ? window.GL.ms.get(id, keys, top) : keys;
   function divLines(div) {
     if (!(div || []).length) return `<div class="ec-note">괴리 추세를 그릴 자료가 없어요(실물경제 이력 부족).</div>`;
-    return `<div class="ec-mult">${div.map(d => {
+    const items = div.map(d => [d.key || d.name, d.name]), on = MSG("ec-div", items.map(x => x[0]), 5);
+    const shown = div.filter(d => on.indexOf(d.key || d.name) >= 0);
+    return MSB("ec-div", items, 5) + (!shown.length ? `<div class="ec-note">위에서 테마를 하나 이상 고르세요.</div>` : "") + `<div class="ec-mult">${shown.map(d => {
       const pts = d.pts.filter(p => ok(p[1]));
       if (pts.length < 3) return "";
       const W = 160, H = 64, X = i => 4 + i * (W - 8) / (pts.length - 1), Y = v => 6 + (100 - v) / 200 * (H - 12);
@@ -222,7 +228,8 @@
       const last = pts[pts.length - 1][1];
       return `<div class="ec-mc"><div class="ec-mt">${esc(d.name)} <span class="num ${last > 0 ? "up" : last < 0 ? "down" : ""}">${last > 0 ? "+" : ""}${last}</span></div>
         <svg viewBox="0 0 ${W} ${H}" class="ec-mini" role="img" aria-label="${esc(d.name)} 가격-실물경제 괴리"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="ec-axis"/>
-        <path d="${path}" class="ec-ln"/><title>${esc(pts[0][0])} ${pts[0][1]} → ${esc(pts[pts.length - 1][0])} ${last}</title></svg></div>`; }).join("")}</div>`;
+        <path d="${path}" class="ec-ln"/><title>${esc(pts[0][0])} ${pts[0][1]} → ${esc(pts[pts.length - 1][0])} ${last}</title>${pts.map((p, i) => { const sw = (W - 8) / Math.max(1, pts.length - 1);
+          return `<rect x="${(X(i) - sw / 2).toFixed(1)}" y="0" width="${sw.toFixed(1)}" height="${H}" class="lq-hv"><title>${esc(d.name)} ${esc(p[0])} 괴리 ${p[1] > 0 ? "+" : ""}${p[1]}</title></rect>`; }).join("")}</svg></div>`; }).join("")}</div>`;
   }
 
   /* ══ 탭 ══ */
@@ -370,7 +377,7 @@
     if (!ok(rank)) return "";
     if (prev == null || !ok(+prev)) return `<span class="ec-mut dk-rc" title="${esc(w || "직전")} 순위 없음(첫 기록·미산출)">신규</span>`;
     const d = +prev - rank;
-    return d === 0 ? `<span class="ec-mut dk-rc">${esc(w || "직전")}과 같음</span>`
+    return d === 0 ? `<span class="ec-mut dk-rc">${esc(jo(w || "직전", "과", "와"))} 같음</span>`
       : `<span class="num dk-rc ${d > 0 ? "up" : "down"}" title="${esc(w || "직전")} ${prev}위 → 지금 ${rank}위">${prev}위→${rank}위(${Math.abs(d)}계단 ${d > 0 ? "상승" : "하락"})</span>`;
   };
   const pctS = v => ok(v) ? `${Math.round(v * 10) / 10}%` : "—";
@@ -783,10 +790,10 @@
     }
     if (S.vz === "chg") {
       const R = [...(cx.rows || [])].filter(r => ok(r.tech)).sort((a, b) => a.tech - b.tech);
-      const bar = x => ok(x) ? `<span class="ec-dv"><span class="ec-dvf ${x > 0 ? "p" : x < 0 ? "n" : ""}" style="width:${Math.min(50, Math.abs(x) * 2)}%;${x >= 0 ? "left:50%" : `left:${50 - Math.min(50, Math.abs(x) * 2)}%`}"></span></span><span class="num ${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "▲" + x : x < 0 ? "▼" + (-x) : "–"}</span>` : NA("—");
+      const bar = (r, x, h) => ok(x) ? `<span class="ec-dv"><span class="ec-dvf ${x > 0 ? "p" : x < 0 ? "n" : ""}" style="width:${Math.min(50, Math.abs(x) * 2)}%;${x >= 0 ? "left:50%" : `left:${50 - Math.min(50, Math.abs(x) * 2)}%`}"></span></span>${RCH(r.tech + x, r.tech, h + "거래일 전")}` : NA("—");
       return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>테마(기술 순위)</th><th>20거래일</th><th>60거래일</th><th>120거래일</th></tr></thead><tbody>
-        ${R.map(r => `<tr><td><span class="num">${r.tech}</span> ${esc(r.name)}</td><td>${bar(r.ch20)}</td><td>${bar(r.ch60)}</td><td>${bar(r.ch120)}</td></tr>`).join("")}</tbody></table></div>
-        <div class="ec-mut ec-unit">기술 순위(화면 테마 산식)의 변화. ▲ = 순위 상승.</div>${ez("▲는 주가 흐름 순위가 그만큼 올라간 것, ▼는 내려간 것이에요. 막대가 길수록 많이 바뀐 거예요.")}`;
+        ${R.map(r => `<tr><td><span class="num">${r.tech}</span> ${esc(r.name)}</td><td>${bar(r, r.ch20, 20)}</td><td>${bar(r, r.ch60, 60)}</td><td>${bar(r, r.ch120, 120)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="ec-mut ec-unit">기술 순위(화면 테마 산식)의 과거 변화 — N거래일 전 순위 → 지금 순위. 앞으로의 예측이 아니에요.</div>${ez("'15위→3위(12계단 상승)'은 그 기간 동안 주가 흐름 순위가 그만큼 올라간 거예요. 막대가 길수록 많이 바뀐 거예요(오른쪽 = 상승).")}`;
     }
     return divLines(v.div) + `<div class="ec-mut ec-unit">값 = 기술 순위 백분위 − 실물경제 순위 백분위(월말). +면 가격이 경제보다 앞서고, −면 경제가 가격보다 앞서요. 괴리가 큰 8개 테마.</div>${ez("선이 0보다 위면 주가가 경제보다 앞서 가는 중, 아래면 경제가 주가보다 앞서 가는 중이에요. 0 쪽으로 돌아오는지는 아직 검증 전이에요.")}`;
   }
@@ -795,7 +802,7 @@
     return `<div class="ec-mut ec-unit">기준 ${esc(k.asof || "—")} · 국장 업종(사이트 분류) — 미국 자료와 섞지 않아요.</div>
       <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>업종</th><th>기술 순위</th><th>20일 수익률</th><th>20일선 위</th><th>20일 순위 변화</th><th>옵션</th><th>실물경제</th><th>대표 종목</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${TLN({ name: r.name, key: r.key || "kr:" + r.name })} <span class="ec-mut">${r.n}종목</span></td><td>${ok(r.tech) ? `<span class="num">${r.tech}</span><span class="ec-mut">/${r.tech_n}</span>` : NA("순위 산출 불가")}</td>
-        <td>${sg(r.m20, 1, "%")}</td><td>${fx(r.br, 0, "%")}</td><td>${ok(r.ch20) ? (r.ch20 > 0 ? `<span class="up">▲${r.ch20}</span>` : r.ch20 < 0 ? `<span class="down">▼${-r.ch20}</span>` : "–") : "—"}</td>
+        <td>${sg(r.m20, 1, "%")}</td><td>${fx(r.br, 0, "%")}</td><td>${ok(r.ch20) && ok(r.tech) ? RCH(r.tech + r.ch20, r.tech, "20거래일 전") : "—"}</td>
         <td>${NA("자료 없음")}</td><td>${ok(r.econ) ? fx(r.econ, 0) + "점" : `<span class="ec-na">${esc(r.econ_status)}</span>`}</td><td>${reps(r.rep)}</td></tr>`).join("")}</tbody></table></div>
       <ul class="ec-ul ec-mut">${(k.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   }
@@ -1405,7 +1412,7 @@
     if (S.mk === "kr") {
       const k = cx.kr || {}, rows = k.rows || [];
       return seg([btn("mk:us", "🇺🇸 미국", false), btn("mk:kr", "🇰🇷 한국", true)]) + ezBox(`국장 업종(사이트 분류)을 주가 흐름으로 줄 세웠어요(기준 ${esc(k.asof || "—")}). 한국은 옵션·실물경제 자료가 아직 없어 주가 흐름만 봐요.`,
-        ezList(rows, r => `${TLN(r)} <span class="ec-mut">${ok(r.tech) ? `주가 흐름 ${r.tech}위` : "순위 산출 불가"}</span> ${ok(r.ch20) ? (r.ch20 > 0 ? `<span class="up">▲${r.ch20}</span>` : r.ch20 < 0 ? `<span class="down">▼${-r.ch20}</span>` : "–") : ""}${reps(r.rep)}
+        ezList(rows, r => `${TLN(r)} <span class="ec-mut">${ok(r.tech) ? `주가 흐름 ${r.tech}위` : "순위 산출 불가"}</span> ${ok(r.ch20) && ok(r.tech) ? RCH(r.tech + r.ch20, r.tech, "20거래일 전") : ""}${reps(r.rep)}
           <div class="ez-why">최근 20일 ${sg(r.m20, 1, "%")} · 20일 평균선 위 종목 ${fx(r.br, 0, "%")}</div>`, 10),
         [], ["한국 실물경제 순위는 관세청 자료 키가 들어오기 전까지 준비 중이에요.", OBSN()], "업종별 전체 표는");
     }
@@ -2007,7 +2014,8 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
     const d = Dd && Dd.themes && Dd.themes[key];
     const dk = A.drivers_ko || {};
     const sec = (n, title, badge, body) => `<div class="tl-sec"><div class="tl-st"><b>${n} ${title}</b> ${badge || ""}</div>${body}</div>`;
-    const GEN = `<span class="gl-badge">일반 지식 · 검증 아님</span>`, VER = `<span class="gl-badge tl-ver">검증 통계</span>`, REF = `<span class="gl-badge">참고</span>`;
+    const GEN = `<span class="gl-badge">일반 지식 · 검증 아님</span>`, VER = `<span class="gl-badge tl-ver">검증 통계</span>`, REF = `<span class="gl-badge">참고</span>`,
+      HYP = `<span class="gl-badge" title="검증된 선후 관계에 지금 값을 맞춰 본 해석이에요. 그 해석이 맞는지는 따로 검증하지 않았어요.">해석 · 가설(검증 아님)</span>`;
     const genTxt = t.gen || (t.cat && (A.gen_cat || {})[t.cat]) || "이 테마에 대한 일반적인 설명은 아직 없어요.";
     const types = Object.entries(t.types || {}).map(([dn, ty]) => `<span class="tl-chip">${esc(dk[dn] || dn)} ${tlType(ty)}</span>`).join("");
     const fm = t.first;
@@ -2031,7 +2039,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
       ${sec("③", "평균·중앙 선행 기간", REF, lagHtml)}
       ${sec("④", "실물경제·주가·유동성·옵션 비교 그래프", "", d ? tlGraph(d.graph, t.mkt) : `<p class="gl-mut">상세 자료를 불러오는 중…</p>`)}
       ${sec("⑤", "과거 적중률·표본 수·신뢰구간", VER, hitHtml)}
-      ${sec("⑥", "지금 지표가 일치·충돌하는 이유", REF, tlNow(t))}
+      ${sec("⑥", "지금 지표가 일치·충돌하는 이유", HYP, tlNow(t))}
       ${sec("⑦", "초보자용 종합 해석", `<span class="gl-badge">참고용 · 예측 아님</span>`, `<p class="tl-sum">${esc(tlSay(t))}</p>`)}
       ${PRO() && d ? sec("+", "시차별 표(5·10·20·60·120·250거래일)", VER, tlGrid(d.drivers)) : !PRO() ? `<p class="gl-mut">전문가 보기로 바꾸면 5·10·20·60·120·250거래일 시차별 표가 나와요.</p>` : ""}
       <p class="gl-mut">현재 구성 종목으로 과거를 잰 값이라 생존 편향이 있어요 · 옵션은 변동성 지수(VIX·VXN 등)로 대신 · 실물경제는 발표일 이후에만 써요(미래 정보 차단) · 매주 토요일 갱신. 판정·순위·원장과 무관해요.</p>`;
