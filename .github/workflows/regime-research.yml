@@ -1,0 +1,83 @@
+name: 시장 국면 분류 재검증 연구 (수동)
+
+# 연구 자료(원장 아님) — backtest/regime-research.json만 커밋한다. 2026-12-16 원호스트 허락 요청.
+# 사전 등록: docs/2026-12-16-regime-research.md (tools/regime-research.py·tools/regime-signals.js와 같다).
+# 운영 market_state()·evaluate()·signals.json·history/·index.html은 건드리지 않는다. 규칙은 결과를 본 뒤 바꾸지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: '기존 매수 신호용 소급 백테스트 기간(년) — 5면 2022 하락장 포함'
+        required: false
+        default: '5'
+      days:
+        description: '소급 거래일 수(5년이면 1180 이하)'
+        required: false
+        default: '1180'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: regime-research
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 시장 단위 연구 (2012~ · 라벨 내보내기)
+        run: python tools/regime-research.py --repo . --out "$RUNNER_TEMP/regime-research.json" --labels-out "$RUNNER_TEMP/regime-labels.json"
+      - name: 기존 매수 신호용 소급 원본 (운영 analyze() 그대로)
+        id: bf
+        continue-on-error: true
+        run: python tools/backfill_backtest.py --years "${{ inputs.years || '5' }}" --days "${{ inputs.days || '1180' }}" --out "$RUNNER_TEMP/raw.json"
+      - name: 비교안별 evaluate() 재실행
+        id: sig
+        if: steps.bf.outcome == 'success'
+        continue-on-error: true
+        run: node tools/regime-signals.js "$RUNNER_TEMP/raw.json" "$RUNNER_TEMP/regime-labels.json" "$RUNNER_TEMP/regime-signals.json"
+      - name: 합치고 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/regime-research.json"
+          S="$RUNNER_TEMP/regime-signals.json"
+          [ -s "$O" ] || { echo "::error::결과 파일 없음"; exit 1; }
+          python3 - "$O" "$S" "${{ steps.bf.outcome }}" "${{ steps.sig.outcome }}" <<'PY'
+          import json, os, sys
+          o, s, bf, sg = sys.argv[1:5]
+          d = json.load(open(o))
+          if os.path.exists(s) and os.path.getsize(s) > 0:
+              d["signals"] = json.load(open(s))
+          else:
+              d["signals"] = {"status": f"실패 — 소급 원본 {bf} · 재실행 {sg}"}
+          json.dump(d, open(o, "w"), ensure_ascii=False, separators=(",", ":"))
+          print("signals:", "있음" if "schemes" in d["signals"] else d["signals"]["status"])
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BR="${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C regime-out "origin/$BR"
+            cp "$O" backtest/regime-research.json
+            git add backtest/regime-research.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 시장 국면 재검증 연구 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
