@@ -201,6 +201,9 @@ def build(qraw, C, pit, lag_of, nlw, M, synth):
     # 연속값(현재 상태 표시·해설용)
     F["px"], F["m20"], F["m60"], F["m200"] = c, m20, m60, m200
     F["vxn"], F["vix"], F["vix_ratio"], F["pct50"], F["nhnl"], F["macro"], F["nl13"] = vxn, vix, vix / vix3, pct50, nhnl, macro, nl13
+    # 2026-12-16 국면 재설계 연구(docs/2026-12-16-regime-formula.md)용 연속값 — 위 검정에는 쓰지 않는다
+    F["m120"], F["m20s"], F["cr20"] = m120, m20 / m20.shift(5) - 1, cr / cr.shift(20) - 1
+    F["vix5"], F["vvix"], F["skew"] = vix / vix.shift(5) - 1, vvix, skew
     # 라벨(수정 종가)
     for h in HS:
         F[f"f{h}"] = adj.shift(-h) / adj - 1
@@ -462,6 +465,7 @@ def main():
     ap.add_argument("--repo", default=".")
     ap.add_argument("--out", default=None)
     ap.add_argument("--labels-out", default=None)
+    ap.add_argument("--features-out", default=None, help="날짜별 연속 특징 CSV(국면 재설계 연구용)")
     ap.add_argument("--synthetic", action="store_true")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
@@ -522,6 +526,11 @@ def main():
         json.dump({"dates": [str(d.date()) for d in Lb.index], "C0": Lb["c0"].tolist(), "ICHI": Lb["ichi"].tolist(),
                    "R1": Lb["r1"].tolist(), "S1": Lb["s1"].tolist(), "S1_trade": S1_TRADE}, open(a.labels_out, "w"))
         log(f"라벨 {len(Lb)}일 → {a.labels_out}")
+    if a.features_out:
+        cols = ["c0", "px", "m20", "m60", "m120", "m200", "m20s", "vxn", "vix", "vix_ratio", "vix5", "vvix", "skew", "pct50", "nhnl",
+                "cr20", "nl13", "macro"] + [f"f{h}" for h in HS] + ["mdd20", "d20"]
+        F[cols].to_csv(a.features_out, index_label="date", float_format="%.6g")
+        log(f"특징 {len(F)}일 → {a.features_out}")
     ED.jsave(out_path, ED.clean(res))
     log(f"저장 {out_path} · {os.path.getsize(out_path) / 1024:.0f}KB · {time.time() - t0:.0f}s")
 

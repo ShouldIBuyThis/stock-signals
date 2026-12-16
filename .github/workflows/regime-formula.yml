@@ -1,0 +1,96 @@
+name: 국면 판정 재설계 · 주의장/국면별 산식 연구 (수동)
+
+# 연구 자료(원장 아님) — backtest/regime-formula.json만 커밋한다. 2026-12-16 원호스트 허락 요청(운영 산식 변경은 별도 승인 전 금지).
+# 사전 등록: docs/2026-12-16-regime-formula.md (tools/regime-formula.py · tools/regime-formula-rows.js와 같다).
+# 운영 market_state()·evaluate()·signals.json·history/·index.html은 건드리지 않는다. 규칙은 결과를 본 뒤 바꾸지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: '소급 백테스트 기간(년) — 사전 등록은 10'
+        required: false
+        default: '10'
+      days:
+        description: '소급 거래일 수(10년이면 2454 이하) — 사전 등록은 2400'
+        required: false
+        default: '2400'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: regime-formula
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 시장 단위 지표 (2012~ · 연속값 내보내기)
+        run: |
+          python tools/regime-research.py --repo . --out "$RUNNER_TEMP/rr.json" --labels-out "$RUNNER_TEMP/rl.json" \
+            --features-out "$RUNNER_TEMP/mf.csv"
+      - name: A 국면안 학습·표본 외 평가 (CMP·OVL·WFL)
+        run: python tools/regime-formula.py market --mf "$RUNNER_TEMP/mf.csv" --out "$RUNNER_TEMP/A.json" --labels-out "$RUNNER_TEMP/labels.json"
+      - name: 소급 원본 (운영 analyze() 그대로)
+        id: bf
+        continue-on-error: true
+        run: python tools/backfill_backtest.py --years "${{ inputs.years || '10' }}" --days "${{ inputs.days || '2400' }}" --out "$RUNNER_TEMP/raw.json"
+      - name: 종목 행 + 국면안별 evaluate() 재실행
+        id: rows
+        if: steps.bf.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ls -la "$RUNNER_TEMP/raw.json"
+          node tools/regime-formula-rows.js "$RUNNER_TEMP/raw.json" "$RUNNER_TEMP/labels.json" "$RUNNER_TEMP/rows.csv"
+          rm -f "$RUNNER_TEMP/raw.json"
+      - name: B 주의장 전용 · C 국면별 산식 (워크포워드 · 독립 검증)
+        id: st
+        if: steps.rows.outcome == 'success'
+        continue-on-error: true
+        run: python tools/regime-formula.py stock --rows "$RUNNER_TEMP/rows.csv" --a "$RUNNER_TEMP/A.json" --out "$RUNNER_TEMP/B.json"
+      - name: 합치고 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          A="$RUNNER_TEMP/A.json"
+          S="$RUNNER_TEMP/B.json"
+          O="$RUNNER_TEMP/regime-formula.json"
+          [ -s "$A" ] || { echo "::error::A 결과 파일 없음"; exit 1; }
+          python3 - "$A" "$S" "$O" "${{ steps.bf.outcome }}" "${{ steps.rows.outcome }}" "${{ steps.st.outcome }}" <<'PY'
+          import json, os, sys
+          a, s, o, bf, rw, st = sys.argv[1:7]
+          d = {"market": json.load(open(a))}
+          if os.path.exists(s) and os.path.getsize(s) > 0:
+              d["stock"] = json.load(open(s))
+          else:
+              d["stock"] = {"status": f"실패 — 소급 원본 {bf} · 종목 행 {rw} · 분석 {st}"}
+          json.dump(d, open(o, "w"), ensure_ascii=False, separators=(",", ":"))
+          print("stock:", "있음" if "meta" in d["stock"] else d["stock"]["status"], "·", os.path.getsize(o) // 1024, "KB")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BR="${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C rf-out "origin/$BR"
+            cp "$O" backtest/regime-formula.json
+            git add backtest/regime-formula.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 국면 재설계·주의장/국면별 산식 연구 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
