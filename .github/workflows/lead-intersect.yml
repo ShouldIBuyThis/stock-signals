@@ -1,0 +1,66 @@
+name: 교집합 선행 테마 연구 v2 (주간)
+
+# 연구 자료(원장 아님) — backtest/lead-intersect.json과 backtest/lead-intersect-forward.json만 커밋한다.
+# signals.json·history/·index.html은 건드리지 않는다. 2026-12-16 원호스트 허락 요청.
+# 사전 등록: docs/2026-12-16-lead-intersect.md (tools/lead-intersect.py의 PREREG와 같다).
+# 규칙(기간·조건·선택·채택 기준)은 결과를 본 뒤 바꾸지 않는다. 주 1회 같은 규칙으로 다시 돌아 실시간 순위가 새로 계산되고,
+# 전진 기록은 그 주 마지막 거래일 신호만 덧붙인다(이미 있는 줄은 고치지 않고, 청산일이 지나면 결과만 한 번 채움).
+# 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(이전 자료 유지).
+on:
+  workflow_dispatch:
+  schedule:
+    # 토요일 뉴욕 12:00 — 금요일 종가가 확정되고 선행 테마 연구(10:00)·유동성 연구(11:00)와 겹치지 않게
+    - cron: '0 12 * * 6'
+      timezone: 'America/New_York'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lead-intersect
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy scipy scikit-learn exchange_calendars requests lxml xlrd openpyxl
+      - name: 연구 실행 (가격 2001~ · 숨긴 구간 2005~2011 · 개발 2012~2020 · 참고 2021~)
+        run: python tools/lead-intersect.py --repo . --out "$RUNNER_TEMP/lead-intersect.json" --forward-out "$RUNNER_TEMP/lead-intersect-forward.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          O="$RUNNER_TEMP/lead-intersect.json"
+          F="$RUNNER_TEMP/lead-intersect-forward.json"
+          if [ ! -s "$O" ]; then echo "결과 파일 없음"; exit 1; fi
+          # 두 시장 모두 실패한 결과는 올리지 않는다(이전 결과 유지)
+          if ! python3 - "$O" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          good = [m for m, v in (d.get("markets") or {}).items() if isinstance(v, dict) and v.get("inter")]
+          print("정상 시장:", good or "없음")
+          sys.exit(0 if good else 1)
+          PY
+          then echo "::error::두 시장 모두 실패 — 이전 결과 유지(커밋 안 함)"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C lead-intersect-out "origin/$BR"
+            cp "$O" backtest/lead-intersect.json
+            git add backtest/lead-intersect.json
+            if [ -s "$F" ]; then cp "$F" backtest/lead-intersect-forward.json; git add backtest/lead-intersect-forward.json; fi
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 교집합 선행 테마 연구 v2 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
