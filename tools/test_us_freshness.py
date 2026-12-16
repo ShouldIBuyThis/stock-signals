@@ -2,7 +2,7 @@
 import ast
 import unittest
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time as dtime
 from zoneinfo import ZoneInfo
 from types import SimpleNamespace
 import pandas as pd
@@ -12,9 +12,14 @@ import exchange_calendars as xcals
 source = ast.parse(Path('main.py').read_text())
 names = {'_session_str', 'latest_closed_us_session', '_fetch_daily', '_valid_last_day', '_quote_bar', '_patch_last_session',
          'latest_closed_kr_session', 'latest_closed_session_for'}
-ns = dict(pd=pd, np=np, datetime=datetime, timedelta=timedelta, _NY=ZoneInfo('America/New_York'),
+# 함수만 골라 실행하므로, 그 함수들이 읽는 모듈 상수도 같이 가져온다(2026-12-16 수능일 특별 거래시간 표 — 빠지면 NameError).
+consts = {'KRX_SPECIAL_HOURS'}
+ns = dict(pd=pd, np=np, datetime=datetime, timedelta=timedelta, dtime=dtime, _NY=ZoneInfo('America/New_York'),
           _US_CAL=xcals.get_calendar('XNYS'), PERIOD='1y', _KST=ZoneInfo('Asia/Seoul'), _KR_CAL=xcals.get_calendar('XKRX'), is_kr_ticker=lambda t:t.endswith(('.KS','.KQ')))
-exec(compile(ast.Module(body=[n for n in source.body if isinstance(n, ast.FunctionDef) and n.name in names], type_ignores=[]), 'main.py', 'exec'), ns)
+exec(compile(ast.Module(body=[n for n in source.body if (isinstance(n, ast.FunctionDef) and n.name in names)
+                             or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in consts for t in n.targets))],
+                         type_ignores=[]), 'main.py', 'exec'), ns)
+assert consts <= ns.keys(), f"main.py에서 상수를 못 찾음: {consts - ns.keys()}"
 latest = ns['latest_closed_us_session']
 
 class Freshness(unittest.TestCase):
@@ -92,7 +97,9 @@ class KrFreshness(unittest.TestCase):
                               ('2026-11-03T15:40:00+09:00','2026-11-03'),
                               ('2026-11-04T00:28:00+09:00','2026-11-03'),   # 11/3 정기 실행이 실제로 돈 시각
                               ('2026-11-08T12:00:00+09:00','2026-11-06'),   # 일요일
-                              ('2026-10-05T12:00:00+09:00','2026-10-02')]:  # 추석 연휴
+                              ('2026-10-05T12:00:00+09:00','2026-10-02'),   # 추석 연휴
+                              ('2026-11-19T16:10:00+09:00','2026-11-18'),   # 수능일 — 16:30 마감 전(달력은 15:30으로 앎)
+                              ('2026-11-19T16:40:00+09:00','2026-11-19')]:  # 수능일 마감 뒤
             self.assertEqual(latest_kr(now), expected)
 
     def _run(self, info):
