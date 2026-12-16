@@ -18,7 +18,7 @@ _s.loader.exec_module(LR)
 ED, OX = LR.ED, LR.OX
 log = ED.log
 
-PREREG_VER = "2026-12-16 v1"
+PREREG_VER = "2026-12-16 v1 + 사후수정 §4-1(BH 표본기준)"
 START = "2009-06-01"
 SAMPLE_START = pd.Timestamp("2012-01-01")
 DEV_END = pd.Timestamp("2019-12-31")
@@ -254,6 +254,21 @@ def bh(ps):
         q[i] = prev
     return q.tolist()
 
+def _big(a):
+    return a.get("n1", 0) >= 30 and a.get("n0", 0) >= 30 and a.get("e1", 0) >= 5 and a.get("e0", 0) >= 5
+
+def bh_two(rows_all):
+    """사후 수정(2026-12-16, 결과를 본 뒤 — docs §4-1): 표본 1~12일 조합의 부트스트랩 p=0(퇴화)이 BH 순위를 앞에서
+    차지해 다른 검정의 q를 낮춘다. 사전 등록대로 전체 BH(q_prereg)와 표본 기준(각 칸 30일·5구간)을 채운 검정만의
+    BH(q_elig)를 둘 다 내고, 통과는 둘 다 0.10 미만일 때만 인정한다(더 보수적인 쪽)."""
+    q_all = bh([a.get("p") for a in rows_all])
+    elig = [i for i, a in enumerate(rows_all) if _big(a)]
+    q_e = bh([rows_all[i].get("p") for i in elig])
+    qe = [None] * len(rows_all)
+    for i, q in zip(elig, q_e):
+        qe[i] = q
+    return q_all, qe, len(elig)
+
 def split_tests(F, rng):
     cm = (F["c0"] == "caution") & (F.index >= SAMPLE_START)
     D = F[cm]
@@ -270,17 +285,19 @@ def split_tests(F, rng):
             rt = boot_diff(y[~dev], fv[~dev], ep[~dev], rng)
             row[ycol] = {"all": cl(r), "dev": cl(rd, True), "test": cl(rt, True)}
         out[f] = row
+    n_elig = {}
     for ycol in ("f20", "d20"):
-        qs = bh([out[f][ycol]["all"].get("p") for f in FEATS])
-        for f, q in zip(FEATS, qs):
-            out[f][ycol]["all"]["q"] = rnd(q, 4)
+        qs, qe, n_elig[ycol] = bh_two([out[f][ycol]["all"] for f in FEATS])
+        for f, q, q2 in zip(FEATS, qs, qe):
             a, dv, ts = out[f][ycol]["all"], out[f][ycol]["dev"], out[f][ycol]["test"]
+            a["q"] = rnd(q, 4)
+            a["q_elig"] = rnd(q2, 4) if q2 is not None else None
             same = dv.get("diff") is not None and ts.get("diff") is not None and np.sign(dv["diff"]) == np.sign(ts["diff"]) != 0
-            big = a.get("n1", 0) >= 30 and a.get("n0", 0) >= 30 and a.get("e1", 0) >= 5 and a.get("e0", 0) >= 5
-            a["pass"] = bool(q < 0.10 and same and big)
+            a["pass_prereg"] = bool(q < 0.10 and same and _big(a))
+            a["pass"] = bool(a["pass_prereg"] and q2 is not None and q2 < 0.10)
             a["halves_same"] = bool(same)
     return out, {"days": int(cm.sum()), "episodes": int(ep.max() + 1) if len(ep) else 0,
-                 "dev_days": int(dev.sum()), "test_days": int((~dev).sum())}
+                 "dev_days": int(dev.sum()), "test_days": int((~dev).sum()), "eligible_tests": n_elig}
 
 def cl(r, light=False):
     if not r:
@@ -306,25 +323,30 @@ def pair_tests(F, rng):
                 rt = boot_diff(y[~dev], both[~dev], ep[~dev], rng)
                 row[ycol] = {"all": cl(r), "dev": cl(rd, True), "test": cl(rt, True)}
             res.append(row)
+    n_elig = {}
     for ycol in ("f20", "d20"):
-        qs = bh([r[ycol]["all"].get("p") for r in res])
-        for r, q in zip(res, qs):
+        qs, qe, n_elig[ycol] = bh_two([r[ycol]["all"] for r in res])
+        for r, q, q2 in zip(res, qs, qe):
             a, dv, ts = r[ycol]["all"], r[ycol]["dev"], r[ycol]["test"]
             a["q"] = rnd(q, 4)
+            a["q_elig"] = rnd(q2, 4) if q2 is not None else None
             same = dv.get("diff") is not None and ts.get("diff") is not None and np.sign(dv["diff"]) == np.sign(ts["diff"]) != 0
-            big = a.get("n1", 0) >= 30 and a.get("n0", 0) >= 30 and a.get("e1", 0) >= 5 and a.get("e0", 0) >= 5
-            a["pass"] = bool(q < 0.10 and same and big)
+            a["pass_prereg"] = bool(q < 0.10 and same and _big(a))
+            a["pass"] = bool(a["pass_prereg"] and q2 is not None and q2 < 0.10)
     key = lambda r: -abs((r["d20"]["all"].get("diff") or 0) / max(1e-9, (r["d20"]["all"].get("hi") or 1) - (r["d20"]["all"].get("lo") or 0)))
-    keep = [r for r in res if r["f20"]["all"].get("pass") or r["d20"]["all"].get("pass")]
-    top = sorted(res, key=key)[:12]
+    keep = [r for r in res if any(r[y]["all"].get(k) for y in ("f20", "d20") for k in ("pass", "pass_prereg"))]
+    top = sorted([r for r in res if _big(r["d20"]["all"])], key=key)[:12]   # 표본 기준을 채운 조합 중에서만
     seen, out = set(), []
     for r in keep + top:
         k = (r["f"], r["g"])
         if k not in seen:
             seen.add(k)
             out.append(r)
-    return {"n_pairs": len(res), "n_pass_f20": sum(r["f20"]["all"].get("pass", False) for r in res),
-            "n_pass_d20": sum(r["d20"]["all"].get("pass", False) for r in res), "rows": out[:30]}
+    return {"n_pairs": len(res), "eligible_tests": n_elig,
+            "n_pass_f20": sum(r["f20"]["all"].get("pass", False) for r in res),
+            "n_pass_d20": sum(r["d20"]["all"].get("pass", False) for r in res),
+            "n_pass_prereg_f20": sum(r["f20"]["all"].get("pass_prereg", False) for r in res),
+            "n_pass_prereg_d20": sum(r["d20"]["all"].get("pass_prereg", False) for r in res), "rows": out[:30]}
 
 def label_stats(F, col, mask):
     D = F[mask & F[col].notna()]
