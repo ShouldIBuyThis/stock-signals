@@ -398,25 +398,61 @@
   const DUPC = { "o-strong": "s2", "e-us-A": "s3", "e-us-B": "s4", "lq-us-liquidity": "s1", "lq-us-composite2": "c3", "lx-us-X5": "c1", "lx-us-X9": "c2", "lx-us-N3": "c4" };
   const DKN = { c1: "실물경제 강세 + 주가 미반영", c2: "초기 상승 발굴", c3: "AI 종합 분석(v2)", c4: "다중조건 교집합", s1: "유동성 수혜", s2: "일일 옵션 수급", s3: "실물경제 강세", s4: "실물경제 성장 가속" };
   const dupNote = cid => `<div class="ec-note dk-dup">↑ 이 순위는 위 <button type="button" class="ec-link" data-ec="dk:${esc(cid)}">'${esc(DKN[cid] || cid)}'</button> 카드에 있어요 — 같은 자료·같은 순서라 여기서는 다시 싣지 않아요.</div>`;
+  /* 오늘의 시장 상황 — 요약 카드 5개(시장 수급 환경 · 변동성 위험(VIX) · 실물경제 환경 · 주요 순위 변화 · 마지막 갱신일) + 순유동성 핵심 카드(2026-12-16 G).
+     값은 econ_dash.json(각 자료 파일에서 그대로 복사)만 쓴다 — 새 계산 없음. */
   function dkMarket(D) {
     const m = (D && D.market) || {}, L = m.liq || {}, O = m.opt || {}, E = m.econ || {}, G = m.geo || {}, R = m.regime || {}, ch = L.chg || {};
-    const tile = (k, body, foot) => `<div class="dk-tile"><span class="k">${k}</span>${body}${foot ? `<small>${foot}</small>` : ""}</div>`;
+    const tile = (k, body, foot, cls) => `<div class="dk-tile${cls ? " " + cls : ""}"><span class="k">${k}</span>${body}${foot ? `<small>${foot}</small>` : ""}</div>`;
     const chg = ["1", "5", "20", "60"].map(h => `<span class="dk-chg"><i>${h}일</i>${sUsd(ch[h])}</span>`).join("");
     const drv = (L.drivers || []).filter(x => x.full).slice(0, 2).map(x => esc(x.full)).join("<br>");
-    const spy = O.spy || {};
-    return `<div class="dk-say"><span aria-hidden="true">💬</span> ${(m.say || []).map(plain).join(" ") || "요약을 불러오는 중이에요."}</div>
-      <div class="dk-tiles">
-      ${tile("시장 국면(운영 기준)", `<b>${esc(R.ko || "—")}</b> <span class="ec-mut">${esc(R.detail || "")}</span>`, `나스닥(QQQ) ${esc(md(R.date))} · 20일 ${sg(R.ret20, 1, "%")} · 사이트 매수 판정이 쓰는 국면`
-        + (m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 20거래일 안 −7% 하락 예보는 운영 국면보다 나았지만 매매 성적은 개선되지 않아 운영에 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} → ${esc(({ strong: "강세", neutral: "중립", caution: "주의", weak: "약세" })[(m.regime_lab.labels || {}).CMP] || "—")} · 하락 위험 예보용 · 운영 미반영</span>` : ""))}
-      ${tile(`${T("liq", "유동성")}(순유동성)`, `<b>${esc(L.word || "—")}</b> ${regTag(L.now)}${L.since ? ` <span class="ec-mut">${esc(md(L.since))}부터</span>` : ""}<div class="dk-chgs">${chg}</div>`,
-        (drv ? `${drv}<br>` : "") + `기준 ${esc(md(L.asof))} · 과거 변화(앞으로의 예측 아님)`)}
-      ${tile(`${T("optflow", "옵션")} 분위기 · 변동성 위험`, `<b>${plain((O.flow || {}).label || "—")}</b><div class="ec-mut">${plain((O.vol || {}).label || "")}</div>`,
-        `${ok(spy.pcr_oi) ? `${T("pcr", "PCR(OI)")} ${spy.pcr_oi.toFixed(2)} · ` : ""}${esc(md(O.session))} 마감 · 딜러 포지션은 가정`)}
-      ${tile(`${T("econind", "실물경제")} 강도 · 가속`, `<b>${plain(E.label || "—")}</b><div class="ec-mut">${plain(E.text || "")}</div>`,
+    const spy = O.spy || {}, vp = spy.vix_pctl, pro = PRO();
+    const vlev = !ok(vp) ? "" : vp >= 80 ? "높은 편" : vp <= 20 ? "낮은 편" : "보통";
+    const MV = m.movers || {}, mvl = (MV.up || []).concat(MV.down || []);
+    const mvLine = x => `<div class="dk-mv"><b>${esc(x.name)}</b> ${RCH(x.prev, x.rank, x.w)} <button type="button" class="ec-link dk-mvc" data-ec="dk:${esc(x.cid)}" title="${esc(x.card)} 카드로 이동">${esc(x.card)}</button></div>`;
+    const U = m.updates || [], old = U.slice().sort((a, b) => String(a.d).localeCompare(String(b.d)))[0];
+    return `<div class="dk-tiles">
+      ${tile("시장 수급 환경", `<b>${esc(R.ko || "—")}</b> <span class="ec-mut">${esc(R.detail || "")}</span><div class="ec-mut">${T("optflow", "옵션")} 수급 ${plain((O.flow || {}).label || "—")}</div>`,
+        `나스닥(QQQ) 운영 국면 · 20일 ${sg(R.ret20, 1, "%")}${ok(spy.pcr_oi) ? ` · ${T("pcr", "PCR(OI)")} ${spy.pcr_oi.toFixed(2)}` : ""} · ${esc(md(O.session || R.date))} 마감 · 딜러 포지션은 가정`
+        + (pro && m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 운영 국면에는 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} · 운영 미반영</span>` : ""))}
+      ${tile("변동성 위험(VIX)", `<b class="num">${ok(spy.vix) ? "VIX " + fx(spy.vix, 1) : plain((O.vol || {}).label || "—")}</b>${ok(vp) ? ` <span class="ec-mut">10년 중 ${Math.round(vp)}백분위 — ${vlev}</span>` : ""}<div class="ec-mut">${plain((O.vol || {}).text || "")}</div>`,
+        `지정학 위험(${T("gpr", "GPR")}) 30일 평균 ${fx(G.ma30, 0)} · 10년 중 ${fx(G.pctl10y, 0)}백분위${ok(G.riskoff_share) ? ` · ${T("safe", "안전자산")} 중 S&P500보다 강한 비율 ${Math.round(G.riskoff_share)}%` : ""}`)}
+      ${tile(`${T("liq", "순유동성")} <span class="ec-tag ob">핵심</span>`, `<b>${esc(L.word || "—")}</b> ${regTag(L.now)}${L.since ? ` <span class="ec-mut">${esc(md(L.since))}부터</span>` : ""}<div class="dk-chgs">${chg}</div>`,
+        (drv ? `주요 원인 ${drv}<br>` : "") + `기준 ${esc(md(L.asof))} · 연준 총자산 − 재무부 계좌 − 역레포 · 과거 변화(예측 아님)`, "dk-liq")}
+      ${tile(`${T("econind", "실물경제")} 환경`, `<b>${plain(E.label || "—")}</b><div class="ec-mut">${plain(E.text || "")}</div>`,
         `강세 ${esc((E.strong || []).join("·") || "—")} · 가속 ${esc((E.accel || []).join("·") || "—")}<br>갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요`)}
-      ${tile(`지정학 위험(${T("gpr", "GPR")})`, `<b class="num">${fx(G.ma30, 0)}</b> <span class="ec-mut">30일 평균 · 10년 중 ${fx(G.pctl10y, 0)}백분위</span>`,
-        `${ok(G.riskoff_share) ? `${T("safe", "안전자산")} 중 S&P500보다 강한 비율 ${Math.round(G.riskoff_share)}% · ` : ""}${esc(md(G.asof))}`)}
+      ${tile("주요 순위 변화", mvl.length ? mvl.map(mvLine).join("") : `<span class="ec-mut">핵심·보조 순위에 직전 대비 변화가 없어요</span>`,
+        "핵심·보조 순위 카드 안 직전 기록 대비 — 과거 변화(앞으로의 예측 아님)", "dk-mvt")}
+      ${tile("마지막 갱신일", `<b>${esc(md(old ? old.d : ""))}</b> <span class="ec-mut">가장 늦은 자료(${esc(old ? old.k : "—")})</span>`,
+        U.map(u => `${esc(u.k)} ${esc(md(u.d))}`).join(" · ") + (D.generated_utc ? ` · 요약 생성 ${esc(String(D.generated_utc).replace("T", " ").replace("Z", " UTC"))}` : ""))}
       </div>`;
+  }
+  /* 종합 테마 히트맵 — 숫자 = 그 지표 순위, 색 = 그 지표 안 위치(4등분). 순위·선정은 tools/econ-dash.py가 미리 계산(econ_dash.json heat).
+     '관심 테마'는 진한 초록 칸 수로 고른 목록일 뿐 상승 확률이 아니다. 테마 이름을 누르면 선행지표 특성 팝업. */
+  const HMC = { s: "상위 25%", g: "25~50%", m: "50~75%", w: "하위 25%" };
+  function heatBlock(D, pro) {
+    const H = (D && D.heat) || {}, mk = S.mk === "kr" ? "kr" : "us", M = H[mk] || {}, cols = H.cols || [];
+    const mkSeg = seg([btn("mk:us", "🇺🇸 미장", mk === "us"), btn("mk:kr", "🇰🇷 국장", mk === "kr")]);
+    if (!(M.rows || []).length) return `${mkSeg}<div class="ec-note">종합 히트맵 자료가 아직 없어요 — 다음 갱신 때 채워져요.</div>`;
+    const k = cols.some(c => c.k === S.hs) ? S.hs : "focus";
+    const rv = c => !c ? 1e6 : c.r ? c.r : 1e5;   // 순위 → 10위 밖 → 자료 없음 순
+    const rows = M.rows.slice().sort((a, b) => k === "focus" ? a.focus - b.focus : (rv(a.cells[k]) - rv(b.cells[k])) || (a.focus - b.focus));
+    const all = rows.length, n = S.more.heat ? all : Math.min(10, all);
+    const cell = (x, c, j, lab) => {
+      if (!c) return `<td class="hm-c hm-na" title="${esc(lab)}: 자료 없음 — 이 테마는 이 지표를 계산할 자료가 없어요">—</td>`;
+      const pv = x.prev ? x.prev[j] : null;
+      if (!c.r) return `<td class="hm-c hm-x" title="${esc(lab)}: 10위 밖 — 순위 대상이지만 TOP10에 없어요(이 지표는 TOP10만 공개)">밖</td>`;
+      const d = pv > 0 ? pv - c.r : null, nw = pv === 0;
+      return `<td class="hm-c hm-${c.c}" title="${esc(lab)} ${c.r}위 / ${c.n} · ${HMC[c.c] || ""}${pv > 0 ? ` · 직전 ${pv}위` : nw ? " · 직전 10위 밖" : ""}"><b class="num">${c.r}</b>${pro ? `<small>/${c.n}</small>` : ""}${d ? `<i class="hm-d">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</i>` : nw ? `<i class="hm-d">새</i>` : ""}</td>`;
+    };
+    const th = (kk, lab, tip) => `<th><button type="button" class="hm-sort${k === kk ? " on" : ""}" data-ec="hs:${kk}" title="${esc(tip || lab + " 순위 순으로 정렬")}">${lab}${k === kk ? " ▾" : ""}</button></th>`;
+    const nm = x => `<button type="button" class="hm-nm" data-glp="tl" data-glk="${esc(x.key)}" data-tln="${esc(x.name)}" title="선행지표 특성 — 이 테마는 주가·실물경제·유동성·옵션 중 무엇이 먼저 움직였나">${esc(x.name)}</button>`;
+    const lg = ["s", "g", "m", "w"].map(c => `<span class="hm-lg hm-${c}">${HMC[c]}</span>`).join("") + `<span class="hm-lg hm-x">밖 = 10위 밖</span><span class="hm-lg hm-na">— = 자료 없음</span>`;
+    return `${mkSeg}<span class="ec-mut hm-asof"> 기준 ${esc(md((M.asof || {}).cross))}${(M.asof || {}).live ? ` · 유동성·AI ${esc(md(M.asof.live))}` : ""}${M.prev_date ? ` · ▲▼ = ${esc(md(M.prev_date))} 대비` : ""}</span>
+      <div class="ec-scroll"><table class="ec-tbl hm-tbl"><thead><tr>${th("focus", "관심", "주요 관심 테마 순(아래 선정 기준)")}<th class="hm-th">테마</th>${cols.map(c => th(c.k, esc(c.lab))).join("")}</tr></thead><tbody>
+      ${rows.slice(0, n).map(x => `<tr><td class="num hm-f">${x.focus}</td><td class="hm-t">${nm(x)}${pro ? reps(x.reps) : ""}</td>${cols.map((c, j) => cell(x, x.cells[c.k], j, c.lab)).join("")}</tr>`).join("")}</tbody></table></div>
+      ${all > 10 ? `<button class="ec-more" data-ec="more:heat">${S.more.heat ? "TOP10만 ▲" : `전체 ${all}개 테마 보기 ▼`}</button>` : ""}
+      <div class="hm-lgs">${lg}</div>
+      <div class="ec-mut ec-unit">${esc(H.rule || "")} 숫자는 그 지표 안 순위(전문가 보기에서 '/전체 수')이고, 제목을 누르면 그 지표 순으로 정렬해요. 기술·옵션·실물경제는 전체 순위, 유동성·AI 종합은 TOP10만 공개돼 나머지는 '밖'으로 적었어요${mk === "kr" ? " · 국장은 옵션·실물경제 자료가 아직 없어요" : ""}.</div>`;
   }
   function dkCard(c, pro) {
     if (!c) return "";
@@ -447,15 +483,20 @@
   }
   function dkBlock(D) {
     if (!D) return S.st.dash === "err" ? wait("dash") : `<div class="ec-note">오늘의 시장 상황과 핵심 순위를 불러오는 중…</div>`;
-    const pro = PRO();
+    const pro = PRO(), m = D.market || {}, hs = ((D.heat || {})[S.mk === "kr" ? "kr" : "us"] || {}).say || [];
     return `<div class="dk" id="ecDash">
-      <div class="dk-h">오늘의 시장 상황 <span class="ec-mut">— 미국 장 마감 기준 · 기존 매수/매도 판정과 별개</span></div>
+      <div class="dk-h">시장 상황 요약 <span class="ec-mut">— 미국 장 마감 기준 · 기존 매수/매도 판정과 별개</span></div>
       ${safe(() => dkMarket(D))}
-      <div class="dk-h">핵심 순위 <span class="ec-mut">— 테마 후보를 좁히는 연구 순위 4개 · 각 TOP5(누르면 TOP10)</span></div>
+      <div class="dk-h">종합 테마 히트맵 <span class="ec-mut">— 지표별 순위 한눈에 · 기본 주요 관심 테마 TOP10</span></div>
+      ${safe(() => heatBlock(D, pro))}
+      <div class="dk-say"><div class="dk-sayh"><span aria-hidden="true">💬</span> 한눈에 해석</div>
+        ${hs.length ? `<p><b>테마</b> ${hs.map(plain).join(" ")}</p>` : ""}
+        <p><b>미국 시장</b> ${(m.say || []).map(plain).join(" ") || "요약을 불러오는 중이에요."}</p></div>
+      <div class="dk-h">핵심 예측 순위 <span class="ec-mut">— 테마 후보를 좁히는 연구 순위 4개 · 각 TOP5(누르면 TOP10)</span></div>
       <div class="dk-grid${pro ? " pro" : ""}">${(D.core || []).map(c => safe(() => dkCard(c, pro))).join("")}</div>
       <div class="dk-h">보조 순위 <span class="ec-mut">— 유동성·옵션·실물경제 한 가지씩 본 순위</span></div>
       <div class="dk-grid${pro ? " pro" : ""}">${(D.sub || []).map(c => safe(() => dkCard(c, pro))).join("")}</div>
-      <div class="ec-mut ec-unit">순위 변화는 지난 기록 대비(과거)이고, '앞으로 N거래일'은 그 모형이 보는 기간이에요 — 둘을 헷갈리지 마세요. 핵심·보조 순위의 상세 표·그래프·산식은 아래 아코디언에 있어요. 연구 자료(원장 아님) · 지금 구성 종목으로 과거를 잰 값(생존 편향).</div>
+      <div class="ec-mut ec-unit">순위 변화는 지난 기록 대비(과거)이고, '앞으로 N거래일'은 그 모형이 보는 기간이에요 — 둘을 헷갈리지 마세요. 모형 전체 승률과 테마별 승률은 따로 잰 값이고, 점수는 확률이 아니에요. 상세 표·그래프·산식은 아래 아코디언에 있어요. 연구 자료(원장 아님) · 지금 구성 종목으로 과거를 잰 값(생존 편향).</div>
     </div>`;
   }
 
@@ -1815,7 +1856,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
 .dk-h{font-size:14px;font-weight:800;margin:12px 0 6px;line-height:1.4}
 .dk-h .ec-mut{font-size:11.5px;font-weight:400}
 .dk-say{font-size:13px;line-height:1.65;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--reason);border-radius:10px;padding:8px 11px;margin:0 0 8px}
-.dk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.dk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}
 .dk-tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-width:0}
 .dk-tile .k{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
 .dk-tile b{font-size:13.5px}
@@ -1839,6 +1880,41 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
 .dk-use{font-size:11px;color:var(--muted);margin-top:3px}
 .dk-tbl th,.dk-tbl td{font-size:11.5px}
 .dk-dup{font-size:12px}
+.dk-tile.dk-liq{border-color:var(--buy);box-shadow:inset 3px 0 0 var(--buy)}
+.dk-mv{font-size:12px;line-height:1.55}
+.dk-say .dk-sayh{font-weight:800;margin-bottom:2px}
+.dk-say p{margin:2px 0}
+.ec-tbl.hm-tbl{border-collapse:separate;border-spacing:2px;min-width:0}
+.hm-tbl td{border-bottom:0;vertical-align:middle}
+.hm-tbl th,.hm-tbl td{font-size:12px;padding:3px 5px;text-align:center;white-space:nowrap}
+.hm-tbl td.hm-t,.hm-tbl th.hm-th{text-align:left;white-space:normal;min-width:110px}
+.hm-sort{all:unset;cursor:pointer;font-weight:800;font-size:11.5px;color:var(--muted);padding:2px 3px;border-radius:5px}
+.hm-sort.on{color:var(--ink);background:var(--neutral-soft)}
+.hm-sort:focus-visible{outline:2px solid var(--buy)}
+.hm-nm{all:unset;cursor:pointer;font-weight:700;border-bottom:1px dotted var(--muted)}
+.hm-nm:focus-visible{outline:2px solid var(--buy)}
+.hm-c{border-radius:6px;min-width:38px}
+.hm-c b{font-size:13px}
+.hm-c small{font-size:9.5px;opacity:.8}
+.hm-d{display:block;font-style:normal;font-size:9.5px;line-height:1.1;opacity:.85}
+.hm-s{background:#1e8e4f;color:#fff}
+.hm-g{background:#cdeedb;color:#14532d}
+.hm-m{background:#f3ead7;color:#5b4a2a}
+.hm-w{background:#fbdcdc;color:#8a1c1c}
+.hm-x{background:var(--neutral-soft);color:var(--muted);font-size:11px}
+.hm-na{color:var(--faint);background:transparent;border:1px dashed var(--line)}
+html[data-theme="dark"] .hm-s{background:#2a9a5c;color:#fff}
+html[data-theme="dark"] .hm-g{background:#1f3d2c;color:#b9f0cd}
+html[data-theme="dark"] .hm-m{background:#3b3424;color:#eadcbe}
+html[data-theme="dark"] .hm-w{background:#4a2525;color:#ffcaca}
+.hm-f{color:var(--muted);font-size:11px}
+.hm-lgs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.hm-lg{font-size:10.5px;border-radius:5px;padding:1px 6px}
+.hm-asof{font-size:11px}
+.dk-mv b{font-size:12.5px}
+.dk-mvc{font-size:11px}
+@media (max-width:560px){.dk-tiles{grid-template-columns:1fr 1fr;gap:6px}.dk-tile{padding:6px 7px}.dk-tile.dk-liq,.dk-tile.dk-mvt{grid-column:1/-1}.dk-tile.dk-mvt{order:1}.dk-tile b{font-size:12.5px}.dk-tile small{font-size:10.5px;line-height:1.45}.dk-tile .ec-mut{font-size:11.5px}}
+@media (max-width:560px){.hm-tbl{border-spacing:1px}.hm-tbl th,.hm-tbl td{padding:2px 2px;font-size:11px}.hm-c{min-width:29px}.hm-c b{font-size:12px}.hm-tbl td.hm-t,.hm-tbl th.hm-th{min-width:78px}.hm-sort{font-size:10.5px;padding:1px}.hm-f{font-size:10px}}
 .mt-tbl th,.mt-tbl td{font-size:11px;line-height:1.45;vertical-align:top}
 .mt-tbl td:first-child{min-width:180px}`;
     document.head.appendChild(s);
@@ -1873,6 +1949,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
     else if (a === "lqc") S.lqc = v;
     else if (a === "more") S.more[v] = !S.more[v];
     else if (a === "msort") S.msort = v;
+    else if (a === "hs") S.hs = v;
     else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {

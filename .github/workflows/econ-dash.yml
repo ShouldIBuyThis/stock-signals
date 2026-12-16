@@ -2,7 +2,7 @@ name: 옵션·경제 대시보드 요약 갱신
 
 # 연구 자료(원장 아님). 옵션·경제 탭 최상단 요약(backtest/econ_dash.json)과 모델 비교표(backtest/econ_models.json)를
 # 이미 저장소에 있는 자료만 읽어 다시 만든다(tools/econ-dash.py · 외부 요청 없음 · 표준 라이브러리만).
-# 두 파일만 커밋한다. signals.json·history/·index.html·산식은 건드리지 않는다.
+# 세 파일만 커밋한다(+ 종합 히트맵 순위 기록 backtest/econ_rank_log.json — 직전 대비 변화용). signals.json·history/·index.html·산식은 건드리지 않는다.
 # 자료를 만드는 워크플로우가 끝날 때마다 이어서 돌아, 새 연구 JSON이 생기면 비교표에 자동으로 합류한다.
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: 요약 생성·커밋 (두 파일만)
+      - name: 요약 생성·커밋 (세 파일만)
         run: |
           set -euo pipefail
           BR="${GITHUB_REF_NAME}"
@@ -45,7 +45,7 @@ jobs:
             git fetch origin "$BR"
             git switch -C dash-out "origin/$BR"
             python tools/econ-dash.py --repo .
-            git add backtest/econ_dash.json backtest/econ_models.json
+            git add backtest/econ_dash.json backtest/econ_models.json backtest/econ_rank_log.json
             if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
             git commit -m "auto: 옵션·경제 대시보드 요약 [skip ci]"
             if git push origin HEAD:"$BR"; then exit 0; fi
