@@ -112,6 +112,12 @@ def pct_rank_rows(A):
             out[i, ok] = 0.0
     return out
 
+def prev_ranks(s):
+    """한 주 전 표본 주의 같은 점수 순위 {테마 열: 순위} — 화면의 '순위 변화' 표시용(판정·선택·채택과 무관)."""
+    s = np.asarray(s, float)
+    idx = np.where(np.isfinite(s))[0]
+    return {int(j): r for r, j in enumerate(idx[np.argsort(-s[idx], kind="stable")], 1)}
+
 def tsz(s, win, minp):
     m = s.rolling(win, min_periods=minp).mean()
     sd = s.rolling(win, min_periods=minp).std()
@@ -1016,6 +1022,7 @@ def live_lists(M, R_, S, cal_objs, last_models, X, reps, names, live_date):
             continue
         idx = np.where(ok)[0]
         order = idx[np.argsort(-s[idx], kind="stable")]
+        prev = prev_ranks(S[nm][h][w - 1]) if w > 0 else {}
         pct = {j: (sst.rankdata(s[idx])[list(idx).index(j)] - 0.5) / len(idx) * 100 for j in idx}
         sel = R_["selected"][fam][str(h)]
         t = sel.get("test", {})
@@ -1060,7 +1067,7 @@ def live_lists(M, R_, S, cal_objs, last_models, X, reps, names, live_date):
                 grade = "C" if d["eligible"] else "D"
             if stale and grade in ("A", "B", "C"):
                 grade = chr(ord(grade) + 1)
-            rows.append({"rank": rank, "key": k, "name": names.get(k, k), "reps": (reps.get(k) or [])[:3],
+            rows.append({"rank": rank, "prev": prev.get(int(j)), "key": k, "name": names.get(k, k), "reps": (reps.get(k) or [])[:3],
                          "score": rnd(pct[j], 0), "p_up": pa, "p_exc": pe, "hit": t.get("hit_abs"), "hit_exc": t.get("hit_exc"),
                          "n": n_t, "lead": h, "exc": t.get("exc"), "why": why, "risk": risk[:3], "fresh": fresh, "grade": grade,
                          "th": {kk: (pth.get(k) or {}).get(kk) for kk in ("n", "hit_abs", "hit_exc", "mean", "exc", "payoff", "mdd", "ci")}})

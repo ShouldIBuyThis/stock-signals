@@ -520,6 +520,7 @@ def live_lists_v2(M, R_, S, cal_objs, last_models, X, reps, names, live_date, st
             continue
         idx = np.where(ok)[0]
         order = idx[np.argsort(-s[idx], kind="stable")]
+        prev = LR.prev_ranks(S[nm][h][w - 1]) if w > 0 else {}
         rk = sst.rankdata(s[idx])
         pct = {j: (rk[i] - 0.5) / len(idx) * 100 for i, j in enumerate(idx)}
         sel = R_["selected"][fam][str(h)]
@@ -559,7 +560,7 @@ def live_lists_v2(M, R_, S, cal_objs, last_models, X, reps, names, live_date, st
             grade = ("A" if n_t >= 200 else "B") if adopted else ("C" if d["eligible"] else "D")
             bnl = M["Lraw"]["beta_nl"][w, j]
             rgm = M["Lraw"]["regm"][w, j]
-            rows.append({"rank": rank, "key": k, "name": names.get(k, k), "reps": (reps.get(k) or [])[:3], "score": rnd(pct[j], 0),
+            rows.append({"rank": rank, "prev": prev.get(int(j)), "key": k, "name": names.get(k, k), "reps": (reps.get(k) or [])[:3], "score": rnd(pct[j], 0),
                          "p_up": pa, "p_exc": pe, "hit": t.get("hit_abs"), "hit_exc": t.get("hit_exc"), "n": n_t, "lead": h,
                          "exc": t.get("exc"), "why": why, "risk": risk[:3], "grade": grade,
                          "beta_nl": rnd(bnl, 2) if np.isfinite(bnl) else None,
