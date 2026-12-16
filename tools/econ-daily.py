@@ -2052,10 +2052,17 @@ def lite_summary(opt, econ, cross, summ=None):
         return {k: d[k] for k in keys if isinstance(d, dict) and k in d}
     o_l = a_l = c_l = None
     if opt:
-        st = (opt.get("rank") or {}).get("strong") or {}
+        rk = opt.get("rank") or {}
+        st = rk.get("strong") or {}
+        spy = (opt.get("index") or {}).get("SPY")
         o_l = {"meta": pick(opt.get("meta") or {}, ("session", "oi_asof", "intraday", "stale", "fetched_et")),
                "rank": {"strong": {**pick(st, ("title", "status", "note", "top")),
-                                   "rows": [pick(r, ("key", "name", "rank", "prev", "val")) for r in (st.get("rows") or [])[:5]]}}}
+                                   "rows": [pick(r, ("key", "name", "rank", "prev", "val", "rep")) for r in (st.get("rows") or [])[:5]]},
+                        # 2026-12-16 3단계 — ① 초보자 보기의 '볼 것·위험' 줄(이름 3개씩)
+                        **{k: {"rows": [pick(r, ("key", "name", "rank")) for r in ((rk.get(k) or {}).get("rows") or [])[:3]]}
+                           for k in ("improve", "volrisk") if rk.get(k)}}}
+        if isinstance(spy, dict):   # ① 초보자 보기의 '지금' 문장(S&P500 옵션 분위기)
+            o_l["index"] = {"SPY": pick(spy, ("pcr_oi", "gexA_adv", "flipA_gap", "iv30", "rv20", "vix_name", "vix", "vix_pctl"))}
     if econ:
         A = (((econ.get("us") or {}).get("lists") or {}).get("A")) or {}
         g = econ.get("geo") or {}
@@ -2063,7 +2070,9 @@ def lite_summary(opt, econ, cross, summ=None):
         gpr = (g.get("state") or {}).get("gpr") or {}
         a_l = {"meta": pick(econ.get("meta") or {}, ("updated", "stale", "generated_et", "label")),
                "us": {"lists": {"A": {**pick(A, ("title", "status", "note", "top")),
-                                      "rows": [pick(r, ("key", "name", "rank", "prev", "score", "acc_lab")) for r in (A.get("rows") or [])[:5]]}}},
+                                      "rows": [pick(r, ("key", "name", "rank", "prev", "score", "acc_lab", "rep")) for r in (A.get("rows") or [])[:5]]},
+                                "B": {"rows": [pick(r, ("key", "name", "rank")) for r in
+                                               ((((econ.get("us") or {}).get("lists") or {}).get("B") or {}).get("rows") or [])[:3]]}}},
                "geo": {"asof": g.get("asof"),
                        "state": {"gpr": pick(gpr, ("last", "ma30", "pctl10y"))} if gpr else {},
                        "lists": {"safehaven": {**pick(sh, ("riskoff_share", "status")),
@@ -2072,11 +2081,11 @@ def lite_summary(opt, econ, cross, summ=None):
     if cross:
         L = cross.get("lists") or {}
         keep = {}
-        for code in ("triple", "lead"):
+        for code in ("triple", "lead", "hot", "rebound", "weak"):   # 앞 둘은 ① 카드, 뒤 셋은 ① 초보자 보기의 '볼 것·위험' 줄
             keep[code] = {"keys": list(((L.get(code) or {}).get("keys") or [])[:5])}
         want = {k for v in keep.values() for k in v["keys"]}
         c_l = {"asof": cross.get("asof"), "lists": keep,
-               "rows": [pick(r, ("key", "name", "tech", "opt", "econ", "econ_score")) for r in (cross.get("rows") or []) if r.get("key") in want]}
+               "rows": [pick(r, ("key", "name", "tech", "opt", "econ", "econ_score", "rep")) for r in (cross.get("rows") or []) if r.get("key") in want]}
         if isinstance(cross.get("meta"), dict):
             c_l["meta"] = pick(cross["meta"], ("stale",))
     summ = summ or (opt or {}).get("summary") or (econ or {}).get("summary") or (cross or {}).get("summary")
