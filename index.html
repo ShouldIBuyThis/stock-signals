@@ -1265,6 +1265,34 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .id-sev{color:var(--muted);font-size:11.5px}
 .id-sfail{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6}
 .id-srow.stale{opacity:.6}
+.id-stbs{display:flex;flex-wrap:wrap;gap:4px}
+.id-stb{border:1px solid #e3b341;background:#fff7e0;color:#6b4e00;border-radius:999px;font:inherit;font-size:11.5px;font-weight:700;padding:2px 8px;cursor:pointer}
+.id-stb b{font-size:12px}
+.id-stb small{font-weight:500;margin-left:3px;opacity:.85}
+.id-stb.dn{border-color:#7aa7f0;background:#eaf2ff;color:#1d4c9e}
+.id-stb.neg{border-style:dashed;opacity:.85}
+html[data-theme="dark"] .id-stb{background:#3a2f12;color:#f5d98a;border-color:#8a6d1f}
+html[data-theme="dark"] .id-stb.dn{background:#14294a;color:#a9c8ff;border-color:#35609e}
+.id-stdet{background:var(--surface2);border-radius:8px;padding:5px 8px}
+.id-say{margin:8px 0 2px;font-size:12.5px;line-height:1.6;background:var(--surface);border:1px solid var(--line);border-left:4px solid #2f6fed;border-radius:10px;padding:7px 10px}
+.id-sttw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:4px}
+.id-stt{border-collapse:collapse;width:100%;font-size:12px}
+.id-stt th{font-size:10.5px;color:var(--muted);font-weight:700;text-align:left;padding:4px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.id-stt td{padding:4px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.id-stt td small{color:var(--muted);font-size:10.5px}
+.id-stt tbody tr[data-idopen]{cursor:pointer}
+.id-stt tbody tr[data-idopen]:hover{background:var(--surface2)}
+.id-stt td.kr{color:var(--sell)}
+.id-stt tr.stale{opacity:.6}
+.id-stc{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;background:var(--neutral-soft);color:var(--reason)}
+.id-stc.st-up{background:#fde2e2;color:#a01c1c}.id-stc.st-pull{background:#fff3cd;color:#7a5a00}.id-stc.st-wait{background:#fff8e1;color:#7a5a00}
+.id-stc.st-go{background:#dcf5e5;color:#11663a}.id-stc.st-down{background:#e2ecff;color:#1d4c9e}
+html[data-theme="dark"] .id-stc.st-up{background:#4a2020;color:#ffc4c4}html[data-theme="dark"] .id-stc.st-pull,html[data-theme="dark"] .id-stc.st-wait{background:#3d3214;color:#f3dc95}
+html[data-theme="dark"] .id-stc.st-go{background:#173a26;color:#a9ecc2}html[data-theme="dark"] .id-stc.st-down{background:#18294a;color:#b3ccff}
+.id-bt{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--surface)}
+.id-bt summary{cursor:pointer;font-size:13px;font-weight:800}
+.id-bt summary small{font-weight:500;color:var(--muted);font-size:11px}
+.id-btt td{white-space:normal;min-width:64px}
 .id-s52 small{color:var(--faint)}
 .id-slag.old,.id-sev.old{color:var(--sell);border-color:var(--sell)}
 .id-pill.old{background:var(--sell-soft);color:var(--sell)}
@@ -11115,55 +11143,156 @@ function idPriorNote(t, lastDay){
 }
 function idEvidenceAt(d, ts){ const tau = ts + 300, At = idMtf({ ...d, bars: d.bars.filter(b => b[0] + 300 <= tau), lastTrade: tau }, tau); return At ? idUpEvidence(At) : []; }
 /* 한 종목 → 목록 한 줄(없으면 장중 아님/신호 없음). 계산만 — DOM 없음 */
+/* 전일 종가(상세 화면·전체 조회 목록 공용): 국장은 전일 14:55봉이 아니라 공식 종가(원장 일봉)로 — 없으면 Worker의 previousClose, 그것도 없으면 근사라고 적는다 */
+function idPrevClose(t, d, A){
+  const prev = A.tf[5].filter(b => b.day !== A.lastDay);
+  let prevClose = prev.length ? prev[prev.length-1].c : null, prevSrc = "";
+  if (A.kr){ const pd = prev.length ? prev[prev.length-1].day : null, lc = pd ? idLedgerClose(t, pd) : null;
+    if (lc != null){ prevClose = lc; prevSrc = "전일 공식 종가 대비"; } else if (typeof d.prevClose === "number"){ prevClose = d.prevClose; prevSrc = "전일 종가 대비"; } else if (prevClose != null) prevSrc = "전일 14:55봉 대비(근사)"; }
+  return { prevClose, prevSrc };
+}
 function idScanRow(t, name, d, now){
   const A = idMtf(d, now); if (!A) return { t, name, kind: "nodata" };
   const reg = d.reg || {}, lg = idLag(t, d, A, now), lag = lg.trade;
   const wait = !A.open && !A.settling && !!reg.start && now >= reg.start && now <= (A.regEnd || reg.end || 0) && A.lastTrade < reg.start;
-  const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, w52: id52w(t, typeof d.price === "number" ? d.price : null) };
+  const px = A.closeInfo ? A.closeInfo.price : typeof d.price === "number" ? d.price : null, pcl = (P => P > 0 ? P : null)(idPrevClose(t, d, A).prevClose);
+  const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, px, chg: px != null && pcl ? (px / pcl - 1) * 100 : null, w52: id52w(t, px) };
   if (!A.open) return { ...base, kind: wait ? "wait" : "closed" };
   const D5 = A.tf[5].filter(r => r.done && r.day === A.lastDay), from = D5.length ? D5[Math.max(0, D5.length - ID_SCAN_BARS)].ts : 0;
   const stars = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now, null, ID_SCAN_BARS), rb = (A.E.bars || []).filter(z => z.ts >= from);
   const ev = stars.length ? stars[stars.length - 1] : null, r = rb.length ? rb[rb.length - 1] : null;
-  if (!ev && !r) return { ...base, kind: "none" };
-  const useStar = !!ev, ts = useStar ? ev.ts : r.ts, m = useStar ? ev.m : r.m, age = Math.max(0, Math.round((now - (ts + 300))/60));
+  /* 2026-12-16 사용자 지시: ▲ 5분 재돌파만 있는 종목은 매수 후보 목록에 따로 올리지 않는다 — 차트·상태(아래 상태 비교표)에만 남긴다 */
+  if (!ev) return { ...base, kind: r ? "state" : "none", rbM: r ? r.m : null, rbAge: r ? Math.max(0, Math.round((now - (r.ts + 300))/60)) : null };
+  const ts = ev.ts, m = ev.m, age = Math.max(0, Math.round((now - (ts + 300))/60));
   let evi = []; try { evi = idEvidenceAt(d, ts).map(e => e.name.replace("첫 ", "")); } catch(e){}
-  return { ...base, kind: "hit", ts, m, age, dir: useStar ? ev.dir : "rb", items: useStar ? ev.items : [], rbToo: !!r, rbM: r ? r.m : null, rbAge: r ? Math.max(0, Math.round((now - (r.ts + 300))/60)) : null, evi, off: d.gmtoffset || 0 };
+  return { ...base, kind: "hit", ts, m, age, dir: ev.dir, items: ev.items, rbToo: !!r, rbM: r ? r.m : null, rbAge: r ? Math.max(0, Math.round((now - (r.ts + 300))/60)) : null, evi, off: d.gmtoffset || 0 };
+}
+/* ===== 장중 연구 v2 결과(backtest/intraday-v2.json · CI가 만든 연구 자료, 원장 아님) — 화면 표시 전용 =====
+   없으면 예전 고정 숫자(ID_BT·ID_STAR_*)만 보인다. 판정(idMtf)·⭐ 감지(idStarEvents) 산식에는 쓰지 않는다. */
+const ID_V2_URLS = ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/intraday-v2.json", "backtest/intraday-v2.json"];
+function idV2Load(){
+  if (ID.v2 || ID.v2ing) return; ID.v2ing = true;
+  (async () => { for (const u of ID_V2_URLS){ try { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) continue; const j = await r.json(); if (j && j.states && j.stars){ ID.v2 = j; break; } } catch(e){} }
+    ID.v2ing = false; if (ID.v2 && ID.scan.at && !ID.scan.running && !ID.t) idScanRender(); })();
+}
+const ID_SID = c => c.id || (c.pat === "장대양봉" ? "bigup" : c.pat === "역망치형" ? "invham" : null);
+function idV2Star(c, mk){ const V = ID.v2, id = ID_SID(c); if (!V || !id) return null; const o = (V.stars || []).find(x => x.id === id); return o && o.by ? o.by[mk] || null : null; }
+/* 국장 시세는 약 20분 늦다 — 국장 줄에는 무지연 승률을 쓰지 않는다(지연 기준 값이 없으면 '지연 기준 미측정'). */
+function idStarPct(c, kr){
+  const B = idV2Star(c, kr ? "kr" : "us"), hz = "m" + (c.hz || 15);
+  const u = c.verified ? "" : " · 미검증";
+  if (kr){ if (c.delayHit) return { v: c.delayHit, lab: "20분 지연" + u }; const s = B && B.ind_d20 && B.ind_d20[hz]; return s && s.n ? { v: s.hit, lab: "20분 지연 · 새 자료" + u, n: s.n } : { v: null, lab: "지연 기준 미측정" }; }
+  return { v: c.hit, lab: c.verified ? "" : "미검증" };
+}
+function idStarNeg(c, kr){ const B = idV2Star(c, kr ? "kr" : "us"); if (B && typeof B.negative === "boolean") return B.negative;
+  const v = typeof c.net === "number" ? c.net : typeof c.mean === "number" ? c.mean - 0.03 : null; return v != null && v <= 0; }
+function idStarDetail(c, kr){
+  const B = idV2Star(c, kr ? "kr" : "us"), hz = "m" + (c.hz || 15), real = B ? (kr ? B.ind_d20 : B.ind) : null, s = real && real[hz];
+  const net = typeof c.net === "number" ? `평균 순수익(비용 뺀) ${c.net > 0 ? "+" : ""}${c.net.toFixed(3)}%` : typeof c.mean === "number" ? `평균 ${c.mean > 0 ? "+" : ""}${c.mean.toFixed(3)}%(비용 전)` : "평균 순수익 —";
+  return `<b>${esc(c.pat)}</b>${c.when ? " + " + esc((ID_STATE[c.when] || {}).t || c.when) : ""} · 예측 시간 ${c.hz || 15}분 뒤 · 원 연구 ${c.dir === "down" ? "하락" : "상승"} 비율 ${c.hit}%(${c.n}건${c.kind || c.mkt === "kr" ? " · 무지연" : ""})${c.delayHit ? ` · 국장 20분 지연 ${c.delayHit}%` : ""} · ${net}`
+    + `<br>새 자료 독립 검증(${kr ? "국장 20분 지연 기준" : "미장 무지연"}): ${!ID.v2 ? "결과 불러오는 중/아직 없음" : s && s.n ? `${s.n}건 · ${s.hit}% · 비용 뺀 평균 ${s.net > 0 ? "+" : ""}${s.net}% → <b>${B.verified ? "통과" : "미통과"}</b>${B.verified ? "" : ` (${esc(B.why || "")})`}` : "표본 없음"}`
+    + `<br>${c.verified ? "검증 통과" : "원 연구 판정: 미검증 — " + esc(c.why || "")}${c.note ? " · " + esc(c.note) : ""} · 출처 ${esc(c.src || "")} · 과거 관측 비율이지 앞으로의 확률이 아니에요`;
+}
+/* 상태별 과거 성적(+60분) — v2 독립 구간이 있으면 그것, 없으면 예전 시험(ID_BT). 국장은 20분 지연 기준(r2). */
+const ID_TYP = { up: "up", pull: "pull", go: "go", wait: "wait", down: "down", flat: "flat" };
+function idStateStat(st, kr){
+  const V = ID.v2, mk = kr ? "kr" : "us";
+  if (V && V.states && V.states[mk] && ID_TYP[st]){ const x = (V.states[mk][ID_TYP[st]] || {}).ind || {}, o = kr && x.r2 ? x.r2 : x.r1, m = o && o.m60;
+    if (m && m.n) return { hit: m.hit, net: m.net, n: m.n, src: `새 자료 ${(V.meta && V.meta.ind || []).map(idMD).join("~")}${kr ? " · 20분 지연" : ""}` }; }
+  const b = ID_BT[st]; return b ? { hit: b[2], net: b[1], n: b[0], src: `예전 시험 ${ID_BT.period}` } : null;
 }
 function idScanRender(){
   const S = ID.scan; if (!S.at && !S.running) return;
+  idV2Load();
+  const pro = ID.mode === "pro";
   /* 오래된 자료(체결 ID_STALE분 이상)는 뒤로 — 신규 매수 후보로 강조하지 않는다 */
-  const hits = S.rows.filter(r => r.kind === "hit").sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || (a.dir === "rb") - (b.dir === "rb") || b.ts - a.ts);
+  const hits = S.rows.filter(r => r.kind === "hit").sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || b.ts - a.ts);
   const openN = S.rows.filter(r => r.open).length, waitN = S.rows.filter(r => r.kind === "wait").length, closedN = S.rows.filter(r => r.kind === "closed" || r.kind === "nodata").length;
   const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
   const lagOf = kr => { const z = S.rows.filter(r => r.open && !!r.kr === kr && r.lg); if (!z.length) return null; const m = k => med(z.map(r => r.lg[k]).filter(v => v != null));
     return `${kr ? "국장" : "미장"} 체결 ${m("trade")}분 전 · 확정봉 ${m("bar")}분 전 (야후 ${m("yahoo") ?? "—"}분 + 서버 저장 ${m("server") ?? "—"}분 + 브라우저 ${m("client")}분)`; };
   const lagTxt = [lagOf(false), lagOf(true)].filter(Boolean).map((x, i) => /국장/.test(x) ? `<b class="down">${x}</b>` : x).join("<br>") + (S.dur ? `<br>조회에 ${S.dur.toFixed(1)}초 걸렸어요` : "");
   const st = s => (ID_STATE[s] || {}).t || s;
+  /* ⭐ 후보 묶음 — 한 종목에 겹친 후보는 뱃지 여러 개를 한 줄에(누르면 표본·기간·순수익·검증 상태) */
+  const upPos = r => r.items.filter(c => c.dir === "up" && !idStarNeg(c, r.kr)), upNeg = r => r.items.filter(c => c.dir === "up" && idStarNeg(c, r.kr));
+  const grpMain = hits.filter(r => upPos(r).length), grpDown = hits.filter(r => !upPos(r).length && r.items.some(c => c.dir === "down")),
+    grpNeg = hits.filter(r => !upPos(r).length && !r.items.some(c => c.dir === "down") && upNeg(r).length);
+  const badge = (r, c, j) => { const P = c.dir === "down" ? { v: c.hit, lab: "" } : idStarPct(c, r.kr), neg = c.dir === "up" && idStarNeg(c, r.kr);
+    return `<button type="button" class="id-stb${c.dir === "down" ? " dn" : ""}${neg ? " neg" : ""}" data-idstar="${esc(r.t)}|${j}" aria-expanded="false" title="누르면 표본 수·예측 시간·평균 순수익·검증 상태">${c.dir === "down" ? "⚠️" : "⭐"} ${esc(c.pat)} <b>${P.v != null ? P.v + "%" : "—"}</b>${P.lab ? `<small>${esc(P.lab)}</small>` : ""}${neg ? "<small>평균 손실</small>" : ""}</button>`; };
   const row = (r, i) => {
-    const icon = r.dir === "up" ? "⭐" : r.dir === "down" ? "⚠️" : r.dir === "mixed" ? "⭐⚠️" : "▲";
-    const pat = r.dir === "rb" ? "5분 재돌파" : r.items.map(c => `${c.pat}${c.when ? " + " + st(c.when) : ""}`).join(" · ");
-    const obs = r.dir === "rb" ? "" : r.items.map(c => `${c.hz || 15}분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}%(${c.n}건) 관측${c.delayHit ? `(무지연 · 20분 지연 ${c.delayHit}%)` : ""}${typeof c.net === "number" && c.net < 0 ? " · 평균은 손실" : ""}`).join(" · ");
-    const sum = r.dir === "rb" ? `${idHM(r.m + 5)} 재돌파 발생 · 신호 경과 ${r.age}분${r.age > 5 ? ' · <b class="down">추격 주의</b>' : ""} · 과거 시험에서 평소와 차이 없음`
-      : `${idHM(r.m + 5)} 확정 · ${r.age}분 전 · ${obs} · <b>검증 실패</b>${r.dir === "down" ? " · 매수 후보 아님" : ""}${r.rbToo && r.dir !== "rb" ? ` · ▲ ${idHM(r.rbM + 5)} 재돌파도 있음` : ""}`;
-    const lg = r.lg || {}, st5 = lg.stale;
-    return `<button type="button" class="id-srow${st5 ? " stale" : ""}" data-idopen="${esc(r.t)}" data-kind="${r.dir}" data-ts="${r.ts}" data-lag="${lg.trade}" data-barlag="${lg.bar}">
+    const lg = r.lg || {}, st5 = lg.stale, icon = r.dir === "up" ? "⭐" : r.dir === "down" ? "⚠️" : "⭐⚠️";
+    const pat = r.items.map(c => `${c.pat}${c.when ? " + " + st(c.when) : ""}`).join(" · ");
+    const sum = `${idHM(r.m + 5)} 확정 · ${r.age}분 전${r.px != null ? ` · 현재가 ${idPx(r.t, r.px)}${r.chg != null ? ` (${r.chg >= 0 ? "+" : ""}${r.chg.toFixed(2)}%)` : ""}` : ""} · <b>${r.items.every(c => c.verified) ? "검증 통과" : "미검증 · 과거 관측 비율"}</b>${r.dir === "down" ? " · 매수 후보 아님" : ""}${r.rbToo ? ` · 기술 상태: ▲ ${idHM(r.rbM + 5)} 5분 재돌파도 있음` : ""}`;
+    return `<div class="id-srow${st5 ? " stale" : ""}" role="button" tabindex="0" data-idopen="${esc(r.t)}" data-kind="${r.dir}" data-ts="${r.ts}" data-lag="${lg.trade}" data-barlag="${lg.bar}">
       <span class="id-srank">${i + 1}</span>
       <span class="id-stk">${icon} ${esc(r.t)}<small>${esc(r.name)}</small></span>
       <span class="id-slag${r.kr ? " kr" : ""}${st5 ? " old" : ""}">체결 ${lg.trade < 1 ? "1분 미만" : lg.trade + "분"} 전${lg.bar != null ? ` · 확정봉 ${lg.bar}분 전` : ""}</span>
-      <span class="id-spat"><b>${esc(pat)}</b> · 지금 상태 ${st(r.state)}</span>
-      <span class="id-ssum">${sum}</span>
+      <span class="id-spat id-stbs">${r.items.map((c, j) => badge(r, c, j)).join("")}</span>
+      ${r.items.map((c, j) => `<span class="id-sev id-stdet" data-idstd="${esc(r.t)}|${j}" hidden>${idStarDetail(c, r.kr)}</span>`).join("")}
+      <span class="id-ssum">${pro ? `<b>${esc(pat)}</b> · ` : ""}지금 상태 ${st(r.state)} · ${sum}</span>
       ${st5 ? `<span class="id-sev old">⚠️ 자료가 ${lg.trade}분 지난 것(${esc(lg.why)}) — 신규 매수 후보로 보지 마세요</span>` : ""}
       ${r.w52 ? `<span class="id-sev id-s52" data-hi="${r.w52.hi.toFixed(2)}" data-lo="${r.w52.lo.toFixed(2)}">📏 ${r.w52.text} <small>(전일 확정 기준 · 참고)</small></span>` : ""}
-      <span class="id-sev">지표 근거(참고 · 성과 검증 실패): ${r.evi.length ? esc(r.evi.slice(0, 4).join(" · ")) + (r.evi.length > 4 ? ` 외 ${r.evi.length - 4}` : "") : "해당 없음"}</span>
-    </button>`; };
+      ${pro ? `<span class="id-sev">지표 근거(참고 · 성과 검증 실패): ${r.evi.length ? esc(r.evi.slice(0, 4).join(" · ")) + (r.evi.length > 4 ? ` 외 ${r.evi.length - 4}` : "") : "해당 없음"}</span>` : ""}
+    </div>`; };
   const prog = S.running ? `<div class="id-shead">⏳ ${S.mkt === "kr" ? "국장" : "미장"} ${S.done}/${S.total} 조회 중${S.fail.length ? ` · 실패 ${S.fail.length}` : ""}</div><div class="id-prog"><i style="width:${Math.round(S.done/Math.max(1, S.total)*100)}%"></i></div>` : "";
-  const mk = S.mkt === "kr" ? "국장" : "미장", other = S.mkt === "kr" ? "미장" : "국장";
-  const head = S.running ? "" : `<div class="id-shead" data-scan-total="${S.total}" data-scan-hit="${hits.length}" data-scan-fail="${S.fail.length}" data-scan-mkt="${S.mkt}"><b>${mk} 장중</b>이라 ${mk} 종목만 조회했어요(${other} 제외) · 조회 <b>${S.total}종목</b> · 장중 <b>${openN}</b>${waitN ? ` · 장 열림·시세 대기 ${waitN}` : ""} · 장 종료 ${closedN}${S.fail.length ? ` · <b class="down">실패 ${S.fail.length}</b>` : ""} · ${idHM(idLocal(S.at, 32400).m)} (서울) 기준${lagTxt ? "<br>" + lagTxt : ""}</div>`;
+  const mk = S.mkt === "kr" ? "국장" : "미장", other = S.mkt === "kr" ? "미장" : "국장", krM = S.mkt === "kr";
+  const head = S.running ? "" : `<div class="id-shead" data-scan-total="${S.total}" data-scan-hit="${hits.length}" data-scan-fail="${S.fail.length}" data-scan-mkt="${S.mkt}"><b>${mk} 장중</b>이라 ${mk} 종목만 조회했어요(${other} 제외) · 조회 <b>${S.total}종목</b> · 장중 <b>${openN}</b>${waitN ? ` · 장 열림·시세 대기 ${waitN}` : ""}${closedN ? ` · 장 밖·자료 없음 ${closedN}` : ""} · 실패 ${S.fail.length}<br>${lagTxt}</div>`;
+  /* 상태 비교표 — 상승 흐름·눌림·재돌파·하락 주의 등. 순서 = 과거 +60분 상승 비율(검증 자료 순) — 재돌파라고 위에 두지 않는다 */
+  const open = S.rows.filter(r => r.open && r.state && r.state !== "hold");
+  const SS = {}; Object.keys(ID_TYP).forEach(k => { SS[k] = idStateStat(k, krM); });
+  /* 정렬 = 표에 보이는 값(과거 +60분 상승 비율) → 같으면 비용 뺀 평균. v2 독립 구간에서 재돌파·눌림의 평균 차는 0.01%p 안팎이라 평균만으로 줄 세우면 표의 % 순서와 어긋난다 */
+  const pri = k => SS[k] && typeof SS[k].hit === "number" ? SS[k].hit + (typeof SS[k].net === "number" ? SS[k].net / 100 : 0) : -9;
+  const cnt = {}; open.forEach(r => { cnt[r.state] = (cnt[r.state] || 0) + 1; });
+  const order = Object.keys(ID_TYP).sort((a, b) => pri(b) - pri(a));
+  const srt = open.slice().sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || order.indexOf(a.state) - order.indexOf(b.state) || ((b.chg ?? -99) - (a.chg ?? -99)));
+  const nShow = ID.stAll ? srt.length : Math.min(15, srt.length);
+  const sig = r => r.kind === "hit" ? `${r.dir === "down" ? "⚠️" : "⭐"} ${idHM(r.m + 5)}` : r.rbM != null ? `▲ ${idHM(r.rbM + 5)}` : "—";
+  const stCell = k => { const x = SS[k]; return x ? `${x.hit}%${pro ? ` · ${x.net >= 0 ? "+" : ""}${x.net}% · n${x.n}` : ""}` : "—"; };
+  const stTbl = open.length ? `<div class="id-stitle">상태 비교 <span>· ${mk} 장중 ${open.length}종목 · 순서 = 상태별 과거 +60분 상승 비율 순(검증 자료) → 등락률 · 상태는 위치 설명이지 매수 신호가 아니에요</span></div>
+    <div class="id-sttw"><table class="id-stt"><thead><tr><th>#</th><th>종목</th><th>상태</th><th>등락률</th><th>신호 시각</th><th>지연</th><th title="이 상태가 된 뒤 60분 뒤 상승 비율(과거). 종목이 아니라 상태 전체의 값">상태 과거 +60분</th></tr></thead><tbody>
+    ${srt.slice(0, nShow).map((r, i) => `<tr data-idopen="${esc(r.t)}" data-lag="${r.lg ? r.lg.trade : ""}" class="st-${(ID_STATE[r.state] || {}).cls || "n"}${r.lg && r.lg.stale ? " stale" : ""}"><td class="num">${i + 1}</td><td><b>${esc(r.t)}</b> <small>${esc(r.name)}</small></td><td><span class="id-stc st-${esc(r.state)}">${st(r.state)}</span></td>
+      <td class="num ${r.chg > 0 ? "up" : r.chg < 0 ? "down" : ""}">${r.chg != null ? (r.chg >= 0 ? "+" : "") + r.chg.toFixed(2) + "%" : "—"}</td><td class="num">${sig(r)}</td><td class="num${r.kr ? " kr" : ""}">${r.lg && r.lg.trade != null ? r.lg.trade + "분" : "—"}${r.lg && r.lg.stale ? ' <small class="down">⚠️ 지난 자료 — 신규 매수 후보로 보지 마세요</small>' : ""}</td><td class="num">${stCell(r.state)}</td></tr>`).join("")}</tbody></table></div>
+    ${srt.length > 15 ? `<button type="button" class="id-back" data-idstall>${ID.stAll ? "15개만 ▲" : `전체 ${srt.length}종목 보기 ▼`}</button>` : ""}` : "";
+  /* 맨 위 1~2문장 — 지금 장중 상태 분포 · 상태별 과거 성적의 폭(과장 없이) */
+  const chgs = open.map(r => r.chg).filter(v => v != null), mc = med(chgs);
+  const dist = order.filter(k => cnt[k]).map(k => `${st(k).replace(/^\S+\s/, "")} ${cnt[k]}`).join(" · ");
+  const hs = order.map(k => SS[k] && SS[k].hit).filter(v => v != null);
+  const say = S.running || !open.length ? "" : `<div class="id-say">💬 ${mk} 장중 ${open.length}종목 — ${dist}${mc != null ? ` · 등락률 중앙값 ${mc >= 0 ? "+" : ""}${mc.toFixed(2)}%` : ""} · ⭐ 매수 연구 후보 ${grpMain.length}종목${hits.length && hits.every(r => r.items.every(c => !c.verified)) ? "(모두 미검증)" : ""}.
+    ${hs.length ? `상태별 과거 +60분 상승 비율은 ${Math.min(...hs)}~${Math.max(...hs)}%${Math.max(...hs) - Math.min(...hs) < 6 ? "로 서로 크게 다르지 않아요 — 상태만으로 사고팔 근거는 약해요" : ""}.` : ""}${krM ? " 국장 시세는 약 20분 늦어요." : ""}</div>`;
+  const grpHtml = (lab, sub, L) => L.length ? `<div class="id-stitle">${lab} ${L.length}종목 <span>· ${sub}</span></div>${L.map(row).join("")}` : "";
   const body = S.running ? "" : hits.length
-    ? `<div class="id-stitle">최근 60분 안에 발생한 연구 후보 ${hits.length}종목 <span>· 매매 신호 아님 · 순위는 승률이 아니라 종류(⭐·⚠️ → ▲)와 최근 발생 순</span></div>${hits.map(row).join("")}`
-    : `<div class="id-stitle">${openN ? "지금 장중인 종목에서 최근 60분 안에 ⭐·⚠️·▲가 없어요" : waitN ? "장은 열렸지만 오늘 시세가 아직 안 왔어요 (국장은 약 20분 뒤부터)" : "지금 장중인 시장이 없어요"} <span>· 개별 종목은 위 검색창에서 열 수 있어요</span></div>`;
+    ? grpHtml("⭐ 매수 연구 후보", "최근 60분 · 매매 신호 아님 · 뱃지 % = 과거 관측 비율(누르면 표본·기간·순수익·검증 상태) · 최근 발생 순", grpMain)
+      + grpHtml("⚠️ 하락 주의 후보", "매수 후보 아님", grpDown)
+      + grpHtml("🔬 연구 참고용", "과거 평균 순수익이 0 이하 — 맞힌 횟수가 많아도 평균은 손실이라 후보로 보지 않아요", grpNeg)
+    : `<div class="id-stitle">${openN ? "지금 장중인 종목에서 최근 60분 안에 ⭐·⚠️ 연구 후보가 없어요(매매 신호 아님)" : waitN ? "장은 열렸지만 오늘 시세가 아직 안 왔어요 (국장은 약 20분 뒤부터)" : "지금 장중인 시장이 없어요"} <span>· ▲ 5분 재돌파는 아래 상태 비교표와 차트에만 보여요 · 개별 종목은 위 검색창에서 열 수 있어요</span></div>`;
   const fail = !S.running && S.fail.length ? `<div class="id-sfail">⚠️ 조회 실패 ${S.fail.length}종목: ${esc(S.fail.slice(0, 12).map(f => f.t).join(", "))}${S.fail.length > 12 ? " …" : ""} <button type="button" class="id-re" data-idretry>실패 종목만 다시 조회</button></div>` : "";
-  idOut.innerHTML = `<div class="id-slist">${prog}${head}${body}${fail}</div>`;
+  idOut.innerHTML = `<div class="id-slist">${prog}${head}${say}${body}${S.running ? "" : stTbl}${fail}${S.running ? "" : idBtTable(krM)}</div>`;
+}
+/* 하단 접힘 — 장중 신호 과거 성적 비교(상태 · ⭐ 후보 · 빈도). v2 결과가 있으면 그대로, 없으면 예전 고정 숫자. 연구 자료(원장 아님). */
+function idBtTable(krM){
+  const V = ID.v2, mk = krM ? "kr" : "us", op = ID.btOpen ? " open" : "";
+  const pc = s => s && s.n ? `${s.hit}% <small>${s.net >= 0 ? "+" : ""}${s.net}% · n${s.n}</small>` : "—";
+  let stR = "", stH = "", stars = "", fq = "";
+  if (V && V.states && V.states[mk]){
+    const o = krM ? "r2" : "r1";
+    stH = `<tr><th>상태(진입 시점)</th><th>개발 +15분</th><th>개발 +60분</th><th>독립 +15분</th><th>독립 +60분</th><th>독립 당일 종가</th></tr>`;
+    stR = Object.keys(V.names || {}).map(k => { const x = V.states[mk][k] || {}, d = (x.dev || {})[o] || {}, n = (x.ind || {})[o] || {};
+      return `<tr><td>${esc(V.names[k])}</td><td>${pc(d.m15)}</td><td>${pc(d.m60)}</td><td>${pc(n.m15)}</td><td>${pc(n.m60)}</td><td>${pc(n.cl)}</td></tr>`; }).join("");
+    stars = (V.stars || []).filter(c => c.by && c.by[mk]).map(c => { const B = c.by[mk], hz = "m" + c.hz, real = krM ? B.ind_d20 : B.ind;
+      return `<tr><td>${esc(c.name || c.id)}${B.negative ? ' <small class="down">연구 참고용(평균 손실)</small>' : ""}</td><td>${c.orig.hit}% <small>n${c.orig.n}</small></td><td>${pc((B.dev_raw || {})[hz])}</td><td>${pc((real || {})[hz])}</td><td><b>${B.verified ? "통과" : "미통과"}</b> <small>${esc(B.why || "")}</small></td><td class="num">${V.freq && V.freq[mk] && V.freq[mk].by_cand ? V.freq[mk].by_cand[c.id] ?? "—" : "—"}</td></tr>`; }).join("");
+    const F = V.freq && V.freq[mk];
+    fq = F ? `최근 ${F.days}거래일(${idMD(F.from)}~${idMD(F.to)}) · ⭐ 하루 평균 ${F.star_per_day}건(같은 종목 연속 신호 묶음) · 종목 ${F.star_tickers_per_day}개 · 후보 없는 날 ${F.zero_day_pct}% · ▲ 재돌파 하루 ${F.rb_per_day}건 → ⭐는 ▲의 ${F.star_vs_rb != null ? Math.round(F.star_vs_rb * 100) + "%" : "—"} 빈도` : "";
+  } else {
+    stH = `<tr><th>상태</th><th>사건 수</th><th>+60분 평균</th><th>+60분 상승 비율</th></tr>`;
+    stR = ["up", "pull", "go", "wait", "flat", "down"].map(k => { const b = ID_BT[k]; return `<tr><td>${(ID_STATE[k] || {}).t || k}</td><td class="num">${b[0].toLocaleString()}</td><td class="num">${b[1] > 0 ? "+" : ""}${b[1]}%</td><td class="num">${b[2]}%</td></tr>`; }).join("");
+    stars = ID_STAR_CANDS.concat(ID_STAR_NEW).filter(c => c.dir === "up" && (!c.mkt || c.mkt === mk)).map(c => `<tr><td>${esc(c.pat)}${idStarNeg(c, krM) ? ' <small class="down">연구 참고용(평균 손실)</small>' : ""}</td><td>${c.hit}% <small>n${c.n}</small></td><td>—</td><td>—</td><td><b>미검증</b> <small>${esc(c.why || "")}</small></td><td>—</td></tr>`).join("");
+  }
+  return `<details class="id-bt" data-idbt${op}><summary>📊 장중 신호 과거 성적 비교 <small>${V ? `새 자료 독립 검증 · ${(V.meta && V.meta.ind || []).map(idMD).join("~")}` : "예전 시험 숫자 · 새 검증 결과를 불러오는 중이거나 아직 없음"} · ${krM ? "국장 20분 지연 기준" : "미장 무지연"}</small></summary>
+    <div class="id-sttw"><table class="id-stt id-btt"><thead>${stH}</thead><tbody>${stR}</tbody></table></div>
+    <div class="id-stitle">⭐ 매수 연구 후보 <span>· 원 연구 정의 그대로 · 조건을 바꾸지 않음</span></div>
+    <div class="id-sttw"><table class="id-stt id-btt"><thead><tr><th>후보</th><th>원 연구</th><th>같은 기간 대조</th><th>새 자료(${krM ? "20분 지연" : "무지연"})</th><th>판정</th><th>하루 평균</th></tr></thead><tbody>${stars}</tbody></table></div>
+    ${fq ? `<div class="id-sev">${fq}</div>` : ""}
+    <div class="id-sev">연구 자료(원장 아님) · 비용: 미장 0.05% · 국장 ETF 0.03% · 국장 주식 0.21% · 통과 기준(사전 등록 docs/2026-12-16-intraday-v2.md): 독립 표본 30건↑ · 기준선 +3%p↑ · 비용 뺀 평균 > 0 · BH q &lt; 0.10. 국장 무지연 숫자는 실제 20분 지연 시세에 쓰지 않아요.</div></details>`;
 }
 async function idScan(retryOnly){
   const S = ID.scan; if (S.running || ID.busy) return;
@@ -11194,6 +11323,10 @@ async function idScan(retryOnly){
 }
 document.getElementById("idScan").addEventListener("click", () => idScan(false));
 idOut.addEventListener("click", ev => {
+  const sb = ev.target.closest("[data-idstar]");
+  if (sb){ const k = sb.dataset.idstar, d = idOut.querySelector(`[data-idstd="${CSS.escape(k)}"]`); if (d){ d.hidden = !d.hidden; sb.setAttribute("aria-expanded", d.hidden ? "false" : "true"); } return; }
+  if (ev.target.closest("[data-idstall]")){ ID.stAll = !ID.stAll; idScanRender(); return; }
+  if (ev.target.closest("details[data-idbt] > summary")){ setTimeout(() => { const d = idOut.querySelector("details[data-idbt]"); ID.btOpen = !!(d && d.open); }, 0); return; }
   const op = ev.target.closest("[data-idopen]");
   if (op){ idInput.value = op.dataset.idopen; idQuery(false); return; }           // 기존 개별 종목 화면 재사용(90초 안이면 다시 부르지 않는다)
   if (ev.target.closest("[data-idback]")){ ID.seq++; ID.t = null; ID.busy = false; document.getElementById("idGo").disabled = false; idIvShow(); idMsg(""); idScanRender(); return; }
@@ -11202,6 +11335,7 @@ idOut.addEventListener("click", ev => {
   const g = ev.target.closest("[data-idcard]");
   if (g && typeof gotoStock === "function") gotoStock(g.dataset.idcard, "overall");   // 기존 검색창과 같은 이동
 });
+idOut.addEventListener("keydown", ev => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches(".id-srow[data-idopen]")){ ev.preventDefault(); ev.target.click(); } });
 let idRz = 0;
 window.addEventListener("resize", () => { clearTimeout(idRz); idRz = setTimeout(() => { if (ID.on && ID.t && ID.cache.get(ID.t)) idRender(); }, 180); });
 
@@ -11710,11 +11844,7 @@ function idRender(){
   const rows = ID.iv === 5 ? all.filter(r => r.day === lastDay) : ID.iv === 15 ? all.filter(r => r.day >= ([...new Set(all.map(z => z.day))].slice(-2)[0])) : all;
   const CI = A.closeInfo;
   const price = CI ? CI.price : (typeof d.price === "number") ? d.price : all[all.length-1].c;
-  const b5 = A.tf[5], prev = b5.filter(b => b.day !== lastDay);
-  /* 전일 종가: 국장은 전일 14:55봉이 아니라 공식 종가(원장 일봉)로 — 없으면 Worker의 previousClose, 그것도 없으면 근사라고 적는다 */
-  let prevClose = prev.length ? prev[prev.length-1].c : null, prevSrc = "";
-  if (A.kr){ const pd = prev.length ? prev[prev.length-1].day : null, lc = pd ? idLedgerClose(t, pd) : null;
-    if (lc != null){ prevClose = lc; prevSrc = "전일 공식 종가 대비"; } else if (typeof d.prevClose === "number"){ prevClose = d.prevClose; prevSrc = "전일 종가 대비"; } else if (prevClose != null) prevSrc = "전일 14:55봉 대비(근사)"; }
+  const b5 = A.tf[5], { prevClose, prevSrc } = idPrevClose(t, d, A);
   const chg = prevClose ? price - prevClose : null, chgP = prevClose ? chg / prevClose * 100 : null;
   const reg = d.reg || {}, P$ = p => idPx(t, p);
   const dm = Math.round((now - A.lastTrade)/60), LG = idLag(t, d, A, now);
