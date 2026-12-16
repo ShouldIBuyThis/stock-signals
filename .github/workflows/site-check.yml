@@ -45,6 +45,8 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: 연구 결과 JSON 배포 경로(빠진 워크플로 없음)
         run: python tools/check-pages-routes.py
+      - name: 배포 목록(화면이 부르는 파일이 모두 있는지 · tools/build-site.py)
+        run: python tools/build-site.py --check
       - name: 브라우저 스크립트 문법(node --check)
         run: python tools/check-inline-js.py
       - name: 화면 블록 = 연구 블록 대조
