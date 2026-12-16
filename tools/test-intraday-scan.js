@@ -40,11 +40,18 @@ function mk(t, nowBase){ const kr = /\.(KS|KQ)$/.test(t), off = kr ? 32400 : -18
     const r1 = await pg.evaluate(() => { const S = ID.scan, h = document.querySelector('.id-shead'); const rows = [...document.querySelectorAll('.id-srow')].map(e => ({ t: e.dataset.idopen, kind: e.dataset.kind, ts: +e.dataset.ts, text: e.textContent.replace(/\s+/g, ' ') }));
       const hits = S.rows.filter(r => r.kind === 'hit'); return { total: +h.dataset.scanTotal, hit: +h.dataset.scanHit, failN: +h.dataset.scanFail, head: h.textContent, rows, hits: hits.map(r => ({ t: r.t, dir: r.dir, ts: r.ts })), failTxt: (document.querySelector('.id-sfail') || {}).textContent || '', kinds: S.rows.reduce((a, r) => (a[r.kind] = (a[r.kind] || 0) + 1, a), {}) }; });
     ok(r1.failN === 2 && /조회 실패 2종목/.test(r1.failTxt) && r1.failTxt.includes(tks[3]), `[${nm}] 일부 실패: ${r1.failTxt.slice(0, 60)}`);
-    ok(r1.rows.length === r1.hits.length && r1.rows.length > 0 && r1.rows.every(x => r1.hits.some(h => h.t === x.t && h.dir === x.kind && h.ts === x.ts)), `[${nm}] 목록 ${r1.rows.length}줄 = 계산 결과 ${r1.hits.length}건(티커·종류·시각 일치) · 분류 ${JSON.stringify(r1.kinds)}`);
-    const ord = r1.rows.map(x => [x.kind === 'rb' ? 1 : 0, -x.ts]); ok(ord.every((v, i) => !i || ord[i-1][0] < v[0] || (ord[i-1][0] === v[0] && ord[i-1][1] <= v[1])), `[${nm}] 순서: ⭐·⚠️ 먼저 → ▲, 그 안에서 최근 발생 순`);
-    ok(r1.rows.every(x => !/강한 매수|매수 추천|매수 확정/.test(x.text)) && await pg.evaluate(() => [...document.querySelectorAll('.id-stitle')].some(e => /연구 후보/.test(e.textContent) && /매매 신호 아님/.test(e.textContent))), `[${nm}] '강한 매수' 표현 없음 · '매매 신호 아님' 표기`);
+    ok(r1.rows.length === r1.hits.length && r1.rows.every(x => r1.hits.some(h => h.t === x.t && h.dir === x.kind && h.ts === x.ts)) && !r1.rows.some(x => x.kind === 'rb'), `[${nm}] 후보 목록 ${r1.rows.length}줄 = ⭐·⚠️ 계산 결과 ${r1.hits.length}건(티커·종류·시각 일치) · ▲만 있는 종목은 목록에 없음 · 분류 ${JSON.stringify(r1.kinds)}`);
+    /* 2026-12-16: ▲ 5분 재돌파만 있는 종목은 매수 후보 목록이 아니라 상태 비교표(+차트)에만 */
+    if (await pg.$('[data-idstall]')) { await pg.click('[data-idstall]'); await pg.waitForTimeout(100); }
+    const sT = await pg.evaluate(() => { const S = ID.scan, open = S.rows.filter(r => r.open && r.state && r.state !== 'hold'), trs = [...document.querySelectorAll('.id-stt')][0];
+      const rows = trs ? [...trs.querySelectorAll('tbody tr[data-idopen]')].map(e => e.dataset.idopen) : []; const rb = S.rows.filter(r => r.kind === 'state').map(r => r.t);
+      return { n: rows.length, open: open.length, all: open.every(r => rows.includes(r.t)), rbIn: rb.every(t => rows.includes(t) || !open.some(r => r.t === t)), rbN: rb.length, say: (document.querySelector('.id-say') || {}).textContent || '' }; });
+    ok(sT.n === sT.open && sT.all && sT.rbIn && /장중 \d+종목/.test(sT.say), `[${nm}] 상태 비교표 ${sT.n}줄 = 장중 종목 ${sT.open}개(▲만 있는 ${sT.rbN}종목 포함) · 맨 위 요약 '${sT.say.replace(/\s+/g, ' ').slice(0, 70)}'`);
+    const ord = r1.rows.map(x => -x.ts); ok(ord.every((v, i) => !i || ord[i-1] <= v), `[${nm}] 후보 목록 순서: 최근 발생 순(${r1.rows.length}줄)`);
+    ok(await pg.evaluate(() => !/강한 매수|매수 추천|매수 확정/.test(document.getElementById('idOut').textContent) && [...document.querySelectorAll('.id-stitle')].some(e => /매매 신호 아님|매수 신호가 아니/.test(e.textContent))), `[${nm}] '강한 매수' 표현 없음 · '매매 신호 아님' 표기`);
     ok(/미장 장중/.test(r1.head) && /국장 제외/.test(r1.head) && /미장 체결 \d+분 전 · 확정봉 \d+분 전 \(야후 \d+분 \+ 서버 저장 \d+분 \+ 브라우저 \d+분\)/.test(r1.head), `[${nm}] 요약: ${r1.head.replace(/\s+/g, ' ').slice(0, 160)}`);
-    const st = await pg.evaluate(() => { const rows = [...document.querySelectorAll('.id-srow')]; const i = rows.findIndex(e => e.dataset.idopen === 'KO');
+    const st = await pg.evaluate(() => { const inList = document.querySelector('.id-srow[data-idopen="KO"]'), tb = document.querySelector('.id-stt');
+      const rows = inList ? [...document.querySelectorAll('.id-srow')] : tb ? [...tb.querySelectorAll('tbody tr[data-idopen]')] : []; const i = rows.findIndex(e => e.dataset.idopen === 'KO');
       return { i, n: rows.length, stale: i >= 0 && rows[i].classList.contains('stale'), lag: i >= 0 ? +rows[i].dataset.lag : null, warn: i >= 0 && /신규 매수 후보로 보지 마세요/.test(rows[i].textContent), after: i >= 0 && rows.slice(i).every(e => e.classList.contains('stale')), fresh: rows.filter(e => !e.classList.contains('stale')).every(e => +e.dataset.lag < 25) }; });
     const w = await pg.evaluate(() => { const rows = [...document.querySelectorAll('.id-srow')]; let ok = 0, bad = [];
       for (const e of rows){ const t = e.dataset.idopen, el = e.querySelector('.id-s52'), stk = allStocks({ themeInputs: true }).find(x => x.ticker.toUpperCase() === t), d = ID.cache.get(t).d;
@@ -59,11 +66,12 @@ function mk(t, nowBase){ const kr = /\.(KS|KQ)$/.test(t), off = kr ? 32400 : -18
     failSet.clear(); const c0 = calls; await pg.click('[data-idretry]'); await pg.waitForFunction(() => !ID.scan.running, null, { timeout: 30000 });
     ok(calls - c0 === 2 && await pg.evaluate(() => ID.scan.fail.length === 0 && ID.scan.rows.length === ID.scan.total), `[${nm}] 실패 종목만 다시 조회 = 추가 호출 ${calls - c0}건 · 실패 0`);
     // 줄 → 기존 상세 화면 → 목록 복귀
-    const c1 = calls, first = await pg.getAttribute('.id-srow', 'data-idopen'); await pg.click('.id-srow'); await pg.waitForSelector('#idChart', { timeout: 8000 }); await pg.waitForTimeout(300);
+    const rowSel = (await pg.$('.id-srow')) ? '.id-srow' : '.id-stt tbody tr[data-idopen]';
+    const c1 = calls, first = await pg.getAttribute(rowSel, 'data-idopen'); await pg.click(rowSel); await pg.waitForSelector('#idChart', { timeout: 8000 }); await pg.waitForTimeout(300);
     ok(calls === c1 && await pg.evaluate(t => ID.t === t && !!document.querySelector('.id-card') && !!document.querySelector('[data-idback]') && !document.querySelector('.id-iv').hidden, first), `[${nm}] ${first} 줄 클릭 → 기존 차트·상세 화면(추가 호출 0) · 봉 간격 버튼 표시`);
     if (OUT) await pg.locator('#idPanel').screenshot({ path: `${OUT}/scan-open-${nm}.png` });
     await pg.click('[data-idback]'); await pg.waitForTimeout(200);
-    ok(calls === c1 && await pg.evaluate(() => document.querySelectorAll('.id-srow').length > 0 && ID.t === null), `[${nm}] ← 목록으로: 다시 부르지 않고 목록 복귀`);
+    ok(calls === c1 && await pg.evaluate(() => document.querySelectorAll('.id-srow, .id-stt tbody tr[data-idopen]').length > 0 && ID.t === null), `[${nm}] ← 목록으로: 다시 부르지 않고 목록 복귀`);
     // 90초 캐시
     await pg.click('#idScan'); await pg.waitForFunction(() => !ID.scan.running, null, { timeout: 30000 });
     ok(calls === c1 && /방금 받은 자료/.test(await pg.textContent('#idMsg')), `[${nm}] 90초 안 재조회 = 추가 호출 0 · 안내 문구`);

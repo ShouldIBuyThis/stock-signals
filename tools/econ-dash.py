@@ -261,6 +261,169 @@ def cards(bt):
     return core, sub
 
 
+# ── 종합 테마 히트맵(사전 계산 · 2026-12-16 G) ──
+# 값은 각 연구 파일의 순위를 그대로 옮긴다(새 점수 없음). 색은 그 지표 안 백분위 4등분이고, '관심 테마'는 진한 초록 칸 수로 고른 목록일 뿐
+# 상승 확률이 아니다(검증 안 함). 기술·옵션·실물경제 = cross_analysis.json 전체 순위 · 유동성·AI 종합 = liquidity-research.json live TOP10.
+HEAT_COLS = [("tech", "기술"), ("opt", "옵션"), ("econ", "실물경제"), ("liq", "유동성"), ("ai", "AI 종합")]
+HEAT_RULE = ("관심 테마 = 다섯 지표 중 '진한 초록'(그 지표 안 상위 25%) 칸이 많은 순 → 같으면 기술·옵션·실물경제 순위 백분위 평균이 높은 순. "
+             "여러 지표가 겹친 테마를 고른 목록이지 상승 확률이 아니에요(검증 안 함).")
+CAT_KO = {"early": "경기 초기 반등형", "late": "경기 후반·원자재형", "growth": "성장·기술형", "defensive": "방어형", "rate": "금리 민감형",
+          "policy": "정책·수주형", "safe": "안전자산형", "freight": "운임·물동량형"}
+
+
+def _pct(r, n):
+    return round(1 - (r - 1) / (n - 1), 3) if isinstance(r, int) and isinstance(n, int) and n >= 2 and 1 <= r <= n else None
+
+
+def _cls(p):
+    return None if p is None else "s" if p >= 0.75 else "g" if p >= 0.5 else "m" if p >= 0.25 else "w"
+
+
+def _cell(r, n, top_rows=None, universe=False):
+    """{r: 순위, n: 전체 수, p: 백분위, c: 색} · r=0 = 10위 밖(그 지표 순위 대상이지만 TOP10에 없음) · None = 자료 없음."""
+    if top_rows is not None:   # TOP10만 있는 지표
+        if r is None:
+            return {"r": 0, "n": n, "c": "x"} if universe else None
+    if not isinstance(r, int):
+        return None
+    p = _pct(r, n)
+    return {"r": r, "n": n, "p": p, "c": _cls(p)}
+
+
+def heat(bt, core, sub):
+    cx, lqr, tl = J(bt, "cross_analysis.json"), J(bt, "liquidity-research.json"), J(bt, "theme-leadlag.json")
+    TH = (tl or {}).get("themes") or {}
+    out = {"rule": HEAT_RULE, "cols": [{"k": k, "lab": lab} for k, lab in HEAT_COLS]}
+    for mk in ("us", "kr"):
+        R = g(lqr, "markets", mk) or {}
+        uni = {t.get("key") for t in (R.get("themes") or [])}
+        N = len(uni)
+        live = {f: {r.get("key"): r.get("rank") for r in (g(R, "live", f, "rows") or [])} for f in ("liquidity", "composite2")}
+        src = (cx or {}).get("rows") if mk == "us" else g(cx, "kr", "rows")
+        rows = []
+        for r in src or []:
+            key = r.get("key") or ("kr:" + r.get("name", ""))
+            c = {"tech": _cell(r.get("tech"), r.get("tech_n")), "opt": _cell(r.get("opt"), r.get("opt_n")), "econ": _cell(r.get("econ"), r.get("econ_n")),
+                 "liq": _cell(live["liquidity"].get(key), N, live["liquidity"], key in uni),
+                 "ai": _cell(live["composite2"].get(key), N, live["composite2"], key in uni)}
+            if mk == "kr" and c["tech"] is None and r.get("tech") is not None:
+                c["tech"] = _cell(r.get("tech"), r.get("tech_n") or 0)
+            strong = sum(1 for v in c.values() if v and v.get("c") == "s")
+            ps = [c[k]["p"] for k in ("tech", "opt", "econ") if c[k] and c[k].get("p") is not None]
+            rows.append({"key": key, "name": r.get("name"), "reps": (r.get("rep") or [])[:3], "cells": c, "strong": strong,
+                         "avg": round(sum(ps) / len(ps), 3) if ps else None, "na": sum(1 for v in c.values() if v is None)})
+        rows.sort(key=lambda x: (-x["strong"], -(x["avg"] if x["avg"] is not None else -1), x["name"] or ""))
+        for i, x in enumerate(rows, 1):
+            x["focus"] = i
+        out[mk] = {"asof": {"cross": (cx or {}).get("asof") if mk == "us" else g(cx, "kr", "asof"), "live": R.get("live_date")},
+                   "n": {"liq": N, "ai": N}, "rows": rows, "say": heat_say(rows, TH, mk)}
+    return out
+
+
+def _cw(k, c):
+    lab = dict(HEAT_COLS)[k]
+    return f"{lab} {c['r']}위" if c and c.get("r") else f"{lab} 10위 밖" if c else f"{lab} 자료 없음"
+
+
+def heat_say(rows, TH, mk):
+    """히트맵 아래 1~3문장 — 여러 지표가 강한 테마 · 지표끼리 엇갈린 테마(선후 특성으로 읽는 법) · 확률 아님."""
+    say = []
+    top = [x for x in rows if x["strong"] >= 3] or [x for x in rows if x["strong"] >= 2]
+    if top:
+        k = max(x["strong"] for x in top)
+        nm = [f"{x['name']}({' · '.join(_cw(c, x['cells'][c]) for c, _ in HEAT_COLS if x['cells'][c] and x['cells'][c].get('c') == 's')})" for x in top[:3]]
+        say.append(f"{'다섯 지표 중 ' if mk == 'us' else ''}{min(k, 3) if k >= 3 else 2}개 이상이 동시에 상위 25%인 테마는 {', '.join(nm)}{'예요' if len(top) <= 3 else f' 등 {len(top)}개예요'}.")
+    else:
+        say.append("여러 지표가 동시에 상위 25%인 테마는 지금 없어요 — 한 가지 지표만 강한 테마끼리는 순위가 엇갈려요.")
+    best = None
+    for x in rows:
+        hi = [(c, x["cells"][c]) for c, _ in HEAT_COLS if x["cells"][c] and x["cells"][c].get("c") == "s"]
+        lo = [(c, x["cells"][c]) for c in ("tech", "opt", "econ") if x["cells"][c] and x["cells"][c].get("c") == "w"]
+        if hi and lo:
+            gap = max(v["p"] for _, v in hi if v.get("p") is not None) - min(v["p"] for _, v in lo)
+            if best is None or gap > best[0]:
+                best = (gap, x, hi[0], lo[0])
+    if best:
+        _, x, (hk, hv), (lk, lv) = best
+        t = TH.get(x["key"]) or {}
+        cat = CAT_KO.get(t.get("cat"))
+        cwn = lambda k, c: f"{dict(HEAT_COLS)[k]} {c['r']}/{c['n']}위" if c.get("r") and c.get("n") else _cw(k, c)
+        s = f"{jo(x['name'], '은', '는')} {cwn(hk, hv)}인데 {cwn(lk, lv)}로 지표가 엇갈려요"
+        if lk == "econ" and t.get("cat") == "early":
+            s += f" — {cat}은 실물경제가 바닥일 때 주가가 먼저 오르는 경우가 많다고 알려져 있어 실물경제가 낮다고 곧 나쁜 신호는 아니에요(일반 특성 · 이 사이트 검증 통계 아님)"
+        elif cat:
+            s += f" — {jo(cat, '으로', '로')} 분류되는 테마라 지표마다 반응 시점이 다를 수 있어요(일반 특성)"
+        et = (t.get("types") or {}).get("econ")
+        if t.get("verified") and et in ("주가 선행", "양방향"):
+            s += f". 이 사이트 연구에서는 실물경제와의 관계가 '{et}'{jo(et, '으로', '로')[len(et):]} 확인됐어요(검증 통계)"
+        elif t:
+            s += ". 이 테마의 실물경제 선후 관계는 이 사이트 연구에서 확인되지 않았어요(가설)"
+        say.append(s + ".")
+    say.append("겹친 지표 수는 관찰 결과일 뿐 상승 확률이 아니에요 — 테마 이름을 누르면 무엇이 먼저 움직였는지(선행지표 특성)를 볼 수 있어요.")
+    return say[:3]
+
+
+def movers(core, sub, k=4):
+    """주요 순위 변화 — 핵심·보조 순위 카드 안 이전 기록 대비 가장 크게 오른/내린 테마(과거 변화, 예측 아님)."""
+    L = []
+    for c in core + sub:
+        w = (c.get("prev_w") or "직전") if c.get("obs") else "지난주"
+        for r in c.get("rows") or []:
+            pv, rk = r.get("prev"), r.get("rank")
+            if isinstance(pv, int) and isinstance(rk, int) and pv != rk:
+                L.append({"card": c.get("title"), "cid": c.get("id"), "key": r.get("key"), "name": r.get("name"), "prev": pv, "rank": rk, "d": pv - rk, "w": w})
+    up = sorted([x for x in L if x["d"] > 0], key=lambda x: (-x["d"], x["rank"]))
+    dn = sorted([x for x in L if x["d"] < 0], key=lambda x: (x["d"], x["rank"]))
+    seen, pick = set(), []
+    for x in up:
+        if x["key"] in seen:
+            continue
+        seen.add(x["key"])
+        pick.append(x)
+        if len(pick) >= k - 1:
+            break
+    return {"up": pick, "down": dn[:1]}
+
+
+def updates(bt, repo, mkt):
+    """마지막 갱신일 — 자료마다 기준일이 달라 한곳에 모은다."""
+    lx, lqr, cx, alt, opt = J(bt, "lead-intersect.json"), J(bt, "liquidity-research.json"), J(bt, "cross_analysis.json"), J(bt, "alternative_data.json"), J(bt, "option_daily.json")
+    U = [("시장 국면", g(mkt, "regime", "date")), ("옵션", g(opt, "meta", "session")), ("실물경제", g(alt, "meta", "updated")),
+         ("유동성", g(mkt, "liq", "asof")), ("기술·교차", (cx or {}).get("asof")), ("AI 종합·유동성 순위", g(lqr, "markets", "us", "live_date")),
+         ("교집합 순위", g(lx, "markets", "us", "live_date"))]
+    return [{"k": k, "d": v} for k, v in U if v]
+
+
+def rank_log(bt, H, keep=400):
+    """히트맵 순위를 날짜별로 쌓는다(backtest/econ_rank_log.json · 연구 자료, 원장 아님) — 다음 날 히트맵의 '직전 대비' 변화에 쓴다."""
+    p = os.path.join(bt, "econ_rank_log.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            LG = json.load(f)
+    except (OSError, ValueError):
+        LG = {}
+    LG.setdefault("note", "옵션·경제 종합 히트맵 순위 기록 — [기술, 옵션, 실물경제, 유동성, AI 종합] · 0 = 10위 밖 · null = 자료 없음 · 연구 자료(원장 아님)")
+    D = LG.setdefault("days", {})
+    for mk in ("us", "kr"):
+        h = H.get(mk) or {}
+        day = (h.get("asof") or {}).get("cross")
+        if not day:
+            continue
+        snap = {x["key"]: [(x["cells"][c] or {}).get("r") if x["cells"][c] else None for c, _ in HEAT_COLS] for x in h.get("rows") or []}
+        prevs = sorted(d for d in D if d < day and mk in D[d])
+        if prevs:
+            pd, P = prevs[-1], D[prevs[-1]][mk]
+            h["prev_date"] = pd
+            for x in h.get("rows") or []:
+                pv = P.get(x["key"])
+                if pv:
+                    x["prev"] = pv
+        D.setdefault(day, {})[mk] = snap
+    for d in sorted(D)[:-keep]:
+        D.pop(d, None)
+    return LG
+
+
 # ── 분석 모델별 예측력·활용도 비교 ──
 LX_USE = {"pair": "두 조건이 겹친 테마 후보 압축", "early": "초입 테마 조기 발굴", "count": "여러 근거가 겹친 테마 확인", "triple": "세 조건 겹침 후보 압축"}
 
@@ -416,11 +579,16 @@ def main():
     core, sub = cards(bt)
     note = "각 연구 결과 파일에서 그대로 복사(새 계산 없음) · 연구 자료, 원장 아님 · 운영 판정과 무관"
     gen = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    d = {"note": "옵션·경제 탭 첫 화면용 요약 — " + note, "generated_utc": gen, "market": market(bt, repo), "core": core, "sub": sub}
+    mkt = market(bt, repo)
+    mkt["movers"] = movers(core, sub)
+    mkt["updates"] = updates(bt, repo, mkt)
+    H = heat(bt, core, sub)
+    LG = rank_log(bt, H)
+    d = {"note": "옵션·경제 탭 첫 화면용 요약 — " + note, "generated_utc": gen, "market": mkt, "heat": H, "core": core, "sub": sub}
     m = {"note": "분석 모델별 예측력·활용도 비교표 — " + note, "generated_utc": gen, "models": models(bt)}
     out = a.out or bt
     os.makedirs(out, exist_ok=True)
-    for fn, obj in (("econ_dash.json", d), ("econ_models.json", m)):
+    for fn, obj in (("econ_dash.json", d), ("econ_models.json", m), ("econ_rank_log.json", LG)):
         fp = os.path.join(out, fn)
         try:   # 내용이 같으면 시각만 바뀐 파일을 다시 쓰지 않는다(자동 커밋 잡음 방지)
             old = json.load(open(fp, encoding="utf-8"))
