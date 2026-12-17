@@ -11927,7 +11927,7 @@ document.querySelector(".id-mode").addEventListener("click", ev => {
 
 function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foot } — 없으면 기존 개별 조회 그대로 */
   const c = o ? o.c : ID.cache.get(ID.t); if (!c) return;
-  const IV = o ? 5 : IV;
+  const IV = o ? 5 : ID.iv;   // 개별 조회 = 선택한 봉 간격 · 캡처 분석 = 5분 (12-17 캡처 작업에서 자기 참조로 잘못 넣어 개별 조회가 멈췄던 것 수정)
   const d = c.d, t = o ? o.t : ID.t, now = o ? o.now : Date.now()/1000, tzn = idTzName(d.tz), off = d.gmtoffset || 0;
   const A = idMtf(d, now); if (!A) return;
   const all = A.tf[IV], lastDay = A.lastDay;
