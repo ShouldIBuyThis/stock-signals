@@ -9,6 +9,7 @@ const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), H = re
 const ARG = process.argv.slice(2), opt = (k, d) => { const i = ARG.indexOf(k); return i < 0 ? d : ARG[i + 1]; }, has = k => ARG.includes(k);
 const CUT = '2026-11-09', NEWTAKE = opt('--newtake', '2026-12-15'), NEWEND = opt('--newend', '2026-12-16'), OUT = opt('--out', 'backtest/intraday-v3.json');
 const CASES = ['053800.KQ', '122640.KQ', '067310.KQ'];
+const DCASES = ['298040.KS'];   // §13 탐색(역발상) 사례 전용 — 1·2차 종목 선정(CASES 제외 규칙)에는 넣지 않는다
 const J = f => f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
 
 /* ── 화면 함수 추출 ── */
@@ -16,12 +17,16 @@ const ctx = vm.createContext({ Math, Date, Number, Array, Object, Set, Map, Stri
 vm.runInContext(['idLocal', 'idEma', 'idAgg', 'idMtf', 'idCandleFeat', 'idStarEvents'].map(H.extractFunction).join('\n') + '\n'
   + H.extractConst('ID_STAR_CANDS').replace('(typeof window !== "undefined" && window.__ID_STAR_CANDS) ||', '') + '\n'
   + H.extractConst('ID_STAR_NEW').replace('(typeof window !== "undefined" && window.__ID_STAR_NEW) ||', '')
-  + '\nthis.SE = idStarEvents; this.mtf = idMtf; this.C = ID_STAR_CANDS; this.N = ID_STAR_NEW;', ctx);
+  + '\nthis.SE = idStarEvents; this.mtf = idMtf; this.CF = idCandleFeat; this.C = ID_STAR_CANDS; this.N = ID_STAR_NEW;', ctx);
 const idOf = c => c.id || (c.pat === '장대양봉' ? 'bigup' : c.pat === '역망치형' ? 'invham' : c.pat);
 const UP = ctx.C.filter(c => c.dir === 'up').map(c => ({ ...c, id: idOf(c) })).concat(ctx.N);          // 화면 ⭐(위 방향) — lag 0
 const LIMV = [];                                                                                       // 지정가 전략 변형(lag 1·4)
 for (const c of ctx.N) if (c.kind === 'limvwap' || c.kind === 'limema9') for (const lag of [1, 4]) LIMV.push({ ...c, id: c.id + '@L' + lag, lag });
-const CANDS = UP.concat(LIMV);
+const DOWN = ctx.C.filter(c => c.dir === 'down').map(c => ({ ...c, id: 'dn:' + c.pat }));          // 화면 ⚠️(하락 주의) — §13 탐색
+const CANDS = UP.concat(DOWN, LIMV);
+/* §13 캔들 패턴(방향을 미리 정하지 않고 맥락별로 나눠 잰다) — idCandleFeat 이름 그대로 */
+const DPATS = ['잠자리 도지', '비석 도지', '망치형', '교수형', '역망치형', '유성형', '석별형', '샛별형', '하락장악형', '상승장악형', '장대음봉'];
+const DREC = [];   // §13 전용 기록 — 사전 등록 표(REC)와 섞지 않는다
 
 /* ── 자료 합치기 ── */
 const OLD = J(opt('--old')) || {}, NEW = J(opt('--new')) || {}, FRESH = J(opt('--fresh')) || {}, M1 = J(opt('--m1')) || {};
@@ -107,11 +112,11 @@ const HZ = [5, 15, 30, 60, 120], HK = ['m5', 'm15', 'm30', 'm60', 'm120', 'cl'];
 /* 5분봉 결과: 진입 봉 k0 시가(또는 지정 가격) → 각 시간 봉 종가 · 구간 최저(MAE) */
 function out5(B, k0, p0){
   if (k0 < 0 || k0 >= B.length) return null; p0 = p0 != null ? p0 : B[k0][1]; if (!(p0 > 0)) return null;
-  const ex = [], lo = []; let mn = Infinity;
-  const lows = []; for (let i = k0; i < B.length; i++){ mn = Math.min(mn, B[i][3]); lows.push(mn); }
-  for (const h of HZ){ const i = k0 + h / 5 - 1; ex.push(i < B.length ? B[i][4] : null); lo.push(i < B.length ? lows[i - k0] : null); }
-  ex.push(B[B.length - 1][4]); lo.push(lows[lows.length - 1]);
-  return { p0, ex, lo };
+  const ex = [], lo = [], hi = []; let mn = Infinity, mx = -Infinity;
+  const lows = [], highs = []; for (let i = k0; i < B.length; i++){ mn = Math.min(mn, B[i][3]); mx = Math.max(mx, B[i][2]); lows.push(mn); highs.push(mx); }
+  for (const h of HZ){ const i = k0 + h / 5 - 1; ex.push(i < B.length ? B[i][4] : null); lo.push(i < B.length ? lows[i - k0] : null); hi.push(i < B.length ? highs[i - k0] : null); }
+  ex.push(B[B.length - 1][4]); lo.push(lows[lows.length - 1]); hi.push(highs[highs.length - 1]);
+  return { p0, ex, lo, hi };
 }
 /* 1분봉 결과(지연 비교): 시각 ts 이후 첫 1분봉 시가 진입 → +h분 */
 function out1(M, ts){
@@ -179,9 +184,9 @@ for (const [t, bars] of Object.entries(DATA)){
     const outs = tauEnd => { const o = {}; for (const d of [0, 5, 20]){ const k = nextK(tauEnd + d * 60); o[d] = k >= 0 ? out5(B, k, null) : null; } return o; };
     const outs1 = tauEnd => M ? Object.fromEntries([0, 1, 5, 20].map(d => [d, out1(M, tauEnd + d * 60)])) : null;
     /* 봉마다 그 봉 끝까지만 — 상태·특징 */
-    const FE = {}; let prev = null, run = 0, upRun = 0;
+    const FE = {}, CXm = {}; let prev = null, run = 0, upRun = 0, dHi = -Infinity, dLo = Infinity;
     for (let k = 0; k < B.length; k++){
-      const tau = B[k][0] + 300, q0 = process.hrtime.bigint();
+      const tau = B[k][0] + 300, q0 = process.hrtime.bigint(); dHi = Math.max(dHi, B[k][2]); dLo = Math.min(dLo, B[k][3]);
       const A = ctx.mtf({ ...base, lastTrade: tau, bars: hist.concat(B.slice(0, k + 1).map(b => b.slice(0, 6))) }, tau);
       PERF.mtf.push(Number(process.hrtime.bigint() - q0) / 1e6);
       const D = A && A.tf[5].filter(r => r.done), L = D && D[D.length - 1];
@@ -193,6 +198,12 @@ for (const [t, bars] of Object.entries(DATA)){
       if (F && st !== prev && ['up', 'go', 'wait'].includes(st)) REC.push({ ...C0, kind: 'state', typ: st, ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
       if (F && st === 'up' && run === 6) REC.push({ ...C0, kind: 'state', typ: 'up30', ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
       if (F && F.cons) REC.push({ ...C0, kind: 'cons', typ: 'cons', ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
+      /* §13: 캔들 맥락(화면 idCandleFeat 그대로) + 당일 위치 — 하락 주의 상태 진입·패턴 봉은 DREC에만 */
+      if (F){ const cf = ctx.CF(A, L); if (cf){
+        const cx = { into: cf.f.into, tr30: cf.f.tr30, toS: cf.f.toS, toR: cf.f.toR, cvr: cf.f.vr, pos: dHi > dLo ? (B[k][4] - dLo) / (dHi - dLo) : null, names: cf.names.filter(x => DPATS.includes(x)), m: F.m, state: st };
+        CXm[B[k][0]] = cx; const sub = { m: F.m, dret: F.dret, state: st };
+        if (st === 'down' && prev !== 'down') DREC.push({ ...C0, kind: 'dstate', ts: B[k][0], F: sub, cx, O: outs(tau) });
+        if (cx.names.length) DREC.push({ ...C0, kind: 'cdl', ts: B[k][0], F: sub, cx, O: outs(tau) }); } }
       prev = st;
     }
     /* ⭐ (idStarEvents 하루 전체 — 화면 정의 lag 0 + 지정가 전략 변형) */
@@ -205,6 +216,8 @@ for (const [t, bars] of Object.entries(DATA)){
     for (const ev of evs){
       const kb = B.findIndex(b => b[0] === ev.ts); if (kb < 0) continue;
       const disp = ev.items.filter(c => c.dir === 'up' && !/@L/.test(c.id)), lims = ev.items.filter(c => /^(krvw|krema)/.test(c.id));
+      const dn = ev.items.filter(c => c.dir === 'down');
+      if (dn.length){ const cx = CXm[ev.ts] || null; DREC.push({ ...C0, kind: 'dstar', pats: dn.map(c => c.pat), ts: ev.ts, F: cx ? { m: cx.m, state: cx.state } : null, cx, O: outs(ev.ts + 300) }); }
       const lim = {};
       for (const c of lims){ const px = ev.px && ev.px[c.id]; if (px == null) continue;
         const cert = B[kb][3] <= px - (kr ? tickKR(px, PRODS.has(t)) : px * 0.0005);
@@ -483,12 +496,55 @@ const PERFO = { mtf_ms: { avg: rnd(PERF.mtf.reduce((a, b) => a + b, 0) / (PERF.m
   se_fullday_ms: { avg: rnd(PERF.se.reduce((a, b) => a + b, 0) / (PERF.se.length || 1), 1), p95: pct(PERF.se, 0.95), max: pct(PERF.se, 0.999) },
   se_last12_ms: { avg: rnd(PERF.seLast.reduce((a, b) => a + b, 0) / (PERF.seLast.length || 1), 1), p95: pct(PERF.seLast, 0.95) } };
 
+/* ── §13 탐색: 하락 주의 신호의 역발상 예측력 · 캔들 패턴 맥락 분리 (사전 등록 판정과 무관 · DREC만 사용) ── */
+const mfeOf = (r, d, h) => { const o = r.O && r.O[d]; if (!o || !o.hi || o.hi[hzi(h)] == null) return null; return (o.hi[hzi(h)] / o.p0 - 1) * 100; };
+function dstat(recs, d, h, o = {}){   // 오른 비율·내린 비율·평균 등락·평균 최고 상승폭·평균 최대 하락폭·역발상 매수 비용 뒤
+  const S = stats(recs, d, h, o); if (!S.n) return S;
+  let up = 0, dn = 0, n = 0, mf = 0, nm = 0; for (const r of recs){ const g = gross(r, d, h); if (g == null) continue; n++; if (g > 0) up++; else if (g < 0) dn++; const x = mfeOf(r, d, h); if (x != null){ mf += x; nm++; } }
+  return { ...S, up: rnd(up / n * 100, 1), dn: rnd(dn / n * 100, 1), mfe: nm ? rnd(mf / nm) : null }; }
+const DSETS = { s1: r => r.stage === 1, s2: r => r.stage === 2, all: r => r.per !== 'new' && !r.case && !r.etf };
+const DEVT = { '⚠️ 하락 주의 별표(화면 정의)': r => r.kind === 'dstar', '🔵 하락 주의 상태 진입': r => r.kind === 'dstate',
+  ...Object.fromEntries(DPATS.map(p => [`캔들: ${p}`, r => r.kind === 'cdl' && r.cx.names.includes(p)])) };
+const DCTX = {
+  '직전 30분 흐름': { '오르던 중': r => r.cx && r.cx.into === 'up', '내리던 중': r => r.cx && r.cx.into === 'down', '보합': r => r.cx && r.cx.into === 'flat' },
+  '당일 위치': { '저점권(하위 1/3)': r => r.cx && r.cx.pos != null && r.cx.pos < 1 / 3, '중간': r => r.cx && r.cx.pos != null && r.cx.pos >= 1 / 3 && r.cx.pos <= 2 / 3, '고점권(상위 1/3)': r => r.cx && r.cx.pos != null && r.cx.pos > 2 / 3 },
+  '지지·저항(15분 · ATR)': { '지지선 근접(≤0.5)': r => r.cx && r.cx.toS != null && r.cx.toS <= 0.5 && !(r.cx.toR != null && r.cx.toR <= 0.5), '저항선 근접(≤0.5)': r => r.cx && r.cx.toR != null && r.cx.toR <= 0.5 && !(r.cx.toS != null && r.cx.toS <= 0.5), '그 밖': r => r.cx && !((r.cx.toS != null && r.cx.toS <= 0.5) !== (r.cx.toR != null && r.cx.toR <= 0.5)) },
+  '거래량(직전 20봉 대비)': { '급증(≥1.5배)': r => r.cx && r.cx.cvr != null && r.cx.cvr >= 1.5, '보통 이하(<1.5배)': r => r.cx && r.cx.cvr != null && r.cx.cvr < 1.5 },
+};
+/* 역발상 산식 2개 — 2026-12-17 효성중공업 사례를 본 뒤 정한 것이라 독립 검증이 아니다(탐색). 12-17은 통계에서 빠진다(per new) */
+const isDown = r => r.kind === 'dstar' || r.kind === 'dstate';
+const DCAND = {
+  'C1 하락 주의 + 저점권 + 지지선 근접 + 거래량 급증': r => isDown(r) && DCTX['당일 위치']['저점권(하위 1/3)'](r) && r.cx.toS != null && r.cx.toS <= 0.5 && DCTX['거래량(직전 20봉 대비)']['급증(≥1.5배)'](r),
+  'C2 아랫꼬리(잠자리 도지·망치형) + 내리던 중 + 지지선 근접': r => r.kind === 'cdl' && (r.cx.names.includes('잠자리 도지') || r.cx.names.includes('망치형')) && r.cx.into === 'down' && r.cx.toS != null && r.cx.toS <= 0.5,
+};
+const D5H = ['m5', 'm15', 'm30', 'm60', 'm120'], CONTRA = { events: {}, ctx: {}, cands: {}, base: {}, case: {} };
+for (const [sk, sf] of Object.entries(DSETS)) for (const [tk, T] of Object.entries(TR4)){
+  const key = sk + '|' + tk, P = DREC.filter(r => sf(r) && r.mk === T.mk);
+  const bsel = b => b.mk === T.mk && (sk === 's1' ? b.stage === 1 : sk === 's2' ? b.stage === 2 : b.per !== 'new' && !b.case && !b.etf), BH = Object.fromEntries(HK.map(h => [h, baseBy(bsel, T.d, h)]));
+  const BB = BASE.filter(bsel); CONTRA.base[key] = Object.fromEntries(HK.map(h => [h, dstat(BB, T.d, h)]));
+  for (const [en, ef] of Object.entries(DEVT)){ const R = dedup(P.filter(ef)); if (!R.length) continue;
+    (CONTRA.events[en] = CONTRA.events[en] || {})[key] = Object.fromEntries(HK.map(h => [h, dstat(R, T.d, h, sk === 's1' ? { base: BH[h] } : { boot: true, base: BH[h] })]));
+    if (sk === 's1') continue;   // 맥락 분리는 2차·전체만(크기)
+    for (const [cn, levels] of Object.entries(DCTX)) for (const [ln, lf] of Object.entries(levels)){ const X = R.filter(lf); if (X.length < 15) continue;
+      ((CONTRA.ctx[en] = CONTRA.ctx[en] || {})[cn + '|' + ln] = CONTRA.ctx[en][cn + '|' + ln] || {})[key] = Object.fromEntries(D5H.map(h => [h, dstat(X, T.d, h, { base: BH[h] })])); } }
+  for (const [cn, cf] of Object.entries(DCAND)){ const R = dedup(P.filter(cf));
+    (CONTRA.cands[cn] = CONTRA.cands[cn] || {})[key] = Object.fromEntries(HK.map(h => [h, dstat(R, T.d, h, { boot: true, base: BH[h] })])); } }
+/* 탐색 기준 표시(사전 등록 §7 2차 문턱을 빌려 '참고'로만): 1차·2차 각각 n≥50 · 비용 뒤>0 · 적중≥기준선+3 · 기준선 대비>0 — 15·30·60분 중 하나라도 */
+for (const [cn, byKey] of Object.entries(CONTRA.cands)) for (const tk of Object.keys(TR4)){
+  const okAt = (sk, h) => { const x = (byKey[sk + '|' + tk] || {})[h]; return !!(x && x.n >= 50 && x.net > 0 && x.baseHit != null && x.hit >= x.baseHit + 3 && x.ex > 0); };
+  (CONTRA.verdict = CONTRA.verdict || {})[cn + '|' + tk] = ['m15', 'm30', 'm60'].filter(h => okAt('s1', h) && okAt('s2', h)); }
+/* 사례: 효성중공업 2026-12-17 — 하락 주의 사건 하나하나(통계와 분리) */
+for (const t of DCASES){ const R = DREC.filter(r => r.t === t && r.per === 'new').sort((a, b) => a.ts - b.ts); if (!R.length) continue;
+  CONTRA.case[t] = { day: R[0].day, events: R.map(r => ({ hm: `${String(Math.floor(r.cx ? r.cx.m / 60 : 0)).padStart(2, '0')}:${String(r.cx ? r.cx.m % 60 : 0).padStart(2, '0')}`, kind: r.kind, pats: r.pats || (r.cx && r.cx.names) || [], cx: r.cx,
+    out: Object.fromEntries([0, 5, 20].map(d => [d, Object.fromEntries(D5H.concat('cl').map(h => [h, { g: rnd(gross(r, d, h), 2), up: rnd(mfeOf(r, d, h), 2), dn: rnd(maeOf(r, d, h), 2) }]))])) })) }; }
+CONTRA.meta = { n: DREC.length, kinds: Object.fromEntries(['dstar', 'dstate', 'cdl'].map(k => [k, DREC.filter(r => r.kind === k).length])), pats: DPATS, note: '§13 탐색 — 사전 등록 판정과 무관 · 역발상 = 신호 다음 봉(지연 반영) 매수, 보수 비용' };
+
 const OUTJ = { meta: { prereg: 'docs/2026-12-17-intraday-v3.md', generated: new Date().toISOString(), cut: CUT, newend: NEWEND, tickers: Object.keys(DATA).length,
     days: { dev: [...new Set(REC.filter(r => r.per === 'dev').map(r => r.day))].length, ind: [...new Set(REC.filter(r => r.per === 'ind').map(r => r.day))].length },
     m1: { tickers: Object.keys(M1).length, days: [...new Set(Object.values(M1).flatMap(x => x.bars.map(dayOf)))].sort().filter((d, i, a) => i === 0 || i === a.length - 1) },
     recs: REC.length, base: BASE.length, gapQ20: rnd(GAPQ20, 4), cases: CASES },
   stages: { ...stageMeta, cls: Object.fromEntries(Object.entries(CLS).map(([t, x]) => [t, [TYPE[t] || null, rnd(x.R * 100, 1), rnd(x.sd * 100, 2), rnd(x.J * 100, 1)]])) },
-  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP,
+  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP, contra: CONTRA,
   first: FIRST, cross: CROSS, delay: DELAY, hz: HZT, baseline: BASEL, limits: LIMS, freq: FREQT, perf: PERFO, cases: CASE,
   unmeasured: ['테마 기술적 강세 순위·상승 가속도 — 날짜별 순위 기록이 2026-12-16부터(econ_rank_log)', '옵션 수급 — 날짜별 기록 2일(option_daily history_days)', '실물경제 순위·AI 종합 — 날짜별 기록 1~2일(econ_rank_history)'] };
 fs.writeFileSync(OUT, JSON.stringify(OUTJ));
