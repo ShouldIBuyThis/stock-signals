@@ -1,0 +1,64 @@
+name: 국장 앞설 테마 장기 백테스트 연구 (수동)
+
+# 연구 자료(원장 아님) — backtest/kr-theme-lab.json만 커밋한다. 2026-12-18 원호스트 허락.
+# 사전 등록: docs/2026-12-18-kr-theme-lead.md. 규칙은 결과를 본 뒤 바꾸지 않는다.
+# 운영 evaluate()·테마 산식·signals.json·history/·index.html은 건드리지 않는다(도구가 index.html 함수를 문자열로 읽어 쓴다).
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: '소급 기간(년) — 10이면 2017~ (2022 하락장 포함)'
+        required: false
+        default: '10'
+      days:
+        description: '소급 거래일 수(10년이면 2400 이하)'
+        required: false
+        default: '2400'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kr-theme-lab
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy exchange_calendars requests lxml
+      - name: 소급 원본 (운영 analyze() 그대로 · 한 번만 받는다)
+        run: python tools/backfill_backtest.py --years "${{ inputs.years || '10' }}" --days "${{ inputs.days || '2400' }}" --out "$RUNNER_TEMP/raw.json"
+      - name: 국장·미장 따로 테마 순위 재실행
+        run: node tools/kr-theme-lab.js "$RUNNER_TEMP/raw.json" "$RUNNER_TEMP/kr-theme-lab.json"
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/kr-theme-lab.json"
+          [ -s "$O" ] || { echo "::error::결과 파일 없음"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BR="${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C krtheme-out "origin/$BR"
+            cp "$O" backtest/kr-theme-lab.json
+            git add backtest/kr-theme-lab.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 국장 앞설 테마 장기 백테스트 결과 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
