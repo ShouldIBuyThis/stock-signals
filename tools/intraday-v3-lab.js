@@ -163,7 +163,8 @@ function feats(D, n, ctxDay){
 }
 
 /* ── 재생 ── */
-const REC = [], BASE = [], BELOW = {}, PERF = { se: [], seLast: [], mtf: [] }, CASE = {};
+const REC = [], BASE = [], BELOW = {}, PERF = { se: [], seLast: [], mtf: [] }, CASE = {}, CBARS = {};
+const rnd = (x, k = 3) => x == null || !isFinite(x) ? null : +x.toFixed(k);
 const t0clock = Date.now();
 for (const [t, bars] of Object.entries(DATA)){
   const kr = isKR(t), mk = kr ? 'kr' : 'us';
@@ -236,6 +237,7 @@ for (const [t, bars] of Object.entries(DATA)){
       let iEnd = TD.slice(i0).findIndex(b => b.c < b.e20); const hiI = TD.slice(i0).reduce((bi, b, i, a) => b.h > a[bi].h ? i : bi, 0);
       r.dur = { below20: iEnd < 0 ? null : iEnd * 5, censored: iEnd < 0, toHigh: hiI * 5 };
     }
+    if (per === 'new' && (C0.case || DCASES.includes(t))) CBARS[t] = { day: today.day, rows: TD.map(b => [b.ts, b.o, b.h, b.l, b.c, b.v, rnd(b.e9, 4), rnd(b.e20, 4), b.vw == null ? null : rnd(b.vw, 4)]) };
     if (C0.case && per === 'new') CASE[t] = { day: today.day, bars: B.length, stars: dayStars.map(r => ({ hm: `${String(Math.floor(r.F ? r.F.m / 60 : 0)).padStart(2, '0')}:${String(r.F ? r.F.m % 60 : 0).padStart(2, '0')}`, ts: r.ts, ids: r.ids, ord: r.ord, ep: r.ep, state: r.F && r.F.state, F: r.F, O: r.O })) };
   }
 }
@@ -247,7 +249,6 @@ const hzi = h => HK.indexOf(h);
 const val = (r, d, h, mode = 'cons', src = 'O') => { const o = r[src] && r[src][d]; if (!o) return null; const i = hzi(h); return netOf(r.t, o.p0, o.ex[i], mode); };
 const gross = (r, d, h, src = 'O') => { const o = r[src] && r[src][d]; if (!o || o.ex[hzi(h)] == null) return null; return (o.ex[hzi(h)] / o.p0 - 1) * 100; };
 const maeOf = (r, d, h, src = 'O') => { const o = r[src] && r[src][d]; if (!o || o.lo[hzi(h)] == null) return null; return (o.lo[hzi(h)] / o.p0 - 1) * 100; };
-const rnd = (x, k = 3) => x == null || !isFinite(x) ? null : +x.toFixed(k);
 function boot(groups, B = 2000){            // 날짜 묶음 부트스트랩: groups = [[합, 개수], ...]
   const n = groups.length; if (n < 5) return null; let seed = 12345; const rnd01 = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const ms = []; for (let b = 0; b < B; b++){ let s = 0, c = 0; for (let i = 0; i < n; i++){ const g = groups[Math.floor(rnd01() * n)]; s += g[0]; c += g[1]; } ms.push(c ? s / c : 0); }
@@ -539,12 +540,34 @@ for (const t of DCASES){ const R = DREC.filter(r => r.t === t && r.per === 'new'
     out: Object.fromEntries([0, 5, 20].map(d => [d, Object.fromEntries(D5H.concat('cl').map(h => [h, { g: rnd(gross(r, d, h), 2), up: rnd(mfeOf(r, d, h), 2), dn: rnd(maeOf(r, d, h), 2) }]))])) })) }; }
 CONTRA.meta = { n: DREC.length, kinds: Object.fromEntries(['dstar', 'dstate', 'cdl'].map(k => [k, DREC.filter(r => r.kind === k).length])), pats: DPATS, note: '§13 탐색 — 사전 등록 판정과 무관 · 역발상 = 신호 다음 봉(지연 반영) 매수, 보수 비용' };
 
+/* ── 사례 3종목 시험 비교(사용자 지시 2026-12-17 · 원호스트 허락): 사례 종목은 1·2차 표본에서 빠져 있어 그 과거(≤12-16)가 그대로 보류 표본이다.
+   기존(후보의 바탕 신호 · 별표 전체) vs 후보 산식 — 5·15·30·60·120분·종가, 좋은 신호 누락률, 12-17 사건 시각(차트용) */
+const CASECMP = { note: '사례 종목 과거(개발+독립 구간)는 1·2차 선정·판정에 쓰이지 않은 보류 표본 · 12-17은 사건 시각만', cands: [] };
+{ const CR = REC.filter(r => r.case && r.mk === 'kr'), hist = CR.filter(r => r.per !== 'new'), day17 = CR.filter(r => r.per === 'new');
+  const pass3 = new Set(STAGE3.filter(x => x.pass).map(x => x.track + '|' + x.label));
+  const one = (label, track, baseF, newF, info) => { const T = TRACK[track], O = dedup(hist.filter(baseF)), N = dedup(hist.filter(newF)), S = dedup(hist.filter(isStar));
+    const good = O.filter(r => { const v = val(r, T.d, 'm60'); return v != null && v >= 1.0; }), miss = good.filter(r => !newF(r)).length;
+    const per = {}; for (const t of CASES){ per[t] = { old: stats(O.filter(r => r.t === t), T.d, 'm15'), oldm60: stats(O.filter(r => r.t === t), T.d, 'm60'), neu: stats(N.filter(r => r.t === t), T.d, 'm15'), neum60: stats(N.filter(r => r.t === t), T.d, 'm60') }; }
+    const hm = r => r.F ? `${String(Math.floor(r.F.m / 60)).padStart(2, '0')}:${String(r.F.m % 60).padStart(2, '0')}` : null;
+    CASECMP.cands.push({ label, track, ...info,
+      starAll: Object.fromEntries(HK.map(h => [h, stats(S, T.d, h)])), old: Object.fromEntries(HK.map(h => [h, stats(O, T.d, h)])), neu: Object.fromEntries(HK.map(h => [h, stats(N, T.d, h)])),
+      nGood: good.length, missGood: good.length ? rnd(miss / good.length * 100, 1) : null, per,
+      d17: Object.fromEntries(CASES.map(t => [t, { old: day17.filter(r => r.t === t && baseF(r)).map(r => ({ ts: r.ts, hm: hm(r) })), neu: day17.filter(r => r.t === t && newF(r)).map(r => ({ ts: r.ts, hm: hm(r) })) }])) }); };
+  for (const [tk, list] of Object.entries(SEL)) if (TRACK[tk].mk === 'kr') for (const c of list){ const st2 = STAGE2.find(x => x.track === tk && x.base === c.base && x.label === c.parts.map(p => p.label).join(' ∧ '));
+    one(c.base + ' · ' + c.parts.map(p => p.label).join(' ∧ '), tk, BASES[c.base], candFn(c), { h: c.h, pass2: !!(st2 && st2.pass), pass3: pass3.has(tk + '|' + c.base + ' · ' + c.parts.map(p => p.label).join(' ∧ ')), kind: 'up' }); }
+  /* 역발상(§13 탐색) — 사례 3종목 과거의 하락 주의 사건 */
+  const DH = DREC.filter(r => r.case && r.per !== 'new'), D17 = DREC.filter(r => r.case && r.per === 'new');
+  for (const [cn, cf] of Object.entries(DCAND)) for (const tk of ['kr20', 'kr5']){ const T = TRACK[tk], O = dedup(DH.filter(isDown)), N = dedup(DH.filter(cf));
+    CASECMP.cands.push({ label: cn, track: tk, kind: 'contra', pass2: false, pass3: false, explore: (CONTRA.verdict || {})[cn + '|' + tk] || [],
+      old: Object.fromEntries(HK.map(h => [h, dstat(O, T.d, h)])), neu: Object.fromEntries(HK.map(h => [h, dstat(N, T.d, h)])),
+      d17: Object.fromEntries(CASES.map(t => [t, { old: D17.filter(r => r.t === t && isDown(r)).map(r => ({ ts: r.ts })), neu: D17.filter(r => r.t === t && cf(r)).map(r => ({ ts: r.ts })) }])) }); } }
+
 const OUTJ = { meta: { prereg: 'docs/2026-12-17-intraday-v3.md', generated: new Date().toISOString(), cut: CUT, newend: NEWEND, tickers: Object.keys(DATA).length,
     days: { dev: [...new Set(REC.filter(r => r.per === 'dev').map(r => r.day))].length, ind: [...new Set(REC.filter(r => r.per === 'ind').map(r => r.day))].length },
     m1: { tickers: Object.keys(M1).length, days: [...new Set(Object.values(M1).flatMap(x => x.bars.map(dayOf)))].sort().filter((d, i, a) => i === 0 || i === a.length - 1) },
     recs: REC.length, base: BASE.length, gapQ20: rnd(GAPQ20, 4), cases: CASES },
   stages: { ...stageMeta, cls: Object.fromEntries(Object.entries(CLS).map(([t, x]) => [t, [TYPE[t] || null, rnd(x.R * 100, 1), rnd(x.sd * 100, 2), rnd(x.J * 100, 1)]])) },
-  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP, contra: CONTRA,
+  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP, contra: CONTRA, caseCmp: CASECMP, caseBars: CBARS,
   first: FIRST, cross: CROSS, delay: DELAY, hz: HZT, baseline: BASEL, limits: LIMS, freq: FREQT, perf: PERFO, cases: CASE,
   unmeasured: ['테마 기술적 강세 순위·상승 가속도 — 날짜별 순위 기록이 2026-12-16부터(econ_rank_log)', '옵션 수급 — 날짜별 기록 2일(option_daily history_days)', '실물경제 순위·AI 종합 — 날짜별 기록 1~2일(econ_rank_history)'] };
 fs.writeFileSync(OUT, JSON.stringify(OUTJ));
