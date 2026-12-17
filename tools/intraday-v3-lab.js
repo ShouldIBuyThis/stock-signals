@@ -262,7 +262,8 @@ function stats(recs, d, h, o = {}){
 function baseBy(sel, d, h, src = 'O'){ const g = {}; for (const b of BASE) if (sel(b)){ const v = val(b, d, h, 'cons', src), gg = gross(b, d, h, src); if (v == null) continue; const x = g[b.h] = g[b.h] || { s: 0, hs: 0, n: 0 }; x.s += v; x.hs += gg > 0 ? 1 : 0; x.n++; }
   return Object.fromEntries(Object.entries(g).map(([k, x]) => [k, { net: x.s / x.n, hit: x.hs / x.n * 100, n: x.n }])); }
 const baseAll = (bh) => { let n = 0, s = 0, hs = 0; for (const x of Object.values(bh)){ n += x.n; s += x.net * x.n; hs += x.hit * x.n; } return n ? { n, net: rnd(s / n), hit: rnd(hs / n, 1) } : { n: 0 }; };
-function dedup(recs){ const out = [], last = {}; for (const r of recs.slice().sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.ts - b.ts)){ const k = r.t + r.day; if (last[k] != null && r.ts - last[k] <= 1800) continue; last[k] = r.ts; out.push(r); } return out; }
+/* 같은 사건 = 같은 종목·날, '앞 별표'와 w초 이내(사슬 기준 · 사전 등록 §3 문구 그대로) — 앞 별표는 지워져도 사슬을 잇는다 */
+function dedup(recs, w = 1800){ const out = [], last = {}; for (const r of recs.slice().sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.ts - b.ts)){ const k = r.t + r.day, lp = last[k]; last[k] = r.ts; if (lp != null && r.ts - lp <= w) continue; out.push(r); } return out; }
 
 /* 기본 신호 */
 const BASES = {
@@ -404,10 +405,10 @@ function sideCmp(baseFn){
   for (const [sk, sf] of Object.entries({ s1: r => r.stage === 1, s2: r => r.stage === 2, all: SETS.all })) for (const [tk, T] of Object.entries(TR4)){
     const R = REC.filter(r => sf(r) && r.mk === T.mk && baseFn(r)); if (!R.length) continue;
     const good = R.filter(r => { const v = val(r, T.d, 'm60'); return v != null && v >= GOOD(r); });
-    const row = out[sk + '|' + tk] = { all: { m15: stats(R, T.d, 'm15'), m60: stats(R, T.d, 'm60') }, nGood: good.length };
+    const row = out[sk + '|' + tk] = { all: { m15: stats(R, T.d, 'm15'), m30: stats(R, T.d, 'm30'), m60: stats(R, T.d, 'm60') }, nGood: good.length };
     for (const [k, f] of Object.entries(SIDE)){ const rm = R.filter(f), kp = R.filter(r => !f(r)), gRm = good.filter(f).length;
       row[k] = { rmShare: rnd(rm.length / R.length * 100, 1), missGood: good.length ? rnd(gRm / good.length * 100, 1) : null,
-        kept: { m15: stats(kp, T.d, 'm15'), m60: stats(kp, T.d, 'm60') }, removed: { m15: stats(rm, T.d, 'm15'), m60: stats(rm, T.d, 'm60') } }; } }
+        kept: { m15: stats(kp, T.d, 'm15'), m30: stats(kp, T.d, 'm30'), m60: stats(kp, T.d, 'm60') }, removed: { m15: stats(rm, T.d, 'm15'), m30: stats(rm, T.d, 'm30'), m60: stats(rm, T.d, 'm60') } }; } }
   return out; }
 const SIDEW = { krema: sideCmp(BASES.krema), star: sideCmp(isStar), wait: sideCmp(BASES.wait) };
 /* 판정(§8): 1차·2차 모두 지운 쪽 < 남긴 쪽 · 남긴 쪽 +0.05%p 이상 · 누락률 ≤ 지운 비율 (현실 트랙, +60분) */
@@ -426,6 +427,23 @@ function repeatCmp(){ const out = {};
     out[sk + '|' + tk] = Object.fromEntries([['R0 없음', R], ['R1 사건당 첫 별표', dedup(R)], ['R2 EMA20 이탈 뒤 재무장', R2b], ['R3 하루 3개까지', R3]].map(([k, xs]) => [k, { perTkDay: rnd(xs.length / td, 2), m15: stats(xs, T.d, 'm15'), m60: stats(xs, T.d, 'm60') }])); }
   return out; }
 const REPEATLIM = repeatCmp();
+
+/* ── 2026-12-17 사용자 추가 지시(결과 전 · 탐색 비교 · 채택 기준 불변) ──
+   (a) 반복 별표 묶음 방식: 15·30·60분 사슬 + 추세 전환 초기화(EMA20 아래 종가 봉 뒤에만 새 사건) — 별표 전체, 6시간
+   (b) 최초 vs 반복: 그날 최초(ord 1) · 반복 전부(ord≥2, 별표마다) · 반복 중 새 사건 첫 별표 · 사건 안 반복 — 6시간, 날짜 부트스트랩 · 시간대 맞춘 기준선 */
+function trReset(R){ const out = [], lastKeep = {}; for (const r of R.slice().sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.ts - b.ts)){ const k = r.t + r.day, lk = lastKeep[k];
+  if (lk == null || (BELOW[k] || []).some(ts => ts > lk && ts < r.ts)){ out.push(r); lastKeep[k] = r.ts; } } return out; }
+const GROUPX = {}, FIRSTREP = {};
+for (const [sk, sf] of Object.entries(SETS)) for (const [tk, T] of Object.entries(TR4)){
+  const R = REC.filter(r => sf(r) && r.mk === T.mk && r.kind === 'star'); if (!R.length) continue;
+  const td = new Set(R.map(r => r.t + r.day)).size;
+  const bsel = b => b.mk === T.mk && (sk === 's2' ? b.stage === 2 : b.per !== 'new' && !b.case && !b.etf), BH = Object.fromEntries(HK.map(h => [h, baseBy(bsel, T.d, h)]));
+  const six = xs => Object.fromEntries(HK.map(h => [h, stats(xs, T.d, h, { boot: true, base: BH[h] })]));
+  GROUPX[sk + '|' + tk] = Object.fromEntries([['묶음 없음(별표마다)', R], ['15분 묶음', dedup(R, 900)], ['30분 묶음(사전 등록)', dedup(R, 1800)], ['60분 묶음', dedup(R, 3600)], ['추세 전환 초기화(EMA20 이탈 뒤)', trReset(R)]]
+    .map(([k, xs]) => [k, { perTkDay: rnd(xs.length / td, 2), ...six(xs) }]));
+  FIRSTREP[sk + '|' + tk] = Object.fromEntries([['그날 최초 별표', R.filter(r => r.ord === 1)], ['반복 별표 전부(별표마다)', R.filter(r => r.ord >= 2)],
+    ['반복 중 새 사건 첫 별표(30분 넘게 쉰 뒤)', R.filter(r => r.ord >= 2 && r.epFirst)], ['사건 안 반복(30분 이내)', R.filter(r => !r.epFirst)]]
+    .map(([k, xs]) => [k, { perTkDay: rnd(xs.length / td, 2), ...six(xs) }])); }
 
 /* §6 첫 별표 교집합 · §7 기존 지표 교집합 */
 const FIRSTX = { '첫 별표 단독': r => true, '+ 거래량 급증(1.5배↑)': r => r.F && r.F.vr >= 1.5, '+ 이동평균 상승 가속(acc>0)': r => r.F && r.F.acc > 0, '+ 전날 일봉 강세': r => r.dgS,
@@ -470,7 +488,7 @@ const OUTJ = { meta: { prereg: 'docs/2026-12-17-intraday-v3.md', generated: new 
     m1: { tickers: Object.keys(M1).length, days: [...new Set(Object.values(M1).flatMap(x => x.bars.map(dayOf)))].sort().filter((d, i, a) => i === 0 || i === a.length - 1) },
     recs: REC.length, base: BASE.length, gapQ20: rnd(GAPQ20, 4), cases: CASES },
   stages: { ...stageMeta, cls: Object.fromEntries(Object.entries(CLS).map(([t, x]) => [t, [TYPE[t] || null, rnd(x.R * 100, 1), rnd(x.sd * 100, 2), rnd(x.J * 100, 1)]])) },
-  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM,
+  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP,
   first: FIRST, cross: CROSS, delay: DELAY, hz: HZT, baseline: BASEL, limits: LIMS, freq: FREQT, perf: PERFO, cases: CASE,
   unmeasured: ['테마 기술적 강세 순위·상승 가속도 — 날짜별 순위 기록이 2026-12-16부터(econ_rank_log)', '옵션 수급 — 날짜별 기록 2일(option_daily history_days)', '실물경제 순위·AI 종합 — 날짜별 기록 1~2일(econ_rank_history)'] };
 fs.writeFileSync(OUT, JSON.stringify(OUTJ));
