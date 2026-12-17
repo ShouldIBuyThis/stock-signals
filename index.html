@@ -1226,6 +1226,7 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .id-trial b{color:var(--ink)}
 .id-rsig{margin-top:8px;font-size:12px;line-height:1.55;padding:6px 8px;border-radius:8px;background:var(--card2,rgba(127,127,127,.08));color:var(--muted)}
 .id-rsig b{color:var(--ink)}.id-rsig span{font-size:11px}
+.id-rsig-idle{margin-top:4px}.id-rsig-idle summary{cursor:pointer;font-size:11px}
 .id-rbline span{color:var(--muted);font-size:11px}
 .id-rbline.stale{border-left:3px solid var(--sell,#e5484d)}
 .id-rbwarn{margin-top:4px;font-size:12px;font-weight:600;color:var(--sell,#e5484d)}
@@ -11822,30 +11823,82 @@ function idRsigFeat(D, n){
   const avgV = p20.length ? p20.reduce((a, b) => a + b.v, 0) / p20.length : 0, vr = avgV > 0 ? L.v / avgV : null;
   const hi12 = p12.length ? Math.max(...p12.map(b => b.h)) : null, pRng = p12.length ? hi12 - Math.min(...p12.map(b => b.l)) : null;
   let hiT = -Infinity; for (let i = 0; i < n; i++) if (D[i].day === L.day) hiT = Math.max(hiT, D[i].h);
-  return { gap: (L.e9 - L.e20) / L.c * 100, res: atr > 0 ? (hiT - L.c) / atr : null,
+  return { gap: (L.e9 - L.e20) / L.c * 100, res: atr > 0 ? (hiT - L.c) / atr : null, vr, brk: hi12 != null && L.c > hi12,
     cons: pRng != null && atr > 0 && pRng <= 2 * atr && hi12 != null && L.c > hi12 && vr != null && vr >= 1.5 && L.vw != null && L.c > L.vw };
 }
-/* 미장 연구 신호 두 개 — 마지막 거래일 봉마다 '그 봉 끝까지'만 넣어 idMtf를 다시 돌린다(연구 재생과 같은 호출). 30분 안에 이어진 사건은 첫 번째만(연구 dedup과 같음). */
+/* 연구 신호 봉 사건 — 마지막 거래일 봉마다 '그 봉 끝까지'만 넣어 idMtf를 다시 돌린다(연구 재생과 같은 호출). 30분 안에 이어진 사건은 첫 번째만(연구 dedup과 같음).
+   미장: 상승 흐름 진입 + EMA 간격 넓음(upgap) · 횡보 후 재돌파 + 고가 근접(consres). 두 시장: 상승 흐름 진입(up) · 횡보 후 재돌파(cons) · 봉별 특징(FE — 별표 조건용). */
 const ID_RSIG_MEMO = new Map();
-function idRsigUS(t, d){
-  if (!idRsigOn(t) || /\.(KS|KQ)$/i.test(String(t)) || !d || !(d.bars || []).length) return null;
+function idRsigEv(t, d){
+  if (!idRsigOn(t) || !d || !(d.bars || []).length) return null;
   const B = d.bars, key = t + "|" + B.length + "|" + B[B.length - 1][0] + "|" + B[B.length - 1][4];
   if (ID_RSIG_MEMO.has(key)) return ID_RSIG_MEMO.get(key);
-  const off = d.gmtoffset || 0, dayOf = ts => idLocal(ts, off).day, last = dayOf(B[B.length - 1][0]);
-  const ev = { upgap: [], consres: [] }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
-  let prev = null;
+  const us = !/\.(KS|KQ)$/i.test(String(t)), off = d.gmtoffset || 0, dayOf = ts => idLocal(ts, off).day, last = dayOf(B[B.length - 1][0]);
+  const ev = { day: last, upgap: [], consres: [], cons: [], up: [], FE: {} }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
+  let prev = null, upRun = 0;
   for (const b of B){
     if (dayOf(b[0]) !== last) continue;
     const tau = b[0] + 300, At = idMtf({ ...d, bars: B.filter(x => x[0] + 300 <= tau), lastTrade: tau }, tau);
     const D = At && At.tf[5].filter(r => r.done), L = D && D[D.length - 1];
     if (!L || L.ts !== b[0]) continue;
     const st = At.state, F = idRsigFeat(D, D.length);
-    if (F && st !== prev && st === "up" && F.gap >= 0.5035727504303095) keep(ev.upgap, L);
-    if (F && F.cons && F.res != null && F.res <= 1.1101520150836672) keep(ev.consres, L);
+    upRun = st === "up" ? (prev === "up" ? upRun + 1 : 1) : 0;
+    ev.FE[b[0]] = F ? { ...F, st, upRun } : null;
+    if (F && st !== prev && st === "up"){ keep(ev.up, L); if (us && F.gap >= 0.5035727504303095) keep(ev.upgap, L); }
+    if (F && F.cons){ keep(ev.cons, L); if (us && F.res != null && F.res <= 1.1101520150836672) keep(ev.consres, L); }
     prev = st;
   }
   if (ID_RSIG_MEMO.size > 20) ID_RSIG_MEMO.clear();
   ID_RSIG_MEMO.set(key, ev); return ev;
+}
+function idRsigUS(t, d){
+  if (/\.(KS|KQ)$/i.test(String(t))) return null;
+  const E = idRsigEv(t, d); return E && { upgap: E.upgap, consres: E.consres };
+}
+/* 🔬 연구 신호 55%↑ 확장 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §20). 숫자는 tools/intraday-rsig-gen.js가
+   backtest/intraday-v31.json에서 만든 값 그대로(손으로 옮겨 적지 않는다 · tools/intraday-trial-check.js가 생성기 출력과 글자까지 대조).
+   규칙: 적중 ≥ 55% ∧ 사건 ≥ 15 ∧ 날짜 ≥ 5일(주의장은 날짜 조건 없이 'N거래일 몰림' 표시) · 독립 검증 칸 우선, 없으면 전체 구간 ·
+   보유 시간은 결과를 보고 고른 것 · 통계 검증 통과 0개. 시험 종목(ID_RSIG)만 · 추가 API 호출 없음. 되돌리기: ID_RSIG_X를 {}로. */
+const ID_RSIG_X = {"fbrk":{"nm":"첫 별표 + 직전 고가 돌파","def":"그날 첫 상승 별표 ∧ 그 봉 종가 > 직전 12봉 고가(현재 봉 제외)","ev":"first","cond":"brk","lv":null,"tr":{"kr20":{"sp":"ind","h":15,"hit":60.4,"n":48,"days":21,"tks":25,"base":43.9,"gross":0.121,"net":-0.322,"other":{"hit":59,"n":117,"net":-0.295},"hz":[[15,60.4,48],[30,41.7,48],[60,54.2,48]],"why":["사건 48 < 50","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"kr5":{"sp":"ind","h":30,"hit":60.4,"n":48,"days":21,"tks":25,"base":45.2,"gross":0.265,"net":-0.179,"other":{"hit":60.7,"n":117,"net":-0.171},"hz":[[15,50,48],[30,60.4,48],[60,47.9,48]],"why":["사건 48 < 50","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"us0":{"sp":"all","h":60,"hit":55.6,"n":18,"days":10,"tks":9,"base":48,"gross":0.761,"net":0.701,"other":null,"hz":[[15,50,18],[30,55.6,18],[60,55.6,18]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","사건 18 < 50","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"finit":{"nm":"첫 별표 + 초기 상승형","def":"그날 첫 상승 별표 ∧ 그 봉 상태가 상승 흐름이 된 지 30분 이내","ev":"first","cond":"init","lv":null,"tr":{"kr5":{"sp":"all","h":60,"hit":56.3,"n":16,"days":12,"tks":14,"base":44.5,"gross":0.15,"net":-0.296,"other":{"hit":60,"n":5,"net":-0.215},"hz":[[15,56.3,16],[30,50,16],[60,56.3,16]],"why":["독립 검증 아님(개발 구간 포함 전체)","사건 16 < 50","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"fvol":{"nm":"첫 별표 + 거래량 급증","def":"그날 첫 상승 별표 ∧ 그 봉 거래량 ≥ 직전 20봉 평균 1.5배","ev":"first","cond":"vol","lv":null,"tr":{"us0":{"sp":"all","h":15,"hit":66.7,"n":15,"days":12,"tks":10,"base":48.4,"gross":0.306,"net":0.246,"other":{"hit":100,"n":1,"net":1.049},"hz":[[15,66.7,15],[30,33.3,15],[60,46.7,15]],"why":["독립 검증 아님(개발 구간 포함 전체)","사건 15 < 50","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"first":{"nm":"첫 별표","def":"그날 첫 상승 별표(지정가 가상 체결 별표 제외)","ev":"first","cond":null,"lv":null,"tr":{"us0":{"sp":"all","h":15,"hit":55.6,"n":126,"days":59,"tks":59,"base":48.4,"gross":0.137,"net":0.077,"other":{"hit":30,"n":10,"net":-0.556},"hz":[[5,55.5,128],[15,55.6,126],[30,51.2,125],[60,51.2,121],[120,49.1,112],[0,44.5,128]],"why":["독립 검증 아님(개발 구간 포함 전체)","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"cons":{"nm":"횡보 후 재돌파","def":"직전 12봉 범위 ≤ 2 ATR ∧ 직전 12봉 고가 돌파 ∧ 거래량 ≥ 직전 20봉 평균 1.5배 ∧ VWAP 위(30분 안 연속은 첫 번째만)","ev":"cons","cond":null,"lv":null,"tr":{"kr20":{"sp":"ind","h":30,"hit":60.3,"n":141,"days":25,"tks":29,"base":45.2,"gross":0.277,"net":-0.193,"other":{"hit":51,"n":437,"net":-0.37},"hz":[[5,46,150],[15,54.8,146],[30,60.3,141],[60,54.8,135],[120,53.3,107],[0,51.3,150]],"why":["비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"us0":{"sp":"ind","h":30,"hit":56.2,"n":89,"days":23,"tks":29,"base":48,"gross":0.195,"net":0.134,"other":{"hit":48.7,"n":694,"net":-0.006},"hz":[[5,40.8,98],[15,48.9,92],[30,56.2,89],[60,48.1,81],[120,38.2,76],[0,37.8,98]],"why":["다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"cautF":{"nm":"주의장 다음 날 첫 별표","def":"전날 시장 국면 = 주의장 ∧ 그날 첫 상승 별표","ev":"first","cond":null,"lv":"caution","tr":{"kr20":{"sp":"all","h":60,"hit":59.4,"n":192,"days":4,"tks":48,"base":44.5,"gross":0.596,"net":0.136,"other":null,"hz":[[15,59.4,192],[60,59.4,192]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"kr5":{"sp":"all","h":60,"hit":62.5,"n":192,"days":4,"tks":48,"base":44.5,"gross":0.755,"net":0.295,"other":null,"hz":[[15,48.4,192],[60,62.5,192]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"us0":{"sp":"all","h":15,"hit":77.8,"n":18,"days":8,"tks":14,"base":48.4,"gross":0.444,"net":0.384,"other":null,"hz":[[15,77.8,18],[60,72.2,18]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","사건 18 < 50","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"cautUp":{"nm":"주의장 다음 날 상승 흐름 진입","def":"전날 시장 국면 = 주의장 ∧ 상태가 상승 흐름으로 바뀐 봉(30분 안 연속은 첫 번째만)","ev":"up","cond":null,"lv":"caution","tr":{"kr20":{"sp":"all","h":60,"hit":58.1,"n":74,"days":4,"tks":31,"base":44.5,"gross":0.161,"net":-0.3,"other":null,"hz":[[15,52.1,96],[60,58.1,74]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]},"kr5":{"sp":"all","h":60,"hit":55.6,"n":81,"days":4,"tks":31,"base":44.5,"gross":0.223,"net":-0.236,"other":null,"hz":[[15,45.5,99],[60,55.6,81]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"strongF":{"nm":"상승장 다음 날 첫 별표","def":"전날 시장 국면 = 상승장 ∧ 그날 첫 상승 별표","ev":"first","cond":null,"lv":"strong","tr":{"us0":{"sp":"all","h":60,"hit":55,"n":20,"days":12,"tks":15,"base":48,"gross":-0.22,"net":-0.28,"other":null,"hz":[[15,54.5,22],[60,55,20]],"why":["독립 검증 아님(개발 구간 포함 전체)","독립 검증 구간 사건 0건","사건 20 < 50","비용 뒤 0 이하","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}},"weakS":{"nm":"하락장 다음 날 상승 별표","def":"전날 시장 국면 = 하락장 ∧ 상승 별표(30분 안 연속은 첫 번째만)","ev":"star","cond":null,"lv":"weak","tr":{"us0":{"sp":"all","h":15,"hit":55.3,"n":76,"days":31,"tks":40,"base":48.4,"gross":0.221,"net":0.161,"other":{"hit":28.6,"n":7,"net":-0.725},"hz":[[15,55.3,76],[60,50,74]],"why":["독립 검증 아님(개발 구간 포함 전체)","다중 비교 보정 없음(결과를 보고 고른 칸)"]}}}};
+const ID_RSIG_LV = { strong: "상승장", neutral: "횡보장", caution: "주의장", weak: "하락장" };
+/* 전날 시장 국면 — 연구 실험실 lvOf()와 같은 값. 미장 = 그날 앞 마지막 미장 날짜의 국면. 국장 = 그날 앞 마지막 국장 거래일 스냅샷의 국면이고,
+   그 값은 그 거래일 앞 마지막 미장 날짜의 국면이다(signals.json market.hist로 다시 만든다 · 12-18 대조 국장 54/54 · 미장 57/57 일치). */
+function idRsigLvPrev(t, day){
+  const mh = ((state.data && state.data.market && state.data.market.hist) || []).filter(r => Array.isArray(r) && r[0] && r[1]);
+  const before = x => { let b = null; for (const r of mh) if (String(r[0]) < x && (!b || String(r[0]) > String(b[0]))) b = r; return b; };
+  if (!/\.(KS|KQ)$/i.test(String(t))){ const r = before(day); return r ? r[1] : null; }
+  let s = null; try { s = allStocks({ themeInputs: true }).find(x => (x.ticker || "").toUpperCase() === String(t).toUpperCase()); } catch(e){}
+  const ds = ((s && histStocks(s)) || []).map(r => String(r.last_date || "")).filter(x => x && x < day);
+  if (!ds.length) return null;
+  const r = before(ds.reduce((a, b) => a > b ? a : b)); return r ? r[1] : null;
+}
+/* 오늘(마지막 거래일) 사건 — 별표는 숨기기 전 별표 목록(연구 정의: 위 방향 항목이 있는 사건 · 첫 별표 = 그날 첫 번째)에서 */
+function idRsigXHits(t, d, stars, trk){
+  const E = idRsigEv(t, d); if (!E) return [];
+  const day = E.day, lv = idRsigLvPrev(t, day), FE = E.FE;
+  const up = (stars || []).filter(e => e.day === day && (e.items || []).some(c => c.dir === "up" && !/@L/.test(String(c.id || "")))).sort((a, b) => a.ts - b.ts);
+  const first = up[0] || null, F1 = first ? FE[first.ts] : null;
+  const chain = arr => { const out = []; let p = null; for (const e of arr){ if (p == null || e.ts - p > 1800) out.push(e); p = e.ts; } return out; };
+  const res = [];
+  for (const [k, X] of Object.entries(ID_RSIG_X)){
+    const x = X.tr[trk]; if (!x) continue;
+    let evs = X.ev === "first" ? (first ? [first] : []) : X.ev === "star" ? chain(up) : X.ev === "cons" ? E.cons : X.ev === "up" ? E.up : [];
+    if (X.cond === "brk") evs = evs.filter(() => !!(F1 && F1.brk));
+    if (X.cond === "init") evs = evs.filter(() => !!(F1 && F1.st === "up" && F1.upRun <= 6));
+    if (X.cond === "vol") evs = evs.filter(() => !!(F1 && F1.vr != null && F1.vr >= 1.5));
+    const lvOK = !X.lv || lv === X.lv;
+    res.push({ k, X, x, lv, lvOK, evs: lvOK ? evs : [] });
+  }
+  return res;
+}
+function idRsigXText(X, x, trk, easy){
+  const p2 = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(2), p1 = v => (v > 0 ? "+" : "") + v.toFixed(1);
+  const H = h => h ? `${h}분 후` : "그날 종가까지", sp = x.sp === "ind" ? "독립 검증" : "전체 구간", crowd = x.days != null && x.days < 10 ? ` · ${x.days}거래일에 몰림` : "";
+  if (easy) return `과거 ${H(x.h)} 상승 적중률 <b>${x.hit}%</b> (${x.n}건 · ${ID_RSIG_TRK[trk]} · ${sp}${crowd})`;
+  const oth = x.sp === "ind" ? (x.other ? `전체 구간 ${x.other.hit}%(${x.other.n}건 · 비용 뒤 ${p2(x.other.net)}%)` : "전체 구간 기록 없음")
+    : (x.other ? `독립 검증 ${x.other.hit}%(${x.other.n}건 · 비용 뒤 ${p2(x.other.net)}%)` : "독립 검증 0건");
+  const hz = x.hz.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v}%(${n})`).join(" · ");
+  return `${esc(X.def)} · ${ID_RSIG_TRK[trk]} · <b>${sp}</b> ${H(x.h)} 상승 적중 <b>${x.hit}%</b>(${x.n}건${x.days != null ? ` · ${x.days}일 · ${x.tks}종목` : ""}${crowd}) · 기준선 ${x.base}% 대비 ${p1(x.hit - x.base)}%p · 비용 전 ${p2(x.gross)}% · 비용 뒤 ${p2(x.net)}% · ${oth} · 시간별(${sp}) ${hz} · 보유 시간은 결과를 보고 고른 것 · 통계 검증 미통과(${esc(x.why.join(" · "))})`;
 }
 /* ⭐ 종합 상승 근거 — docs/2026-11-10-up-evidence.md (사전 등록 정의 그대로). 2026-11-10 현재 화면 미연결(사용자 승인 전 · 연구 도구만 추출해 쓴다).
    판정(A.state)·▲·점수·등급과 무관. At = '그 봉이 끝난 시각까지 확정된 봉만' 넣어 계산한 idMtf 결과 → 미래 봉을 볼 수 없다.
@@ -12100,8 +12153,16 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
     if (A.kr){ if (TRB && (rbAll.length || !easy)) out.push(`▲ <b>${ID_RSIG_STATS.rb1.nm}</b> ${rbAll.length ? rbAll.map(hm).join("·") : "오늘 없음"} — ${idRsigText("rb1", o ? "kr5" : "kr20", easy)}`); }
     else { const R = idRsigUS(t, d); if (R) for (const k of ["upgap", "consres"]){ const ev = R[k]; if (!ev.length && easy) continue;
       out.push(`<b>${ID_RSIG_STATS[k].nm}</b> ${ev.length ? ev.map(hm).join("·") : "오늘 없음"} — ${idRsigText(k, "us0", easy)}`); } }
-    if (!out.length) return "";
-    return `<div class="id-rsig" data-rsig="${out.length}">🔬 <b>연구 신호</b>${easy ? "" : " (원호스트 승인 2026-12-17 · 시험 종목 · 2차 독립 표본 기준)"}<br>${out.join("<br>")}<br><span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요.</span></div>`;
+    /* 55%↑ 확장(2026-12-18 · §20) — 트랙은 위와 같은 규칙(국장 개별 20분 · 캡처 5분 · 미장 0분) · 별표 시각은 별표 목록과 같은 봉 시작 시각 */
+    const trk = A.kr ? (o ? "kr5" : "kr20") : "us0", idle = [], nX0 = out.length;
+    for (const h of idRsigXHits(t, d, c.stars, trk)){
+      const tm = h.evs.map(e => e.items ? idHM(e.m) : hm(e)).join("·"), nm = `<b>${esc(h.X.nm)}</b>`;
+      if (h.evs.length) out.push(`${nm} ${tm} — ${idRsigXText(h.X, h.x, trk, easy)}`);
+      else if (!easy) idle.push(`${nm} ${h.lvOK ? "오늘 없음" : `전날 국면 ${ID_RSIG_LV[h.lv] || "미확인"} — 조건(${ID_RSIG_LV[h.X.lv]}) 아님`} — ${idRsigXText(h.X, h.x, trk, false)}`);
+    }
+    if (!out.length && !idle.length) return "";
+    const idleBox = idle.length ? `<details class="id-rsig-idle"><summary>오늘 조건이 안 맞은 연구 신호 ${idle.length}개</summary>${idle.join("<br>")}</details>` : "";
+    return `<div class="id-rsig" data-rsig="${out.length}" data-rsigx="${out.length - nX0}" data-rsigidle="${idle.length}">🔬 <b>연구 신호</b>${easy ? "" : " (원호스트 승인 2026-12-17·12-18 · 시험 종목 · 독립 검증과 전체 구간을 나눠 표시)"}${out.length ? "<br>" + out.join("<br>") : ""}${idleBox}<br><span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요(55%는 표시 기준일 뿐이에요).</span></div>`;
   })();
   const starLine = SS ? `<div class="id-starline" data-starsum="${SS.ev.ts}" data-stardir="${SS.ev.dir}">${esc(SS.text)}</div>` : "";
   /* 오늘(마지막 거래일) 상승·하락 후보 각각 — 같은 사건 목록(SV)에서만 센다 */
