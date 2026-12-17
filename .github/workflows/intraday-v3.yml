@@ -14,6 +14,14 @@ on:
         description: '독립 구간 스냅샷 run id'
         required: false
         default: '49725628691'
+      variant:
+        description: 'v3 = 사전 등록 원래 실행 · v31 = §16 국장 1차 표본 출처 수정 + 재돌파 후보 + 5개 산식 비교(결과 backtest/intraday-v31.json)'
+        required: false
+        default: 'v3'
+      fresh_run:
+        description: 'v31에서 다시 쓸 5분봉 5일치 보존 실행(i5v3-extra) — 자료 동일성'
+        required: false
+        default: '49995493524'
 
 permissions:
   contents: write
@@ -66,9 +74,24 @@ jobs:
             echo "$x: $(python -c "import json; m=json.load(open('/tmp/$x/meta.json')); print(m.get('first_day'), '~', m.get('last_day'), m.get('tickers'), '종목')")"
           done
       - name: 5분봉 5일치(12-16·12-17 · 정규봉)
+        if: ${{ inputs.variant != 'v31' }}
         run: python tools/intraday-fetch.py --period 5d --out /tmp/fresh.json
+      - name: v3.1 — v3 실행이 보존한 같은 5분봉 5일치 받기(§16-5)
+        if: ${{ inputs.variant == 'v31' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: i5v3-extra
+          run-id: ${{ inputs.fresh_run || '49995493524' }}
+          github-token: ${{ github.token }}
+          path: /tmp/v3extra
+      - name: v3.1 — 보존 5분봉 해시 확인·풀기
+        if: ${{ inputs.variant == 'v31' }}
+        run: |
+          cd /tmp/v3extra && grep fresh.json.gz sha256.txt | sed 's#/tmp/keep/##' | sha256sum -c -
+          gunzip -c /tmp/v3extra/fresh.json.gz > /tmp/fresh.json
+          python -c "import json; d=json.load(open('/tmp/fresh.json')); print('보존 5분봉', len(d), '종목')"
       - name: 단계 표본(1차·2차 종목)
-        run: node tools/intraday-v3-lab.js --select-only --old /tmp/old.json --new /tmp/new.json --out /tmp/stages.json
+        run: node tools/intraday-v3-lab.js --select-only ${{ inputs.variant == 'v31' && '--v31' || '' }} --old /tmp/old.json --new /tmp/new.json --out /tmp/stages.json
       - name: 1분봉(2차 종목 · 지연 비교용)
         run: python tools/intraday-fetch-1m.py --stages /tmp/stages.json --out /tmp/m1.json
       - name: 52주 최고·최저(전일까지)
@@ -86,18 +109,24 @@ jobs:
           sha256sum /tmp/keep/* | tee /tmp/keep/sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: i5v3-extra
+          name: ${{ inputs.variant == 'v31' && 'i5v31-extra' || 'i5v3-extra' }}
           path: /tmp/keep/
           retention-days: 90
           compression-level: 0
       - name: 연구 실행
-        run: node --max-old-space-size=12000 tools/intraday-v3-lab.js --old /tmp/old.json --new /tmp/new.json --fresh /tmp/fresh.json --m1 /tmp/m1.json --hl /tmp/hl.json --dg /tmp/dg.json --out backtest/intraday-v3.json
+        env:
+          OUTF: ${{ inputs.variant == 'v31' && 'backtest/intraday-v31.json' || 'backtest/intraday-v3.json' }}
+          VFLAG: ${{ inputs.variant == 'v31' && '--v31' || '' }}
+        run: node --max-old-space-size=12000 tools/intraday-v3-lab.js $VFLAG --old /tmp/old.json --new /tmp/new.json --fresh /tmp/fresh.json --m1 /tmp/m1.json --hl /tmp/hl.json --dg /tmp/dg.json --out "$OUTF"
       - name: 결과 커밋
+        env:
+          OUTF: ${{ inputs.variant == 'v31' && 'backtest/intraday-v31.json' || 'backtest/intraday-v3.json' }}
+          VNAME: ${{ inputs.variant == 'v31' && 'v3.1' || 'v3' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backtest/intraday-v3.json
+          git add "$OUTF"
           git diff --cached --quiet && { echo "변경 없음"; exit 0; }
-          git commit -m "장중 ⭐ v3 연구 결과 [skip ci]"
+          git commit -m "장중 ⭐ $VNAME 연구 결과 [skip ci]"
           for i in 1 2 3 4; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep $((i*10)); done
           exit 1

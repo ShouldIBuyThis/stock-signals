@@ -1246,6 +1246,38 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .id-scan{flex:1 1 220px;min-height:40px;font-size:14px}
 .id-q{flex:1 1 200px}
 .id-go-s{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:0 12px;font-size:12.5px}
+.cap-open small{font-size:10px;font-weight:700;color:var(--faint);margin-left:4px}
+.cap-open[aria-expanded="true"]{border-color:#2f6fed;color:#2f6fed}
+.cap-box{margin-top:8px;border:1px dashed var(--line);border-radius:12px;padding:10px;display:grid;gap:8px;background:var(--surface2)}
+.cap-box[hidden]{display:none}
+.cap-row{display:flex;gap:8px;flex-wrap:wrap}
+.cap-f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted);flex:1 1 140px;min-width:0}
+.cap-f small{font-weight:400;margin-left:3px}
+.cap-f input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);min-width:0}
+.cap-file{display:block;position:relative;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px;text-align:center;font-size:13px;color:var(--ink);cursor:pointer;overflow:hidden}
+.cap-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.cap-go{width:100%}
+.cap-go:disabled{opacity:.45;cursor:not-allowed}
+.cap-note{font-size:11px;color:var(--muted);line-height:1.6}
+.cap-card{border:1px solid #2f6fed;border-radius:12px;padding:10px;margin:8px 0;background:var(--surface)}
+.cap-h{font-weight:800;font-size:13.5px;margin-bottom:6px}
+.cap-time{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0}
+.cap-time td,.cap-time th{border-top:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.cap-time th{color:var(--muted);font-weight:700;white-space:nowrap}
+.cap-sum{font-size:12.5px;line-height:1.7;margin-top:6px}
+.cap-pro{margin-top:6px;font-size:11.5px}
+.cap-pro summary{cursor:pointer;font-weight:700;color:var(--muted)}
+.cap-t{width:100%;border-collapse:collapse;font-size:11px;margin:4px 0;font-variant-numeric:tabular-nums}
+.cap-t td,.cap-t th{border-top:1px solid var(--line);padding:3px 5px;text-align:right}
+.cap-t td:first-child,.cap-t th:first-child{text-align:left}
+.cap-sum span{display:block}
+.cap-s{color:var(--muted);font-size:11.5px;font-weight:400;line-height:1.6}
+.cap-h .cap-s{display:block}
+.cap-ok,.cap-no,.cap-unk{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;font-weight:800}
+.cap-ok{background:var(--buy-soft);color:var(--buy)}
+.cap-no{background:var(--neutral-soft);color:var(--muted)}
+.cap-unk{background:var(--neutral-soft);color:var(--ink);border:1px dashed var(--faint)}
+.cap-card .lv2{color:var(--faint);font-size:11px;margin-left:6px}
 .id-iv[hidden]{display:none}
 .id-prog{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
 .id-prog i{display:block;height:100%;background:#2f6fed;transition:width .15s}
@@ -1470,6 +1502,17 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
         <button type="submit" class="id-go id-go-s" id="idGo" aria-label="개별 종목 조회">열기</button>
       </form>
       <div class="id-iv" role="group" aria-label="봉 간격" hidden><button type="button" data-iv="5" class="on">5분</button><button type="button" data-iv="15">15분</button><button type="button" data-iv="30">30분</button></div>
+      <button type="button" class="id-go id-go-s cap-open" id="capOpen" aria-expanded="false" aria-controls="capBox">📷 캡처 분석<small>시험판</small></button>
+    </div>
+    <!-- 2026-12-17 사용자 지시: 유료 실시간 API 대신 증권사 5분봉 캡처 + 티커로 같은 장중 팝업. 이미지는 기기 안에서만 읽고 저장·전송하지 않는다. capture.js는 버튼을 눌렀을 때만 받는다 -->
+    <div class="cap-box" id="capBox" hidden>
+      <div class="cap-row">
+        <label class="cap-f"><span>종목</span><input id="capTk" list="idList" placeholder="예: 053800.KQ" autocomplete="off" aria-label="캡처 종목 티커"></label>
+        <label class="cap-f"><span>캡처 시각<small>(선택)</small></span><input id="capTime" type="time" aria-label="캡처한 시각(선택)"></label>
+      </div>
+      <label class="cap-file"><input id="capFile" type="file" accept="image/*" aria-label="증권사 5분봉 차트 캡처 이미지"><span id="capFileT">🖼️ 5분봉 차트 캡처 고르기</span></label>
+      <button type="button" class="id-go cap-go" id="capGo" disabled>캡처로 분석하기</button>
+      <div class="cap-note">ⓘ <b>시험판</b> — 실제 증권사 캡처로 판독 보정 중이에요. 캡처 봉을 지연 시세와 <b>8봉 이상 겹쳐 맞춘 경우에만</b> 분석하고, 못 맞추면 분석하지 않아요. 확인할 수 없는 지표는 <b>미확인</b>으로 보여요.<br>🔒 이미지는 이 기기 안에서만 읽고 <b>저장·전송하지 않아요</b>. 매매 신호가 아니에요.</div>
     </div>
     <datalist id="idList"></datalist>
     <div class="id-msg" id="idMsg" role="status"></div>
@@ -11002,7 +11045,7 @@ function setIdMode(on){
   idSw.querySelector(".id-sw-t").textContent = ID.on ? "ON" : "OFF";
   idPanel.hidden = !ID.on;
   if (ID.on){ idFillList(); }
-  else { ID.seq++; ID.t = null; ID.busy = false; idOut.innerHTML = ""; idMsg(""); document.getElementById("idGo").disabled = false;
+  else { ID.seq++; ID.t = null; ID.busy = false; ID.cap = null; capBoxShow(false); idOut.innerHTML = ""; idMsg(""); document.getElementById("idGo").disabled = false;
     ID.scan.seq++; ID.scan.running = false; ID.scan.at = 0; ID.scan.rows = []; idScanBtn(); idIvShow(); }
 }
 idSw.addEventListener("click", () => setIdMode(!ID.on));
@@ -11053,7 +11096,7 @@ async function idQuery(force){
   try {
     await idFetch(pick.t);
     if (my !== ID.seq || !ID.on) return;
-    ID.t = pick.t; ID.name = pick.name; idIvShow();
+    ID.t = pick.t; ID.name = pick.name; ID.cap = null; idIvShow();
     if (!force) idInput.value = pick.t;
     idMsg(force && fresh ? `↻ 방금 받은 자료라 같은 결과예요 (같은 종목은 90초 뒤 새로 받아요)` : "");
     idRender();
@@ -11071,6 +11114,49 @@ document.querySelector(".id-iv").addEventListener("click", ev => {
   ID.iv = +b.dataset.iv;
   document.querySelectorAll(".id-iv [data-iv]").forEach(x => x.classList.toggle("on", x === b));
   if (ID.t && ID.cache.get(ID.t)) idRender();       // 받아 둔 5분봉을 묶어 그린다 — 다시 부르지 않는다
+});
+/* ===== 📷 캡처 분석(시험판, 2026-12-17 사용자 지시) =====
+   증권사 5분봉 캡처 + 티커 → 지연 시세(같은 idFetch)에 캡처 봉을 겹쳐 맞추고, 맞으면 뒤에 이어 붙여
+   같은 idMtf·idRender로 그린다. 산식은 새로 짜지 않는다. 판독 코드는 capture.js — 버튼을 눌렀을 때만 받는다(첫 화면 영향 없음).
+   이미지는 이 기기 안에서만 읽고(createImageBitmap→canvas) 저장·전송하지 않는다. */
+let capJs = null;
+function capLoad(){
+  if (window.CAPX) return Promise.resolve();
+  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=1"; sc.async = true;
+    sc.onload = () => window.CAPX ? ok() : no(new Error("판독 코드를 읽지 못했어요")); sc.onerror = () => { capJs = null; no(new Error("판독 코드를 받지 못했어요")); }; document.head.appendChild(sc); });
+  return capJs;
+}
+const capTk = document.getElementById("capTk"), capFile = document.getElementById("capFile"), capGo = document.getElementById("capGo"), capOpenB = document.getElementById("capOpen");
+function capReady(){ capGo.disabled = ID.capBusy || !(capFile.files && capFile.files[0] && capTk.value.trim()); }
+function capBoxShow(on){ document.getElementById("capBox").hidden = !on; capOpenB.setAttribute("aria-expanded", on ? "true" : "false");
+  if (!on){ capFile.value = ""; document.getElementById("capFileT").textContent = "🖼️ 5분봉 차트 캡처 고르기"; capReady(); } }
+capOpenB.addEventListener("click", () => {
+  const on = document.getElementById("capBox").hidden; capBoxShow(on);
+  if (on){ if (!capTk.value.trim()) capTk.value = (ID.t || idInput.value || "").trim(); capReady(); capLoad().catch(() => {}); }
+});
+capTk.addEventListener("input", capReady);
+capFile.addEventListener("change", () => { const f = capFile.files && capFile.files[0];
+  document.getElementById("capFileT").textContent = f ? `🖼️ 고른 캡처: ${f.name.slice(0, 40)}` : "🖼️ 5분봉 차트 캡처 고르기"; capReady(); });
+capGo.addEventListener("click", async () => {
+  const f = capFile.files && capFile.files[0], pick = idResolve(capTk.value);
+  if (!pick){ idMsg("⚠️ 티커 형식을 확인해 주세요 (예: NVDA, 005930.KS)", true); return; }
+  if (!f || ID.capBusy) return;
+  ID.capBusy = true; capReady(); const my = ++ID.seq;
+  idMsg(`⏳ ${esc(pick.t)} 캡처를 읽고 지연 시세와 맞추는 중…`);
+  try {
+    const [, c] = await Promise.all([capLoad(), idFetch(pick.t)]);
+    if (my !== ID.seq || !ID.on) return;
+    const R = await window.CAPX.analyze({ file: f, t: pick.t, name: pick.name, c, hm: document.getElementById("capTime").value || "", fileTs: f.lastModified || null });
+    if (my !== ID.seq || !ID.on) return;
+    if (!R || !R.ok){ idMsg(`⚠️ ${esc((R && R.msg) || "캡처를 분석하지 못했어요")}`, true); return; }
+    ID.t = null; ID.busy = false; document.getElementById("idGo").disabled = false; idIvShow();
+    ID.cap = R.o; idMsg(""); idRender(R.o);
+  } catch(e){
+    if (my !== ID.seq || !ID.on) return;
+    idMsg(`⚠️ 캡처 분석을 하지 못했어요 — ${esc(e.message || String(e))}`, true);
+  } finally {
+    ID.capBusy = false; capFile.value = ""; document.getElementById("capFileT").textContent = "🖼️ 5분봉 차트 캡처 고르기"; capReady();
+  }
 });
 /* ===== 📡 전체종목 모니터링 (2026-11-10 사용자 지시) =====
    · 버튼을 눌렀을 때만 실행(자동·주기 조회 없음). 종목별 조회를 동시 ID_SCAN_CONC개로 제한하고 종목별 90초 캐시(idFetch)를 그대로 쓴다.
@@ -11296,6 +11382,7 @@ function idBtTable(krM){
 }
 async function idScan(retryOnly){
   const S = ID.scan; if (S.running || ID.busy) return;
+  ID.cap = null;
   const mkt = retryOnly ? S.mkt : idMarketNow(Date.now());
   if (!mkt){ ID.seq++; ID.t = null; idIvShow(); S.at = 0; S.rows = []; idOut.innerHTML = "";
     idMsg("🌙 지금 열린 시장이 없어서 조회하지 않았어요 — 국장 09:00~15:30 · 미장 23:30~06:00(서머타임 22:30~05:00, 한국 시각). 개별 종목은 아래 검색창에서 열 수 있어요."); return; }
@@ -11329,7 +11416,8 @@ idOut.addEventListener("click", ev => {
   if (ev.target.closest("details[data-idbt] > summary")){ setTimeout(() => { const d = idOut.querySelector("details[data-idbt]"); ID.btOpen = !!(d && d.open); }, 0); return; }
   const op = ev.target.closest("[data-idopen]");
   if (op){ idInput.value = op.dataset.idopen; idQuery(false); return; }           // 기존 개별 종목 화면 재사용(90초 안이면 다시 부르지 않는다)
-  if (ev.target.closest("[data-idback]")){ ID.seq++; ID.t = null; ID.busy = false; document.getElementById("idGo").disabled = false; idIvShow(); idMsg(""); idScanRender(); return; }
+  if (ev.target.closest("[data-capclose]")){ ID.cap = null; idOut.innerHTML = ""; idMsg(""); return; }
+  if (ev.target.closest("[data-idback]")){ ID.cap = null; ID.seq++; ID.t = null; ID.busy = false; document.getElementById("idGo").disabled = false; idIvShow(); idMsg(""); idScanRender(); return; }
   if (ev.target.closest("[data-idretry]")){ idScan(true); return; }
   if (ev.target.closest("[data-idre]")) idQuery(true);
   const g = ev.target.closest("[data-idcard]");
@@ -11337,7 +11425,7 @@ idOut.addEventListener("click", ev => {
 });
 idOut.addEventListener("keydown", ev => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches(".id-srow[data-idopen]")){ ev.preventDefault(); ev.target.click(); } });
 let idRz = 0;
-window.addEventListener("resize", () => { clearTimeout(idRz); idRz = setTimeout(() => { if (ID.on && ID.t && ID.cache.get(ID.t)) idRender(); }, 180); });
+window.addEventListener("resize", () => { clearTimeout(idRz); idRz = setTimeout(() => { if (ID.on && ID.t && ID.cache.get(ID.t)) idRender(); else if (ID.on && ID.cap) idRender(ID.cap); }, 180); });
 
 /* --- 계산(순수 함수 — DOM 없음. 과거 시험 도구가 그대로 꺼내 쓴다) --- */
 function idLocal(ts, off){ const d = new Date((ts + (off||0)) * 1000); return { day: d.toISOString().slice(0,10), m: d.getUTCHours()*60 + d.getUTCMinutes() }; }
@@ -11834,14 +11922,16 @@ document.querySelector(".id-mode").addEventListener("click", ev => {
   const b = ev.target.closest("[data-mode]"); if (!b || b.dataset.mode === ID.mode) return;
   ID.mode = b.dataset.mode; idModeSet(ID.mode); idModeSync();
   if (ID.t && ID.cache.get(ID.t)) idRender();          // 다시 부르지 않고 같은 자료로 다시 그린다
+  else if (ID.cap) idRender(ID.cap);                    // 캡처 분석 결과도 같은 자료로 다시 그린다
 });
 
-function idRender(){
-  const c = ID.cache.get(ID.t); if (!c) return;
-  const d = c.d, t = ID.t, now = Date.now()/1000, tzn = idTzName(d.tz), off = d.gmtoffset || 0;
+function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foot } — 없으면 기존 개별 조회 그대로 */
+  const c = o ? o.c : ID.cache.get(ID.t); if (!c) return;
+  const IV = o ? 5 : IV;
+  const d = c.d, t = o ? o.t : ID.t, now = o ? o.now : Date.now()/1000, tzn = idTzName(d.tz), off = d.gmtoffset || 0;
   const A = idMtf(d, now); if (!A) return;
-  const all = A.tf[ID.iv], lastDay = A.lastDay;
-  const rows = ID.iv === 5 ? all.filter(r => r.day === lastDay) : ID.iv === 15 ? all.filter(r => r.day >= ([...new Set(all.map(z => z.day))].slice(-2)[0])) : all;
+  const all = A.tf[IV], lastDay = A.lastDay;
+  const rows = IV === 5 ? all.filter(r => r.day === lastDay) : IV === 15 ? all.filter(r => r.day >= ([...new Set(all.map(z => z.day))].slice(-2)[0])) : all;
   const CI = A.closeInfo;
   const price = CI ? CI.price : (typeof d.price === "number") ? d.price : all[all.length-1].c;
   const b5 = A.tf[5], { prevClose, prevSrc } = idPrevClose(t, d, A);
@@ -11872,7 +11962,7 @@ function idRender(){
   const rbTxt = z => A.open ? `▲ ${idHM(z.m + 5)} 재돌파 발생 · 현재 ${idHM(nowM)} · 신호 경과 <b>${rbAge(z)}분</b>${rbAge(z) > 5 ? ' · <b class="down">추격 주의</b>' : " · 방금 확정"}` : `▲ ${idHM(z.m + 5)} 재돌파 발생 (지난 사건)`;
   const rbLine = rbLast ? `<div class="id-rbline${rbStale ? " stale" : ""}" data-rbts="${rbLast.ts}" data-rbage="${A.open ? rbAge(rbLast) : ""}">${rbTxt(rbLast)}${rbAll.length > 1 ? ` <span>· 오늘 ▲ ${rbAll.length}번 (${rbAll.map(z => idHM(z.m + 5)).join("·")})</span>` : ""}${rbStale ? `<br><span>연구에서 잰 진입가(재돌파 봉 다음 5분봉 시가)는 이미 지났어요. 지금 사면 재돌파 진입이 아니라 뒤늦은 추격일 수 있어요${A.kr ? " · 국장 시세는 약 20분 늦게 와요" : ""} · 무효화 기준 저가 ${P$(rbLast.low)}</span>` : ""}</div>` : "";
   const rbWarn = rbStale && A.state === "go" ? `<div class="id-rbwarn">⚠️ 단, ▲ 신호가 ${rbAge(rbLast)}분 전이에요 — 지금 매수 후보로 보지 마세요(추격 주의).</div>` : "";
-  if (!c.stars || c.starsAt !== now - (now % 60)){ c.stars = idStarEvents({ ...d, w52lo: idW52Lo(ID.t) }, now); c.starsAt = now - (now % 60); }
+  if (!c.stars || c.starsAt !== now - (now % 60)){ c.stars = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now); c.starsAt = now - (now % 60); }
   const SV = c.stars, SS = idStarSummary(SV, A);
   const starLine = SS ? `<div class="id-starline" data-starsum="${SS.ev.ts}" data-stardir="${SS.ev.dir}">${esc(SS.text)}</div>` : "";
   /* 오늘(마지막 거래일) 상승·하락 후보 각각 — 같은 사건 목록(SV)에서만 센다 */
@@ -11882,7 +11972,7 @@ function idRender(){
   /* 확정·지연 줄 — 두 모드 공통 */
   const krNote = !A.kr ? "" : CI ? ` · <b>15:00~15:30 5분봉 미제공</b> · 공식 종가 15:30 <b>${P$(CI.price)}</b>${CI.receivedAt ? ` (서버 수신 ${idHM(idLocal(CI.receivedAt, 32400).m)})` : ""}`
     : (now >= A.regEnd - 1800 ? " · 15:00~15:30 5분봉 미제공 · 공식 종가는 마감 뒤 야후 반영 후 표시" : "");
-  const timeLine = `마지막 확정 5분봉 <b>${L5 ? `${idHM(L5.m)}~${idHM(L5.m + 5)}` : "—"}</b> · 지금 ${ID.iv}분봉 ${idHM(lb.m)}~${idHM(lb.m + ID.iv)} ${lb.done ? "확정" : "<b class=\"warn\">진행 중 (판정 제외)</b>"}${krNote}`;
+  const timeLine = `마지막 확정 5분봉 <b>${L5 ? `${idHM(L5.m)}~${idHM(L5.m + 5)}` : "—"}</b> · 지금 ${IV}분봉 ${idHM(lb.m)}~${idHM(lb.m + IV)} ${lb.done ? "확정" : "<b class=\"warn\">진행 중 (판정 제외)</b>"}${krNote}`;
   /* 오늘 교차 시각 */
   const crosses = (tfRows, lab) => { const out = []; const D = tfRows.filter(r => r.done);
     for (let i = 1; i < D.length; i++){ const a = D[i-1], b = D[i]; if (b.day !== lastDay || a.day !== b.day) continue;
@@ -11968,10 +12058,10 @@ function idRender(){
       ${inSite ? `<button type="button" class="id-card-go" data-idcard="${esc(t)}">📊 일봉 종가 기준 종목 카드 보기</button>` : `<div class="id-sub" style="margin-top:8px">이 종목은 사이트의 일봉 종가 목록에 없어요.</div>`}
       <details class="id-more"><summary>마지막 장 마감 시점 분석 보기</summary>${sum}</details>`;
   }
-  idOut.innerHTML = `${ID.scan.at ? `<button type="button" class="id-back" data-idback>← 전체종목 목록으로</button>` : ""}<div class="id-res">
+  idOut.innerHTML = `${o && o.head ? o.head(ID.mode) : ""}${!o && ID.scan.at ? `<button type="button" class="id-back" data-idback>← 전체종목 목록으로</button>` : ""}<div class="id-res">
     <div class="id-card">
       <div class="id-top">
-        <div><span class="id-tk">${esc(t)}</span><span class="id-nm">${esc(ID.name||"")}</span>
+        <div><span class="id-tk">${esc(t)}</span><span class="id-nm">${esc((o ? o.name : ID.name)||"")}</span>
           <div class="id-px">${P$(price)}${chg != null ? `<span class="chg ${chg > 0 ? "up" : chg < 0 ? "down" : ""}">${chg > 0 ? "+" : ""}${P$(chg)} (${chgP > 0 ? "+" : ""}${chgP.toFixed(2)}%)</span>` : ""}${CI ? `<span class="bas">15:30 공식 종가</span>` : ""}${prevSrc ? `<span class="bas">${prevSrc}</span>` : ""}</div></div>
         <div class="id-st">${pill}<br>마지막 체결 <b>${A.open ? "" : idMD(lt.day) + " "}${idHM(lt.m)}</b> (${tzn})</div>
       </div>
@@ -11980,10 +12070,10 @@ function idRender(){
     </div>
     <div class="id-card id-sum">${sum}</div>
   </div>
-  <div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`;
+  ${o ? o.foot : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
   const lastRow = rows[rows.length-1];
-  const closeDot = CI && lastRow && lastRow.day === lastDay ? { price: CI.price, slots: Math.round((A.regEnd - (lastRow.ts + ID.iv*60)) / (ID.iv*60)) + 1 } : null;
-  idDraw(document.getElementById("idChart"), rows, t, ID.iv === 15 ? P : null, ID.iv === 5 ? E.bars.map(z => z.ts) : null, closeDot, ID.iv === 5 ? SV : null);
+  const closeDot = CI && lastRow && lastRow.day === lastDay ? { price: CI.price, slots: Math.round((A.regEnd - (lastRow.ts + IV*60)) / (IV*60)) + 1 } : null;
+  idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? P : null, IV === 5 ? E.bars.map(z => z.ts) : null, closeDot, IV === 5 ? SV : null);
 }
 /* 원장(signals.json)에서 그날 공식 종가(yfinance 일봉) — 국장 전일 종가 대비 표시용. 없으면 null */
 function idLedgerClose(tk, day){
@@ -12063,7 +12153,7 @@ function idDraw(box, rows, t, lv, marks, closeDot, stars){
       g += `<g class="id-star" data-star="${k}" data-ts="${ev.ts}" data-dir="${ev.dir}" data-glyph="${ev.dir === "up" ? "star" : ev.dir === "down" ? "warn" : "both"}" role="button" tabindex="0" aria-label="${ev.dir === "down" ? "하락 주의" : ev.dir === "up" ? "상승" : "방향 충돌"} 연구 후보 ${idHM(ev.m)}"><rect x="${(x - 9).toFixed(1)}" y="0" width="18" height="15" fill="transparent"/>${glyph}</g>`; });
   }
   const z = rows[n-1];
-  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t)} 장중 ${ID.iv}분봉 차트">${g}</svg>
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t)} 장중 ${ID.cap && !ID.t ? 5 : ID.iv}분봉 차트">${g}</svg>
     <div class="id-leg"${ST ? ` style="top:${ST + 4}px"` : ""}><i style="background:#8b5cf6"></i>VWAP <b>${z.vw == null ? "—" : idPx(t, z.vw)}</b><br><i style="background:#0ea5e9"></i>EMA 9 <b>${idPx(t, z.e9)}</b><br><i style="background:#f59e0b"></i>EMA 20 <b>${idPx(t, z.e20)}</b>${marks ? `<br><span style="color:var(--buy)">▲</span> 5분 재돌파` : ""}${extra ? `<br>● 15:30 공식 종가 <b>${idPx(t, closeDot.price)}</b>` : ""}${ST && stars.some(e => e.dir !== "down") ? `<br><span style="color:#eab308">★</span> 상승 연구 후보` : ""}${ST && stars.some(e => e.dir !== "up") ? `<br><span style="color:#eab308">▲!</span> 하락 주의 연구 후보` : ""}</div><div class="id-pop" hidden></div>`;
   if (ST) box.onclick = ev => {
     const pop = box.querySelector(".id-pop");

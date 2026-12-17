@@ -7,7 +7,8 @@
  */
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), H = require('./_harness');
 const ARG = process.argv.slice(2), opt = (k, d) => { const i = ARG.indexOf(k); return i < 0 ? d : ARG[i + 1]; }, has = k => ARG.includes(k);
-const CUT = '2026-11-09', NEWTAKE = opt('--newtake', '2026-12-15'), NEWEND = opt('--newend', '2026-12-16'), OUT = opt('--out', 'backtest/intraday-v3.json');
+const CUT = '2026-11-09', NEWTAKE = opt('--newtake', '2026-12-15'), NEWEND = opt('--newend', '2026-12-16'), OUT = opt('--out', has('--v31') ? 'backtest/intraday-v31.json' : 'backtest/intraday-v3.json');
+const V31 = has('--v31');   // v3.1(§16) — 국장 1차 표본 출처 수정 · 재돌파(▲) 후보 · 5개 산식 비교. 없으면 v3 그대로
 const CASES = ['053800.KQ', '122640.KQ', '067310.KQ'];
 const DCASES = ['298040.KS'];   // §13 탐색(역발상) 사례 전용 — 1·2차 종목 선정(CASES 제외 규칙)에는 넣지 않는다
 const J = f => f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
@@ -39,6 +40,8 @@ for (const [t, D] of Object.entries(NEW)) DATA[t] = (DATA[t] || []).concat(D.bar
 for (const [t, D] of Object.entries(FRESH)) DATA[t] = (DATA[t] || []).concat(D.bars.filter(b => dayOf(b) > NEWTAKE));
 for (const t of Object.keys(DATA)) DATA[t].sort((a, b) => a[0] - b[0]);
 const isKR = t => /\.(KS|KQ)$/.test(t);
+/* v3.1(§16-1): 국장 종목은 개발 구간(≤CUT) 봉을 v2 스냅샷에서도 합친다 — 같은 시각이면 옛 스냅샷 우선 · 미장은 v3 그대로 */
+if (V31) for (const [t, D] of Object.entries(NEW)) if (isKR(t)){ const have = new Set((DATA[t] || []).map(b => b[0])); DATA[t] = (DATA[t] || []).concat(D.bars.filter(b => dayOf(b) <= CUT && !have.has(b[0]))).sort((a, b) => a[0] - b[0]); }
 const SIG = J('signals.json'), PRODS = new Set();
 for (const s of (SIG && SIG.stocks) || []) if (/ETF|지수|레버리지|인버스/.test((s.category || '') + (s.name || '')) || s.leveraged) PRODS.add(s.ticker);
 for (const t of ['069500.KS', '229200.KS', '122630.KS', '114800.KS', '252670.KS', '233740.KQ', '251340.KQ', '0173Y0.KS', '0123G0.KS', '0183J0.KS', '453650.KS']) PRODS.add(t);
@@ -81,7 +84,7 @@ const { info: CLS, typeOf: TYPE } = classify();
 const STG = { s1: {}, s2: {} };
 for (const mk of ['us', 'kr']){
   const el = Object.keys(TYPE).filter(t => isKR(t) === (mk === 'kr'));
-  STG.s1[mk] = pick(el.filter(t => ORIG.has(t) && hasDays(t, d => d <= CUT) >= 20), 2, TYPE);
+  STG.s1[mk] = pick(el.filter(t => (ORIG.has(t) || (V31 && mk === 'kr')) && hasDays(t, d => d <= CUT) >= 20), 2, TYPE);   // v3.1: 국장은 옛 스냅샷 소속 조건 없음(§16-1)
   STG.s2[mk] = pick(el.filter(t => !STG.s1[mk].includes(t) && hasDays(t, d => d > CUT && d <= NEWEND) >= 10), 6, TYPE);
 }
 const stageMeta = { s1: Object.fromEntries(['us', 'kr'].map(mk => [mk, STG.s1[mk].map(t => [t, TYPE[t]])])), s2: Object.fromEntries(['us', 'kr'].map(mk => [mk, STG.s2[mk].map(t => [t, TYPE[t]])])) };
@@ -163,6 +166,7 @@ function feats(D, n, ctxDay){
 }
 
 /* ── 재생 ── */
+const UNI = [];   // v3.1 §16-3 기회 누락률: 종목·날마다 봉별 '관측됨/유효 신호 자리' 비트(지연 3 × 시간 6)
 const REC = [], BASE = [], BELOW = {}, PERF = { se: [], seLast: [], mtf: [] }, CASE = {}, CBARS = {};
 const rnd = (x, k = 3) => x == null || !isFinite(x) ? null : +x.toFixed(k);
 const t0clock = Date.now();
@@ -185,9 +189,12 @@ for (const [t, bars] of Object.entries(DATA)){
     const outs = tauEnd => { const o = {}; for (const d of [0, 5, 20]){ const k = nextK(tauEnd + d * 60); o[d] = k >= 0 ? out5(B, k, null) : null; } return o; };
     const outs1 = tauEnd => M ? Object.fromEntries([0, 1, 5, 20].map(d => [d, out1(M, tauEnd + d * 60)])) : null;
     /* 봉마다 그 봉 끝까지만 — 상태·특징 */
+    const UG = V31 ? { t, mk, day: today.day, stage, per, case: C0.case, etf: C0.etf, idx: new Map(), good: new Int32Array(B.length) } : null;
     const FE = {}, CXm = {}; let prev = null, run = 0, upRun = 0, dHi = -Infinity, dLo = Infinity;
     for (let k = 0; k < B.length; k++){
       const tau = B[k][0] + 300, q0 = process.hrtime.bigint(); dHi = Math.max(dHi, B[k][2]); dLo = Math.min(dLo, B[k][3]);
+      if (UG){ UG.idx.set(B[k][0], k); let gd = 0; [0, 5, 20].forEach((d, j) => { const kk = nextK(tau + d * 60), o = kk >= 0 ? out5(B, kk, null) : null; if (!o) return;
+        for (let i = 0; i < 6; i++){ if (o.ex[i] == null) continue; const v = netOf(t, o.p0, o.ex[i], 'cons'); if (v != null && v >= (kr ? 1.0 : 0.5)) gd |= 1 << (j * 6 + i); } }); UG.good[k] = gd; }
       const A = ctx.mtf({ ...base, lastTrade: tau, bars: hist.concat(B.slice(0, k + 1).map(b => b.slice(0, 6))) }, tau);
       PERF.mtf.push(Number(process.hrtime.bigint() - q0) / 1e6);
       const D = A && A.tf[5].filter(r => r.done), L = D && D[D.length - 1];
@@ -199,6 +206,8 @@ for (const [t, bars] of Object.entries(DATA)){
       if (F && st !== prev && ['up', 'go', 'wait'].includes(st)) REC.push({ ...C0, kind: 'state', typ: st, ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
       if (F && st === 'up' && run === 6) REC.push({ ...C0, kind: 'state', typ: 'up30', ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
       if (F && F.cons) REC.push({ ...C0, kind: 'cons', typ: 'cons', ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
+      /* v3.1 §16-2: 기존 재돌파 = 화면 초록 ▲(idMtf().E.bars) — 그 봉이 확정된 순간 조건 충족 */
+      if (V31 && F && A.E && A.E.bars && A.E.bars.length && A.E.bars[A.E.bars.length - 1].ts === B[k][0]) REC.push({ ...C0, kind: 'rb', typ: 'rb', ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
       /* §13: 캔들 맥락(화면 idCandleFeat 그대로) + 당일 위치 — 하락 주의 상태 진입·패턴 봉은 DREC에만 */
       if (F){ const cf = ctx.CF(A, L); if (cf){
         const cx = { into: cf.f.into, tr30: cf.f.tr30, toS: cf.f.toS, toR: cf.f.toR, cvr: cf.f.vr, pos: dHi > dLo ? (B[k][4] - dLo) / (dHi - dLo) : null, names: cf.names.filter(x => DPATS.includes(x)), m: F.m, state: st };
@@ -238,6 +247,7 @@ for (const [t, bars] of Object.entries(DATA)){
       r.dur = { below20: iEnd < 0 ? null : iEnd * 5, censored: iEnd < 0, toHigh: hiI * 5 };
     }
     if (per === 'new' && (C0.case || DCASES.includes(t))) CBARS[t] = { day: today.day, rows: TD.map(b => [b.ts, b.o, b.h, b.l, b.c, b.v, rnd(b.e9, 4), rnd(b.e20, 4), b.vw == null ? null : rnd(b.vw, 4)]) };
+    if (UG) UNI.push(UG);
     if (C0.case && per === 'new') CASE[t] = { day: today.day, bars: B.length, stars: dayStars.map(r => ({ hm: `${String(Math.floor(r.F ? r.F.m / 60 : 0)).padStart(2, '0')}:${String(r.F ? r.F.m % 60 : 0).padStart(2, '0')}`, ts: r.ts, ids: r.ids, ord: r.ord, ep: r.ep, state: r.F && r.F.state, F: r.F, O: r.O })) };
   }
 }
@@ -287,6 +297,7 @@ const BASES = {
   up: r => r.kind === 'state' && r.typ === 'up', up30: r => r.kind === 'state' && r.typ === 'up30', go: r => r.kind === 'state' && r.typ === 'go', wait: r => r.kind === 'state' && r.typ === 'wait',
   cons: r => r.kind === 'cons',
 };
+if (V31) BASES.rb = r => r.kind === 'rb';
 const CONT = ['gap', 'slope9', 'acc', 'align', 'adx', 'atrp', 'chop', 'rng12', 'up6', 'vr', 'vtr', 'res', 'vwg', 'dret', 'ord', 'mins'];
 const CATF = {
   '직전 12봉 고가 돌파': r => r.F && r.F.brk, '오전': r => r.F && r.F.m < (r.mk === 'kr' ? 720 : 750), '오후': r => r.F && r.F.m >= (r.mk === 'kr' ? 720 : 750),
@@ -295,6 +306,10 @@ const CATF = {
   '유동성 확대': r => r.liq === 1, '유동성 중립': r => r.liq === 0, '유동성 축소': r => r.liq === -1,
   '횡보 후 재돌파(CONS)': r => r.F && r.F.cons, '초기 상승형(up 30분 이내)': r => r.F && r.F.state === 'up' && r.F.upRun <= 6, '상승 지속형(up 30분 넘게)': r => r.F && r.F.upRun > 6,
 };
+/* v3.1 §16-2: 재돌파 탐색에만 더하는 범주 2개(기존 바탕 신호 탐색은 §6 그대로) · RB1 고정 산식 */
+const CATX = { '30분 추세 위': r => r.F && r.F.T === 'up', 'VWAP 위': r => r.F && r.F.vwg != null && r.F.vwg > 0 };
+const catOf = c => CATF[c] || CATX[c];
+const RB1 = { parts: [{ cat: '30분 추세 위', label: '30분 추세 위' }, { cat: '직전 12봉 고가 돌파', label: '직전 12봉 고가 돌파(현재 봉 제외)' }, { cat: 'VWAP 위', label: 'VWAP 위' }] };
 const fv = (r, f) => f === 'ord' ? r.ord : r.F ? r.F[f] : null;
 const QS = [0.2, 0.4, 0.6, 0.8];
 function quant(recs, f){ const xs = recs.map(r => fv(r, f)).filter(x => x != null && isFinite(x)).sort((a, b) => a - b); return xs.length < 20 ? null : QS.map(q => xs[Math.floor(xs.length * q)]); }
@@ -306,8 +321,9 @@ const STAGE1 = {}, SEL = {};
 for (const [tk, T] of Object.entries({ us0: TRACK.us0, kr20: TRACK.kr20, kr5: TRACK.kr5 })){
   const bsel = b => b.mk === T.mk && b.stage === 1;
   const bh = {}; for (const h of ['m15', 'm30', 'm60']) bh[h] = baseAll(baseBy(bsel, T.d, h));
-  STAGE1[tk] = { base: bh, bases: {} }; const passAll = [];
+  STAGE1[tk] = { base: bh, bases: {} }; const passAll = [], passRB = [];
   for (const [bn, bf] of Object.entries(BASES)){
+    const PA = bn === 'rb' ? passRB : passAll, CFX = bn === 'rb' ? { ...CATF, ...CATX } : CATF;   // 재돌파는 칸을 따로 씀(§16-2)
     const R = s1recs.filter(r => r.mk === T.mk && bf(r)); if (!R.length) continue;
     const one = STAGE1[tk].bases[bn] = { all: {}, singles: [], pairs: [], tested: 0 };
     for (const h of ['m15', 'm30', 'm60']) one.all[h] = stats(dedup(R), T.d, h);
@@ -321,9 +337,9 @@ for (const [tk, T] of Object.entries({ us0: TRACK.us0, kr20: TRACK.kr20, kr5: TR
         const ni = side === '≥' ? (i === 0 ? 1 : i - 1) : (i === 3 ? 2 : i + 1);
         const b = evalF(mkFilter(f, side, q[i]), mkFilter(f, side, q[ni]));
         if (b) singles.push({ f, side, thr: q[i], nbThr: q[ni], h: b.h, ...b.s, label: `${f} ${side} ${rnd(q[i], 3)}` }); } }
-    for (const [lab, fn] of Object.entries(CATF)){ const b = evalF(fn, null); if (b) singles.push({ cat: lab, h: b.h, ...b.s, label: lab }); }
+    for (const [lab, fn] of Object.entries(CFX)){ const b = evalF(fn, null); if (b) singles.push({ cat: lab, h: b.h, ...b.s, label: lab }); }
     singles.sort((a, b) => b.net - a.net); one.singles = singles.slice(0, 10);
-    const top = singles.slice(0, 3), fnOf = s => s.cat ? CATF[s.cat] : mkFilter(s.f, s.side, s.thr), nbOf = s => s.cat ? CATF[s.cat] : mkFilter(s.f, s.side, s.nbThr);
+    const top = singles.slice(0, 3), fnOf = s => s.cat ? catOf(s.cat) : mkFilter(s.f, s.side, s.thr), nbOf = s => s.cat ? catOf(s.cat) : mkFilter(s.f, s.side, s.nbThr);
     for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++){
       const a = top[i], b = top[j]; const fn = r => fnOf(a)(r) && fnOf(b)(r);
       let best = null; for (const h of ['m15', 'm30', 'm60']){ const s = stats(dedup(R.filter(fn)), T.d, h); one.tested++; if (!ok(s, h)) continue;
@@ -331,16 +347,21 @@ for (const [tk, T] of Object.entries({ us0: TRACK.us0, kr20: TRACK.kr20, kr5: TR
         if (!(n1.net > 0 && n2.net > 0)) continue; if (!best || s.net > best.s.net) best = { h, s }; }
       if (best) one.pairs.push({ parts: [a, b].map(x => ({ f: x.f, side: x.side, thr: x.thr, nbThr: x.nbThr, cat: x.cat, label: x.label })), h: best.h, ...best.s, label: a.label + ' ∧ ' + b.label });
     }
-    for (const s of top) passAll.push({ base: bn, parts: [{ f: s.f, side: s.side, thr: s.thr, nbThr: s.nbThr, cat: s.cat, label: s.label }], h: s.h, s1: s, single: true });
-    for (const p of one.pairs) passAll.push({ base: bn, parts: p.parts, h: p.h, s1: p, single: false });
+    for (const s of top) PA.push({ base: bn, parts: [{ f: s.f, side: s.side, thr: s.thr, nbThr: s.nbThr, cat: s.cat, label: s.label }], h: s.h, s1: s, single: true });
+    for (const p of one.pairs) PA.push({ base: bn, parts: p.parts, h: p.h, s1: p, single: false });
   }
   passAll.sort((a, b) => (b.single - a.single) || (b.s1.net - a.s1.net));
   SEL[tk] = passAll.slice(0, 8);
+  if (V31){ passRB.sort((a, b) => (b.single - a.single) || (b.s1.net - a.s1.net)); SEL[tk] = SEL[tk].concat(passRB.slice(0, 4));
+    /* RB1 고정 산식 — 1차 통과와 무관하게 2차로(사전 가설 1개) · 시간 = 1차 15·30·60분 중 비용 뒤 최고 */
+    const R = s1recs.filter(r => r.mk === T.mk && r.kind === 'rb'), F1 = RB1.parts.map(p => catOf(p.cat)); let best = null;
+    for (const h of ['m15', 'm30', 'm60']){ const s = stats(dedup(R.filter(r => F1.every(f => f(r)))), T.d, h); if (s.n && (!best || s.net > best.s.net)) best = { h, s }; }
+    STAGE1[tk].rb1 = best; SEL[tk].push({ base: 'rb', parts: RB1.parts, h: best ? best.h : 'm30', s1: best ? best.s : { n: 0 }, single: false, fixed: true }); }
   STAGE1[tk].tested = Object.values(STAGE1[tk].bases).reduce((a, b) => a + b.tested, 0);
 }
 
 /* ── 2차 독립 검증(§7) ── */
-const partFn = (p, nb) => p.cat ? CATF[p.cat] : mkFilter(p.f, p.side, nb ? p.nbThr : p.thr);
+const partFn = (p, nb) => p.cat ? catOf(p.cat) : mkFilter(p.f, p.side, nb ? p.nbThr : p.thr);
 const candFn = (c, nbIdx) => r => BASES[c.base](r) && c.parts.every((p, i) => partFn(p, i === nbIdx)(r));
 const STAGE2 = [];
 for (const [tk, list] of Object.entries(SEL)){ const T = TRACK[tk];
@@ -350,7 +371,7 @@ for (const [tk, list] of Object.entries(SEL)){ const T = TRACK[tk];
     const s = stats(R, T.d, c.h, { boot: true, base: bhh });
     const nbs = c.parts.map((p, i) => p.cat ? null : stats(dedup(s2recs.filter(r => r.mk === T.mk && candFn(c, i)(r))), T.d, c.h).net);
     const baseOnly = stats(dedup(s2recs.filter(r => r.mk === T.mk && BASES[c.base](r))), T.d, c.h, { base: bhh });
-    STAGE2.push({ track: tk, base: c.base, label: c.parts.map(p => p.label).join(' ∧ '), h: c.h, parts: c.parts, s1: { n: c.s1.n, net: c.s1.net, hit: c.s1.hit }, s2: s, nb: nbs, baseOnly });
+    STAGE2.push({ track: tk, fixed: !!c.fixed, base: c.base, label: c.parts.map(p => p.label).join(' ∧ '), h: c.h, parts: c.parts, s1: { n: c.s1.n, net: c.s1.net, hit: c.s1.hit }, s2: s, nb: nbs, baseOnly });
   }
 }
 /* BH 보정 */
@@ -562,13 +583,66 @@ const CASECMP = { note: '사례 종목 과거(개발+독립 구간)는 1·2차 �
       old: Object.fromEntries(HK.map(h => [h, dstat(O, T.d, h)])), neu: Object.fromEntries(HK.map(h => [h, dstat(N, T.d, h)])),
       d17: Object.fromEntries(CASES.map(t => [t, { old: D17.filter(r => r.t === t && isDown(r)).map(r => ({ ts: r.ts })), neu: D17.filter(r => r.t === t && cf(r)).map(r => ({ ts: r.ts })) }])) }); } }
 
+/* ── v3.1 §16-3: 다섯 산식 동일 조건 비교(서술용 — '검증 통과'는 §7·§14로만) · §16-4 시험 적용 선정 ── */
+const COMP = {}, TRIAL = { picked: [], notes: [] };
+if (V31){
+  const STARB = ['star', 'first', 'krema', 'krvw', 'kr3', 'w52', 'bigup', 'invham'];
+  const topOf = (tk, pred) => (SEL[tk] || []).find(c => !c.fixed && pred(c.base)) || null;
+  const SETC = { s2: { r: r => r.stage === 2, u: u => u.stage === 2 }, all: { r: r => r.per !== 'new' && !r.case && !r.etf, u: u => u.per !== 'new' && !u.case && !u.etf } };
+  const dcf = Object.entries(DCAND), WICK = r => r.kind === 'cdl' && (r.cx.names.includes('잠자리 도지') || r.cx.names.includes('망치형'));
+  for (const [sk, S] of Object.entries(SETC)) for (const [tk, T] of Object.entries(TR4)){
+    const j = [0, 5, 20].indexOf(T.d), U = UNI.filter(u => u.mk === T.mk && S.u(u));
+    const goodN = HK.map((h, i) => { let c = 0; for (const u of U) for (let k = 0; k < u.good.length; k++) if ((u.good[k] >> (j * 6 + i)) & 1) c++; return c; });
+    const BH = Object.fromEntries(HK.map(h => [h, baseBy(b => b.mk === T.mk && S.r(b), T.d, h)]));
+    const rbx = topOf(tk, b => b === 'rb'), st1 = topOf(tk, b => STARB.includes(b)), rb1 = (SEL[tk] || []).find(c => c.fixed);
+    const P = REC.filter(r => r.mk === T.mk && S.r(r)), PD = DREC.filter(r => r.mk === T.mk && S.r(r));
+    const lab = c => c.parts.map(p => p.label).join(' ∧ ');
+    const FAM = [
+      ['RB0', '① 기존 재돌파(▲ 화면 그대로)', P, BASES.rb, null],
+      ['RB1', '② 개선 재돌파 고정(RB1: ▲ ∧ ' + lab(RB1) + ')', P, rb1 ? candFn(rb1) : null, BASES.rb],
+      ['RBX', rbx ? '② 개선 재돌파 탐색(RBX: ▲ ∧ ' + lab(rbx) + ')' : '② 개선 재돌파 탐색(RBX: 1차 통과 후보 없음)', P, rbx ? candFn(rbx) : null, BASES.rb],
+      ['ST0', '③ 기존 별표(⭐ 전체)', P, isStar, null],
+      ['ST1', st1 ? '④ v3.1 별표(' + st1.base + ' ∧ ' + lab(st1) + ')' : '④ v3.1 별표(1차 통과 후보 없음)', P, st1 ? candFn(st1) : null, st1 ? BASES[st1.base] : null],
+      ['C1', '⑤ 역발상 ' + dcf[0][0], PD, dcf[0][1], isDown],
+      ['C2', '⑤ 역발상 ' + dcf[1][0], PD, dcf[1][1], WICK],
+      ['GO', '참고: 🟢 진입 조건 충족(go 상태 진입)', P, BASES.go, null],
+    ];
+    const rows = {};
+    for (const [id, label, pool, fn, baseF] of FAM){
+      if (!fn){ rows[id] = { label, none: true }; continue; }
+      const all = pool.filter(fn), R = dedup(all), sig = {}; for (const r of all) (sig[r.t + r.day] = sig[r.t + r.day] || new Set()).add(r.ts);
+      const BR = baseF ? dedup(pool.filter(baseF)) : null, cells = {};
+      HK.forEach((h, i) => {
+        const s = stats(R, T.d, h, { base: BH[h] });
+        let cap = 0; for (const u of U){ const st = sig[u.t + u.day]; if (!st) continue; for (const ts of st){ const k = u.idx.get(ts); if (k != null && ((u.good[k] >> (j * 6 + i)) & 1)) cap++; } }
+        let missB = null; if (BR){ const g = BR.filter(r => { const v = val(r, T.d, h); return v != null && v >= GOOD(r); }); missB = g.length ? rnd(g.filter(r => !fn(r)).length / g.length * 100, 1) : null; }
+        cells[h] = { n: s.n, hit: s.hit, net: s.net, bh: s.baseHit, bn: s.baseNet, ex: s.ex, missU: goodN[i] ? rnd((1 - cap / goodN[i]) * 100, 1) : null, missB };
+      });
+      rows[id] = { label, sig: all.length, cells };
+    }
+    rows.BASE = { label: '기준선(같은 시간대 무작위 진입)', cells: Object.fromEntries(HK.map(h => [h, baseAll(BH[h])])) };
+    COMP[sk + '|' + tk] = { bars: U.reduce((a, u) => a + u.good.length, 0), goodN: Object.fromEntries(HK.map((h, i) => [h, goodN[i]])), rows };
+  }
+  /* §16-4 선정: 국장 트랙 3차 통과(상승) → 3차 전체 비용 뒤 순 · 같은 산식은 하나 / 역발상은 §14 기준 */
+  const krPass = STAGE3.filter(x => x.pass && TRACK[x.track].mk === 'kr').sort((a, b) => b.all.net - a.all.net), seen = new Set();
+  for (const x of krPass){ if (seen.has(x.label) || TRIAL.picked.length >= 3) continue; seen.add(x.label);
+    const tracks = krPass.filter(y => y.label === x.label).map(y => y.track);
+    TRIAL.picked.push({ kind: 'up', label: x.label, h: x.h, tracks, all: x.all, valid: tracks.includes('kr20') ? '공개 화면(약 20분 지연)에서도 유효' : '캡처·실시간(5분 이내)에서만 유효' }); }
+  for (const [cn] of dcf){ const hs = ((CONTRA.verdict || {})[cn + '|kr20']) || [], ok = hs.filter(h => { const x = ((CONTRA.cands[cn] || {})['all|kr20'] || {})[h]; return x && x.ci && x.ci[0] > 0; });
+    if (ok.length && TRIAL.picked.length < 3) TRIAL.picked.push({ kind: 'contra', label: cn, h: ok[0], tracks: ['kr20'], all: CONTRA.cands[cn]['all|kr20'][ok[0]], valid: '공개 화면(약 20분 지연)에서도 유효' }); }
+  const usPass = STAGE3.filter(x => x.pass && TRACK[x.track].mk === 'us');
+  if (usPass.length) TRIAL.notes.push(`미장 3차 통과 ${usPass.length}개 — 대표 3종목이 모두 국장이라 적용 대상이 아님(보고만)`);
+  if (!TRIAL.picked.length) TRIAL.notes.push('국장 트랙에서 §7 3차(상승) 또는 §14(역발상)를 통과한 산식이 없음 — 시험 적용하지 않음(§16-4)');
+}
+
 const OUTJ = { meta: { prereg: 'docs/2026-12-17-intraday-v3.md', generated: new Date().toISOString(), cut: CUT, newend: NEWEND, tickers: Object.keys(DATA).length,
     days: { dev: [...new Set(REC.filter(r => r.per === 'dev').map(r => r.day))].length, ind: [...new Set(REC.filter(r => r.per === 'ind').map(r => r.day))].length },
     m1: { tickers: Object.keys(M1).length, days: [...new Set(Object.values(M1).flatMap(x => x.bars.map(dayOf)))].sort().filter((d, i, a) => i === 0 || i === a.length - 1) },
-    recs: REC.length, base: BASE.length, gapQ20: rnd(GAPQ20, 4), cases: CASES },
+    recs: REC.length, base: BASE.length, gapQ20: rnd(GAPQ20, 4), cases: CASES,
+    v31: V31 ? { prereg: 'docs/2026-12-17-intraday-v3.md §16', sampleFix: '국장 1차 표본: 개발 구간 봉을 v2 스냅샷(09-18~)에서도 합침 · 옛 스냅샷 소속 조건 제외(국장만) · 미장 v3 그대로', rb: REC.filter(r => r.kind === 'rb').length } : null },
   stages: { ...stageMeta, cls: Object.fromEntries(Object.entries(CLS).map(([t, x]) => [t, [TYPE[t] || null, rnd(x.R * 100, 1), rnd(x.sd * 100, 2), rnd(x.J * 100, 1)]])) },
-  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP, contra: CONTRA, caseCmp: CASECMP, caseBars: CBARS,
+  stage1: STAGE1, selected: SEL, stage2: STAGE2, stage3: STAGE3, desc: DESC, dur: DUR, repeat: REPEAT, sideways: SIDEW, sidewaysVerdict: SIDEV, repeatLimit: REPEATLIM, groupX: GROUPX, firstRep: FIRSTREP, contra: CONTRA, caseCmp: CASECMP, caseBars: CBARS, comp: V31 ? COMP : undefined, trial: V31 ? TRIAL : undefined,
   first: FIRST, cross: CROSS, delay: DELAY, hz: HZT, baseline: BASEL, limits: LIMS, freq: FREQT, perf: PERFO, cases: CASE,
   unmeasured: ['테마 기술적 강세 순위·상승 가속도 — 날짜별 순위 기록이 2026-12-16부터(econ_rank_log)', '옵션 수급 — 날짜별 기록 2일(option_daily history_days)', '실물경제 순위·AI 종합 — 날짜별 기록 1~2일(econ_rank_history)'] };
 fs.writeFileSync(OUT, JSON.stringify(OUTJ));
-console.error(`저장 ${OUT} · ${(fs.statSync(OUT).size / 1024).toFixed(0)}KB · 2차 후보 ${STAGE2.length}개(통과 ${STAGE2.filter(x => x.pass).length}) · 3차 통과 ${STAGE3.filter(x => x.pass).length}`);
+console.error(`저장 ${OUT} · ${(fs.statSync(OUT).size / 1024).toFixed(0)}KB · 2차 후보 ${STAGE2.length}개(통과 ${STAGE2.filter(x => x.pass).length}) · 3차 통과 ${STAGE3.filter(x => x.pass).length}${V31 ? ` · v3.1 시험 적용 후보 ${TRIAL.picked.length}개` : ''}`);
