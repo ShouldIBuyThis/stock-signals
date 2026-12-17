@@ -10,7 +10,7 @@
  *  산식은 재구현하지 않는다 — 둘 다 원본 파일에서 함수 문자열을 꺼내 쓴다(CLAUDE.md §2).
  *  사용: node tools/intraday-trial-check.js   (요약만 출력 · 불일치 있으면 종료 코드 1)
  */
-const fs = require('fs'), vm = require('vm'), H = require('./_harness');
+const fs = require('fs'), path = require('path'), vm = require('vm'), H = require('./_harness');
 
 /* 연구 도구에서 함수 하나 꺼내기(하네스와 같은 중괄호 추적) */
 function labFunction(name){
@@ -31,11 +31,14 @@ function labFunction(name){
 }
 
 const ctx = vm.createContext({ Math, Date, Number, Array, Object, Set, Map, String, Infinity, isFinite, JSON });
-vm.runInContext(['idLocal', 'idEma', 'idAgg', 'idMtf', 'idCandleFeat', 'idStarEvents', 'idTrialOn', 'idChop14', 'idTrialRb', 'idTrialStars'].map(H.extractFunction).join('\n') + '\n'
+vm.runInContext(['idLocal', 'idHM', 'idEma', 'idAgg', 'idMtf', 'idCandleFeat', 'idStarEvents', 'idTrialOn', 'idChop14', 'idTrialRb', 'idTrialStars', 'idRsigOn', 'idRsigText', 'idRsigFeat', 'idRsigUS'].map(H.extractFunction).join('\n') + '\n'
+  + fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').split('\n').find(l => l.startsWith('const esc = ')) + '\n'  /* 한 줄짜리 — extractConst는 문자열 속 ;에서 끊긴다 */
+  + ['ID_RSIG', 'ID_RSIG_STATS', 'ID_RSIG_TRK', 'ID_RSIG_MEMO'].map(H.extractConst).join('\n') + '\n'
   + H.extractConst('ID_STAR_CANDS').replace('(typeof window !== "undefined" && window.__ID_STAR_CANDS) ||', '') + '\n'
   + H.extractConst('ID_STAR_NEW').replace('(typeof window !== "undefined" && window.__ID_STAR_NEW) ||', '') + '\n'
   + H.extractConst('ID_TRIAL') + '\n' + H.extractConst('ID_TRIAL_CHOP') + '\n'
-  + labFunction('feats') + '\n'
+  + labFunction('feats') + '\n' + labFunction('dedup') + '\n'
+  + 'this.rsFeat = idRsigFeat; this.rsUS = idRsigUS; this.rsText = idRsigText; this.rsOn = idRsigOn; this.dedup = dedup; this.RS = ID_RSIG; this.RSS = ID_RSIG_STATS;'
   + 'this.mtf = idMtf; this.SE = idStarEvents; this.rb = idTrialRb; this.st = idTrialStars; this.chop = idChop14; this.feats = feats; this.on = idTrialOn; this.TR = ID_TRIAL; this.CH = ID_TRIAL_CHOP;', ctx);
 
 let bad = 0;
@@ -98,6 +101,47 @@ for (let s = 1; s <= 60; s++){
     if (lab !== hidS.has(ev.ts)) fail(`seed ${s} ⭐ ${ev.ts} 연구 ${lab} 화면 ${hidS.has(ev.ts)}`); }
   /* 끄기: 시험 종목이 아니면 null(기존 그대로) */
   if (ctx.rb('005930.KS', d, A) !== null || ctx.st('005930.KS', A, SV) !== null) fail('시험 밖 종목에 적용됨');
+}
+/* ── 1-b) 🔬 미장 연구 신호(ID_RSIG · 2026-12-17 §19) — 같은 합성 자료를 미장 시험 종목 이름으로.
+   연구 쪽 = 실험실 feats()의 gap·res·cons + 봉마다 상태 + 실험실 dedup() · 화면 쪽 = idRsigFeat()·idRsigUS() ── */
+const RSY = { bars: 0, feat: 0, up: 0, cons: 0, upLab: 0, upScr: 0, crLab: 0, crScr: 0, ms: [] };
+const UG = 0.5035727504303095, RQ = 1.1101520150836672;
+for (let s = 1; s <= 60; s++){
+  const drift = [0, 0, 0, 0, 0].map((_, i) => (s % 3 === 0 ? 0.25 : s % 3 === 1 ? -0.05 : 0.12) * ((i + s) % 2 ? 1 : 0.6));
+  const all = synth(s * 7919 + 13, drift), DAYS = [...new Set(all.map(b => new Date((b[0] + 32400) * 1000).toISOString().slice(0, 10)))];
+  const day = DAYS[4], B = all.filter(b => new Date((b[0] + 32400) * 1000).toISOString().slice(0, 10) === day), hist = all.filter(b => b[0] < B[0][0]);
+  const t0 = B[0][0], end = B[B.length - 1][0] + 300, pc = hist[hist.length - 1][4];
+  const base = { tz: 'Asia/Seoul', gmtoffset: 32400, reg: { start: t0, end } };
+  const lab = [];
+  let prev = null;
+  for (let k = 0; k < B.length; k++){
+    const tau = B[k][0] + 300, A = ctx.mtf({ ...base, lastTrade: tau, bars: hist.concat(B.slice(0, k + 1)).map(b => b.slice(0, 6)) }, tau);
+    const D = A && A.tf[5].filter(r => r.done), L = D && D[D.length - 1];
+    if (!L || L.ts !== B[k][0]) continue;
+    const st = A.state, F = ctx.feats(D, D.length, { pc, t0 }), G = ctx.rsFeat(D, D.length); RSY.bars++;
+    if ((F == null) !== (G == null)) fail(`seed ${s} 특징 null 불일치 ${B[k][0]}`);
+    else if (F){ RSY.feat++;
+      for (const f of ['gap', 'res']) if ((F[f] == null) !== (G[f] == null) || (F[f] != null && Math.abs(F[f] - G[f]) > 1e-9)) fail(`seed ${s} ${f} 연구 ${F[f]} 화면 ${G[f]}`);
+      if (F.cons !== G.cons) fail(`seed ${s} cons 연구 ${F.cons} 화면 ${G.cons}`); }
+    if (F && st !== prev && st === 'up'){ RSY.up++; if (F.gap >= UG) lab.push({ k: 'upgap', t: 'NET', day, ts: B[k][0] }); }
+    if (F && F.cons){ RSY.cons++; if (F.res != null && F.res <= RQ) lab.push({ k: 'consres', t: 'NET', day, ts: B[k][0] }); }
+    prev = st;
+  }
+  const d = { ...base, lastTrade: end, price: B[B.length - 1][4], bars: hist.concat(B).map(b => b.slice(0, 6)) };
+  const q0 = process.hrtime.bigint(), R = ctx.rsUS('NET', d); RSY.ms.push(Number(process.hrtime.bigint() - q0) / 1e6);
+  for (const kk of ['upgap', 'consres']){
+    const L1 = ctx.dedup(lab.filter(x => x.k === kk)).map(x => x.ts), L2 = (R[kk] || []).map(x => x.ts);
+    if (kk === 'upgap'){ RSY.upLab += L1.length; RSY.upScr += L2.length; } else { RSY.crLab += L1.length; RSY.crScr += L2.length; }
+    if (JSON.stringify(L1) !== JSON.stringify(L2)) fail(`seed ${s} ${kk} 연구 ${L1} 화면 ${L2}`);
+  }
+  if (ctx.rsUS('122640.KQ', d) !== null || ctx.rsUS('AAPL', d) !== null) fail('연구 신호가 시험 밖·국장 종목에 켜짐');
+}
+const msS = RSY.ms.slice().sort((a, b) => a - b);
+console.log(`[1-b] 미장 연구 신호 대조: 봉 ${RSY.bars} · 특징 ${RSY.feat}봉(gap·res·cons) · 상승 흐름 진입 ${RSY.up} → EMA 간격 넓음 연구 ${RSY.upLab} / 화면 ${RSY.upScr} · 횡보 후 재돌파 ${RSY.cons} → 고가 근접 연구 ${RSY.crLab} / 화면 ${RSY.crScr} · 화면 계산 중앙 ${msS[msS.length >> 1].toFixed(0)}ms · 최대 ${msS[msS.length - 1].toFixed(0)}ms(하루 72봉 재생)`);
+for (const [k, tr] of [['rb1', 'kr20'], ['rb1', 'kr5'], ['upgap', 'us0'], ['consres', 'us0']]){
+  const e = ctx.rsText(k, tr, true).replace(/<[^>]+>/g, ''), x = ctx.RSS[k][tr];
+  if (!e.includes(`${x.hit}%`) || !e.includes(`${x.n}건`)) fail(`문구 ${k} ${tr}: ${e}`);
+  console.log(`      초보자 문구 ${k}·${tr}: ${e}`);
 }
 console.log(`[1] 합성 대조: ${SYN.days}일 · 봉 ${SYN.bars} · 기존 ▲ ${SYN.rb0} → RB1 연구 ${SYN.rbLab} / 화면 ${SYN.rbScr} · CHOP ${SYN.chopN}봉 · 상승 별표 ${SYN.stars}개 중 횡보 숨김 연구 ${SYN.hidLab} / 화면 ${SYN.hidScr}`);
 
