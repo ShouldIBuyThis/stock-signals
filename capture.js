@@ -234,13 +234,16 @@ async function analyze(o){
   const A1 = idMtf(dLo, now), A1h = idMtf(dHi, now);
   if (!A1) return { ok: false, msg: "이어 붙인 자료로 장중 계산을 하지 못했어요" };
   const w52 = typeof idW52Lo === "function" ? idW52Lo(t) : null;
-  const S0 = idStarEvents({ ...d, w52lo: w52 }, nowReal), S1 = idStarEvents({ ...dLo, w52lo: w52 }, now), S1h = volOK ? S1 : idStarEvents({ ...dHi, w52lo: w52 }, now);
+  /* 🧪 시험 적용(index.html ID_TRIAL · 원호스트 승인 2026-12-17): 시험 종목이면 ⭐ 횡보 별표 숨김 · ▲ = RB1 — 화면(idRender)과 같은 함수. 아니면 그대로 */
+  const trS = (A, S) => { const r = typeof idTrialStars === "function" ? idTrialStars(t, A, S) : null; return r ? r.stars : S; };
+  const trE = (dd0, A) => (typeof idTrialRb === "function" ? idTrialRb(t, dd0, A) : null) || A.E.bars || [];
+  const S0 = trS(A0, idStarEvents({ ...d, w52lo: w52 }, nowReal)), S1 = trS(A1, idStarEvents({ ...dLo, w52lo: w52 }, now)), S1h = volOK ? S1 : trS(A1h, idStarEvents({ ...dHi, w52lo: w52 }, now));
   const tri = (a, b) => a === b ? (a ? "충족" : "불충족") : "미확인";
   const newSet = new Set(NEW.map(b => b.ts));
   const evKey = ev => ev.items.map(c => ev.ts + "|" + (c.id || c.pat) + "|" + c.dir);
   const k1 = new Set(S1.filter(ev => newSet.has(ev.ts)).flatMap(evKey)), k2 = new Set(S1h.filter(ev => newSet.has(ev.ts)).flatMap(evKey));
   const evAll = new Map(); for (const ev of S1.concat(S1h)) if (newSet.has(ev.ts)) for (const c of ev.items){ const k = ev.ts + "|" + (c.id || c.pat) + "|" + c.dir; if (!evAll.has(k)) evAll.set(k, { ts: ev.ts, m: ev.m, c, st: tri(k1.has(k), k2.has(k)) }); }
-  const rb1 = new Set((A1.E.bars || []).map(z => z.ts)), rb2 = new Set((A1h.E.bars || []).map(z => z.ts));
+  const rb1 = new Set(trE(dLo, A1).map(z => z.ts)), rb2 = new Set(trE(dHi, A1h).map(z => z.ts));
   const lagMin = Math.round((nowReal - (lastY.ts + 300)) / 60);
   const info = { t, off, name: o.name || "", kr, F, X, R, NEW, miss, volOK, vErr, vk, hmTs, hmNote, lastDone, capEndBarTs, lastY, now, nowReal, lagMin, fileTs: o.fileTs || null,
     st0: A0.state, st1: A1.state, st1h: A1h.state, T1: A1.T ? A1.T.dir : null, held: tri(!!A1.P.held, !!A1h.P.held), down: tri(A1.state === "down", A1h.state === "down"),
@@ -278,8 +281,8 @@ function headHTML(I, mode, z){
       <div class="cap-s">캡처 봉 ${I.X.filter(Boolean).length}개 인식(봉 간격 ${I.R.spacing.toFixed(1)}px · ${I.R.scheme}) · 지연 시세와 겹친 봉 ${I.F.n}개 · 가격 맞춤 오차 ±${P$(I.F.rms)}(약 ${tickE.toFixed(1)}틱 · 봉 고저폭의 ${Math.round(I.F.err * 100)}%) · 1픽셀 ≈ ${P$(Math.abs(I.F.b))} · 상승·하락 색 일치 ${I.F.dir == null ? "판단 표본 부족" : Math.round(I.F.dir * 100) + "%"}</div>
       <div class="cap-s">${volTxt}</div>
       ${I.miss.length ? `<div class="cap-s">⚠️ ${T(I.miss[0])} 봉을 읽지 못해 그 뒤는 이어 붙이지 않았어요</div>` : ""}${I.hmNote ? `<div class="cap-s">⚠️ ${I.hmNote}</div>` : ""}
-      ${rows ? `<table class="cap-t"><thead><tr><th>캡처 봉</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>▲ 재돌파</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
-      ${l3 ? `<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)</th></tr></thead><tbody>${l3}</tbody></table>` : ""}
+      ${rows ? `<table class="cap-t"><thead><tr><th>캡처 봉</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>${typeof idTrialOn === "function" && idTrialOn(I.t) ? "▲ 개선 재돌파(RB1 · 시험)" : "▲ 재돌파"}</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+      ${l3 ? `<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)${typeof idTrialOn === "function" && idTrialOn(I.t) ? " · 🧪 시험 종목은 여기에 30분 추세 위·직전 12봉 고가 돌파·VWAP 위가 더해져야 ▲(RB1)" : ""}</th></tr></thead><tbody>${l3}</tbody></table>` : ""}
       <div class="cap-s">30분 추세 ${I.T1 === "up" ? "위" : I.T1 === "down" ? "아래" : I.T1 === "flat" ? "옆" : "미확인"} · 15분 지지 확인 ${I.held} · 하락 주의 상태 ${I.down} · 읽은 가격은 가장 가까운 호가 단위로 반올림 · 캡처 판독값은 ±${P$(I.F.rms)} 오차가 있어요</div>
       <div class="cap-s">연구 항목(v3.1) — 판정에 쓰지 않아요. 검증을 통과한 산식이 생기면 여기에 충족/불충족/미확인으로 표시해요.</div>
     </details>` : `<div class="cap-s">${I.volOK ? "새 봉 거래량은 캡처에서 읽은 값이에요" : "새 봉 거래량은 읽지 못해 거래량 조건은 '미확인'이에요"} · 가격 판독 오차 약 ${tickE.toFixed(1)}틱 · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`;
