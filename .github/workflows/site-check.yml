@@ -9,6 +9,7 @@ on:
       - 'econ.js'
       - 'opex.js'
       - 'gloss.js'
+      - 'capture.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
