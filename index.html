@@ -7713,8 +7713,13 @@ function peakRiskBadges(s){
   const extra = p.stage === 3 && has(p.support) ? ` · 기준 ${peakPx(s, p.support)}(${p.support_src}) → 종가 ${peakPx(s, p.close)}` : "";
   return [{key:"고점위험", text: PEAK_TXT[p.stage] + when + extra, cls: p.stage === 1 ? "t-warn" : "t-hot", explain:"고점위험"}];
 }
+/* 실적 보류 카드는 '기술등급 보류'다 — 매수 쪽(🔵 살 만함) 패턴 뱃지는 빼고 위험·익절 경고만 남긴다.
+   2026-12-18 원호스트 허락: 11-18 패턴·고점 뱃지를 붙일 때 보류 카드에도 '살 만함'이 나올 수 있게 된 것을 바로잡음
+   (tools/check-theme-badges.js가 잡던 오류). 표시만 바뀌고 점수·등급·판정은 그대로다. */
+const FLOW_BUY_KEYS = new Set(["🔵 테마 저점 규칙(다중 보조)", "🔵 저점 반등 후보"]);
 function flowBadges(s){
-  const pb = patternBadges(s).concat(peakRiskBadges(s));
+  let pb = patternBadges(s).concat(peakRiskBadges(s));
+  if (s.earnings_hold) pb = pb.filter(b => !FLOW_BUY_KEYS.has(b.key));
   const f = flowSignal(s); if(!f || s.earnings_hold) return pb;
   const out = pb.slice();
   if(has(f.inflow) && f.inflow <= -1)

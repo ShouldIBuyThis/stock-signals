@@ -37,6 +37,7 @@ on:
       - "옵션·경제 대시보드 요약 갱신"
       - "장중 신호 v2 연구 (상태 비교 · ⭐ 후보 6종 독립 검증 · 수동)"
       - "장중 ⭐ v3 연구 (산식 개선·횡보 필터·지연 비교 · 수동)"
+      - "국장 앞설 테마 장기 백테스트 연구 (수동)"
       # backtest/*.json을 main에 커밋하는 워크플로를 새로 만들면 여기에 넣는다 — tools/check-pages-routes.py가 빠진 것을 잡는다(site-check).
     types: [completed]
     # 연구 워크플로는 실행된 브랜치에만 커밋한다(HEAD:${GITHUB_REF_NAME} 또는 main) → main이 아닌 실행은 사이트 내용을 바꾸지 않는다

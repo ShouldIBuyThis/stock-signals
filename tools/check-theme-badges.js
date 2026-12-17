@@ -9,7 +9,10 @@ for(const [key,stocks] of badgeIndex()){
 }
 for(const s of allStocks()){
   for(const b of flowBadges(s)){assert.ok(stockBadgeKeys(s).includes(b.key));assert.ok(flowTagsHtml(s).includes(b.text));}
-  assert.equal(flowBadges(Object.assign({},s,{earnings_hold:true})).length,0);
+  /* 실적 보류: 매수 쪽 뱃지 0개, 위험·익절 경고는 보류가 아닐 때와 똑같이 남는다(2026-12-18) */
+  const held=flowBadges(Object.assign({},s,{earnings_hold:true}));
+  assert.equal(held.filter(b=>FLOW_BUY_KEYS.has(b.key)||b.cls==='t-good'||b.cls==='t-cool').length,0);
+  assert.deepEqual(held.map(b=>b.key),patternBadges(s).concat(peakRiskBadges(s)).map(b=>b.key).filter(k=>!FLOW_BUY_KEYS.has(k)));
 }
 assert.ok(!badgeIndex().some(([k])=>k==='⚠ 시장 주의'));
 const rootFixture=Object.assign({},allStocks().find(s=>(s._hist||[]).length>=3),{ext_root:1,earnings_hold:false});
@@ -31,4 +34,4 @@ assert.equal(JSON.stringify(themeDailyRows(cloned,5)[i].rows.map(({fwd,complete,
 assert.equal(levX('SOXL'),3);
 assert.ok(themeForecastHtml().includes('최근'));
 `);
-console.log('PASS: badge count/filter/card parity, earnings, future/KR causality, complete outcomes, leverage, rendering');
+console.log('PASS: badge count/filter/card parity, earnings(no buy badges · warnings kept), future/KR causality, complete outcomes, leverage, rendering');
