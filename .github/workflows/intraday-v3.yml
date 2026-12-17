@@ -1,0 +1,103 @@
+name: 장중 ⭐ v3 연구 (산식 개선·횡보 필터·지연 비교 · 수동)
+
+# 2026-12-17 사용자 지시(원호스트 허락) · 사전 등록 docs/2026-12-17-intraday-v3.md.
+# 운영 산식·화면·원장은 바꾸지 않는다. 결과 backtest/intraday-v3.json(화면이 읽지 않는 연구 파일)만 커밋한다.
+# 자료: 개발 = 보존 스냅샷 42730988202 · 독립 = v2 스냅샷 49725628691(12-15까지) + 이번 5분봉 5일치(12-16·12-17) · 1분봉 = 2차 표본 종목 최근 약 28일.
+on:
+  workflow_dispatch:
+    inputs:
+      old_run:
+        description: '개발 구간 스냅샷 run id'
+        required: false
+        default: '42730988202'
+      new_run:
+        description: '독립 구간 스냅샷 run id'
+        required: false
+        default: '49725628691'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: intraday-v3
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 의존성
+        run: |
+          pip install -q yfinance pandas numpy
+          npm install --no-save --silent playwright@1.48.2
+          grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+      - name: 개발 구간 스냅샷 받기
+        uses: actions/download-artifact@v4
+        with:
+          name: i5-snapshot
+          run-id: ${{ inputs.old_run || '42730988202' }}
+          github-token: ${{ github.token }}
+          path: /tmp/old
+      - name: 독립 구간 스냅샷 받기
+        uses: actions/download-artifact@v4
+        with:
+          name: i5-snapshot
+          run-id: ${{ inputs.new_run || '49725628691' }}
+          github-token: ${{ github.token }}
+          path: /tmp/new
+      - name: 스냅샷 풀기·해시 확인·정규봉
+        run: |
+          for x in old new; do
+            gunzip -c /tmp/$x/i5-raw.json.gz > /tmp/$x-raw.json
+            want=$(python -c "import json; print(json.load(open('/tmp/$x/meta.json'))['sha256_raw_json'])")
+            got=$(sha256sum /tmp/$x-raw.json | cut -d' ' -f1)
+            [ "$want" = "$got" ] || { echo "::error::$x 스냅샷 해시 불일치"; exit 1; }
+            python tools/intraday-regular.py /tmp/$x-raw.json /tmp/$x.json
+            echo "$x: $(python -c "import json; m=json.load(open('/tmp/$x/meta.json')); print(m.get('first_day'), '~', m.get('last_day'), m.get('tickers'), '종목')")"
+          done
+      - name: 5분봉 5일치(12-16·12-17 · 정규봉)
+        run: python tools/intraday-fetch.py --period 5d --out /tmp/fresh.json
+      - name: 단계 표본(1차·2차 종목)
+        run: node tools/intraday-v3-lab.js --select-only --old /tmp/old.json --new /tmp/new.json --out /tmp/stages.json
+      - name: 1분봉(2차 종목 · 지연 비교용)
+        run: python tools/intraday-fetch-1m.py --stages /tmp/stages.json --out /tmp/m1.json
+      - name: 52주 최고·최저(전일까지)
+        run: python tools/daily-hl-dump.py --out /tmp/hl.json
+      - name: 전날 일봉 등급(화면 evaluate 그대로)
+        run: |
+          python -m http.server 8765 >/dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8765/index.html >/dev/null && break; sleep 1; done
+          node tools/daily-grade-dump.js > /tmp/dg.json
+          python -c "import json; d=json.load(open('/tmp/dg.json')); ds=sorted({k for v in d.values() for k in v}); print('일봉 등급', len(d), '종목', ds[0], '~', ds[-1])"
+      - name: 새로 받은 자료 보존(재현용)
+        run: |
+          mkdir -p /tmp/keep && cp /tmp/fresh.json /tmp/m1.json /tmp/stages.json /tmp/keep/
+          gzip -9 /tmp/keep/*.json
+          sha256sum /tmp/keep/* | tee /tmp/keep/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: i5v3-extra
+          path: /tmp/keep/
+          retention-days: 90
+          compression-level: 0
+      - name: 연구 실행
+        run: node --max-old-space-size=12000 tools/intraday-v3-lab.js --old /tmp/old.json --new /tmp/new.json --fresh /tmp/fresh.json --m1 /tmp/m1.json --hl /tmp/hl.json --dg /tmp/dg.json --out backtest/intraday-v3.json
+      - name: 결과 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backtest/intraday-v3.json
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -m "장중 ⭐ v3 연구 결과 [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep $((i*10)); done
+          exit 1
