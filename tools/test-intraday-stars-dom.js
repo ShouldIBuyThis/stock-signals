@@ -24,24 +24,29 @@ function usData(openNow){ const off=-18000; let s=7; const r=()=>{s=(s*16807)%21
         const dl=document.querySelector('.id-starday'); const day=dl?{up:+dl.dataset.up,down:+dl.dataset.down,text:dl.textContent}:null;
         const arrows=[...document.querySelectorAll('#idChart text')].filter(t=>t.textContent==='▲').length;
         const sum=document.querySelector('.id-starline'); return {evs,stars,arrows,day,sum: sum?{ts:+sum.dataset.starsum,dir:sum.dataset.stardir,text:sum.textContent}:null}; });
-      const same = JSON.stringify(r.evs.map(e=>[e.ts,e.dir]))===JSON.stringify(r.stars.map(s=>[s.ts,s.dir]));
-      ok(same && r.stars.length>0, `[${nm}/${mode}] 차트 별 ${r.stars.length}개 = 사건 ${r.evs.length}개 (시각·방향 일치) · ▲ ${r.arrows}개 · 같은 봉 ▲+⭐ ${r.evs.filter(e=>e.e5).length}건`);
+      /* 2026-12-18 55% 표시 기준: 차트 = ⚠️ 하락 주의 전부 + 55% 이상 연구 신호(🔬)만 · 55% 미만 상승 ⭐(이 시험의 가짜 후보 62%는 게이트 상수에 없어 '미측정')는 숨김 → 전문가 접힌 참고 */
+      const dnTs=r.evs.filter(e=>e.dir!=='up').map(e=>e.ts), upOnly=new Set(r.evs.filter(e=>e.dir==='up').map(e=>e.ts));
+      const chDn=r.stars.filter(s=>s.dir!=='up').map(s=>s.ts), chUp=r.stars.filter(s=>s.dir!=='down');
+      ok(JSON.stringify(chDn)===JSON.stringify(dnTs) && r.stars.length>0, `[${nm}/${mode}] 차트 ⚠️ ${chDn.length}개 = 하락 주의 사건 ${dnTs.length}개(시각 일치) · 상승 쪽 표시 ${chUp.length}개 · ▲ ${r.arrows}개`);
       const gOk=r.stars.every(s=>s.glyph===(s.dir==='up'?'star':s.dir==='down'?'warn':'both'));
       ok(gOk, `[${nm}/${mode}] 마커 모양: 상승=★ ${r.stars.filter(s=>s.glyph==='star').length} · 하락=⚠️ ${r.stars.filter(s=>s.glyph==='warn').length} · 충돌=둘 다 ${r.stars.filter(s=>s.glyph==='both').length}`);
-      const nu=r.evs.filter(e=>e.dir!=='down').length, nd=r.evs.filter(e=>e.dir!=='up').length;
-      ok(r.day && r.day.up===nu && r.day.down===nd && (nu? !/상승 연구 후보 없음/.test(r.day.text) : /상승 연구 후보 없음/.test(r.day.text)) && (nd? !/하락 주의 연구 후보 없음/.test(r.day.text) : /하락 주의 연구 후보 없음/.test(r.day.text)), `[${nm}/${mode}] 하루 요약 줄 상승 ${r.day&&r.day.up}/${nu} · 하락 ${r.day&&r.day.down}/${nd}: ${r.day&&r.day.text.slice(0,80)}`);
-      if (nm==='open'){ const last=r.evs[r.evs.length-1]; ok(r.sum ? (r.sum.ts===last.ts && r.sum.dir===last.dir) : true, `[${nm}/${mode}] 요약 줄 ${r.sum? r.sum.text.slice(0,60):'없음(최근 3봉에 별 없음)'} → 마지막 사건과 같은 시각·방향`);
+      ok(r.arrows===0, `[${nm}/${mode}] 미장 기본 차트에 ▲ 없음(RB1 us0 55% 미만)`);
+      ok(r.day && r.day.down===dnTs.length && r.day.up===chUp.length && (chUp.length? !/연구 신호 없음/.test(r.day.text) : /연구 신호 없음/.test(r.day.text)) && (dnTs.length? !/하락 주의 연구 후보 없음/.test(r.day.text) : /하락 주의 연구 후보 없음/.test(r.day.text)), `[${nm}/${mode}] 하루 요약 줄 55%↑ ${r.day&&r.day.up}/${chUp.length} · 하락 ${r.day&&r.day.down}/${dnTs.length}: ${r.day&&r.day.text.slice(0,90)}`);
+      const ref=await pg.evaluate(()=>{ const d=document.querySelector('.id-ref55:not(.id-sref)'); return d? +d.dataset.ref55 : null; });
+      if (mode==='pro') ok(upOnly.size===0 || (ref!=null && ref>0), `[${nm}/pro] 55% 미만 ⭐ ${upOnly.size}개 → 전문가 접힌 참고 ${ref}개(지우지 않음)`);
+      else ok(ref===null, `[${nm}/easy] 쉬운 화면엔 55% 미만 참고 메뉴 없음`);
+      if (nm==='open'){ const last=r.stars[r.stars.length-1]; ok(r.sum ? (last && r.sum.ts===last.ts && r.sum.dir===last.dir) : true, `[${nm}/${mode}] 요약 줄 ${r.sum? r.sum.text.slice(0,60):'없음(최근 3봉에 표시 신호 없음)'} → 차트 마지막 표시와 같은 시각·방향`);
         if (r.sum && r.sum.dir==='down') ok(!/매수 후보(?! 아님)/.test(r.sum.text) || /매수 후보 아님/.test(r.sum.text), `[${nm}/${mode}] 하락 요약에 매수 안내 없음`); }
       else ok(r.sum===null, `[${nm}/${mode}] 장 종료 → 요약 줄 없음`);
       // 별 클릭 → 말풍선이 같은 사건
       const n = Math.min(r.stars.length, 6); let popOk=true;
       for (let i=0;i<n;i++){ { await pg.locator('#idChart .id-star').nth(i).scrollIntoViewIfNeeded(); const bx = await pg.locator('#idChart .id-star').nth(i).locator('rect').boundingBox(); await pg.mouse.click(bx.x + bx.width/2, bx.y + bx.height/2); } await pg.waitForTimeout(80);
         const p = await pg.evaluate(()=>{const p=document.querySelector('#idChart .id-pop'); return {hidden:p.hidden, ts:+p.dataset.ts, dir:p.dataset.dir, text:p.textContent};});
-        const ev=r.evs[i]; const hm=String(Math.floor(ev.m/60)).padStart(2,'0')+':'+String(ev.m%60).padStart(2,'0');
-        if (p.hidden || p.ts!==ev.ts || p.dir!==ev.dir || !p.text.includes(hm)) { popOk=false; if(!global.__shown){ global.__shown=1; console.log('   상세', JSON.stringify({i, hidden:p.hidden, pts:p.ts, ets:ev.ts, pdir:p.dir, edir:ev.dir, hm, text:p.text.slice(0,120)})); } }
+        const ev=r.stars[i], m=r.evs.find(e=>e.ts===ev.ts); const hm=m? String(Math.floor(m.m/60)).padStart(2,'0')+':'+String(m.m%60).padStart(2,'0') : '';
+        if (p.hidden || p.ts!==ev.ts || p.dir!==ev.dir || (hm && ev.dir==='down' && !p.text.includes(hm))) { popOk=false; if(!global.__shown){ global.__shown=1; console.log('   상세', JSON.stringify({i, hidden:p.hidden, pts:p.ts, ets:ev.ts, pdir:p.dir, edir:ev.dir, hm, text:p.text.slice(0,120)})); } }
         if (ev.dir==='down' && !/매수 후보가 아니에요/.test(p.text)) popOk=false;
-        if (ev.dir==='up' && !/상승 연구 후보/.test(p.text)) popOk=false;
-        if (ev.dir==='mixed' && !/불확실/.test(p.text)) popOk=false; }
+        if (ev.dir==='up' && !/55% 이상 연구 신호/.test(p.text)) popOk=false;
+        if (ev.dir==='mixed' && !/불확실|방향 충돌/.test(p.text)) popOk=false; }
       ok(popOk, `[${nm}/${mode}] 별 ${n}개 클릭 → 말풍선 시각·방향·문구가 같은 사건`);
     }
     await pg.click('.id-mode [data-mode="easy"]'); await pg.waitForTimeout(300);
