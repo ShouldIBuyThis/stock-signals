@@ -578,7 +578,7 @@ function runA(o, R, F, Y, A0, d, base, capBars, tagPrice, t0){
     st0: A0.state, st1: A1.state, st1h: A1h.state, T1: A1.T ? A1.T.dir : null, held, down, rb: rbT, stars: [...evAll.values()], hid: T1.hid.filter(e => newSet.has(e.ts)).length,
     last3: (A1.E.last3 || []).map((z, i) => ({ ...z, vol2: ((A1h.E.last3 || [])[i] || {}).vol })), vw: (A1.tf[5].filter(r => r.done).slice(-1)[0] || {}).vw,
     Q, tagPrice, prevClose: d.prevClose, rsigGate, msTotal: Math.round(clock() - t0) };
-  const rO = { c: { at: now, d: dLo }, t, name: o.name || "", now, head: mode => headA(info, mode), foot: foot(info), rsigGate };
+  const rO = { c: { at: now, d: dLo }, t, name: o.name || "", now, head: (mode, G) => headA(info, mode, G), foot: foot(info), rsigGate };
   return { ok: true, tier: "A", o: rO, info };
 }
 
@@ -647,7 +647,7 @@ function wrap(I, body){
   const [a, b] = TIER[I.tier];
   return `<div class="cap-card" data-captier="${I.tier}"><div class="cap-h">📷 캡처 분석 결과 <span class="cap-tier cap-tier-${I.tier}">${a}</span><span class="cap-s">${b}</span></div><table class="cap-time"><tbody>${timeRows(I)}</tbody></table>${body}</div>`;
 }
-function headA(I, mode){
+function headA(I, mode, G){
   const d0 = ID_STATE[I.st0] || {}, d1 = ID_STATE[I.st1] || {}, d1h = ID_STATE[I.st1h] || {};
   const t = I.t, P$ = p => px$(t, p), T = ts => idHM(idLocal(ts, I.off).m), pro = mode === "pro", F = I.F;
   const nNew = I.NEW.length, newTxt = nNew ? `${T(I.NEW[0].ts)}~${T(I.NEW[nNew - 1].ts + 300)} 확정봉 ${nNew}개` : "새로 더한 확정봉 없음";
@@ -655,6 +655,9 @@ function headA(I, mode){
   /* 📏 55% 표시 기준(원호스트 승인 2026-12-18) — 화면(idSig55)과 같은 idStarGate · 캡처는 5분 이내 진입이라 kr5, 미장은 us0 */
   const gTrk = /\.(KS|KQ)$/.test(t) ? "kr5" : "us0", gOk = x => typeof idStarGate !== "function" || idStarGate(t, [x.c], gTrk).pass;
   const upAll = I.stars.filter(x => x.c.dir === "up"), starsNow = upAll.filter(gOk), starsLow = upAll.filter(x => !gOk(x)), warns = I.stars.filter(x => x.c.dir === "down");
+  /* 같은 화면 아래 장중 결과(idSig55 · kr5)의 55%↑ 연구 신호 중 새 봉에서 난 것 — 요약 줄이 ⭐만 세서 '신호 없음'이라 하고 아래엔 🔬·⤴️가 뜨던 어긋남 수정(2026-12-18) */
+  const nb = new Set(I.NEW.map(b => b.ts)), rsNew = G && G.rs ? G.rs.filter(r => nb.has(r.ts)) : [], rsOld = G && G.rs ? G.rs.length - rsNew.length : 0;
+  const s55 = [starsNow.length ? `⭐ ${evTxt(starsNow)}` : "", rsNew.length ? `${rsNew.map(r => `${r.at} ${r.vw ? "⤴️" : "🔬"} ${esc(r.nm)} ${r.hit}%`).join(" · ")} <span class="cap-s">(근거·통계 검증·비용 뒤 손익은 아래 장중 화면)</span>` : ""].filter(Boolean).join(" · ");
   const evTxt = list => list.length ? list.map(x => `${idHM(x.m)} ${x.c.dir === "up" ? "⭐" : "⚠️"} ${x.c.name || x.c.pat || x.c.id} <b class="cap-${x.st === "충족" ? "ok" : x.st === "미확인" ? "unk" : "no"}">${x.st}</b>`).join(" · ") : "없음";
   const last = nNew ? I.NEW[nNew - 1].c : I.lastY.c, chg = I.prevClose ? (last / I.prevClose - 1) * 100 : null;
   const sess = `정규장 봉만 이어 붙였어요${I.prefix ? ` · 앞쪽 ${I.prefix}칸은 지연 시세와 안 맞아(시간외·다른 날로 보임) 뺐어요` : ""}${I.outReg > 0 ? ` · 정규장 5분봉 뒤(15:00~ · 시간외) ${I.outReg}칸은 이어 붙이지 않았어요` : ""}`;
@@ -662,7 +665,7 @@ function headA(I, mode){
       <span>💰 캡처 기준 마지막 확정봉 종가 <b>${P$(last)}</b>${chg != null ? ` (전일 대비 ${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` : ""} <span class="cap-s">판독 오차 ±${P$(F.rms)}</span>${I.tagPrice != null ? ` · 화면 현재가 표시 ≈ ${P$(I.tagPrice)} <span class="cap-s">(추정)</span>` : ""}</span>
       <span><b>${I.st0 === I.st1 && I.st1 === I.st1h ? "캡처를 반영해도 판정이 같아요" : "캡처를 반영하면 판정이 달라져요"}</b> — 지연 시세만: <b>${d0.t || I.st0}</b> → 캡처 반영: ${stLine}</span>
       <span>새로 읽은 봉: ${newTxt}${I.lastDone || I.stale ? "" : " · 진행 중인 마지막 봉은 확정 전이라 뺐어요"} · ${sess}</span>
-      <span>새 봉의 ⭐ 55% 이상 별표: ${starsNow.length ? evTxt(starsNow) : "55% 이상 연구 신호 없음"} · ⚠️ 하락 주의: ${evTxt(warns)}${starsLow.length ? ` · <span class="cap-s">55% 미만 ⭐ ${starsLow.length}개는 기본 목록에서 뺐어요${pro ? "(아래 판독 세부)" : ""}</span>` : ""}${I.hid ? ` · 횡보 필터로 숨긴 ⭐ ${I.hid}개` : ""}</span>
+      <span>새 봉의 55% 이상 신호: ${s55 || "55% 이상 연구 신호 없음"}${rsOld ? ` <span class="cap-s">(캡처 앞 지연 시세 구간의 55% 이상 연구 신호 ${rsOld}건은 아래 장중 화면)</span>` : ""} · ⚠️ 하락 주의: ${evTxt(warns)}${starsLow.length ? ` · <span class="cap-s">55% 미만 ⭐ ${starsLow.length}개는 기본 목록에서 뺐어요${pro ? "(아래 판독 세부)" : ""}</span>` : ""}${I.hid ? ` · 횡보 필터로 숨긴 ⭐ ${I.hid}개` : ""}</span>
     </div>${easyBlock(I, I.Q)}`;
   if (!pro) return wrap(I, easy + `<div class="cap-s">${!I.NEW.length ? "새로 더한 봉이 없어요" : I.volOK ? `새 봉 거래량은 캡처 막대 높이로 추정했어요(오차 ±${Math.round(I.vErr * 100)}% — 이 범위에서 바뀌는 조건은 '미확인')` : "새 봉 거래량은 읽지 못해 거래량 조건은 '미확인'이에요"} · 가격 판독 오차 약 ${F.ticks.toFixed(1)}틱 · 연구 신호(과거 55%+ 적중률): ${I.rsigGate ? "<b>미확인</b>" : "아래 장중 화면에 표시"} · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`);
   const volTxt = I.volOK ? `거래량 맞춤 오차 ±${Math.round(I.vErr * 100)}%(겹친 봉의 막대 높이 ↔ 실제 거래량) — 새 봉 거래량은 막대 높이로 추정했고, 아래 장중 화면은 오차 범위의 <b>낮은 쪽</b>으로 계산 · 범위 양끝에서 달라지는 조건은 '미확인'` : `<b>새 봉 거래량 미확인</b>${I.vErr != null ? `(맞춤 오차 ${Math.round(I.vErr * 100)}%)` : "(거래량 막대를 못 찾았거나 맞출 쌍 부족)"} — 아래 화면은 새 봉 거래량을 0으로 둔 보수 계산이고, 거래량에 따라 바뀌는 조건은 '미확인'으로 적어요`;
