@@ -10,9 +10,14 @@ ps = yaml.safe_load((W / "pages-static.yml").read_text(encoding="utf-8"))
 on = ps.get("on") or ps.get(True)
 listed = set((on.get("workflow_run") or {}).get("workflows") or [])
 miss = []
+# 화면이 읽지 않아 배포하지 않는 자료만 커밋하는 워크플로는 배포 경로가 필요 없다(tools/build-site.py가 이 폴더를 올리지 않는다).
+# 2026-12-18 capture-fixture.yml(캡처 판독 정답 5분봉 · 시험 전용) — 수집할 때마다 사이트를 다시 배포하지 않으려고 뺀다.
+NO_DEPLOY = ("backtest/capture-fixtures",)
 for f in sorted(W.glob("*.yml")):
     if f.name in ("update.yml", "pages-static.yml"): continue
     t = f.read_text(encoding="utf-8")
+    adds = [p for m in re.finditer(r"git add([^\n]*)", t) for p in m.group(1).split() if not p.startswith("-")]
+    if adds and all(p.startswith(NO_DEPLOY) for p in adds): continue
     if re.search(r"git add[^\n]*backtest/", t) and "git push" in t:
         name = yaml.safe_load(t).get("name")
         if name not in listed: miss.append(f"{f.name} ({name})")
