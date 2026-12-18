@@ -9,7 +9,7 @@ const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), H = re
 const ARG = process.argv.slice(2), opt = (k, d) => { const i = ARG.indexOf(k); return i < 0 ? d : ARG[i + 1]; }, has = k => ARG.includes(k);
 const CUT = '2026-11-09', NEWTAKE = opt('--newtake', '2026-12-15'), NEWEND = opt('--newend', '2026-12-16'), OUT = opt('--out', has('--v31') ? 'backtest/intraday-v31.json' : 'backtest/intraday-v3.json');
 const V31 = has('--v31');
-const VWGC = opt('--vwgc', null);   // §22 VWAP 아래 골든크로스 선진입 연구 — 결과 파일 경로(v3.1 자료와 함께만 · 기존 결과·기록 REC는 그대로)   // v3.1(§16) — 국장 1차 표본 출처 수정 · 재돌파(▲) 후보 · 5개 산식 비교. 없으면 v3 그대로
+const VWGC = opt('--vwgc', null), GCDUMP = opt('--gcdump', null);   // --gcdump: 골든크로스 사건 원값(화면 대조 시험 tools/test-intraday-vwgc.js용)   // §22 VWAP 아래 골든크로스 선진입 연구 — 결과 파일 경로(v3.1 자료와 함께만 · 기존 결과·기록 REC는 그대로)   // v3.1(§16) — 국장 1차 표본 출처 수정 · 재돌파(▲) 후보 · 5개 산식 비교. 없으면 v3 그대로
 const CASES = ['053800.KQ', '122640.KQ', '067310.KQ'];
 const DCASES = ['298040.KS'];   // §13 탐색(역발상) 사례 전용 — 1·2차 종목 선정(CASES 제외 규칙)에는 넣지 않는다
 const J = f => f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
@@ -664,6 +664,7 @@ const OUTJ = { meta: { prereg: 'docs/2026-12-17-intraday-v3.md', generated: new 
   first: FIRST, cross: CROSS, delay: DELAY, hz: HZT, baseline: BASEL, limits: LIMS, freq: FREQT, perf: PERFO, cases: CASE,
   unmeasured: ['테마 기술적 강세 순위·상승 가속도 — 날짜별 순위 기록이 2026-12-16부터(econ_rank_log)', '옵션 수급 — 날짜별 기록 2일(option_daily history_days)', '실물경제 순위·AI 종합 — 날짜별 기록 1~2일(econ_rank_history)'] };
 fs.writeFileSync(OUT, JSON.stringify(OUTJ));
+if (VWGC && GCDUMP) fs.writeFileSync(GCDUMP, JSON.stringify(GCR.map(g => ({ t: g.t, day: g.day, ts: g.ts, m: g.F.m, chop: g.F.chop, vtr: g.F.vtr, ...g.G }))));
 if (VWGC){ const W = require('./intraday-vwgc-stats')({ GCR, REC, BASE, stats, dedup, baseBy, baseAll, HK, rnd, BASES, CATF, CATX, CASES, REG });
   fs.writeFileSync(VWGC, JSON.stringify(W)); console.error(`§22 저장 ${VWGC} · ${(fs.statSync(VWGC).size / 1024).toFixed(0)}KB · 골든크로스 ${GCR.length} · 선정 ${Object.entries(W.sel).map(([k, v]) => k + ':' + (v.chosen ? v.chosen.ck + '@' + v.chosen.h : '없음')).join(' ')}`); }
 console.error(`저장 ${OUT} · ${(fs.statSync(OUT).size / 1024).toFixed(0)}KB · 2차 후보 ${STAGE2.length}개(통과 ${STAGE2.filter(x => x.pass).length}) · 3차 통과 ${STAGE3.filter(x => x.pass).length}${V31 ? ` · v3.1 시험 적용 후보 ${TRIAL.picked.length}개` : ''}`);

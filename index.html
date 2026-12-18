@@ -11228,7 +11228,7 @@ document.querySelector(".id-iv").addEventListener("click", ev => {
 let capJs = null;
 function capLoad(){
   if (window.CAPX) return Promise.resolve();
-  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=3"; sc.async = true;
+  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=4"; sc.async = true;
     sc.onload = () => window.CAPX ? ok() : no(new Error("판독 코드를 읽지 못했어요")); sc.onerror = () => { capJs = null; no(new Error("판독 코드를 받지 못했어요")); }; document.head.appendChild(sc); });
   return capJs;
 }
@@ -11438,7 +11438,7 @@ function idScanRender(){
       <span class="id-srank">${i + 1}</span>
       <span class="id-stk">🔬 ${esc(r.t)}<small>${esc(r.name)}</small></span>
       ${lagS(r)}
-      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">🔬 ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
+      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
       <span class="id-ssum">${r.rsAt} 확정 · ${r.rsAge}분 전${pxS(r)} · 지금 상태 ${st(r.state)} · ${ID_RSIG_TRK[r.trk || trk]}</span>
       <span class="id-sev id-s55m">${B.map(({ x }) => `${esc(x.nm)}: <span data-test="0">통계 검증 <b>미통과</b>${pro ? ` (${esc(x.test.replace(/^미통과\(?|\)$/g, ""))})` : ""}</span> · <span data-cost="${x.net}">비용 뒤 평균 손익 <b class="${x.net > 0 ? "up" : x.net < 0 ? "down" : ""}">${idP2(x.net)}%</b></span>`).join("<br>")}</span>
       ${tail(r)}
@@ -11971,9 +11971,10 @@ function idRsigEv(t, d, from){
   const B = d.bars, key = t + "|" + B.length + "|" + B[B.length - 1][0] + "|" + B[B.length - 1][4] + "|" + (from || 0);
   if (ID_RSIG_MEMO.has(key)) return ID_RSIG_MEMO.get(key);
   const us = !/\.(KS|KQ)$/i.test(String(t)), off = d.gmtoffset || 0, dayOf = ts => idLocal(ts, off).day, last = dayOf(B[B.length - 1][0]);
-  const ev = { day: last, upgap: [], consres: [], cons: [], up: [], FE: {} }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
+  const ev = { day: last, upgap: [], consres: [], cons: [], up: [], gc: [], FE: {} }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
   let prev = null, upRun = 0;
   const TD = B.filter(b => dayOf(b[0]) === last), i0 = from ? Math.max(0, TD.findIndex(b => b[0] >= from - 2400)) : 0, warm = i0 > 0;
+  const HI = new Map(); { let mx = -Infinity; for (const x of TD){ mx = Math.max(mx, x[2]); HI.set(x[0], mx); } }   // §22 당일 고가(그 봉까지)
   for (const b of TD.slice(warm ? i0 - 1 : 0)){
     const tau = b[0] + 300, At = idMtf({ ...d, bars: B.filter(x => x[0] + 300 <= tau), lastTrade: tau }, tau);
     const D = At && At.tf[5].filter(r => r.done), L = D && D[D.length - 1];
@@ -11984,6 +11985,7 @@ function idRsigEv(t, d, from){
     ev.FE[b[0]] = F ? { ...F, st, upRun } : null;
     if (F && st !== prev && st === "up"){ keep(ev.up, L); if (us && F.gap >= 0.5035727504303095) keep(ev.upgap, L); }
     if (F && F.cons){ keep(ev.cons, L); if (us && F.res != null && F.res <= 1.1101520150836672) keep(ev.consres, L); }
+    if (F && typeof ID_VWGC_ON !== "undefined" && ID_VWGC_ON){ const g = idVwgcAt(t, D, L, At, TD[0][0], HI.get(b[0]), last); if (g) ev.gc.push(g); }
     prev = st;
   }
   if (ID_RSIG_MEMO.size > 20) ID_RSIG_MEMO.clear();
@@ -11992,6 +11994,58 @@ function idRsigEv(t, d, from){
 function idRsigUS(t, d, from){
   if (/\.(KS|KQ)$/i.test(String(t))) return null;
   const E = idRsigEv(t, d, from); return E && { upgap: E.upgap, consres: E.consres };
+}
+/* ⤴️ VWAP 아래 선반등 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §22 사전 등록 → CI 50229034723 결과 · §23 보고).
+   5분봉 EMA9가 EMA20을 아래→위로 넘은 확정봉이 VWAP 아래에서 나온 순간(장 시작 30분 뒤) — VWAP 회복 전 반등을 보는 별도 연구 신호(⭐·▲와 다른 표시).
+   트랙마다 사전 등록 규칙(개발·독립 둘 다 ≥55%·15건·5일 → 조건 수가 가장 적은 조합)으로 고른 하나만: 국장 20분 지연 = 15분 지지 + 거래량 회복 · 30분,
+   캡처(5분 이내 진입) = VWAP까지 여유 ≥0.5% · 120분, 미장 = 통과 없음(표시 안 함). 숫자는 tools/intraday-vwgc-gen.js가 결과 파일에서 만든 값 그대로
+   (tools/intraday-trial-check.js가 글자까지 대조 · 사건 정의는 연구 실험실 재생과 봉마다 대조). 통계 검증 미통과 · 비용 뒤 음수 · 표시 전용 — 운영 산식 불변.
+   추가 API 호출 없음(이미 받은 5분봉 · 원장 hist). 30분 안 연속은 첫 번째만(연구 dedup과 같음). 되돌리기: ID_VWGC_ON = false. */
+const ID_VWGC = {"nm":"VWAP 아래 선반등","src":"backtest/intraday-vwgc.json","min":55,"minN":15,"minD":5,"cond":{"G1":"VWAP 아래 골든크로스: 5분봉 EMA9가 EMA20을 아래→위로 넘은 확정봉(장 시작 30분 뒤) ∧ 그 봉 종가 < VWAP","S":"15분 지지: 그 순간 15분봉 지지 확인(화면 idMtf().P.held)","D":"일봉 상승 추세: 전 거래일 종가 > 20일선 ∧ 20일선이 5거래일 전보다 높음(signals.json 원장 hist)","HL":"직전 저점보다 높은 저점: 최근 6봉(30분) 최저 > 그 전 12봉(60분) 최저","V":"거래량 회복: 최근 6봉 평균 거래량 ≥ 그 전 20봉 평균","SL":"이동평균 기울기 상승: EMA20이 3봉 전보다 높음","NC":"횡보장 아님: CHOP14 ≤ 61.8(기존 횡보 필터와 같은 값)","RM":"VWAP까지 여유: (VWAP − 종가) ÷ 종가 ≥ 0.5%","RS":"상단 저항까지 여유: (당일 고가 − 종가) ÷ 종가 ≥ 1.0%"},"tr":{"kr20":{"ck":"B+V","cnm":"기본 + 거래량 회복","parts":["G1","S","V"],"h":30,"hit":60,"n":40,"days":16,"tks":26,"base":44.7,"gross":0.192,"net":-0.262,"mae":-0.483,"mae10":-0.756,"rec":55,"pre":25,"top":7.5,"dev":[38,55.3,-0.229],"all":[78,57.7,-0.246],"noAhn":[81,56.8,-0.274],"allC":[83,55.4,-0.282],"drop":[118,44.1,-0.417],"hz":[[5,42.1,57],[15,47.9,48],[30,60,40],[60,66.7,27],[120,66.7,3],[0,61.4,57]],"hzDev":[[5,39.2,51],[15,36.2,47],[30,55.3,38],[60,40,25],[120,0,3],[0,37.3,51]],"nPass":4,"tests":270,"chance":0.9,"why":["사건 40 < 50","비용 뒤 평균 -0.262% ≤ 0","다중 비교 보정 없음(트랙당 270칸에서 고름 · 우연만으로도 약 0.9칸 통과 기대)","이웃 보유 시간 기준 미달(개발 15분 36.2%(47), 독립 15분 47.9%(48), 개발 60분 40%(25)) — 고원 아님"]},"kr5":{"ck":"G1+RM","cnm":"VWAP 아래 골든크로스 + VWAP까지 여유","parts":["G1","RM"],"h":120,"hit":67.7,"n":62,"days":21,"tks":33,"base":46.5,"gross":0.305,"net":-0.139,"mae":-0.94,"mae10":-2,"rec":59.7,"pre":0,"top":8.1,"dev":[39,56.4,0.151],"all":[101,63.4,-0.027],"noAhn":[107,62.6,-0.068],"allC":[111,63.1,-0.103],"drop":null,"hz":[[5,42.2,180],[15,49.1,173],[30,51.9,160],[60,42.1,126],[120,67.7,62],[0,55.6,180]],"hzDev":[[5,44.9,156],[15,49.7,151],[30,43.4,145],[60,53.8,117],[120,56.4,39],[0,46.2,156]],"nPass":1,"tests":270,"chance":1.16,"why":["비용 뒤 평균 -0.139% ≤ 0","다중 비교 보정 없음(트랙당 270칸에서 고름 · 우연만으로도 약 1.2칸 통과 기대)","이웃 보유 시간 기준 미달(개발 60분 53.8%(117), 독립 60분 42.1%(126)) — 고원 아님"]}}};
+const ID_VWGC_ON = true;
+/* 조건 — 연구 실험실 tools/intraday-vwgc-stats.js X와 같은 값 */
+const ID_VWGC_F = {
+  G1: g => g.below, S: g => g.held, D: g => g.dUp === true, HL: g => g.hl, V: g => g.vtr != null && g.vtr >= 1, SL: g => g.sl20,
+  NC: g => g.chop != null && g.chop <= 61.8, RM: g => g.room != null && g.room >= 0.5, RS: g => g.resP != null && g.resP >= 1.0 };
+const ID_VWGC_NM = { G1: "VWAP 아래 골든크로스", S: "15분 지지", D: "일봉 상승 추세", HL: "직전 저점보다 높은 저점", V: "거래량 회복", SL: "EMA20 기울기 상승", NC: "횡보 아님(CHOP ≤ 61.8)", RM: "VWAP까지 여유 ≥0.5%", RS: "당일 고가까지 ≥1.0%" };
+/* 일봉 상승 추세(D · 참고 표시용) — 원장 hist: 그날 앞 마지막 기록 종가 > 20일선 ∧ 20일선 > 5기록 전 20일선(연구 dTrend와 같은 식) */
+const ID_VWGC_DAY = new Map();
+function idVwgcDayUp(t, day){
+  const key = t + "|" + day; if (ID_VWGC_DAY.has(key)) return ID_VWGC_DAY.get(key);
+  let s = null, v = null; try { s = allStocks({ themeInputs: true }).find(x => (x.ticker || "").toUpperCase() === String(t).toUpperCase()); } catch(e){}
+  const F = typeof histFields === "function" ? histFields() : [], iD = F.indexOf("date"), iP = F.indexOf("price"), i20 = F.indexOf("ma20");
+  if (s && s._hist && iD >= 0 && iP >= 0 && i20 >= 0){
+    const H = s._hist.map(r => [String(r[iD]), r[iP], r[i20]]).filter(r => r[1] != null && r[2] != null).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    let j = -1; for (let i = 0; i < H.length && H[i][0] < day; i++) j = i;
+    v = j >= 5 ? H[j][1] > H[j][2] && H[j][2] > H[j - 5][2] : null;
+  }
+  if (ID_VWGC_DAY.size > 400) ID_VWGC_DAY.clear();
+  ID_VWGC_DAY.set(key, v); return v;
+}
+/* 그 봉 끝까지의 5분 확정봉(D)·idMtf 결과(At)로 골든크로스 사건 하나 — 연구 실험실 intraday-v3-lab.js §22 블록과 같은 식 */
+function idVwgcAt(t, D, L, At, t0, dHi, day){
+  const n = D.length, P1 = D[n - 2];
+  if (!(P1 && n >= 21 && L.day === day && L.ts >= t0 + 1800 && L.e9 > L.e20 && P1.e9 <= P1.e20)) return null;
+  const lowA = Math.min(...D.slice(n - 6).map(b => b.l)), lowB = Math.min(...D.slice(n - 18, n - 6).map(b => b.l));
+  const l6 = D.slice(n - 6, n), pv = D.slice(Math.max(0, n - 26), n - 6), a6 = l6.reduce((a, b) => a + b.v, 0) / l6.length, aP = pv.length ? pv.reduce((a, b) => a + b.v, 0) / pv.length : 0;
+  return { ts: L.ts, m: L.m, day, c: L.c, vw: L.vw, below: L.vw != null && L.c < L.vw, held: !!(At && At.P && At.P.held), hl: lowA > lowB, sl20: L.e20 > D[n - 4].e20,
+    room: L.vw ? (L.vw - L.c) / L.c * 100 : null, resP: (dHi - L.c) / L.c * 100, dUp: idVwgcDayUp(t, day), chop: idChop14(D, n - 1), vtr: aP > 0 ? a6 / aP : null };
+}
+/* 트랙(kr20·kr5·us0)의 선정 조합을 만족한 사건만 · 30분 안 연속은 첫 번째만 */
+function idVwgcHits(t, d, trk, from){
+  const x = ID_VWGC_ON && ID_VWGC.tr[trk]; if (!x) return null;
+  const E = idRsigEv(t, d, from); if (!E) return null;
+  const out = []; let p = null;
+  for (const g of E.gc){ if (!x.parts.every(k => ID_VWGC_F[k](g))) continue; if (p == null || g.ts - p > 1800) out.push(g); p = g.ts; }
+  return { x, evs: out };
+}
+/* 진입 근거 — 그 사건에서 조건별 충족(필수 = 선정 조합에 든 조건) */
+function idVwgcWhy(g, x){
+  const p1 = v => v == null || !isFinite(v) ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%";
+  const val = { V: g.vtr == null ? "—" : `최근 30분 거래량 ${g.vtr.toFixed(2)}배`, NC: g.chop == null ? "—" : `CHOP ${g.chop.toFixed(1)}`,
+    RM: `VWAP까지 ${p1(g.room)}`, RS: `당일 고가까지 ${p1(g.resP)}`, D: g.dUp == null ? "원장 기록 부족" : "" };
+  return ["G1", "S", "V", "HL", "SL", "NC", "RM", "RS", "D"].map(k => { const on = g.dUp == null && k === "D" ? null : !!ID_VWGC_F[k](g), req = x.parts.includes(k);
+    return `<span data-vwc="${k}" data-on="${on === null ? "?" : on ? 1 : 0}"${req ? ' data-req="1"' : ""}>${req ? "<b>" : ""}${ID_VWGC_NM[k]} ${on === null ? "?" : on ? "✓" : "✗"}${req ? "</b>" : ""}${val[k] ? `(${val[k]})` : ""}</span>`; }).join(" · ");
 }
 /* 🔬 연구 신호 55%↑ 확장 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §20). 숫자는 tools/intraday-rsig-gen.js가
    backtest/intraday-v31.json에서 만든 값 그대로(손으로 옮겨 적지 않는다 · tools/intraday-trial-check.js가 생성기 출력과 글자까지 대조).
@@ -12078,6 +12132,13 @@ function idSig55(t, d, A, P){
       if (!idSigOk(x)){ evs.forEach(e => ref.low.push(mk(o, e))); continue; }
       if (evs.length) evs.forEach(e => rs.push(mk(o, e))); else idle.push(o);
     }
+    /* ⤴️ VWAP 아래 선반등(§22) — 이 트랙에서 사전 등록 규칙을 통과한 조합만(미장 없음) */
+    const VW = typeof idVwgcHits === "function" ? idVwgcHits(t, d, trk, P.from) : null;
+    if (VW){ const x = VW.x, o = { key: "vwgc", vw: true, nm: ID_VWGC.nm, def: x.cnm, h: x.h, hit: x.hit, n: x.n, sp: "ind", days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross,
+        test: `미통과(${x.why.join(" · ")})`, x };
+      const evs = VW.evs.filter(e => e.day === day && inW(e));
+      if (!idSigOk(x)) evs.forEach(e => ref.low.push(mk(o, e)));
+      else if (evs.length) evs.forEach(e => rs.push({ ...mk(o, e), g: e })); else idle.push(o); }
     const stat = (k, evs, kind) => { const S = ID_RSIG_STATS[k], x = S && S[trk];
       const o = x ? { key: k, nm: S.nm, def: S.def, h: x.h, hit: x.hit, n: x.n, sp: "ind", days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross, test: x.test, s1: x.s1 } : null;
       const E = (evs || []).filter(e => e.day === day && inW(e));
@@ -12109,8 +12170,19 @@ function idSig55(t, d, A, P){
 }
 /* 55% 이상 연구 신호 줄(HTML) — 같은 신호는 시각을 모아 한 줄: 시간 + 적중률 한 줄 · 그 아래 통계 검증 / 비용 뒤 손익을 따로 */
 function idSig55Lines(G, easy){
-  const by = new Map(); G.rs.forEach(r => { const z = by.get(r.key) || { r, at: [] }; z.at.push(r.at); by.set(r.key, z); });
-  return [...by.values()].map(({ r, at }) => {
+  const by = new Map(); G.rs.forEach(r => { const z = by.get(r.key) || { r, at: [], evs: [] }; z.at.push(r.at); z.evs.push(r); by.set(r.key, z); });
+  const hzT = a => a.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v == null ? "—" : v + "%"}(${n})`).join(" · ");
+  /* ⤴️ VWAP 아래 선반등 — 전문가: 진입 근거(조건별)·표본·시간별·불리한 변동·VWAP 회복률 / 초보자: 무엇인지 한 줄 */
+  const vwD = (r, evs, easy) => { const x = r.x, t3 = a => a ? `${a[1]}%(${a[0]}건 · 비용 뒤 ${idP2(a[2])}%)` : "없음";
+    if (easy) return `<div class="id-s55d" data-vwgc="1">VWAP(그날 평균 거래 가격) 아래에서 5분 단기선(EMA9)이 EMA20을 위로 넘은 순간이에요 — ⭐·▲와 다른 신호예요.</div>`;
+    return `<div class="id-s55d" data-vwgc="1">진입 근거 ${evs.map(e => `<b>${e.at}</b> ${idVwgcWhy(e.g, x)}`).join("<br>")}`
+      + `<br>조합 ${esc(r.def)}(필수 = 굵게) · 독립 검증 ${r.hit}%(${r.n}건 · ${r.days}일 · ${r.tks}종목 · 사례 3종목·ETF 제외) · 개발 구간 ${t3(x.dev)} · 사례 3종목 포함 ${t3(x.allC)} · 기준선 ${r.base}% 대비 ${r.hit - r.base >= 0 ? "+" : ""}${(r.hit - r.base).toFixed(1)}%p`
+      + `<br>시간별 독립 ${hzT(x.hz)} / 개발 ${hzT(x.hzDev)} · 보유 시간은 결과를 보고 고른 것`
+      + `<br>최대 불리한 변동 평균 ${idP2(x.mae)}% · 하위 10% ${idP2(x.mae10)}% · 보유 중 VWAP 회복 ${x.rec}% · 진입 때 이미 VWAP 위 ${x.pre}%</div>`; };
+  return [...by.values()].map(({ r, at, evs }) => {
+    if (r.vw) return `<div class="id-s55" data-s55="${esc(r.key)}" data-hit="${r.hit}" data-trk="${G.trk}">⤴️ <b>${esc(r.nm)}</b> ${at.join("·")} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 <b>${r.hit}%</b> <span>(${r.n.toLocaleString()}건 · ${ID_RSIG_TRK[G.trk]} · 독립 검증)</span>`
+      + `<div class="id-s55m"><span data-test="0">통계 검증 <b>미통과</b>${easy ? "" : ` (${esc(r.test.replace(/^미통과\(?|\)$/g, ""))})`}</span> · <span data-cost="${r.net}">비용 뒤 평균 손익 <b class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${idP2(r.net)}%</b>${easy || r.gross == null ? "" : ` (비용 전 ${idP2(r.gross)}%)`}</span></div>`
+      + vwD(r, evs, easy) + `</div>`;
     const crowd = r.days != null && r.days < 10 ? ` · ${r.days}거래일에 몰림` : "", sp = r.sp === "ind" ? "독립 검증" : "전체 구간";
     const x = r.x, oth = !x ? "" : x.sp === "ind" ? (x.other ? ` · 전체 구간 ${x.other.hit}%(${x.other.n}건)` : "") : (x.other ? ` · 독립 검증 ${x.other.hit}%(${x.other.n}건)` : " · 독립 검증 0건");
     const hz = x && x.hz ? ` · 시간별 ${x.hz.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v}%(${n})`).join(" · ")} · 보유 시간은 결과를 보고 고른 것` : "";
@@ -12514,7 +12586,7 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
     </div>
     <div class="id-card id-sum">${sum}</div>
   </div>
-  ${o ? o.foot : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
+  ${o ? (o.foot || "") : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
   const lastRow = rows[rows.length-1];
   const closeDot = CI && lastRow && lastRow.day === lastDay ? { price: CI.price, slots: Math.round((A.regEnd - (lastRow.ts + IV*60)) / (IV*60)) + 1 } : null;
   idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? P : null, IV === 5 && G.rbShow ? rbAll.map(z => z.ts) : null, closeDot, IV === 5 ? G.band : null);
@@ -12530,6 +12602,8 @@ function idLedgerClose(tk, day){
   } catch(e){ return null; }
 }
 
+/* ⤴️ VWAP 아래 선반등만 있는 차트 사건(⭐·⚠️ 항목 없음) — 차트 모양·범례 구분용 */
+const idVwOnly = ev => ev.dir === "up" && (ev.rsig || []).length > 0 && ev.rsig.every(r => r.vw) && !(ev.items || []).some(c => c.dir === "up");
 function idDraw(box, rows, t, lv, marks, closeDot, stars){
   if (!box || !rows.length) return;
   const W = Math.max(260, box.clientWidth || 600), narrow = W < 420;
@@ -12593,12 +12667,15 @@ function idDraw(box, rows, t, lv, marks, closeDot, stars){
       /* ⭐ = 상승 연구 후보 · ⚠ = 하락 주의 연구 후보 · 둘 다면 나란히(방향 충돌) */
       const star = cx => `<text x="${cx.toFixed(1)}" y="11" font-size="11" text-anchor="middle" fill="#facc15" stroke="#a16207" stroke-width=".6">★</text>`;
       const warn = cx => `<path d="M${cx.toFixed(1)} 2 L${(cx + 5.5).toFixed(1)} 12 L${(cx - 5.5).toFixed(1)} 12 Z" fill="#facc15" stroke="#a16207" stroke-width=".7"/><text x="${cx.toFixed(1)}" y="11" font-size="7.5" font-weight="800" text-anchor="middle" fill="#713f12">!</text>`;
-      const glyph = ev.dir === "up" ? star(x) : ev.dir === "down" ? warn(x) : star(x - 5) + warn(x + 5);
-      g += `<g class="id-star" data-star="${k}" data-ts="${ev.ts}" data-dir="${ev.dir}" data-glyph="${ev.dir === "up" ? "star" : ev.dir === "down" ? "warn" : "both"}" role="button" tabindex="0" aria-label="${(ev.rsig || []).length ? (ev.dir === "mixed" ? "연구 신호·하락 주의" : "55% 이상 연구 신호") : ev.dir === "down" ? "하락 주의 연구 후보" : ev.dir === "up" ? "상승 연구 후보" : "방향 충돌 연구 후보"} ${idHM(ev.m)}"><rect x="${(x - 9).toFixed(1)}" y="0" width="18" height="15" fill="transparent"/>${glyph}</g>`; });
+      /* ⤴️ VWAP 아래 선반등만 있는 봉은 ★ 대신 청록 ⤴(⭐·▲와 구분) */
+      const vwOnly = idVwOnly(ev);
+      const vwg = cx => `<text x="${cx.toFixed(1)}" y="12" font-size="13" font-weight="800" text-anchor="middle" fill="#0d9488" stroke="#134e4a" stroke-width=".4">⤴</text>`;
+      const glyph = vwOnly ? vwg(x) : ev.dir === "up" ? star(x) : ev.dir === "down" ? warn(x) : star(x - 5) + warn(x + 5);
+      g += `<g class="id-star" data-star="${k}" data-ts="${ev.ts}" data-dir="${ev.dir}" data-glyph="${vwOnly ? "vwgc" : ev.dir === "up" ? "star" : ev.dir === "down" ? "warn" : "both"}" role="button" tabindex="0" aria-label="${vwOnly ? "VWAP 아래 선반등 연구 신호" : (ev.rsig || []).length ? (ev.dir === "mixed" ? "연구 신호·하락 주의" : "55% 이상 연구 신호") : ev.dir === "down" ? "하락 주의 연구 후보" : ev.dir === "up" ? "상승 연구 후보" : "방향 충돌 연구 후보"} ${idHM(ev.m)}"><rect x="${(x - 9).toFixed(1)}" y="0" width="18" height="15" fill="transparent"/>${glyph}</g>`; });
   }
   const z = rows[n-1];
   box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t)} 장중 ${ID.cap && !ID.t ? 5 : ID.iv}분봉 차트">${g}</svg>
-    <div class="id-leg"${ST ? ` style="top:${ST + 4}px"` : ""}><i style="background:#8b5cf6"></i>VWAP <b>${z.vw == null ? "—" : idPx(t, z.vw)}</b><br><i style="background:#0ea5e9"></i>EMA 9 <b>${idPx(t, z.e9)}</b><br><i style="background:#f59e0b"></i>EMA 20 <b>${idPx(t, z.e20)}</b>${marks ? `<br><span style="color:var(--buy)">▲</span> ${idTrialOn(t) ? "개선 재돌파(RB1)" : "5분 재돌파"}` : ""}${extra ? `<br>● 15:30 공식 종가 <b>${idPx(t, closeDot.price)}</b>` : ""}${ST && stars.some(e => e.dir !== "down") ? `<br><span style="color:#eab308">★</span> ${stars.some(e => (e.rsig || []).length) ? "55% 이상 연구 신호" : "상승 연구 후보"}` : ""}${ST && stars.some(e => e.dir !== "up") ? `<br><span style="color:#eab308">▲!</span> 하락 주의 연구 후보` : ""}</div><div class="id-pop" hidden></div>`;
+    <div class="id-leg"${ST ? ` style="top:${ST + 4}px"` : ""}><i style="background:#8b5cf6"></i>VWAP <b>${z.vw == null ? "—" : idPx(t, z.vw)}</b><br><i style="background:#0ea5e9"></i>EMA 9 <b>${idPx(t, z.e9)}</b><br><i style="background:#f59e0b"></i>EMA 20 <b>${idPx(t, z.e20)}</b>${marks ? `<br><span style="color:var(--buy)">▲</span> ${idTrialOn(t) ? "개선 재돌파(RB1)" : "5분 재돌파"}` : ""}${extra ? `<br>● 15:30 공식 종가 <b>${idPx(t, closeDot.price)}</b>` : ""}${ST && stars.some(e => e.dir !== "down" && !idVwOnly(e)) ? `<br><span style="color:#eab308">★</span> ${stars.some(e => (e.rsig || []).some(r => !r.vw)) ? "55% 이상 연구 신호" : "상승 연구 후보"}` : ""}${ST && stars.some(idVwOnly) ? `<br><span style="color:#0d9488;font-weight:800">⤴</span> VWAP 아래 선반등` : ""}${ST && stars.some(e => e.dir !== "up") ? `<br><span style="color:#eab308">▲!</span> 하락 주의 연구 후보` : ""}</div><div class="id-pop" hidden></div>`;
   if (ST) box.onclick = ev => {
     const pop = box.querySelector(".id-pop");
     if (ev.target.closest(".id-pop-x")){ pop.hidden = true; return; }

@@ -28,7 +28,7 @@ function usData(openNow){ const off=-18000; let s=7; const r=()=>{s=(s*16807)%21
       const dnTs=r.evs.filter(e=>e.dir!=='up').map(e=>e.ts), upOnly=new Set(r.evs.filter(e=>e.dir==='up').map(e=>e.ts));
       const chDn=r.stars.filter(s=>s.dir!=='up').map(s=>s.ts), chUp=r.stars.filter(s=>s.dir!=='down');
       ok(JSON.stringify(chDn)===JSON.stringify(dnTs) && r.stars.length>0, `[${nm}/${mode}] 차트 ⚠️ ${chDn.length}개 = 하락 주의 사건 ${dnTs.length}개(시각 일치) · 상승 쪽 표시 ${chUp.length}개 · ▲ ${r.arrows}개`);
-      const gOk=r.stars.every(s=>s.glyph===(s.dir==='up'?'star':s.dir==='down'?'warn':'both'));
+      const gOk=r.stars.every(s=>s.dir==='up'?(s.glyph==='star'||s.glyph==='vwgc'):s.glyph===(s.dir==='down'?'warn':'both'));   /* ⤴ = VWAP 아래 선반등만 있는 봉(§22) */
       ok(gOk, `[${nm}/${mode}] 마커 모양: 상승=★ ${r.stars.filter(s=>s.glyph==='star').length} · 하락=⚠️ ${r.stars.filter(s=>s.glyph==='warn').length} · 충돌=둘 다 ${r.stars.filter(s=>s.glyph==='both').length}`);
       ok(r.arrows===0, `[${nm}/${mode}] 미장 기본 차트에 ▲ 없음(RB1 us0 55% 미만)`);
       ok(r.day && r.day.down===dnTs.length && r.day.up===chUp.length && (chUp.length? !/연구 신호 없음/.test(r.day.text) : /연구 신호 없음/.test(r.day.text)) && (dnTs.length? !/하락 주의 연구 후보 없음/.test(r.day.text) : /하락 주의 연구 후보 없음/.test(r.day.text)), `[${nm}/${mode}] 하루 요약 줄 55%↑ ${r.day&&r.day.up}/${chUp.length} · 하락 ${r.day&&r.day.down}/${dnTs.length}: ${r.day&&r.day.text.slice(0,90)}`);
