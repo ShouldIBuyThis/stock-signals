@@ -72,6 +72,26 @@ for (const S of SETS) for (const trk of S.tz === 'Asia/Seoul' ? ['kr20', 'kr5'] 
     for (const r of e.rsig) ok(r.hit >= 55 && r.n >= 15 && r.trk === trk, `${S.T} ${trk}: 연구 신호 ${r.key} ${r.hit}%(${r.n}) 트랙 ${r.trk}`); }
   ok(!G.rbShow || trk === 'kr5', `${S.T} ${trk}: ▲ 기본 표시는 kr5(RB1 58.8%)에서만이어야 함`);
 }
+/* 같은 기준(2026-12-18): 55%↑ ⭐가 생기면 차트 띠와 전체 조회 목록에 똑같이 들어가는지 — 지금 통과 별표가 0개라 시험 안에서만 기준을 0%로 낮춰 확인(사건 15건 조건은 그대로) */
+P.runInPage('ID_STAR_GATE.__min = ID_STAR_GATE.min; ID_STAR_GATE.min = 0;');
+let nShowEv = 0;
+for (const S of SETS) for (let k = 20; k < S.B.length; k += 9){
+  const day = new Date((S.B[S.B.length - 1][0] + S.off) * 1000).toISOString().slice(0, 10), dOf = ts => new Date((ts + S.off) * 1000).toISOString().slice(0, 10);
+  if (dOf(S.B[k][0]) !== day) continue;
+  const dayStart = Date.parse(day + 'T00:00:00Z') / 1000 - S.off, now = S.B[k][0] + 300 + 60, bars = S.B.filter(b => b[0] <= S.B[k][0]), pc = S.B.filter(b => dOf(b[0]) < day).pop();
+  P.__d = { t: S.T, tz: S.tz, gmtoffset: S.off, reg: { start: dayStart + S.open * 60, end: dayStart + S.close * 60 }, lastTrade: now - 30, price: bars[bars.length - 1][4], prevClose: pc[4], fetchedAt: now - 20, bars }; P.__now = now;
+  const r = P.runInPage(`(() => { const d = __d, now = __now, row = idScanRow(d.t, "", d, now), A = idMtf(d, now), D5 = A.tf[5].filter(r => r.done && r.day === A.lastDay), from = D5[Math.max(0, D5.length - ID_SCAN_BARS)].ts;
+    const S0 = idStarEvents({ ...d, w52lo: idW52Lo(d.t) }, now), TRS = idTrialStars(d.t, A, S0), trk = A.kr ? "kr20" : "us0";
+    const G = idSig55(d.t, d, A, { stars0: S0, SV: TRS ? TRS.stars : S0, hid: TRS ? TRS.hid : [], TRB: idTrialRb(d.t, d, A), trk });
+    const band = G.band.filter(e => e.ts >= from).flatMap(e => e.items.filter(c => c.dir === "up").map(c => e.ts + ":" + ID_SID(c))).sort();
+    const scan = (row.rs || []).filter(x => x.star).map(x => x.ts + ":" + x.key.slice(5)).sort();
+    return { band, scan, low: (row.rs || []).filter(x => x.star && !(x.n >= 15)).length, trk: (row.rs || []).every(x => x.trk === trk) }; })()`);
+  nShowEv += r.band.length;
+  ok(JSON.stringify(r.band) === JSON.stringify(r.scan) && !r.low && r.trk, `${S.T} 봉 ${k}: 55%↑ ⭐ 차트 띠 ${r.band.length}개 ≠ 전체 조회 ${r.scan.length}개\n  띠 ${r.band.join(',')}\n  조회 ${r.scan.join(',')}`);
+}
+P.runInPage('ID_STAR_GATE.min = ID_STAR_GATE.__min;');
+ok(nShowEv > 0, '기준을 낮춘 대조에서 ⭐ 사건이 하나도 없어 시험이 비었음');
+console.log(`같은 기준 대조: 기준을 0%로 낮춘 상태에서 차트 띠 ⭐ ${nShowEv}개 = 전체 조회 ⭐`);
 const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '—', p95 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(1) : '—';
 console.log(`대조 ${nCmp}회(${SETS.length}개 자료 × 최근 2일 × 봉마다) · 창 안 연구 신호 ${nRs} · ⚠️ ${nDn} · 참고 ⭐ ${nRef} · 기본 띠 사건 ${nBand}`);
 console.log(`idScanRow 평균 ${avg(tNew)}ms(p95 ${p95(tNew)}) · 예전 ${avg(tOld)}ms(p95 ${p95(tOld)})`);

@@ -31,11 +31,14 @@ function gen(t, lastDay){
   /* 실제 원장 기준 후보 수(오늘 0일 수 있음)를 먼저 세고, 화면 모양 시험을 위해 패턴이 뜬 몇 종목을 '강한매수'로 가정한다(시험 안에서만) */
   const real = await pg.evaluate(() => SB_GOLD.cands.map(c => c.s.ticker + '(' + c.tier + ')'));
   console.log(`ℹ️ 실제 오늘 후보 ${real.length}종목 ${real.join(',')}`);
-  await pg.evaluate(() => { const orig = window.sbDailyTier, pick = new Set(['APLD', 'AMAT', 'NOW', 'MU', 'MSFT', '069500.KS']);
+  /* 국장 쪽은 그날 원장에 상승 캔들패턴이 뜬 국장 종목을 골라 가정한다(2026-12-18: 069500.KS 고정이었다가 그날 패턴이 없으면 원장 탓에 실패하던 낡은 시험 수정) */
+  const krPick = await pg.evaluate(() => { const orig = window.sbDailyTier, up = s => sbItemsFor(s, { main: true }).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue'));
+    const kr = allStocks().filter(s => s._kr && !state.hidden.includes(s.ticker) && up(s)).slice(0, 2).map(s => s.ticker), pick = new Set(['APLD', 'AMAT', 'NOW', 'MU', 'MSFT', ...kr]);
     window.sbDailyTier = (s, mm) => pick.has(s.ticker) ? '강한매수' : orig(s, mm);
-    window.__bulb = false; window.qqqBulbOn = () => window.__bulb; SB_GOLD.m.clear(); render(); });
+    window.__bulb = false; window.qqqBulbOn = () => window.__bulb; SB_GOLD.m.clear(); render(); return kr; });
   const noBulb = await pg.evaluate(() => SB_GOLD.cands.map(c => c.s.ticker));
-  ok(noBulb.length > 0 && noBulb.every(t => /\.(KS|KQ)$/.test(t)), `나스닥 💡 아닌 날: 미장 후보 없음 · 국장만 (${noBulb.join(',')})`);
+  if (krPick.length) ok(noBulb.length > 0 && noBulb.every(t => /\.(KS|KQ)$/.test(t)), `나스닥 💡 아닌 날: 미장 후보 없음 · 국장만 (${noBulb.join(',')} · 가정한 국장 ${krPick.join(',')})`);
+  else { ok(noBulb.every(t => /\.(KS|KQ)$/.test(t)), `나스닥 💡 아닌 날: 미장 후보 없음 (${noBulb.join(',') || '0종목'})`); console.log('ℹ️ 오늘 원장에 상승 캔들패턴이 뜬 국장 종목이 없어 국장 후보 쪽은 확인하지 못했어요'); }
   await pg.evaluate(() => { window.__bulb = true; SB_GOLD.m.clear(); render(); }); seen.length = 0;
   await pg.waitForFunction(() => !SB_GOLD.run && SB_GOLD.cands.every(c => SB_GOLD.m.has(sbGoldKey(c.s))), null, { timeout: 30000 });
   const sub = await pg.textContent('.sb-board .section-h .sub');
@@ -72,8 +75,9 @@ function gen(t, lastDay){
   ok(krGold === null || /국장은 일봉 등급 ∩ \(캔들 또는 볼밴 하단 %B≤10\)으로 황금/.test(krGold), `국장: 장중 ▲ 없어도 🏆 (${krGold === null ? '국장 후보 없음' : krGold.slice(0, 80)})`);
   if (process.env.SHOT_DIR){ await pg.setViewportSize({ width: 390, height: 844 }); await pg.evaluate(() => sbGoldPaint()); await pg.locator('.sb-gold').screenshot({ path: process.env.SHOT_DIR + '/gold.png' }); }
   // 장바구니
-  await pg.evaluate(() => { SB_GOLD.m.clear(); state.cart = ['TSLA', 'APLD'].filter(t => allStocks().some(s => s.ticker === t)); openCartReview(); });
-  await pg.waitForFunction(() => [...document.querySelectorAll('.cart-id')].every(e => !/확인 중/.test(e.textContent)), null, { timeout: 20000 });
+  /* 2026-12-16부터 장바구니 점검은 고점판독기 자료를 먼저 받는다(최대 6초) — 점검 창이 그려질 때까지 기다린다(전에는 0개 상태에서 바로 읽던 낡은 시험) */
+  const cartN = await pg.evaluate(async () => { SB_GOLD.m.clear(); state.cart = ['TSLA', 'APLD'].filter(t => allStocks().some(s => s.ticker === t)); await openCartReview(); return state.cart.length; });
+  await pg.waitForFunction(n => { const e = [...document.querySelectorAll('.cart-id')]; return e.length === n && e.every(x => !/확인 중/.test(x.textContent)); }, cartN, { timeout: 20000 });
   const cart = await pg.evaluate(() => [...document.querySelectorAll('.cart-id')].map(e => e.textContent.replace(/\s+/g, ' ')));
   ok(cart.length === 2 && cart.every(t => /장중 5분 재돌파\(\d+\/\d+\) 참고: /.test(t) && /(5분 재돌파 ▲|▲\(5분 재돌파\)가 한 번도)/.test(t)), `장바구니 ⏱ 줄 ${cart.length}개: ${cart[0]}`);
   ok(/참고만/.test(await pg.textContent('#modal')), `장바구니 설명에 '참고만'`);

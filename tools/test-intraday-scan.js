@@ -105,12 +105,14 @@ async function scenario(label, nowSec, expect){
   const pg = await ctx.newPage(); await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(1500);
   await pg.click('#idToggle'); await pg.click('#idScan'); await pg.waitForTimeout(400); await pg.waitForFunction(() => !ID.scan.running, null, { timeout: 30000 });
   const msg = (await pg.textContent('#idMsg')) + ' ' + ((await pg.$('.id-shead')) ? await pg.textContent('.id-shead') : '');
-  const ok = expect(seen, msg); console.log((ok ? '✅ ' : '❌ ') + `[${label}] 호출 ${seen.length}건 ${JSON.stringify(seen.slice(0, 4))} · ${msg.replace(/\s+/g, ' ').trim().slice(0, 90)}`);
+  const N = await pg.evaluate(() => idScanTickers('kr').length);
+  const ok = expect(seen, msg, N); console.log((ok ? '✅ ' : '❌ ') + `[${label}] 호출 ${seen.length}건(국장 관심종목 ${N}) ${JSON.stringify(seen.slice(0, 4))} · ${msg.replace(/\s+/g, ' ').trim().slice(0, 90)}`);
   await b.close(); return ok;
 }
 process.on('beforeExit', async () => {
   if (global.__scDone) return; global.__scDone = true;
-  const a = await scenario('국장 장중 11:00 KST', Date.UTC(2026, 10, 10, 2, 0)/1000, (s, m) => s.length === 2 && s.every(t => /\.KS$/.test(t)) && /국장 장중/.test(m) && /미장 제외/.test(m));
+  /* 기대 호출 수 = 그 시각 화면이 고르는 국장 종목 수(idScanTickers('kr')) — 국장 관심종목이 2개이던 때의 '2건'·'.KS만'을 박아 둔 낡은 시험 수정(2026-12-18, 지금은 코스닥 포함) */
+  const a = await scenario('국장 장중 11:00 KST', Date.UTC(2026, 10, 10, 2, 0)/1000, (s, m, N) => N > 0 && s.length === N && new Set(s).size === N && s.every(t => /\.(KS|KQ)$/.test(t)) && /국장 장중/.test(m) && /미장 제외/.test(m));
   const c = await scenario('토요일 · 장 없음', Date.UTC(2026, 10, 7, 2, 0)/1000, (s, m) => s.length === 0 && /열린 시장이 없어서/.test(m));
   process.exitCode = (process.exitCode || 0) || (a && c ? 0 : 1);
 });

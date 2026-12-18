@@ -93,4 +93,15 @@ if (Q) console.log(`  흐름: ${Q.trend} · ${Q.phase}${Q.pct != null ? ` ${Math
   if (q) console.log(`  캡처 전체 칸 기준(화면 지표와 비교용): RSI ${q.ind.rsi == null ? '-' : q.ind.rsi.toFixed(2)} · 스토캐스틱 %K ${q.ind.st ? q.ind.st.k.toFixed(2) : '-'} · %D ${q.ind.st ? q.ind.st.d.toFixed(2) : '-'}${qp && qp.ind.md ? ` · MACD ${qp.ind.md.m.toFixed(0)}(시그널 ${qp.ind.md.s.toFixed(0)})` : ''}${arg('screen') ? ` · 화면 표시 ${arg('screen')}` : ''}`); }
 /* 화면 문자열이 만들어지는지(초보·전문가) */
 for (const m of ['easy', 'pro']){ const h = out.o.head(m); if (!/cap-card/.test(h) || /undefined|NaN/.test(h)) { console.log(`  ✗ ${m} 화면 문자열 이상: ${(h.match(/.{0,40}(undefined|NaN).{0,40}/) || [''])[0]}`); process.exitCode = 1; } }
+/* 요약 줄 = 아래 장중 화면(idRender와 같은 idSig55 · kr5) — 새 봉에서 난 55%↑ 연구 신호가 요약에도 같은 시각으로 보이는지(2026-12-18 어긋남 수정 대조) */
+if (out.tier === 'A' && out.o.c){
+  ctx.__o = out.o;
+  const G = vm.runInContext(`(() => { const o = __o, d = o.c.d, t = o.t, now = o.now, A = idMtf(d, now), S0 = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now), TRS = idTrialStars(t, A, S0);
+    return idSig55(t, d, A, { stars0: S0, SV: TRS ? TRS.stars : S0, hid: TRS ? TRS.hid : [], TRB: idTrialRb(t, d, A), trk: A.kr ? "kr5" : "us0", gate: o.rsigGate }); })()`, ctx);
+  const nb = new Set(I.NEW.map(b => b.ts)), rsNew = G.rs.filter(r => nb.has(r.ts));
+  for (const m of ['easy', 'pro']){ const h = out.o.head(m, G), line = (h.match(/새 봉의 55% 이상 신호:[\s\S]*?⚠️ 하락 주의/) || [''])[0];
+    const bad = !line || rsNew.some(r => !line.includes(r.at) || !line.includes(r.nm)) || (rsNew.length > 0 && /55% 이상 연구 신호 없음/.test(line)) || G.rs.some(r => r.trk !== G.trk);
+    if (bad){ console.log(`  ✗ ${m} 요약 줄 ≠ 장중 화면: 새 봉 연구 신호 ${rsNew.map(r => r.at + ' ' + r.nm).join(', ') || '없음'} · 줄 ${line.replace(/<[^>]+>/g, '').slice(0, 120)}`); process.exitCode = 1; } }
+  console.log(`  요약 줄 = 장중 화면(${G.trk}): 새 봉 55%↑ 연구 신호 ${rsNew.length}건${rsNew.length ? '(' + rsNew.map(r => r.at + ' ' + r.nm + ' ' + r.hit + '%').join(', ') + ')' : ''} · 앞 구간 ${G.rs.length - rsNew.length}건 · 게이트 ${out.o.rsigGate ? '미확인' : '열림'}`);
+}
 console.log(`  시간: 판독 ${Math.round(tRead)}ms · 맞춤·분석 포함 ${Math.round(tAll)}ms (node · 이미지 해독 제외)`);
