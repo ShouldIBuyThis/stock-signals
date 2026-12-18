@@ -31,14 +31,15 @@ function labFunction(name){
 }
 
 const ctx = vm.createContext({ Math, Date, Number, Array, Object, Set, Map, String, Infinity, isFinite, JSON });
-vm.runInContext(['idLocal', 'idHM', 'idEma', 'idAgg', 'idMtf', 'idCandleFeat', 'idStarEvents', 'idTrialOn', 'idChop14', 'idTrialRb', 'idTrialStars', 'idRsigOn', 'idRsigText', 'idRsigFeat', 'idRsigEv', 'idRsigUS', 'idRsigXHits', 'idRsigXText'].map(H.extractFunction).join('\n') + '\n'
+/* 관심종목 전체 확대(ID_TRIAL_ALL·ID_RSIG_ALL · 원호스트 승인 2026-12-18) — 이 vm엔 사이트 종목 목록이 없어 작은 목록으로 대신한다(229200.KS만 관심종목) */
+vm.runInContext('var state = { data: 1 }; function allStocks(){ return [{ ticker: "229200.KS" }]; }\n' + ['idLocal', 'idHM', 'idEma', 'idAgg', 'idMtf', 'idCandleFeat', 'idStarEvents', 'idWatchHas', 'idTrialOn', 'idChop14', 'idTrialRb', 'idTrialStars', 'idRsigOn', 'idRsigText', 'idRsigFeat', 'idRsigEv', 'idRsigUS', 'idRsigXHits', 'idRsigXText'].map(H.extractFunction).join('\n') + '\n'
   + 'var __LV = null; function idRsigLvPrev(t, day){ return __LV; }\n'   /* 전날 국면은 [1-c]에서 실제 함수로 따로 대조 — 여기서는 조건을 바꿔 가며 넣는다 */
   + fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').split('\n').find(l => l.startsWith('const ID_RSIG_X = ')) + '\n'
   + fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').split('\n').find(l => l.startsWith('const esc = ')) + '\n'  /* 한 줄짜리 — extractConst는 문자열 속 ;에서 끊긴다 */
   + ['ID_RSIG', 'ID_RSIG_STATS', 'ID_RSIG_TRK', 'ID_RSIG_MEMO', 'ID_RSIG_LV'].map(H.extractConst).join('\n') + '\n'
   + H.extractConst('ID_STAR_CANDS').replace('(typeof window !== "undefined" && window.__ID_STAR_CANDS) ||', '') + '\n'
   + H.extractConst('ID_STAR_NEW').replace('(typeof window !== "undefined" && window.__ID_STAR_NEW) ||', '') + '\n'
-  + H.extractConst('ID_TRIAL') + '\n' + H.extractConst('ID_TRIAL_CHOP') + '\n'
+  + H.extractConst('ID_TRIAL') + '\n' + H.extractConst('ID_TRIAL_CHOP') + '\n' + H.extractConst('ID_TRIAL_ALL') + '\n' + H.extractConst('ID_RSIG_ALL') + '\n' + 'let ID_WATCH_C = null;\n'
   + labFunction('feats') + '\n' + labFunction('dedup') + '\n'
   + 'this.rsEv = idRsigEv; this.rsHits = idRsigXHits; this.rsXText = idRsigXText; this.RSX = ID_RSIG_X; this.setLV = v => { __LV = v; };'
   + 'this.rsFeat = idRsigFeat; this.rsUS = idRsigUS; this.rsText = idRsigText; this.rsOn = idRsigOn; this.dedup = dedup; this.RS = ID_RSIG; this.RSS = ID_RSIG_STATS;'
@@ -103,7 +104,8 @@ for (let s = 1; s <= 60; s++){
     const F = FE[ev.ts], lab = !!(F && F.chop != null && F.chop > 61.8); if (lab) SYN.hidLab++; if (hidS.has(ev.ts)) SYN.hidScr++;
     if (lab !== hidS.has(ev.ts)) fail(`seed ${s} ⭐ ${ev.ts} 연구 ${lab} 화면 ${hidS.has(ev.ts)}`); }
   /* 끄기: 시험 종목이 아니면 null(기존 그대로) */
-  if (ctx.rb('005930.KS', d, A) !== null || ctx.st('005930.KS', A, SV) !== null) fail('시험 밖 종목에 적용됨');
+  if (ctx.rb('ZZZZ.KS', d, A) !== null || ctx.st('ZZZZ.KS', A, SV) !== null) fail('관심종목 밖 종목에 적용됨');
+  if (ctx.rb('229200.KS', d, A) === null || ctx.st('229200.KS', A, SV) === null) fail('관심종목(전체 확대)에 적용 안 됨');
 }
 /* ── 1-b) 🔬 미장 연구 신호(ID_RSIG · 2026-12-17 §19) — 같은 합성 자료를 미장 시험 종목 이름으로.
    연구 쪽 = 실험실 feats()의 gap·res·cons + 봉마다 상태 + 실험실 dedup() · 화면 쪽 = idRsigFeat()·idRsigUS() ── */
@@ -188,6 +190,12 @@ console.log(`[1-c] 55%↑ 확장 대조(국장·미장 이름 둘 다): 봉 특�
     if (!p.includes('통계 검증 미통과') || !p.includes('보유 시간은 결과를 보고 고른 것') || !p.includes(x.sp === 'ind' ? '전체 구간' : '독립 검증') || !p.includes('비용 뒤')) fail(`전문가 문구 ${k} ${trk}`);
     if (x.hit < 55) fail(`${k} ${trk} 55% 미만이 확장 목록에 있음`); }
   console.log(`      생성기 = 화면 상수 ${A1 === A2 ? '일치' : '불일치'} · 항목 ${Object.keys(ctx.RSX).length}개 · 트랙 칸 ${nT}개 · 문구 대조 완료`); }
+/* [1-e] 📏 55% 별표 게이트 상수(ID_STAR_GATE) = 생성기(intraday-v2.json 트랙별 독립 검증) 출력 */
+{ const G = 'const ID_STAR_GATE = ' + JSON.stringify(require('./intraday-star-gate-gen').gen()) + ';', L = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').split('\n').find(l => l.startsWith('const ID_STAR_GATE = '));
+  if (!L || L.trim() !== G) fail('ID_STAR_GATE ≠ 생성기 출력(backtest/intraday-v2.json) — node tools/intraday-star-gate-gen.js로 다시 만들 것');
+  else { const X = JSON.parse(L.slice('const ID_STAR_GATE = '.length).replace(/;\s*$/, '')); let pass = 0, all = 0;
+    for (const v of Object.values(X.s)) for (const k of ['us0', 'kr20']) if (v[k]){ all++; if (v[k][0] >= X.min && v[k][1] >= X.minN) pass++; }
+    console.log(`[1-e] 별표 게이트 = 생성기 일치 · 칸 ${all}개 중 55%·${X.minN}건 통과 ${pass}개`); } }
 /* [1-d] 전날 시장 국면 — 화면 idRsigLvPrev(실제 함수 · signals.json) vs 실험실 lvOf(history/{us,kr} 스냅샷) */
 { const raw = JSON.parse(fs.readFileSync('signals.json', 'utf8')), P = H.loadPage({}); P.raw = raw; P.runInPage('state.data = normalize(raw);');
   const snap = m => Object.fromEntries(fs.readdirSync(`history/${m}`).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().map(f => { try { return [f.slice(0, 10), (JSON.parse(fs.readFileSync(`history/${m}/${f}`, 'utf8')).market_state || {}).level]; } catch (e) { return [f.slice(0, 10), undefined]; } }));

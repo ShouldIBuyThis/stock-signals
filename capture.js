@@ -547,7 +547,7 @@ function runA(o, R, F, Y, A0, d, base, capBars, tagPrice, t0){
   const A1 = idMtf(dLo, now), A1h = idMtf(dHi, now);
   if (!A1 || !A1h) return { ok: false, msg: "이어 붙인 자료로 장중 계산을 하지 못했어요" };
   const w52 = typeof idW52Lo === "function" ? idW52Lo(t) : null;
-  /* 🧪 시험 적용(index.html ID_TRIAL · 원호스트 승인 2026-12-17): 시험 종목이면 ⭐ 횡보 별표 숨김 · ▲ = RB1 — 화면(idRender)과 같은 함수 */
+  /* CHOP·RB1(index.html ID_TRIAL · 원호스트 승인 2026-12-17 시험 → 2026-12-18 전체 관심종목): ⭐ 횡보 별표 숨김 · ▲ = RB1 — 화면(idRender)과 같은 함수 */
   const trS = (A, S) => { const r = typeof idTrialStars === "function" ? idTrialStars(t, A, S) : null; return r ? r : { stars: S, hid: [] }; };
   const trE = (dd0, A) => (typeof idTrialRb === "function" ? idTrialRb(t, dd0, A) : null) || A.E.bars || [];
   const T1 = trS(A1, idStarEvents({ ...dLo, w52lo: w52 }, now)), T1h = dHi === dLo ? T1 : trS(A1h, idStarEvents({ ...dHi, w52lo: w52 }, now));
@@ -652,7 +652,9 @@ function headA(I, mode){
   const t = I.t, P$ = p => px$(t, p), T = ts => idHM(idLocal(ts, I.off).m), pro = mode === "pro", F = I.F;
   const nNew = I.NEW.length, newTxt = nNew ? `${T(I.NEW[0].ts)}~${T(I.NEW[nNew - 1].ts + 300)} 확정봉 ${nNew}개` : "새로 더한 확정봉 없음";
   const stLine = I.st1 === I.st1h ? `<b>${d1.t || I.st1}</b>` : `<b>미확인</b> <span class="cap-s">(새 봉 거래량에 따라 ${d1.t || I.st1} 또는 ${d1h.t || I.st1h})</span>`;
-  const starsNow = I.stars.filter(x => x.c.dir === "up"), warns = I.stars.filter(x => x.c.dir === "down");
+  /* 📏 55% 표시 기준(원호스트 승인 2026-12-18) — 화면(idSig55)과 같은 idStarGate · 캡처는 5분 이내 진입이라 kr5, 미장은 us0 */
+  const gTrk = /\.(KS|KQ)$/.test(t) ? "kr5" : "us0", gOk = x => typeof idStarGate !== "function" || idStarGate(t, [x.c], gTrk).pass;
+  const upAll = I.stars.filter(x => x.c.dir === "up"), starsNow = upAll.filter(gOk), starsLow = upAll.filter(x => !gOk(x)), warns = I.stars.filter(x => x.c.dir === "down");
   const evTxt = list => list.length ? list.map(x => `${idHM(x.m)} ${x.c.dir === "up" ? "⭐" : "⚠️"} ${x.c.name || x.c.pat || x.c.id} <b class="cap-${x.st === "충족" ? "ok" : x.st === "미확인" ? "unk" : "no"}">${x.st}</b>`).join(" · ") : "없음";
   const last = nNew ? I.NEW[nNew - 1].c : I.lastY.c, chg = I.prevClose ? (last / I.prevClose - 1) * 100 : null;
   const sess = `정규장 봉만 이어 붙였어요${I.prefix ? ` · 앞쪽 ${I.prefix}칸은 지연 시세와 안 맞아(시간외·다른 날로 보임) 뺐어요` : ""}${I.outReg > 0 ? ` · 정규장 5분봉 뒤(15:00~ · 시간외) ${I.outReg}칸은 이어 붙이지 않았어요` : ""}`;
@@ -660,7 +662,7 @@ function headA(I, mode){
       <span>💰 캡처 기준 마지막 확정봉 종가 <b>${P$(last)}</b>${chg != null ? ` (전일 대비 ${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` : ""} <span class="cap-s">판독 오차 ±${P$(F.rms)}</span>${I.tagPrice != null ? ` · 화면 현재가 표시 ≈ ${P$(I.tagPrice)} <span class="cap-s">(추정)</span>` : ""}</span>
       <span><b>${I.st0 === I.st1 && I.st1 === I.st1h ? "캡처를 반영해도 판정이 같아요" : "캡처를 반영하면 판정이 달라져요"}</b> — 지연 시세만: <b>${d0.t || I.st0}</b> → 캡처 반영: ${stLine}</span>
       <span>새로 읽은 봉: ${newTxt}${I.lastDone || I.stale ? "" : " · 진행 중인 마지막 봉은 확정 전이라 뺐어요"} · ${sess}</span>
-      <span>새 봉의 ⭐ 연구 후보: ${evTxt(starsNow)} · ⚠️ 하락 주의: ${evTxt(warns)}${I.hid ? ` · 횡보 필터로 숨긴 ⭐ ${I.hid}개` : ""}</span>
+      <span>새 봉의 ⭐ 55% 이상 별표: ${starsNow.length ? evTxt(starsNow) : "55% 이상 연구 신호 없음"} · ⚠️ 하락 주의: ${evTxt(warns)}${starsLow.length ? ` · <span class="cap-s">55% 미만 ⭐ ${starsLow.length}개는 기본 목록에서 뺐어요${pro ? "(아래 판독 세부)" : ""}</span>` : ""}${I.hid ? ` · 횡보 필터로 숨긴 ⭐ ${I.hid}개` : ""}</span>
     </div>${easyBlock(I, I.Q)}`;
   if (!pro) return wrap(I, easy + `<div class="cap-s">${!I.NEW.length ? "새로 더한 봉이 없어요" : I.volOK ? `새 봉 거래량은 캡처 막대 높이로 추정했어요(오차 ±${Math.round(I.vErr * 100)}% — 이 범위에서 바뀌는 조건은 '미확인')` : "새 봉 거래량은 읽지 못해 거래량 조건은 '미확인'이에요"} · 가격 판독 오차 약 ${F.ticks.toFixed(1)}틱 · 연구 신호(과거 55%+ 적중률): ${I.rsigGate ? "<b>미확인</b>" : "아래 장중 화면에 표시"} · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`);
   const volTxt = I.volOK ? `거래량 맞춤 오차 ±${Math.round(I.vErr * 100)}%(겹친 봉의 막대 높이 ↔ 실제 거래량) — 새 봉 거래량은 막대 높이로 추정했고, 아래 장중 화면은 오차 범위의 <b>낮은 쪽</b>으로 계산 · 범위 양끝에서 달라지는 조건은 '미확인'` : `<b>새 봉 거래량 미확인</b>${I.vErr != null ? `(맞춤 오차 ${Math.round(I.vErr * 100)}%)` : "(거래량 막대를 못 찾았거나 맞출 쌍 부족)"} — 아래 화면은 새 봉 거래량을 0으로 둔 보수 계산이고, 거래량에 따라 바뀌는 조건은 '미확인'으로 적어요`;
@@ -673,10 +675,11 @@ function headA(I, mode){
       <div class="cap-s">지연 시세와 연속으로 맞은 봉 <b>${F.n}개</b>(캡처 ${F.k0 + 1}~${F.k1 + 1}번째 칸) · 가격 맞춤 오차 ±${P$(F.rms)}(약 ${F.ticks.toFixed(1)}틱 · 봉 고저폭의 ${Math.round(F.err * 100)}%) · 1픽셀 ≈ ${P$(Math.abs(F.b))} · 상승·하락 색 일치 ${F.dir == null ? "판단 표본 부족" : Math.round(F.dir * 100) + "%"} · ${ax}</div>
       <div class="cap-s">${volTxt}</div>
       ${I.miss.length ? `<div class="cap-s">⚠️ ${T(I.miss[0])} 봉을 읽지 못해 그 뒤는 이어 붙이지 않았어요</div>` : ""}${I.hmNote ? `<div class="cap-s">⚠️ ${I.hmNote}</div>` : ""}
-      ${rows ? tw(`<table class="cap-t"><thead><tr><th>캡처 봉 ${badge("추정")}</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>${trialOn ? "▲ 개선 재돌파(RB1 · 시험)" : "▲ 재돌파"}</th></tr></thead><tbody>${rows}</tbody></table>`) : ""}
-      ${l3 ? tw(`<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)${trialOn ? " · 🧪 시험 종목은 여기에 30분 추세 위·직전 12봉 고가 돌파·VWAP 위가 더해져야 ▲(RB1)" : ""}</th></tr></thead><tbody>${l3}</tbody></table>`) : ""}
+      ${rows ? tw(`<table class="cap-t"><thead><tr><th>캡처 봉 ${badge("추정")}</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>${trialOn ? "▲ 개선 재돌파(RB1)" : "▲ 재돌파"}</th></tr></thead><tbody>${rows}</tbody></table>`) : ""}
+      ${l3 ? tw(`<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)${trialOn ? " · 관심종목은 여기에 30분 추세 위·직전 12봉 고가 돌파·VWAP 위가 더해져야 ▲(RB1)" : ""}</th></tr></thead><tbody>${l3}</tbody></table>`) : ""}
       <div class="cap-s">30분 추세 ${I.T1 === "up" ? "위" : I.T1 === "down" ? "아래" : I.T1 === "flat" ? "옆" : "미확인"} · 15분 지지 확인 ${I.held} · 하락 주의 상태 ${I.down}${I.vw != null ? ` · VWAP ${P$(I.vw)}` : ""} · 읽은 가격은 가장 가까운 호가 단위로 반올림</div>
       ${indTable(I, I.Q)}
+      ${starsLow.length ? `<details class="id-ref55"><summary>📁 55% 미만 참고 ⭐ ${starsLow.length}개(새 봉)</summary><div class="cap-s">${starsLow.map(x => { const r = idStarGate(t, [x.c], gTrk).rows[0] || {}; return `${evTxt([x])} — ${r.hit != null ? `과거 ${r.hz}분 후 상승 적중률 ${r.hit}%(${r.n}건)` : r.why || "측정 없음"}`; }).join("<br>")}</div></details>` : ""}
       <div class="cap-s">🔬 연구 신호(과거 55%+ 적중률): ${I.rsigGate ? `<b>미확인</b> — ${I.rsigGate}` : "가격 오차 1틱 이하·새 봉 거래량 확인 → 아래 장중 화면의 연구 신호 줄에 캡처 반영 값으로 표시돼요(과거 적중률이지 앞으로의 상승 확률이 아니에요)"}</div>
       <div class="cap-s">화면에 적힌 지표 숫자(RSI·스토캐스틱·MACD 값)·등락률은 글자 판독(OCR)을 하지 않아 읽지 않았어요 — 같은 지표를 봉에서 직접 계산했어요(증권사는 시간외 봉도 넣어 계산해 값이 조금 다를 수 있어요).</div>
     </details>`;

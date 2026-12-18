@@ -11228,7 +11228,7 @@ document.querySelector(".id-iv").addEventListener("click", ev => {
 let capJs = null;
 function capLoad(){
   if (window.CAPX) return Promise.resolve();
-  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=3"; sc.async = true;
+  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=4"; sc.async = true;
     sc.onload = () => window.CAPX ? ok() : no(new Error("판독 코드를 읽지 못했어요")); sc.onerror = () => { capJs = null; no(new Error("판독 코드를 받지 못했어요")); }; document.head.appendChild(sc); });
   return capJs;
 }
@@ -11351,14 +11351,26 @@ function idScanRow(t, name, d, now){
   const base = { t, name, kr: !!A.kr, lag, lg, open: A.open, state: A.state, px, chg: px != null && pcl ? (px / pcl - 1) * 100 : null, w52: id52w(t, px) };
   if (!A.open) return { ...base, kind: wait ? "wait" : "closed" };
   const D5 = A.tf[5].filter(r => r.done && r.day === A.lastDay), from = D5.length ? D5[Math.max(0, D5.length - ID_SCAN_BARS)].ts : 0;
-  const S0 = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now, null, ID_SCAN_BARS), TRS = idTrialStars(t, A, S0), stars = TRS ? TRS.stars : S0;   // 🧪 시험 종목만 횡보 별표 숨김(ID_TRIAL)
-  const rb = (idTrialRb(t, d, A) || A.E.bars || []).filter(z => z.ts >= from);   // 🧪 시험 종목만 ▲ = RB1
-  const ev = stars.length ? stars[stars.length - 1] : null, r = rb.length ? rb[rb.length - 1] : null;
-  /* 2026-12-16 사용자 지시: ▲ 5분 재돌파만 있는 종목은 매수 후보 목록에 따로 올리지 않는다 — 차트·상태(아래 상태 비교표)에만 남긴다 */
-  if (!ev) return { ...base, kind: r ? "state" : "none", rbM: r ? r.m : null, rbAge: r ? Math.max(0, Math.round((now - (r.ts + 300))/60)) : null };
-  const ts = ev.ts, m = ev.m, age = Math.max(0, Math.round((now - (ts + 300))/60));
-  let evi = []; try { evi = idEvidenceAt(d, ts).map(e => e.name.replace("첫 ", "")); } catch(e){}
-  return { ...base, kind: "hit", ts, m, age, dir: ev.dir, items: ev.items, rbToo: !!r, rbM: r ? r.m : null, rbAge: r ? Math.max(0, Math.round((now - (r.ts + 300))/60)) : null, evi, off: d.gmtoffset || 0 };
+  /* 📏 55% 표시 기준(원호스트 허락 2026-12-18 · §21): 기본 목록 = 최근 12봉 안의 55%↑ 연구 신호 + ⚠️ 하락 주의. 55% 미만 ⭐·▲는 참고(전문가)로.
+     속도: 별표·연구 신호는 창 40분 앞부터만 계산한다. 그날 첫 별표가 창 앞에 있는지는 지정가·52주 별표(봉별 재계산 없음)로 먼저 보고,
+     창 안에 상승 별표가 있는데 그 앞 지정가 별표가 없을 때만 하루 전체로 다시 계산 — 창 안 결과는 하루 전체 계산과 같다(tools/test-intraday-55.js 대조). */
+  const dd = { ...d, w52lo: idW52Lo(t) }, trk = A.kr ? "kr20" : "us0", nB = D5.filter(r => r.ts >= from - 2400).length;
+  const upL = e => e.items.some(c => c.dir === "up" && !/@L/.test(String(c.id || "")));
+  let S0 = idStarEvents(dd, now, null, nB);
+  if (idRsigOn(t) && S0.some(e => e.ts >= from && upL(e))){
+    const pre = idStarEvents(dd, now, ID_STAR_NEW.filter(c => c.kind)).filter(e => e.ts < from - 2400 && upL(e)).sort((a, b) => a.ts - b.ts)[0];
+    S0 = pre ? [pre].concat(S0) : idStarEvents(dd, now);
+  }
+  const TRS = idTrialStars(t, A, S0), TRB = idTrialRb(t, d, A);
+  const G = idSig55(t, d, A, { stars0: S0, SV: TRS ? TRS.stars : S0, hid: TRS ? TRS.hid : [], TRB, trk, from });
+  const rb = G.ref.rb && !G.ref.rbOK ? G.ref.rb : null, age = ts => Math.max(0, Math.round((now - (ts + 300))/60));
+  const out = { ...base, now, trk, rs: G.rs, dn: G.dn, ref: G.ref.stars, refRb: rb, rbShow: G.rbShow, off: d.gmtoffset || 0,
+    rbM: rb && rb.evs.length ? rb.evs[rb.evs.length - 1].m : null };
+  if (G.rs.length) Object.assign(out, { rsAt: G.rs[G.rs.length - 1].at, rsAge: age(G.rs[G.rs.length - 1].ts) });
+  const evs = G.rs.concat(G.dn).sort((a, b) => a.ts - b.ts), ev = evs[evs.length - 1];
+  if (!ev) return { ...out, kind: G.ref.stars.length ? "ref" : rb && rb.evs.length ? "state" : "none" };
+  let evi = []; try { evi = idEvidenceAt(d, ev.ts).map(e => e.name.replace("첫 ", "")); } catch(e){}
+  return { ...out, kind: "hit", ts: ev.ts, m: ev.m, age: age(ev.ts), evi };
 }
 /* ===== 장중 연구 v2 결과(backtest/intraday-v2.json · CI가 만든 연구 자료, 원장 아님) — 화면 표시 전용 =====
    없으면 예전 고정 숫자(ID_BT·ID_STAR_*)만 보인다. 판정(idMtf)·⭐ 감지(idStarEvents) 산식에는 쓰지 않는다. */
@@ -11406,26 +11418,46 @@ function idScanRender(){
     return `${kr ? "국장" : "미장"} 체결 ${m("trade")}분 전 · 확정봉 ${m("bar")}분 전 (야후 ${m("yahoo") ?? "—"}분 + 서버 저장 ${m("server") ?? "—"}분 + 브라우저 ${m("client")}분)`; };
   const lagTxt = [lagOf(false), lagOf(true)].filter(Boolean).map((x, i) => /국장/.test(x) ? `<b class="down">${x}</b>` : x).join("<br>") + (S.dur ? `<br>조회에 ${S.dur.toFixed(1)}초 걸렸어요` : "");
   const st = s => (ID_STATE[s] || {}).t || s;
-  /* ⭐ 후보 묶음 — 한 종목에 겹친 후보는 뱃지 여러 개를 한 줄에(누르면 표본·기간·순수익·검증 상태) */
-  const upPos = r => r.items.filter(c => c.dir === "up" && !idStarNeg(c, r.kr)), upNeg = r => r.items.filter(c => c.dir === "up" && idStarNeg(c, r.kr));
-  const grpMain = hits.filter(r => upPos(r).length), grpDown = hits.filter(r => !upPos(r).length && r.items.some(c => c.dir === "down")),
-    grpNeg = hits.filter(r => !upPos(r).length && !r.items.some(c => c.dir === "down") && upNeg(r).length);
-  const badge = (r, c, j) => { const P = c.dir === "down" ? { v: c.hit, lab: "" } : idStarPct(c, r.kr), neg = c.dir === "up" && idStarNeg(c, r.kr);
-    return `<button type="button" class="id-stb${c.dir === "down" ? " dn" : ""}${neg ? " neg" : ""}" data-idstar="${esc(r.t)}|${j}" aria-expanded="false" title="누르면 표본 수·예측 시간·평균 순수익·검증 상태">${c.dir === "down" ? "⚠️" : "⭐"} ${esc(c.pat)} <b>${P.v != null ? P.v + "%" : "—"}</b>${P.lab ? `<small>${esc(P.lab)}</small>` : ""}${neg ? "<small>평균 손실</small>" : ""}</button>`; };
-  const row = (r, i) => {
-    const lg = r.lg || {}, st5 = lg.stale, icon = r.dir === "up" ? "⭐" : r.dir === "down" ? "⚠️" : "⭐⚠️";
-    const pat = r.items.map(c => `${c.pat}${c.when ? " + " + st(c.when) : ""}`).join(" · ");
-    const sum = `${idHM(r.m + 5)} 확정 · ${r.age}분 전${r.px != null ? ` · 현재가 ${idPx(r.t, r.px)}${r.chg != null ? ` (${r.chg >= 0 ? "+" : ""}${r.chg.toFixed(2)}%)` : ""}` : ""} · <b>${r.items.every(c => c.verified) ? "검증 통과" : "미검증 · 과거 관측 비율"}</b>${r.dir === "down" ? " · 매수 후보 아님" : ""}${r.rbToo ? ` · 기술 상태: ▲ ${idHM(r.rbM + 5)} 5분 재돌파도 있음` : ""}`;
-    return `<div class="id-srow${st5 ? " stale" : ""}" role="button" tabindex="0" data-idopen="${esc(r.t)}" data-kind="${r.dir}" data-ts="${r.ts}" data-lag="${lg.trade}" data-barlag="${lg.bar}">
+  /* 📏 55% 표시 기준(원호스트 허락 2026-12-18 · §21) — 기본 목록 = 🔬 55% 이상 연구 신호 + ⚠️ 하락 주의. 55% 미만 기존 ⭐는 전문가 모드의 접힌 참고 목록에만.
+     같은 종목·같은 신호는 한 줄에 시각을 모은다. 통계 검증 여부와 비용 뒤 손익은 적중률과 따로 보인다. */
+  const trk = S.mkt === "kr" ? "kr20" : "us0";
+  const grpRs = hits.filter(r => (r.rs || []).length).sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || b.rs[b.rs.length - 1].ts - a.rs[a.rs.length - 1].ts);
+  const grpDown = hits.filter(r => (r.dn || []).length);
+  const refAll = S.rows.filter(r => r.open && (r.ref || []).length), grpRef = pro ? refAll.slice().sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || b.ref[b.ref.length - 1].ev.ts - a.ref[a.ref.length - 1].ev.ts) : [];
+  const badge = (r, c, j, g) => { const P = c.dir === "down" ? { v: c.hit, lab: "" } : idStarPct(c, r.kr), neg = c.dir === "up" && idStarNeg(c, r.kr);
+    return `<button type="button" class="id-stb${c.dir === "down" ? " dn" : ""}${neg ? " neg" : ""}" data-idstar="${esc(r.t)}|${g}${j}" aria-expanded="false" title="누르면 표본 수·예측 시간·평균 순수익·검증 상태">${c.dir === "down" ? "⚠️" : "⭐"} ${esc(c.pat)} <b>${P.v != null ? P.v + "%" : "—"}</b>${P.lab ? `<small>${esc(P.lab)}</small>` : ""}${neg ? "<small>평균 손실</small>" : ""}</button>`; };
+  const lagS = r => { const lg = r.lg || {}; return `<span class="id-slag${r.kr ? " kr" : ""}${lg.stale ? " old" : ""}">체결 ${lg.trade < 1 ? "1분 미만" : lg.trade + "분"} 전${lg.bar != null ? ` · 확정봉 ${lg.bar}분 전` : ""}</span>`; };
+  const pxS = r => r.px != null ? ` · 현재가 ${idPx(r.t, r.px)}${r.chg != null ? ` (${r.chg >= 0 ? "+" : ""}${r.chg.toFixed(2)}%)` : ""}` : "";
+  const tail = r => { const lg = r.lg || {}; return `${lg.stale ? `<span class="id-sev old">⚠️ 자료가 ${lg.trade}분 지난 것(${esc(lg.why)}) — 신규 매수 후보로 보지 마세요</span>` : ""}
+      ${r.w52 ? `<span class="id-sev id-s52" data-hi="${r.w52.hi.toFixed(2)}" data-lo="${r.w52.lo.toFixed(2)}">📏 ${r.w52.text} <small>(전일 확정 기준 · 참고)</small></span>` : ""}
+      ${pro && r.evi ? `<span class="id-sev">지표 근거(참고 · 성과 검증 실패): ${r.evi.length ? esc(r.evi.slice(0, 4).join(" · ")) + (r.evi.length > 4 ? ` 외 ${r.evi.length - 4}` : "") : "해당 없음"}</span>` : ""}`; };
+  const rowRs = (r, i) => {
+    const by = new Map(); r.rs.forEach(x => { const z = by.get(x.key) || { x, at: [] }; z.at.push(x.at); by.set(x.key, z); });
+    const B = [...by.values()], last = r.rs[r.rs.length - 1], lg = r.lg || {};
+    return `<div class="id-srow${lg.stale ? " stale" : ""}" role="button" tabindex="0" data-idopen="${esc(r.t)}" data-kind="rsig" data-ts="${last.ts}" data-lag="${lg.trade}" data-barlag="${lg.bar}">
+      <span class="id-srank">${i + 1}</span>
+      <span class="id-stk">🔬 ${esc(r.t)}<small>${esc(r.name)}</small></span>
+      ${lagS(r)}
+      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
+      <span class="id-ssum">${r.rsAt} 확정 · ${r.rsAge}분 전${pxS(r)} · 지금 상태 ${st(r.state)} · ${ID_RSIG_TRK[r.trk || trk]}</span>
+      <span class="id-sev id-s55m">${B.map(({ x }) => `${esc(x.nm)}: <span data-test="0">통계 검증 <b>미통과</b>${pro ? ` (${esc(x.test.replace(/^미통과\(?|\)$/g, ""))})` : ""}</span> · <span data-cost="${x.net}">비용 뒤 평균 손익 <b class="${x.net > 0 ? "up" : x.net < 0 ? "down" : ""}">${idP2(x.net)}%</b></span>`).join("<br>")}</span>
+      ${tail(r)}
+    </div>`; };
+  /* ⚠️ 하락 주의(상승 적중률 기준과 별개) · 📁 55% 미만 참고(전문가) — 예전 ⭐ 줄 모양 그대로 */
+  const rowStar = (r, i, ev, g) => {
+    const lg = r.lg || {}, dir = ev.items.some(c => c.dir === "up") ? "up" : "down", icon = dir === "up" ? "⭐" : "⚠️", age = Math.max(0, Math.round((r.now - (ev.ts + 300))/60));
+    const pat = ev.items.map(c => `${c.pat}${c.when ? " + " + st(c.when) : ""}`).join(" · "), R = g === "r" ? r.ref : null;
+    const refTxt = !R ? "" : (() => { const z = R[R.length - 1], ch = R.filter(x => x.chop != null);
+      return `<span class="id-sev id-r55">55% 미만 · 참고 — ${z.rows.map(x => `${esc(x.c.pat)}: ${x.hit != null ? `${ID_RSIG_TRK[r.trk || trk]} 독립 ${x.hz}분 후 ${x.hit}%(${x.n.toLocaleString()}건) · ${esc(x.why)}` : `미측정(${esc(x.why)})`}`).join(" / ")} · 최근 60분 ⭐ ${R.length}개(${R.map(x => idHM(x.ev.m)).join("·")})${ch.length ? ` · CHOP 횡보로 숨김 ${ch.length}개` : ""}</span>`; })();
+    const sum = `${idHM(ev.m + 5)} 확정 · ${age}분 전${pxS(r)} · <b>${R ? "55% 미만 · 기본 목록 제외" : ev.items.every(c => c.verified) ? "검증 통과" : "미검증 · 과거 관측 비율"}</b>${dir === "down" ? " · 매수 후보 아님" : ""}`;
+    return `<div class="id-srow${lg.stale ? " stale" : ""}" role="button" tabindex="0" data-idopen="${esc(r.t)}" data-kind="${R ? "ref" : dir}" data-ts="${ev.ts}" data-lag="${lg.trade}" data-barlag="${lg.bar}">
       <span class="id-srank">${i + 1}</span>
       <span class="id-stk">${icon} ${esc(r.t)}<small>${esc(r.name)}</small></span>
-      <span class="id-slag${r.kr ? " kr" : ""}${st5 ? " old" : ""}">체결 ${lg.trade < 1 ? "1분 미만" : lg.trade + "분"} 전${lg.bar != null ? ` · 확정봉 ${lg.bar}분 전` : ""}</span>
-      <span class="id-spat id-stbs">${r.items.map((c, j) => badge(r, c, j)).join("")}</span>
-      ${r.items.map((c, j) => `<span class="id-sev id-stdet" data-idstd="${esc(r.t)}|${j}" hidden>${idStarDetail(c, r.kr)}</span>`).join("")}
+      ${lagS(r)}
+      <span class="id-spat id-stbs">${ev.items.map((c, j) => badge(r, c, j, g)).join("")}</span>
+      ${ev.items.map((c, j) => `<span class="id-sev id-stdet" data-idstd="${esc(r.t)}|${g}${j}" hidden>${idStarDetail(c, r.kr)}</span>`).join("")}
       <span class="id-ssum">${pro ? `<b>${esc(pat)}</b> · ` : ""}지금 상태 ${st(r.state)} · ${sum}</span>
-      ${st5 ? `<span class="id-sev old">⚠️ 자료가 ${lg.trade}분 지난 것(${esc(lg.why)}) — 신규 매수 후보로 보지 마세요</span>` : ""}
-      ${r.w52 ? `<span class="id-sev id-s52" data-hi="${r.w52.hi.toFixed(2)}" data-lo="${r.w52.lo.toFixed(2)}">📏 ${r.w52.text} <small>(전일 확정 기준 · 참고)</small></span>` : ""}
-      ${pro ? `<span class="id-sev">지표 근거(참고 · 성과 검증 실패): ${r.evi.length ? esc(r.evi.slice(0, 4).join(" · ")) + (r.evi.length > 4 ? ` 외 ${r.evi.length - 4}` : "") : "해당 없음"}</span>` : ""}
+      ${refTxt}${tail(r)}
     </div>`; };
   const prog = S.running ? `<div class="id-shead">⏳ ${S.mkt === "kr" ? "국장" : "미장"} ${S.done}/${S.total} 조회 중${S.fail.length ? ` · 실패 ${S.fail.length}` : ""}</div><div class="id-prog"><i style="width:${Math.round(S.done/Math.max(1, S.total)*100)}%"></i></div>` : "";
   const mk = S.mkt === "kr" ? "국장" : "미장", other = S.mkt === "kr" ? "미장" : "국장", krM = S.mkt === "kr";
@@ -11439,7 +11471,7 @@ function idScanRender(){
   const order = Object.keys(ID_TYP).sort((a, b) => pri(b) - pri(a));
   const srt = open.slice().sort((a, b) => (!!(a.lg && a.lg.stale)) - (!!(b.lg && b.lg.stale)) || order.indexOf(a.state) - order.indexOf(b.state) || ((b.chg ?? -99) - (a.chg ?? -99)));
   const nShow = ID.stAll ? srt.length : Math.min(15, srt.length);
-  const sig = r => r.kind === "hit" ? `${r.dir === "down" ? "⚠️" : "⭐"} ${idHM(r.m + 5)}` : r.rbM != null ? `▲ ${idHM(r.rbM + 5)}` : "—";
+  const sig = r => (r.rs || []).length ? `🔬 ${r.rsAt}` : (r.dn || []).length ? `⚠️ ${idHM(r.dn[r.dn.length - 1].m + 5)}` : "—";
   const stCell = k => { const x = SS[k]; return x ? `${x.hit}%${pro ? ` · ${x.net >= 0 ? "+" : ""}${x.net}% · n${x.n}` : ""}` : "—"; };
   const stTbl = open.length ? `<div class="id-stitle">상태 비교 <span>· ${mk} 장중 ${open.length}종목 · 순서 = 상태별 과거 +60분 상승 비율 순(검증 자료) → 등락률 · 상태는 위치 설명이지 매수 신호가 아니에요</span></div>
     <div class="id-sttw"><table class="id-stt"><thead><tr><th>#</th><th>종목</th><th>상태</th><th>등락률</th><th>신호 시각</th><th>지연</th><th title="이 상태가 된 뒤 60분 뒤 상승 비율(과거). 종목이 아니라 상태 전체의 값">상태 과거 +60분</th></tr></thead><tbody>
@@ -11450,16 +11482,16 @@ function idScanRender(){
   const chgs = open.map(r => r.chg).filter(v => v != null), mc = med(chgs);
   const dist = order.filter(k => cnt[k]).map(k => `${st(k).replace(/^\S+\s/, "")} ${cnt[k]}`).join(" · ");
   const hs = order.map(k => SS[k] && SS[k].hit).filter(v => v != null);
-  const say = S.running || !open.length ? "" : `<div class="id-say">💬 ${mk} 장중 ${open.length}종목 — ${dist}${mc != null ? ` · 등락률 중앙값 ${mc >= 0 ? "+" : ""}${mc.toFixed(2)}%` : ""} · ⭐ 매수 연구 후보 ${grpMain.length}종목${hits.length && hits.every(r => r.items.every(c => !c.verified)) ? "(모두 미검증)" : ""}.
+  const say = S.running || !open.length ? "" : `<div class="id-say">💬 ${mk} 장중 ${open.length}종목 — ${dist}${mc != null ? ` · 등락률 중앙값 ${mc >= 0 ? "+" : ""}${mc.toFixed(2)}%` : ""} · 🔬 55% 이상 연구 신호 ${grpRs.length}종목${grpRs.length ? "(과거 적중률 · 통계 검증 통과 0)" : ""}${grpDown.length ? ` · ⚠️ 하락 주의 ${grpDown.length}종목` : ""}.
     ${hs.length ? `상태별 과거 +60분 상승 비율은 ${Math.min(...hs)}~${Math.max(...hs)}%${Math.max(...hs) - Math.min(...hs) < 6 ? "로 서로 크게 다르지 않아요 — 상태만으로 사고팔 근거는 약해요" : ""}.` : ""}${krM ? " 국장 시세는 약 20분 늦어요." : ""}</div>`;
-  const grpHtml = (lab, sub, L) => L.length ? `<div class="id-stitle">${lab} ${L.length}종목 <span>· ${sub}</span></div>${L.map(row).join("")}` : "";
-  const body = S.running ? "" : hits.length
-    ? grpHtml("⭐ 매수 연구 후보", "최근 60분 · 매매 신호 아님 · 뱃지 % = 과거 관측 비율(누르면 표본·기간·순수익·검증 상태) · 최근 발생 순", grpMain)
-      + grpHtml("⚠️ 하락 주의 후보", "매수 후보 아님", grpDown)
-      + grpHtml("🔬 연구 참고용", "과거 평균 순수익이 0 이하 — 맞힌 횟수가 많아도 평균은 손실이라 후보로 보지 않아요", grpNeg)
-    : `<div class="id-stitle">${openN ? "지금 장중인 종목에서 최근 60분 안에 ⭐·⚠️ 연구 후보가 없어요(매매 신호 아님)" : waitN ? "장은 열렸지만 오늘 시세가 아직 안 왔어요 (국장은 약 20분 뒤부터)" : "지금 장중인 시장이 없어요"} <span>· ▲ 5분 재돌파는 아래 상태 비교표와 차트에만 보여요 · 개별 종목은 위 검색창에서 열 수 있어요</span></div>`;
+  const grpHtml = (lab, sub, L, fn) => L.length ? `<div class="id-stitle">${lab} ${L.length}종목 <span>· ${sub}</span></div>${L.map(fn).join("")}` : "";
+  const none = `<div class="id-stitle" data-s55none="1">🔬 55% 이상 연구 신호 없음 <span>· ${openN ? `지금 장중 ${openN}종목 · 최근 60분` : waitN ? "장은 열렸지만 오늘 시세가 아직 안 왔어요(국장은 약 20분 뒤부터)" : "지금 장중인 시장이 없어요"} · 55% 미만 기존 ⭐·▲는 기본 목록에서 뺐어요 · 개별 종목은 위 검색창에서 열 수 있어요</span></div>`;
+  const body = S.running ? "" : (grpRs.length ? grpHtml("🔬 55% 이상 연구 신호", `최근 60분 · ${ID_RSIG_TRK[trk]} 과거 상승 적중률(앞으로의 확률 아님) · 통계 검증 미통과 · 매매 신호 아님 · 최근 발생 순`, grpRs, rowRs) : none)
+    + grpHtml("⚠️ 하락 주의 후보", "매수 후보 아님 · 상승 적중률 기준과 별개로 보여요", grpDown, (r, i) => rowStar(r, i, r.dn[r.dn.length - 1], "d"))
+    + (grpRef.length ? `<details class="id-ref55 id-sref" data-ref55="${grpRef.length}"><summary>📁 55% 미만 참고 신호 ${grpRef.length}종목 <small>(전문가용 · 기본 목록에서 제외 · 지우지 않음)</small></summary>${grpRef.map((r, i) => { const z = r.ref[r.ref.length - 1].ev; return rowStar(r, i, { ...z, items: z.items.filter(c => c.dir === "up") }, "r"); }).join("")}</details>` : "")
+    + (!pro && refAll.length ? `<div class="id-sev id-s55note" data-ref55="${refAll.length}">55% 미만 기존 ⭐ 신호가 있는 ${refAll.length}종목은 기본 목록에서 뺐어요 — 전문가 모드의 참고 목록에서 볼 수 있어요.</div>` : "");
   const fail = !S.running && S.fail.length ? `<div class="id-sfail">⚠️ 조회 실패 ${S.fail.length}종목: ${esc(S.fail.slice(0, 12).map(f => f.t).join(", "))}${S.fail.length > 12 ? " …" : ""} <button type="button" class="id-re" data-idretry>실패 종목만 다시 조회</button></div>` : "";
-  idOut.innerHTML = `<div class="id-slist">${prog}${head}${say}${body}${S.running ? "" : stTbl}${fail}${S.running ? "" : idBtTable(krM)}</div>`;
+  idOut.innerHTML = `<div class="id-slist">${prog}${head}${say}${body}${S.running ? "" : stTbl}${fail}${S.running || !pro ? "" : idBtTable(krM)}</div>`;
 }
 /* 하단 접힘 — 장중 신호 과거 성적 비교(상태 · ⭐ 후보 · 빈도). v2 결과가 있으면 그대로, 없으면 예전 고정 숫자. 연구 자료(원장 아님). */
 function idBtTable(krM){
@@ -11480,7 +11512,8 @@ function idBtTable(krM){
     stR = ["up", "pull", "go", "wait", "flat", "down"].map(k => { const b = ID_BT[k]; return `<tr><td>${(ID_STATE[k] || {}).t || k}</td><td class="num">${b[0].toLocaleString()}</td><td class="num">${b[1] > 0 ? "+" : ""}${b[1]}%</td><td class="num">${b[2]}%</td></tr>`; }).join("");
     stars = ID_STAR_CANDS.concat(ID_STAR_NEW).filter(c => c.dir === "up" && (!c.mkt || c.mkt === mk)).map(c => `<tr><td>${esc(c.pat)}${idStarNeg(c, krM) ? ' <small class="down">연구 참고용(평균 손실)</small>' : ""}</td><td>${c.hit}% <small>n${c.n}</small></td><td>—</td><td>—</td><td><b>미검증</b> <small>${esc(c.why || "")}</small></td><td>—</td></tr>`).join("");
   }
-  return `<details class="id-bt" data-idbt${op}><summary>📊 장중 신호 과거 성적 비교 <small>${V ? `새 자료 독립 검증 · ${(V.meta && V.meta.ind || []).map(idMD).join("~")}` : "예전 시험 숫자 · 새 검증 결과를 불러오는 중이거나 아직 없음"} · ${krM ? "국장 20분 지연 기준" : "미장 무지연"}</small></summary>
+  /* 📏 2026-12-18: 55% 미만 숫자가 섞인 과거 성적표 — 전문가 모드의 접힌 참고로만(지우지 않음) */
+  return `<details class="id-bt id-ref55" data-idbt${op}><summary>📁 장중 신호 과거 성적 비교 <small>(전문가 참고 · 55% 미만 포함) · ${V ? `새 자료 독립 검증 · ${(V.meta && V.meta.ind || []).map(idMD).join("~")}` : "예전 시험 숫자 · 새 검증 결과를 불러오는 중이거나 아직 없음"} · ${krM ? "국장 20분 지연 기준" : "미장 무지연"}</small></summary>
     <div class="id-sttw"><table class="id-stt id-btt"><thead>${stH}</thead><tbody>${stR}</tbody></table></div>
     <div class="id-stitle">⭐ 매수 연구 후보 <span>· 원 연구 정의 그대로 · 조건을 바꾸지 않음</span></div>
     <div class="id-sttw"><table class="id-stt id-btt"><thead><tr><th>후보</th><th>원 연구</th><th>같은 기간 대조</th><th>새 자료(${krM ? "20분 지연" : "무지연"})</th><th>판정</th><th>하루 평균</th></tr></thead><tbody>${stars}</tbody></table></div>
@@ -11771,7 +11804,8 @@ function idStarEvents(d, now, cands, lastN){
   /* lastN(전체종목 조회용): 마지막 N봉만 평가. 그 앞 1봉은 '직전 상태'만 구하고 사건은 내지 않는다 → 전체 계산의 마지막 N봉과 같은 결과 */
   const skip = lastN && all.length > lastN ? all.length - lastN - 1 : -1, today = skip >= 0 ? all.slice(skip) : all;
   let prev = null, warm = skip >= 0;
-  for (const bar of today){
+  /* 봉 모양 후보가 하나도 없으면(지정가·52주 후보만) 아래 봉별 재계산은 사건을 내지 않는다 → 건너뛴다(결과 같음 · 전체 조회 속도용) */
+  for (const bar of (cands.some(c => !c.kind) ? today : [])){
     const tau = bar.ts + 300;
     const At = idMtf({ ...d, bars: d.bars.filter(b => b[0] + 300 <= tau), lastTrade: tau }, tau);
     if (!At) continue;
@@ -11842,10 +11876,20 @@ function idStarEvents(d, now, cands, lastN){
        S2는 1·2차 × 지연 20·5분 네 칸 모두 '지운 별표가 남긴 별표보다 나쁨 · 좋은 신호 누락률 ≤ 지운 비율'이었지만
        사전 등록 '유효'(남긴 쪽 +0.05%p) 기준에는 못 미쳤다(+0.01~0.03%p). 시간으로 숨기지 않는다 — 그 봉의 실제 흔들림만 본다.
    판정(A.state 신호등)·점수·등급·원장·백테스트와 무관. 추가 API 호출 없음(받은 5분봉만).
-   되돌리기: ID_TRIAL을 new Set()으로 → 세 함수가 null을 돌려 기존 화면과 똑같다. */
+   되돌리기: ID_TRIAL을 new Set()으로 → 세 함수가 null을 돌려 기존 화면과 똑같다.
+   2026-12-18 원호스트 허락: 전체 관심종목(사이트 종목 목록 allStocks)으로 확대 — ID_TRIAL_ALL. 산식(CHOP 61.8 · RB1 정의)은 그대로.
+   3종목 시험 범위로 되돌리기: ID_TRIAL_ALL = false (아래 ID_TRIAL 3종목만) · 완전히 끄기: 그와 함께 ID_TRIAL을 new Set()으로. */
 const ID_TRIAL = new Set(["053800.KQ", "122640.KQ", "067310.KQ"]);
+const ID_TRIAL_ALL = true;
 const ID_TRIAL_CHOP = 61.8;
-function idTrialOn(t){ return ID_TRIAL.has(String(t || "").toUpperCase()); }
+/* 관심종목(사이트 종목 목록)에 있는지 — 목록이 바뀌면(state.data 교체) 다시 만든다 */
+let ID_WATCH_C = null;
+function idWatchHas(t){
+  const D = typeof state !== "undefined" ? state.data : null;
+  if (!ID_WATCH_C || ID_WATCH_C.d !== D){ const s = new Set(); try { for (const x of allStocks()) if (x && x.ticker) s.add(String(x.ticker).toUpperCase()); } catch(e){} ID_WATCH_C = { d: D, s }; }
+  return ID_WATCH_C.s.has(String(t || "").toUpperCase());
+}
+function idTrialOn(t){ const u = String(t || "").toUpperCase(); return ID_TRIAL.has(u) || (ID_TRIAL_ALL && idWatchHas(u)); }
 /* CHOP14 — 연구 feats()와 같은 식: 직전 봉 종가 기준 진폭(TR) 14개 합 ÷ (14봉 최고 − 최저), log 14로 나눔. 봉 30개 미만이면 연구처럼 값 없음 */
 function idChop14(D, j){
   if (j < 29 || j >= D.length) return null;
@@ -11886,6 +11930,8 @@ function idTrialStars(t, A, SV){
    국장 개별 조회 = 약 20분 지연(kr20) · 캡처 분석 = 캡처 시각 기준 5분 이내 진입(kr5) · 미장 = 지연 없음(us0).
    시험 종목만(ID_RSIG) · 되돌리기: ID_RSIG를 new Set()으로(그러면 모든 함수가 null · 기존 화면 그대로). 추가 API 호출 없음 — 이미 받은 5일치 5분봉만 쓴다. */
 const ID_RSIG = new Set(["053800.KQ", "122640.KQ", "067310.KQ", "COHR", "NET", "SNOW"]);
+/* 2026-12-18 원호스트 허락: 연구 신호를 전체 관심종목에 같은 조건으로 — 시험 6종목으로 되돌리기: ID_RSIG_ALL = false */
+const ID_RSIG_ALL = true;
 const ID_RSIG_STATS = {
   rb1: { nm: "개선 재돌파(RB1)", def: "기존 ▲ ∧ 30분 추세 위 ∧ 직전 12봉 고가 돌파 ∧ VWAP 위",
     kr20: { h: 60, hit: 46.2, n: 13, base: 45.8, net: -0.566, gross: null, test: "미통과(사건 13 < 50 · 비용 뒤 음수)" },
@@ -11896,7 +11942,7 @@ const ID_RSIG_STATS = {
     us0: { h: 30, hit: 55.6, n: 72, days: 20, tks: 29, base: 47.1, net: 0.131, gross: 0.191, s1: [53.5, 43], test: "미통과(다중검정 q 0.74 ≥ 0.10)" } },
 };
 const ID_RSIG_TRK = { kr20: "20분 지연 화면 기준", kr5: "캡처 후 5분 이내 진입 기준", us0: "미장 지연 없는 기준" };
-function idRsigOn(t){ return ID_RSIG.has(String(t || "").toUpperCase()); }
+function idRsigOn(t){ const u = String(t || "").toUpperCase(); return ID_RSIG.has(u) || (ID_RSIG_ALL && idWatchHas(u)); }
 function idRsigText(key, trk, easy){
   const S = ID_RSIG_STATS[key], x = S && S[trk]; if (!x) return "";
   const p2 = v => (v > 0 ? "+" : "") + v.toFixed(2), p1 = v => (v > 0 ? "+" : "") + v.toFixed(1);
@@ -11918,31 +11964,88 @@ function idRsigFeat(D, n){
 /* 연구 신호 봉 사건 — 마지막 거래일 봉마다 '그 봉 끝까지'만 넣어 idMtf를 다시 돌린다(연구 재생과 같은 호출). 30분 안에 이어진 사건은 첫 번째만(연구 dedup과 같음).
    미장: 상승 흐름 진입 + EMA 간격 넓음(upgap) · 횡보 후 재돌파 + 고가 근접(consres). 두 시장: 상승 흐름 진입(up) · 횡보 후 재돌파(cons) · 봉별 특징(FE — 별표 조건용). */
 const ID_RSIG_MEMO = new Map();
-function idRsigEv(t, d){
+/* from(선택 · 전체 조회): 그 시각 40분 앞 봉부터만 계산 — 30분 묶음(keep)·직전 상태·upRun(≤6) 판정에 충분해 from 이후 사건은 전체 계산과 같다
+   (tools/test-intraday-55.js가 봉마다 대조). 개별 차트·캡처는 from 없이 하루 전체. */
+function idRsigEv(t, d, from){
   if (!idRsigOn(t) || !d || !(d.bars || []).length) return null;
-  const B = d.bars, key = t + "|" + B.length + "|" + B[B.length - 1][0] + "|" + B[B.length - 1][4];
+  const B = d.bars, key = t + "|" + B.length + "|" + B[B.length - 1][0] + "|" + B[B.length - 1][4] + "|" + (from || 0);
   if (ID_RSIG_MEMO.has(key)) return ID_RSIG_MEMO.get(key);
   const us = !/\.(KS|KQ)$/i.test(String(t)), off = d.gmtoffset || 0, dayOf = ts => idLocal(ts, off).day, last = dayOf(B[B.length - 1][0]);
-  const ev = { day: last, upgap: [], consres: [], cons: [], up: [], FE: {} }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
+  const ev = { day: last, upgap: [], consres: [], cons: [], up: [], gc: [], FE: {} }, keep = (arr, L) => { const p = arr.lastTs; arr.lastTs = L.ts; if (p == null || L.ts - p > 1800) arr.push(L); };
   let prev = null, upRun = 0;
-  for (const b of B){
-    if (dayOf(b[0]) !== last) continue;
+  const TD = B.filter(b => dayOf(b[0]) === last), i0 = from ? Math.max(0, TD.findIndex(b => b[0] >= from - 2400)) : 0, warm = i0 > 0;
+  const HI = new Map(); { let mx = -Infinity; for (const x of TD){ mx = Math.max(mx, x[2]); HI.set(x[0], mx); } }   // §22 당일 고가(그 봉까지)
+  for (const b of TD.slice(warm ? i0 - 1 : 0)){
     const tau = b[0] + 300, At = idMtf({ ...d, bars: B.filter(x => x[0] + 300 <= tau), lastTrade: tau }, tau);
     const D = At && At.tf[5].filter(r => r.done), L = D && D[D.length - 1];
+    if (warm && b === TD[i0 - 1]){ if (L && L.ts === b[0]){ prev = At.state; upRun = prev === "up" ? 1 : 0; } continue; }   // 창 앞 1봉: 직전 상태만
     if (!L || L.ts !== b[0]) continue;
     const st = At.state, F = idRsigFeat(D, D.length);
     upRun = st === "up" ? (prev === "up" ? upRun + 1 : 1) : 0;
     ev.FE[b[0]] = F ? { ...F, st, upRun } : null;
     if (F && st !== prev && st === "up"){ keep(ev.up, L); if (us && F.gap >= 0.5035727504303095) keep(ev.upgap, L); }
     if (F && F.cons){ keep(ev.cons, L); if (us && F.res != null && F.res <= 1.1101520150836672) keep(ev.consres, L); }
+    if (F && typeof ID_VWGC_ON !== "undefined" && ID_VWGC_ON){ const g = idVwgcAt(t, D, L, At, TD[0][0], HI.get(b[0]), last); if (g) ev.gc.push(g); }
     prev = st;
   }
   if (ID_RSIG_MEMO.size > 20) ID_RSIG_MEMO.clear();
   ID_RSIG_MEMO.set(key, ev); return ev;
 }
-function idRsigUS(t, d){
+function idRsigUS(t, d, from){
   if (/\.(KS|KQ)$/i.test(String(t))) return null;
-  const E = idRsigEv(t, d); return E && { upgap: E.upgap, consres: E.consres };
+  const E = idRsigEv(t, d, from); return E && { upgap: E.upgap, consres: E.consres };
+}
+/* ⤴️ VWAP 아래 선반등 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §22 사전 등록 → CI 50229034723 결과 · §23 보고).
+   5분봉 EMA9가 EMA20을 아래→위로 넘은 확정봉이 VWAP 아래에서 나온 순간(장 시작 30분 뒤) — VWAP 회복 전 반등을 보는 별도 연구 신호(⭐·▲와 다른 표시).
+   트랙마다 사전 등록 규칙(개발·독립 둘 다 ≥55%·15건·5일 → 조건 수가 가장 적은 조합)으로 고른 하나만: 국장 20분 지연 = 15분 지지 + 거래량 회복 · 30분,
+   캡처(5분 이내 진입) = VWAP까지 여유 ≥0.5% · 120분, 미장 = 통과 없음(표시 안 함). 숫자는 tools/intraday-vwgc-gen.js가 결과 파일에서 만든 값 그대로
+   (tools/intraday-trial-check.js가 글자까지 대조 · 사건 정의는 연구 실험실 재생과 봉마다 대조). 통계 검증 미통과 · 비용 뒤 음수 · 표시 전용 — 운영 산식 불변.
+   추가 API 호출 없음(이미 받은 5분봉 · 원장 hist). 30분 안 연속은 첫 번째만(연구 dedup과 같음). 되돌리기: ID_VWGC_ON = false. */
+const ID_VWGC = {"nm":"VWAP 아래 선반등","src":"backtest/intraday-vwgc.json","min":55,"minN":15,"minD":5,"cond":{"G1":"VWAP 아래 골든크로스: 5분봉 EMA9가 EMA20을 아래→위로 넘은 확정봉(장 시작 30분 뒤) ∧ 그 봉 종가 < VWAP","S":"15분 지지: 그 순간 15분봉 지지 확인(화면 idMtf().P.held)","D":"일봉 상승 추세: 전 거래일 종가 > 20일선 ∧ 20일선이 5거래일 전보다 높음(signals.json 원장 hist)","HL":"직전 저점보다 높은 저점: 최근 6봉(30분) 최저 > 그 전 12봉(60분) 최저","V":"거래량 회복: 최근 6봉 평균 거래량 ≥ 그 전 20봉 평균","SL":"이동평균 기울기 상승: EMA20이 3봉 전보다 높음","NC":"횡보장 아님: CHOP14 ≤ 61.8(기존 횡보 필터와 같은 값)","RM":"VWAP까지 여유: (VWAP − 종가) ÷ 종가 ≥ 0.5%","RS":"상단 저항까지 여유: (당일 고가 − 종가) ÷ 종가 ≥ 1.0%"},"tr":{"kr20":{"ck":"B+V","cnm":"기본 + 거래량 회복","parts":["G1","S","V"],"h":30,"hit":60,"n":40,"days":16,"tks":26,"base":44.7,"gross":0.192,"net":-0.262,"mae":-0.483,"mae10":-0.756,"rec":55,"pre":25,"top":7.5,"dev":[38,55.3,-0.229],"all":[78,57.7,-0.246],"noAhn":[81,56.8,-0.274],"allC":[83,55.4,-0.282],"drop":[118,44.1,-0.417],"hz":[[5,42.1,57],[15,47.9,48],[30,60,40],[60,66.7,27],[120,66.7,3],[0,61.4,57]],"hzDev":[[5,39.2,51],[15,36.2,47],[30,55.3,38],[60,40,25],[120,0,3],[0,37.3,51]],"nPass":4,"tests":270,"chance":0.9,"why":["사건 40 < 50","비용 뒤 평균 -0.262% ≤ 0","다중 비교 보정 없음(트랙당 270칸에서 고름 · 우연만으로도 약 0.9칸 통과 기대)","이웃 보유 시간 기준 미달(개발 15분 36.2%(47), 독립 15분 47.9%(48), 개발 60분 40%(25)) — 고원 아님"]},"kr5":{"ck":"G1+RM","cnm":"VWAP 아래 골든크로스 + VWAP까지 여유","parts":["G1","RM"],"h":120,"hit":67.7,"n":62,"days":21,"tks":33,"base":46.5,"gross":0.305,"net":-0.139,"mae":-0.94,"mae10":-2,"rec":59.7,"pre":0,"top":8.1,"dev":[39,56.4,0.151],"all":[101,63.4,-0.027],"noAhn":[107,62.6,-0.068],"allC":[111,63.1,-0.103],"drop":null,"hz":[[5,42.2,180],[15,49.1,173],[30,51.9,160],[60,42.1,126],[120,67.7,62],[0,55.6,180]],"hzDev":[[5,44.9,156],[15,49.7,151],[30,43.4,145],[60,53.8,117],[120,56.4,39],[0,46.2,156]],"nPass":1,"tests":270,"chance":1.16,"why":["비용 뒤 평균 -0.139% ≤ 0","다중 비교 보정 없음(트랙당 270칸에서 고름 · 우연만으로도 약 1.2칸 통과 기대)","이웃 보유 시간 기준 미달(개발 60분 53.8%(117), 독립 60분 42.1%(126)) — 고원 아님"]}}};
+const ID_VWGC_ON = true;
+/* 조건 — 연구 실험실 tools/intraday-vwgc-stats.js X와 같은 값 */
+const ID_VWGC_F = {
+  G1: g => g.below, S: g => g.held, D: g => g.dUp === true, HL: g => g.hl, V: g => g.vtr != null && g.vtr >= 1, SL: g => g.sl20,
+  NC: g => g.chop != null && g.chop <= 61.8, RM: g => g.room != null && g.room >= 0.5, RS: g => g.resP != null && g.resP >= 1.0 };
+const ID_VWGC_NM = { G1: "VWAP 아래 골든크로스", S: "15분 지지", D: "일봉 상승 추세", HL: "직전 저점보다 높은 저점", V: "거래량 회복", SL: "EMA20 기울기 상승", NC: "횡보 아님(CHOP ≤ 61.8)", RM: "VWAP까지 여유 ≥0.5%", RS: "당일 고가까지 ≥1.0%" };
+/* 일봉 상승 추세(D · 참고 표시용) — 원장 hist: 그날 앞 마지막 기록 종가 > 20일선 ∧ 20일선 > 5기록 전 20일선(연구 dTrend와 같은 식) */
+const ID_VWGC_DAY = new Map();
+function idVwgcDayUp(t, day){
+  const key = t + "|" + day; if (ID_VWGC_DAY.has(key)) return ID_VWGC_DAY.get(key);
+  let s = null, v = null; try { s = allStocks({ themeInputs: true }).find(x => (x.ticker || "").toUpperCase() === String(t).toUpperCase()); } catch(e){}
+  const F = typeof histFields === "function" ? histFields() : [], iD = F.indexOf("date"), iP = F.indexOf("price"), i20 = F.indexOf("ma20");
+  if (s && s._hist && iD >= 0 && iP >= 0 && i20 >= 0){
+    const H = s._hist.map(r => [String(r[iD]), r[iP], r[i20]]).filter(r => r[1] != null && r[2] != null).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    let j = -1; for (let i = 0; i < H.length && H[i][0] < day; i++) j = i;
+    v = j >= 5 ? H[j][1] > H[j][2] && H[j][2] > H[j - 5][2] : null;
+  }
+  if (ID_VWGC_DAY.size > 400) ID_VWGC_DAY.clear();
+  ID_VWGC_DAY.set(key, v); return v;
+}
+/* 그 봉 끝까지의 5분 확정봉(D)·idMtf 결과(At)로 골든크로스 사건 하나 — 연구 실험실 intraday-v3-lab.js §22 블록과 같은 식 */
+function idVwgcAt(t, D, L, At, t0, dHi, day){
+  const n = D.length, P1 = D[n - 2];
+  if (!(P1 && n >= 21 && L.day === day && L.ts >= t0 + 1800 && L.e9 > L.e20 && P1.e9 <= P1.e20)) return null;
+  const lowA = Math.min(...D.slice(n - 6).map(b => b.l)), lowB = Math.min(...D.slice(n - 18, n - 6).map(b => b.l));
+  const l6 = D.slice(n - 6, n), pv = D.slice(Math.max(0, n - 26), n - 6), a6 = l6.reduce((a, b) => a + b.v, 0) / l6.length, aP = pv.length ? pv.reduce((a, b) => a + b.v, 0) / pv.length : 0;
+  return { ts: L.ts, m: L.m, day, c: L.c, vw: L.vw, below: L.vw != null && L.c < L.vw, held: !!(At && At.P && At.P.held), hl: lowA > lowB, sl20: L.e20 > D[n - 4].e20,
+    room: L.vw ? (L.vw - L.c) / L.c * 100 : null, resP: (dHi - L.c) / L.c * 100, dUp: idVwgcDayUp(t, day), chop: idChop14(D, n - 1), vtr: aP > 0 ? a6 / aP : null };
+}
+/* 트랙(kr20·kr5·us0)의 선정 조합을 만족한 사건만 · 30분 안 연속은 첫 번째만 */
+function idVwgcHits(t, d, trk, from){
+  const x = ID_VWGC_ON && ID_VWGC.tr[trk]; if (!x) return null;
+  const E = idRsigEv(t, d, from); if (!E) return null;
+  const out = []; let p = null;
+  for (const g of E.gc){ if (!x.parts.every(k => ID_VWGC_F[k](g))) continue; if (p == null || g.ts - p > 1800) out.push(g); p = g.ts; }
+  return { x, evs: out };
+}
+/* 진입 근거 — 그 사건에서 조건별 충족(필수 = 선정 조합에 든 조건) */
+function idVwgcWhy(g, x){
+  const p1 = v => v == null || !isFinite(v) ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%";
+  const val = { V: g.vtr == null ? "—" : `최근 30분 거래량 ${g.vtr.toFixed(2)}배`, NC: g.chop == null ? "—" : `CHOP ${g.chop.toFixed(1)}`,
+    RM: `VWAP까지 ${p1(g.room)}`, RS: `당일 고가까지 ${p1(g.resP)}`, D: g.dUp == null ? "원장 기록 부족" : "" };
+  return ["G1", "S", "V", "HL", "SL", "NC", "RM", "RS", "D"].map(k => { const on = g.dUp == null && k === "D" ? null : !!ID_VWGC_F[k](g), req = x.parts.includes(k);
+    return `<span data-vwc="${k}" data-on="${on === null ? "?" : on ? 1 : 0}"${req ? ' data-req="1"' : ""}>${req ? "<b>" : ""}${ID_VWGC_NM[k]} ${on === null ? "?" : on ? "✓" : "✗"}${req ? "</b>" : ""}${val[k] ? `(${val[k]})` : ""}</span>`; }).join(" · ");
 }
 /* 🔬 연구 신호 55%↑ 확장 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §20). 숫자는 tools/intraday-rsig-gen.js가
    backtest/intraday-v31.json에서 만든 값 그대로(손으로 옮겨 적지 않는다 · tools/intraday-trial-check.js가 생성기 출력과 글자까지 대조).
@@ -11962,8 +12065,8 @@ function idRsigLvPrev(t, day){
   const r = before(ds.reduce((a, b) => a > b ? a : b)); return r ? r[1] : null;
 }
 /* 오늘(마지막 거래일) 사건 — 별표는 숨기기 전 별표 목록(연구 정의: 위 방향 항목이 있는 사건 · 첫 별표 = 그날 첫 번째)에서 */
-function idRsigXHits(t, d, stars, trk){
-  const E = idRsigEv(t, d); if (!E) return [];
+function idRsigXHits(t, d, stars, trk, from){
+  const E = idRsigEv(t, d, from); if (!E) return [];
   const day = E.day, lv = idRsigLvPrev(t, day), FE = E.FE;
   const up = (stars || []).filter(e => e.day === day && (e.items || []).some(c => c.dir === "up" && !/@L/.test(String(c.id || "")))).sort((a, b) => a.ts - b.ts);
   const first = up[0] || null, F1 = first ? FE[first.ts] : null;
@@ -11988,6 +12091,127 @@ function idRsigXText(X, x, trk, easy){
     : (x.other ? `독립 검증 ${x.other.hit}%(${x.other.n}건 · 비용 뒤 ${p2(x.other.net)}%)` : "독립 검증 0건");
   const hz = x.hz.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v}%(${n})`).join(" · ");
   return `${esc(X.def)} · ${ID_RSIG_TRK[trk]} · <b>${sp}</b> ${H(x.h)} 상승 적중 <b>${x.hit}%</b>(${x.n}건${x.days != null ? ` · ${x.days}일 · ${x.tks}종목` : ""}${crowd}) · 기준선 ${x.base}% 대비 ${p1(x.hit - x.base)}%p · 비용 전 ${p2(x.gross)}% · 비용 뒤 ${p2(x.net)}% · ${oth} · 시간별(${sp}) ${hz} · 보유 시간은 결과를 보고 고른 것 · 통계 검증 미통과(${esc(x.why.join(" · "))})`;
+}
+/* ===== 📏 55% 표시 기준 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §21) =====
+   기본 화면(개별 차트·전체 조회·캡처 분석 · 초보자·전문가 공통)에는 그 트랙의 과거 상승 적중률이 55% 이상(사건 15건 이상)인 신호만 보인다.
+   산식(⭐ 별표·▲ 재돌파·연구 신호·신호등 판정)은 그대로 — 보일지만 고른다. 55% 미만 기존 신호는 지우지 않고 전문가 모드의 접힌 참고 메뉴로 옮긴다.
+   ⚠️ 하락 주의는 상승 적중률 기준과 별개라 그대로 보인다. 트랙: 국장 개별·전체 = kr20 · 캡처 = kr5 · 미장 = us0 — 서로 섞지 않는다.
+   ⭐ 숫자는 tools/intraday-star-gate-gen.js가 backtest/intraday-v2.json 독립 구간(별표별 원 연구 보유 시간)에서 만든 값 그대로
+   (tools/intraday-trial-check.js가 글자까지 대조 · 개발 구간 숫자는 후보를 찾은 구간이라 쓰지 않는다 · kr5는 별표 단독 측정이 없어 '미측정').
+   55%는 표시 기준이지 통계 검증 통과가 아니다(통계 검증 여부·비용 뒤 손익은 따로 보인다). 추가 API 호출 없음.
+   되돌리기: ID_STAR_GATE_ON = false → ⭐·▲가 예전처럼 모두 기본 화면에 나온다. */
+const ID_STAR_GATE = {"min":55,"minN":15,"ind":["2026-11-10","2026-12-16"],"src":"backtest/intraday-v2.json","s":{"bigup":{"nm":"장대양봉 + 하락 주의 새 진입","hz":15,"us0":[66.7,6,0.302]},"invham":{"nm":"역망치형 + 진입 대기 새 진입","hz":15,"us0":[20,15,-0.484],"kr20":[42.9,7,-0.278]},"w52":{"nm":"52주 신저가 이탈 뒤 회복 + VWAP 위","hz":15,"us0":[41.7,36,-0.305],"kr20":[43.8,16,-0.213]},"kr3":{"nm":"적삼병","hz":60,"kr20":[50.3,787,-0.05]},"krvw":{"nm":"VWAP −0.5% 지정가 체결","hz":15,"kr20":[50.7,2215,-0.199]},"krema":{"nm":"EMA9 눌림 지정가 + 정배열 + VWAP 위","hz":15,"kr20":[51.7,2967,-0.141]}}};
+const ID_STAR_GATE_ON = true;
+function idStarGateRow(c, trk){
+  const id = ID_SID(c), g = id && ID_STAR_GATE.s[id], x = g && g[trk];
+  if (!x) return { id, c, hz: (g && g.hz) || c.hz || 15, hit: null, n: 0, net: null, ok: false, why: trk === "kr5" ? "5분 지연 기준 별표 단독 측정 없음" : "이 트랙 독립 검증 표본 없음" };
+  const ok = x[0] >= ID_STAR_GATE.min && x[1] >= ID_STAR_GATE.minN;
+  return { id, c, hz: g.hz, hit: x[0], n: x[1], net: x[2], ok, why: ok ? "" : x[0] < ID_STAR_GATE.min ? `적중 ${x[0]}% < ${ID_STAR_GATE.min}%` : `사건 ${x[1]}건 < ${ID_STAR_GATE.minN}` };
+}
+/* 한 사건의 상승 항목 판정 — pass = 하나라도 기준 통과(기준을 끄면 항상 통과) · rows = 항목별 숫자 */
+function idStarGate(t, items, trk){
+  const rows = (items || []).filter(c => c.dir === "up").map(c => idStarGateRow(c, trk));
+  return { pass: !ID_STAR_GATE_ON || rows.some(r => r.ok), rows };
+}
+const idSigOk = x => !ID_STAR_GATE_ON || (!!x && x.hit >= ID_STAR_GATE.min && x.n >= ID_STAR_GATE.minN);
+const idP2 = v => v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+/* 기본 화면 신호 모음 — 개별 차트·전체 조회·캡처가 모두 이 함수 하나로 같은 기준을 쓴다.
+   P = { stars0: CHOP 숨기기 전 별표 목록, SV: 숨긴 뒤 목록, hid: CHOP으로 숨긴 사건, TRB: RB1(없으면 null), trk, from: 전체 조회 창 시작(없으면 하루 전체), gate: 캡처 가격 미확인 사유 }
+   반환 rs = 55%↑ 연구 신호 사건 · dn = ⚠️ 하락 주의 · show = 55%↑ 기존 별표(지금 없음) · band = 차트 띠 사건 · ref = 55% 미만 참고 · idle = 오늘 조건 안 맞은 55%↑ */
+function idSig55(t, d, A, P){
+  const trk = P.trk, day = A.lastDay, inW = e => !P.from || e.ts >= P.from, TRK = ID_RSIG_TRK[trk] || trk;
+  const rs = [], idle = [], dn = [], show = [], ref = { stars: [], rb: null, low: [] }, on = idRsigOn(t);
+  const pop = r => `🔬 55% 이상 연구 신호 · ${r.nm} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 ${r.hit}% (${r.n.toLocaleString()}건 · ${TRK} · ${r.sp === "ind" ? "독립 검증" : "전체 구간"})`;
+  const mk = (o, ev) => { const r = { ...o, trk, ts: ev.ts, m: ev.m, day: ev.day || day, at: ev.items ? idHM(ev.m) : idHM(ev.m + 5) };
+    r.pop = pop(r); r.popNote = `${r.nm}: 통계 검증 ${r.test} · 비용 뒤 평균 손익 ${idP2(r.net)}%`; return r; };
+  if (on && !P.gate){
+    for (const h of idRsigXHits(t, d, P.stars0, trk, P.from)){
+      const x = h.x, o = { key: h.k, nm: h.X.nm, def: h.X.def, h: x.h, hit: x.hit, n: x.n, sp: x.sp, days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross,
+        test: `미통과(${(x.why || []).join(" · ")})`, X: h.X, x, lvOK: h.lvOK, lv: h.lv };
+      const evs = h.evs.filter(e => (e.day || day) === day && inW(e));
+      if (!idSigOk(x)){ evs.forEach(e => ref.low.push(mk(o, e))); continue; }
+      if (evs.length) evs.forEach(e => rs.push(mk(o, e))); else idle.push(o);
+    }
+    /* ⤴️ VWAP 아래 선반등(§22) — 이 트랙에서 사전 등록 규칙을 통과한 조합만(미장 없음) */
+    const VW = typeof idVwgcHits === "function" ? idVwgcHits(t, d, trk, P.from) : null;
+    if (VW){ const x = VW.x, o = { key: "vwgc", vw: true, nm: ID_VWGC.nm, def: x.cnm, h: x.h, hit: x.hit, n: x.n, sp: "ind", days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross,
+        test: `미통과(${x.why.join(" · ")})`, x };
+      const evs = VW.evs.filter(e => e.day === day && inW(e));
+      if (!idSigOk(x)) evs.forEach(e => ref.low.push(mk(o, e)));
+      else if (evs.length) evs.forEach(e => rs.push({ ...mk(o, e), g: e })); else idle.push(o); }
+    const stat = (k, evs, kind) => { const S = ID_RSIG_STATS[k], x = S && S[trk];
+      const o = x ? { key: k, nm: S.nm, def: S.def, h: x.h, hit: x.hit, n: x.n, sp: "ind", days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross, test: x.test, s1: x.s1 } : null;
+      const E = (evs || []).filter(e => e.day === day && inW(e));
+      if (o && idSigOk(x)){ if (E.length) E.forEach(e => rs.push(mk(o, e))); else idle.push(o); return true; }
+      if (kind === "rb") ref.rb = { nm: S.nm, def: S.def, evs: E, o, why: o ? `적중 ${x.hit}% · 사건 ${x.n}건 — 55% 기준 미달` : `${TRK} 측정 없음` };
+      return false; };
+    if (A.kr) ref.rbOK = P.TRB ? stat("rb1", P.TRB, "rb") : false;
+    else { const R = idRsigUS(t, d, P.from); if (R){ stat("upgap", R.upgap); stat("consres", R.consres); } if (P.TRB) ref.rbOK = stat("rb1", P.TRB, "rb"); }
+  }
+  if (!ref.rb && !ref.rbOK){ const E = (P.TRB || A.E.bars || []).filter(e => e.day === day && inW(e)), s = typeof idStateStat === "function" ? idStateStat("go", A.kr) : null;
+    if (E.length || !ID_STAR_GATE_ON) ref.rb = { nm: P.TRB ? ID_RSIG_STATS.rb1.nm : "5분 재돌파(기존 ▲)", evs: E, o: null, st: s,
+      why: P.gate ? "캡처 가격·거래량을 확인하지 못해 조건을 볼 수 없어요" : P.TRB ? `${TRK} 측정 없음` : "▲ 사건 단독 55% 기준 측정 없음" }; }
+  for (const ev of P.SV || []){
+    if (ev.day !== day || !inW(ev)) continue;
+    const up = ev.items.filter(c => c.dir === "up"), dw = ev.items.filter(c => c.dir !== "up"), G = idStarGate(t, up, trk);
+    const okUp = up.filter((c, i) => !ID_STAR_GATE_ON || G.rows[i].ok), noUp = ID_STAR_GATE_ON ? G.rows.filter(r => !r.ok) : [];
+    if (dw.length) dn.push({ ...ev, items: dw, dir: "down" });
+    if (okUp.length) show.push({ ...ev, items: okUp, dir: "up" });
+    if (noUp.length) ref.stars.push({ ev, rows: noUp, chop: null });
+  }
+  for (const ev of P.hid || []) if (ev.day === day && inW(ev)) ref.stars.push({ ev, rows: idStarGate(t, ev.items.filter(c => c.dir === "up"), trk).rows, chop: ev.chop });
+  ref.stars.sort((a, b) => a.ev.ts - b.ev.ts); rs.sort((a, b) => a.ts - b.ts);
+  /* 차트 띠 — 같은 봉의 연구 신호·⭐·⚠️를 한 사건으로 */
+  const B = new Map(), put = (e, f) => { let z = B.get(e.ts); if (!z){ z = { ts: e.ts, m: e.m, day: e.day || day, items: [], rsig: [], stateAt: e.stateAt, e5: e.e5, T30: e.T30 }; B.set(e.ts, z); } f(z); };
+  show.forEach(e => put(e, z => z.items.push(...e.items))); dn.forEach(e => put(e, z => z.items.push(...e.items))); rs.forEach(r => put(r, z => z.rsig.push(r)));
+  const band = [...B.values()].sort((a, b) => a.ts - b.ts).map(z => { const u = z.rsig.length || z.items.some(c => c.dir === "up"), w = z.items.some(c => c.dir !== "up"); return { ...z, dir: u && w ? "mixed" : u ? "up" : "down" }; });
+  const rbShow = !ID_STAR_GATE_ON || !!ref.rbOK;
+  return { trk, on, rs, idle, dn, show, band, ref, rbShow, nRef: ref.stars.length + (ref.rb && !ref.rbOK ? ref.rb.evs.length : 0) };
+}
+/* 55% 이상 연구 신호 줄(HTML) — 같은 신호는 시각을 모아 한 줄: 시간 + 적중률 한 줄 · 그 아래 통계 검증 / 비용 뒤 손익을 따로 */
+function idSig55Lines(G, easy){
+  const by = new Map(); G.rs.forEach(r => { const z = by.get(r.key) || { r, at: [], evs: [] }; z.at.push(r.at); z.evs.push(r); by.set(r.key, z); });
+  const hzT = a => a.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v == null ? "—" : v + "%"}(${n})`).join(" · ");
+  /* ⤴️ VWAP 아래 선반등 — 전문가: 진입 근거(조건별)·표본·시간별·불리한 변동·VWAP 회복률 / 초보자: 무엇인지 한 줄 */
+  const vwD = (r, evs, easy) => { const x = r.x, t3 = a => a ? `${a[1]}%(${a[0]}건 · 비용 뒤 ${idP2(a[2])}%)` : "없음";
+    if (easy) return `<div class="id-s55d" data-vwgc="1">VWAP(그날 평균 거래 가격) 아래에서 5분 단기선(EMA9)이 EMA20을 위로 넘은 순간이에요 — ⭐·▲와 다른 신호예요.</div>`;
+    return `<div class="id-s55d" data-vwgc="1">진입 근거 ${evs.map(e => `<b>${e.at}</b> ${idVwgcWhy(e.g, x)}`).join("<br>")}`
+      + `<br>조합 ${esc(r.def)}(필수 = 굵게) · 독립 검증 ${r.hit}%(${r.n}건 · ${r.days}일 · ${r.tks}종목 · 사례 3종목·ETF 제외) · 개발 구간 ${t3(x.dev)} · 사례 3종목 포함 ${t3(x.allC)} · 기준선 ${r.base}% 대비 ${r.hit - r.base >= 0 ? "+" : ""}${(r.hit - r.base).toFixed(1)}%p`
+      + `<br>시간별 독립 ${hzT(x.hz)} / 개발 ${hzT(x.hzDev)} · 보유 시간은 결과를 보고 고른 것`
+      + `<br>최대 불리한 변동 평균 ${idP2(x.mae)}% · 하위 10% ${idP2(x.mae10)}% · 보유 중 VWAP 회복 ${x.rec}% · 진입 때 이미 VWAP 위 ${x.pre}%</div>`; };
+  return [...by.values()].map(({ r, at, evs }) => {
+    if (r.vw) return `<div class="id-s55" data-s55="${esc(r.key)}" data-hit="${r.hit}" data-trk="${G.trk}">⤴️ <b>${esc(r.nm)}</b> ${at.join("·")} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 <b>${r.hit}%</b> <span>(${r.n.toLocaleString()}건 · ${ID_RSIG_TRK[G.trk]} · 독립 검증)</span>`
+      + `<div class="id-s55m"><span data-test="0">통계 검증 <b>미통과</b>${easy ? "" : ` (${esc(r.test.replace(/^미통과\(?|\)$/g, ""))})`}</span> · <span data-cost="${r.net}">비용 뒤 평균 손익 <b class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${idP2(r.net)}%</b>${easy || r.gross == null ? "" : ` (비용 전 ${idP2(r.gross)}%)`}</span></div>`
+      + vwD(r, evs, easy) + `</div>`;
+    const crowd = r.days != null && r.days < 10 ? ` · ${r.days}거래일에 몰림` : "", sp = r.sp === "ind" ? "독립 검증" : "전체 구간";
+    const x = r.x, oth = !x ? "" : x.sp === "ind" ? (x.other ? ` · 전체 구간 ${x.other.hit}%(${x.other.n}건)` : "") : (x.other ? ` · 독립 검증 ${x.other.hit}%(${x.other.n}건)` : " · 독립 검증 0건");
+    const hz = x && x.hz ? ` · 시간별 ${x.hz.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v}%(${n})`).join(" · ")} · 보유 시간은 결과를 보고 고른 것` : "";
+    return `<div class="id-s55" data-s55="${esc(r.key)}" data-hit="${r.hit}" data-trk="${G.trk}"><b>${esc(r.nm)}</b> ${at.join("·")} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 <b>${r.hit}%</b> <span>(${r.n.toLocaleString()}건 · ${ID_RSIG_TRK[G.trk]} · ${sp}${crowd})</span>`
+      + `<div class="id-s55m"><span data-test="0">통계 검증 <b>미통과</b>${easy ? "" : ` (${esc(r.test.replace(/^미통과\(?|\)$/g, ""))})`}</span> · <span data-cost="${r.net}">비용 뒤 평균 손익 <b class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${idP2(r.net)}%</b>${easy || r.gross == null ? "" : ` (비용 전 ${idP2(r.gross)}%)`}</span></div>`
+      + (easy ? "" : `<div class="id-s55d">${esc(r.def)} · 기준선 ${r.base}% 대비 ${r.hit - r.base >= 0 ? "+" : ""}${(r.hit - r.base).toFixed(1)}%p${oth}${hz}</div>`) + `</div>`;
+  });
+}
+/* 55% 미만 참고 메뉴(전문가 전용 · 접힘) — ⭐는 30분 안에 이어진 사건을 한 줄로 묶는다(반복 별표 묶음 · 표시만, 산식 아님) */
+function idSig55Ref(G, extra){
+  const R = G.ref, out = [];
+  if (R.stars.length){
+    const grp = []; for (const s of R.stars){ const g = grp[grp.length - 1]; if (g && s.ev.ts - g[g.length - 1].ev.ts <= 1800) g.push(s); else grp.push([s]); }
+    out.push(`<div class="id-r55h">⭐ 기존 상승 별표 — ${ID_RSIG_TRK[G.trk]} 독립 검증 적중률이 55% 미만이거나 측정이 없어 숨겼어요(30분 안에 이어진 별표는 한 줄로 묶음)</div>`);
+    for (const g of grp){
+      const ids = new Map(); g.forEach(s => s.rows.forEach(r => { if (!ids.has(r.id || r.c.pat)) ids.set(r.id || r.c.pat, r); }));
+      const ch = g.filter(s => s.chop != null), t0 = idHM(g[0].ev.m), t1 = idHM(g[g.length - 1].ev.m);
+      out.push(`<div class="id-r55" data-r55="star" data-n="${g.length}">· <b>${t0}${g.length > 1 ? "~" + t1 : ""}</b> ⭐×${g.length}${g.length > 1 ? ` (${g.map(s => idHM(s.ev.m)).join("·")})` : ""} — ${[...ids.values()].map(r => `${esc(r.c.pat)} ${r.hit != null ? `${r.hz}분 후 ${r.hit}%(${r.n.toLocaleString()}건) · 비용 뒤 ${idP2(r.net)}%` : `<b>미측정</b>(${esc(r.why)})`}`).join(" / ")} · 통계 검증 미통과${ch.length ? ` · CHOP 횡보 판정으로 숨김 ${ch.length}개(${ch.map(s => `${idHM(s.ev.m)} ${s.chop.toFixed(1)}`).join("·")})` : ""}</div>`);
+    }
+  }
+  const rb = R.rb;
+  if (rb && !R.rbOK){
+    const at = rb.evs.map(z => idHM(z.m + 5)).join("·");
+    out.push(`<div class="id-r55" data-r55="rb" data-n="${rb.evs.length}">▲ <b>${esc(rb.nm)}</b> ${at || "오늘 없음"} — ${rb.o ? `과거 ${rb.o.h}분 후 상승 적중률 ${rb.o.hit}% (${rb.o.n}건 · ${ID_RSIG_TRK[G.trk]}) · 통계 검증 ${esc(rb.o.test)} · 비용 뒤 평균 손익 ${idP2(rb.o.net)}%` : `<b>미측정</b> — ${esc(rb.why)}${rb.st ? ` · 참고: 재돌파 상태 과거 +60분 상승 ${rb.st.hit}%(${rb.st.n.toLocaleString()}건)` : ""}`}</div>`);
+  }
+  R.low.forEach(r => out.push(`<div class="id-r55" data-r55="low">🔬 ${esc(r.nm)} ${r.at} — 과거 ${r.h}분 후 ${r.hit}%(${r.n}건) · 55% 기준 미달</div>`));
+  if (extra) out.push(extra);
+  if (!out.length) return "";
+  return `<details class="id-ref55" data-ref55="${G.nRef}"><summary>📁 55% 미만 참고 신호 ${G.nRef}개 <small>(전문가용 · 기본 화면에서 숨김 · 지우지 않음)</small></summary>${out.join("")}<div class="id-r55n">과거 적중률이 55%에 못 미치거나 이 시세 지연 조건에서 잰 적이 없는 신호예요 — 매수 근거로 쓰지 마세요.</div></details>`;
 }
 /* ⭐ 종합 상승 근거 — docs/2026-11-10-up-evidence.md (사전 등록 정의 그대로). 2026-11-10 현재 화면 미연결(사용자 승인 전 · 연구 도구만 추출해 쓴다).
    판정(A.state)·▲·점수·등급과 무관. At = '그 봉이 끝난 시각까지 확정된 봉만' 넣어 계산한 idMtf 결과 → 미래 봉을 볼 수 없다.
@@ -12121,8 +12345,9 @@ function idStarText(ev){
   const st = s => (ID_STATE[s] || {}).t || s;
   /* 2026-11-10 사용자 지시: %는 '과거 관측 비율'이라고 밝히고, 비용 뺀 평균 순수익을 같이 보인다(이겨도 평균은 손실일 수 있다). */
   const net = c => typeof c.net !== "number" ? "" : ` · ${c.dir === "down" ? "하락 방향 평균(비용 차감)" : "평균 순수익"} ${c.net > 0 ? "+" : ""}${c.net.toFixed(3)}%${c.net < 0 ? " (맞힌 횟수는 많아도 평균은 손실)" : ""}`;
-  const lines = ev.items.map(c => `${c.dir === "down" ? "⚠️ 하락 주의" : "⭐ 상승"} 연구 후보 · ${c.pat}${c.when ? " + " + st(c.when) : ""} · 과거 관측${c.mkt === "kr" ? "(국장)" : ""}: ${c.hz || 15}분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}% (${c.n}건)${c.kind ? " · 무지연 기준" : ""}${c.delayHit ? ` · 국장 20분 지연 기준 ${c.delayHit}%` : ""}${net(c)} · ${c.verified ? "검증 통과" : "검증 실패 — " + c.why}${c.note ? " · " + c.note : ""}`);
-  const notes = [];
+  const lines = (ev.rsig || []).map(r => r.pop).concat(ev.items.map(c => `${c.dir === "down" ? "⚠️ 하락 주의" : "⭐ 상승"} 연구 후보 · ${c.pat}${c.when ? " + " + st(c.when) : ""} · 과거 관측${c.mkt === "kr" ? "(국장)" : ""}: ${c.hz || 15}분 뒤 ${c.dir === "down" ? "하락" : "상승"} ${c.hit}% (${c.n}건)${c.kind ? " · 무지연 기준" : ""}${c.delayHit ? ` · 국장 20분 지연 기준 ${c.delayHit}%` : ""}${net(c)} · ${c.verified ? "검증 통과" : "검증 실패 — " + c.why}${c.note ? " · " + c.note : ""}`));
+  const notes = [], RS = (ev.rsig || []).length;
+  if (RS){ ev.rsig.forEach(r => notes.push(r.popNote)); notes.push("과거 적중률이에요 — 앞으로 오를 확률이 아니에요 · 55%는 표시 기준이지 통계 검증 통과가 아니에요"); }
   if (ev.dir === "mixed") notes.push("⭐ 상승 후보와 ⚠️ 하락 주의 후보가 같은 봉에 함께 나와 방향이 불확실해요");
   if (ev.items.some(c => c.dir === "up")){
     if (ev.e5) notes.push("▲ 5분 재돌파와 동시 충족 — 매수 판정은 기존 ▲ 조건 기준이에요");
@@ -12135,6 +12360,8 @@ function idStarText(ev){
   const srcs = [...new Set(ev.items.map(c => c.src).filter(Boolean))].join(" · ");
   if (!ev.items.every(c => c.verified)) notes.push(`이 %는 과거 60일에 관측된 비율이에요 — 앞으로 맞을 확률로 검증된 숫자가 아니에요${srcs ? ` (집계 자료: ${srcs})` : ""}`);
   notes.push("연구 후보 · 매매 신호 아님 · 판정·점수·등급에 쓰지 않아요");
+  if (RS) return { time: `${idMD(ev.day)} ${idHM(ev.m)}~${idHM(ev.m + 5)} 확정 봉`, icon: ev.dir === "mixed" ? "🔬⚠️" : "🔬",
+    dirLabel: ev.dir === "mixed" ? "방향 충돌 — 연구 신호·하락 주의 함께" : "55% 이상 연구 신호", lines, notes };
   return { time: `${idMD(ev.day)} ${idHM(ev.m)}~${idHM(ev.m + 5)} 확정 봉`, icon: ev.dir === "down" ? "⚠️" : ev.dir === "up" ? "⭐" : "⭐⚠️",
     dirLabel: ev.dir === "down" ? "하락 주의 연구 후보" : ev.dir === "up" ? "상승 연구 후보" : "방향 충돌 — 상승·하락 후보 함께", lines, notes };
 }
@@ -12144,6 +12371,7 @@ function idStarSummary(evs, A){
   const D5 = A.tf[5].filter(r => r.done), recent = new Set(D5.slice(-3).map(r => r.ts)), ev = evs[evs.length - 1];
   if (!recent.has(ev.ts)) return null;
   const T = idStarText(ev);
+  if ((ev.rsig || []).length) return { ev, text: `${T.icon} ${T.dirLabel} (${ev.rsig.map(r => r.nm).concat(ev.items.map(c => c.pat)).join("·")}) · ${idHM(ev.m)} 확정 봉 · 통계 검증 미통과 · 과거 적중률${ev.dir === "mixed" ? " · 같은 봉에 하락 주의 후보도 있어 방향 불확실" : ""}` };
   return { ev, text: `${T.icon} ${T.dirLabel} (${ev.items.map(c => c.pat).join("·")}) · ${idHM(ev.m)} 확정 봉 · ${ev.items.every(c => c.verified) ? "검증 통과" : "검증 실패 · 과거 관측"}${ev.dir === "up" ? (A.state === "go" ? " · 기존 매수 조건(▲)도 충족" : " · 기존 매수 조건 미충족") : ev.dir === "down" ? " · 매수 후보 아님" + (A.state === "go" ? " · 현재 판정과 엇갈림(불확실)" : "") : " · 불확실"}` };
 }
 const ID_STATE = {
@@ -12225,42 +12453,38 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
   const rbStale = !!(A.open && rbLast && rbAge(rbLast) > 5);
   const rbTxt = z => A.open ? `▲ ${idHM(z.m + 5)} ${rbName} 발생 · 현재 ${idHM(nowM)} · 신호 경과 <b>${rbAge(z)}분</b>${rbAge(z) > 5 ? ' · <b class="down">추격 주의</b>' : " · 방금 확정"}` : `▲ ${idHM(z.m + 5)} ${rbName} 발생 (지난 사건)`;
   const rbLine = rbLast ? `<div class="id-rbline${rbStale ? " stale" : ""}" data-rbts="${rbLast.ts}" data-rbage="${A.open ? rbAge(rbLast) : ""}">${rbTxt(rbLast)}${rbAll.length > 1 ? ` <span>· 오늘 ▲ ${rbAll.length}번 (${rbAll.map(z => idHM(z.m + 5)).join("·")})</span>` : ""}${rbStale ? `<br><span>연구에서 잰 진입가(재돌파 봉 다음 5분봉 시가)는 이미 지났어요. 지금 사면 재돌파 진입이 아니라 뒤늦은 추격일 수 있어요${A.kr ? " · 국장 시세는 약 20분 늦게 와요" : ""} · 무효화 기준 저가 ${P$(rbLast.low)}</span>` : ""}</div>` : "";
-  const rbWarn = rbStale && A.state === "go" ? `<div class="id-rbwarn">⚠️ 단, ▲ 신호가 ${rbAge(rbLast)}분 전이에요 — 지금 매수 후보로 보지 마세요(추격 주의).</div>` : "";
+  const rbWarn = rbStale && A.state === "go" ? `<div class="id-rbwarn">⚠️ 단, 5분 재돌파가 ${rbAge(rbLast)}분 전이에요 — 지금 매수 후보로 보지 마세요(추격 주의).</div>` : "";
   if (!c.stars || c.starsAt !== now - (now % 60)){ c.stars = idStarEvents({ ...d, w52lo: idW52Lo(t) }, now); c.starsAt = now - (now % 60); }
-  const TRS = idTrialStars(t, A, c.stars), SV = TRS ? TRS.stars : c.stars, SS = idStarSummary(SV, A);
+  const TRS = idTrialStars(t, A, c.stars), SV = TRS ? TRS.stars : c.stars;
+  /* 📏 55% 표시 기준(원호스트 허락 2026-12-18 · §21): 기본 화면 = 그 트랙 과거 상승 적중률 55%↑ 신호 + ⚠️ 하락 주의만. 미달은 전문가 접힌 참고 메뉴로 */
+  const G = idSig55(t, d, A, { stars0: c.stars, SV, hid: TRS ? TRS.hid : [], TRB, trk: A.kr ? (o ? "kr5" : "kr20") : "us0", gate: o && o.rsigGate }), SS = idStarSummary(G.band, A);
+  /* 🧪 CHOP 횡보 필터·RB1 — 원호스트 승인 2026-12-17(3종목) · 2026-12-18 전체 관심종목. 55% 기준 아래라 전문가 참고 메뉴 안에서만 설명한다 */
   const trialLine = !(TRB || TRS) ? "" : (() => {
-    const hid = TRS ? TRS.hid.filter(e => e.day === lastDay) : [], e0 = (E.bars || []).length;
-    const hidTxt = hid.length ? `: ${hid.map(e => ID.mode === "easy" ? idHM(e.m) : `${idHM(e.m)} CHOP ${e.chop.toFixed(1)}`).join("·")}` : "";
-    return ID.mode === "easy"
-      ? `<div class="id-trial" data-trial="1" data-rb0="${e0}" data-rb1="${rbAll.length}" data-hid="${hid.length}">🧪 <b>시험 중인 새 기준</b>이에요(원호스트 승인 · 대표 3종목). ▲는 더 엄격한 재돌파만 보여 줘요(기존 ${e0}번 → ${rbAll.length}번). ⭐는 옆으로 흔들리는 구간 별표를 숨겼어요(${hid.length}개${hidTxt}). 아직 검증 중인 연구 신호예요 — 매수 신호로 쓰지 마세요.</div>`
-      : `<div class="id-trial" data-trial="1" data-rb0="${e0}" data-rb1="${rbAll.length}" data-hid="${hid.length}">🧪 <b>시험 적용</b>(원호스트 승인 2026-12-17 · 대표 3종목): ▲ = RB1(기존 ▲ ∧ 30분 추세 위 ∧ 직전 12봉 고가 돌파 ∧ VWAP 위) — 기존 ${e0}번 중 ${rbAll.length}번 · ⭐ 횡보 판정(5분봉 14개 CHOP &gt; ${ID_TRIAL_CHOP})으로 숨긴 상승 별표 ${hid.length}개${hidTxt} · 2차 표본 RB1 17~18건·비용 뒤 음수, 횡보 필터 효과 +0.01~0.03%p(사전 기준 미달) — 검증 완료 매수 신호 아님 · 신호등 판정은 기존 그대로</div>`;
+    const hid = TRS ? TRS.hid.filter(e => e.day === lastDay) : [], e0 = (E.bars || []).filter(z => z.day === lastDay).length, e1 = rbAll.filter(z => z.day === lastDay).length;
+    return `<div class="id-trial" data-trial="1" data-rb0="${e0}" data-rb1="${e1}" data-hid="${hid.length}">🧪 <b>횡보 필터·개선 재돌파</b>(원호스트 승인 2026-12-17 · 12-18 전체 관심종목): ▲ = RB1(기존 ▲ ∧ 30분 추세 위 ∧ 직전 12봉 고가 돌파 ∧ VWAP 위) — 오늘 기존 ${e0}번 중 ${e1}번 · ⭐ 횡보 판정(5분봉 14개 CHOP &gt; ${ID_TRIAL_CHOP})으로 숨긴 상승 별표 ${hid.length}개${hid.length ? `: ${hid.map(e => `${idHM(e.m)} CHOP ${e.chop.toFixed(1)}`).join("·")}` : ""} · 둘 다 사전 등록 '유효' 기준 미달인 연구 필터예요.</div>`;
   })();
   /* 🔬 연구 신호(ID_RSIG · 원호스트 승인 2026-12-17) — 지연 조건에 맞는 과거 성과 한 줄. 국장: 개별 조회 = 20분 지연(kr20) · 캡처 분석(o) = 5분 이내 진입(kr5).
      초보자는 오늘 사건이 있을 때만, 전문가는 산식·적중률·표본·비용 뒤·기준선 대비·통계 검증까지(오늘 없음도 표시). */
   const rsLine = (() => {
-    if (!idRsigOn(t)) return "";
     /* 캡처 분석 v2: 캡처 가격이 추정·미확인이거나 거래량을 못 읽었으면 산식 조건을 확인할 수 없어 과거 적중률을 보이지 않는다(capture.js rsigGate) */
-    if (o && o.rsigGate) return `<div class="id-rsig" data-rsig="0" data-rsiggate="1">🔬 <b>연구 신호</b> <b class="cap-unk">미확인</b> — ${esc(o.rsigGate)}</div>`;
-    const easy = ID.mode === "easy", out = [], hm = L => idHM(L.m + 5);
-    if (A.kr){ if (TRB && (rbAll.length || !easy)) out.push(`▲ <b>${ID_RSIG_STATS.rb1.nm}</b> ${rbAll.length ? rbAll.map(hm).join("·") : "오늘 없음"} — ${idRsigText("rb1", o ? "kr5" : "kr20", easy)}`); }
-    else { const R = idRsigUS(t, d); if (R) for (const k of ["upgap", "consres"]){ const ev = R[k]; if (!ev.length && easy) continue;
-      out.push(`<b>${ID_RSIG_STATS[k].nm}</b> ${ev.length ? ev.map(hm).join("·") : "오늘 없음"} — ${idRsigText(k, "us0", easy)}`); } }
-    /* 55%↑ 확장(2026-12-18 · §20) — 트랙은 위와 같은 규칙(국장 개별 20분 · 캡처 5분 · 미장 0분) · 별표 시각은 별표 목록과 같은 봉 시작 시각 */
-    const trk = A.kr ? (o ? "kr5" : "kr20") : "us0", idle = [], nX0 = out.length;
-    for (const h of idRsigXHits(t, d, c.stars, trk)){
-      const tm = h.evs.map(e => e.items ? idHM(e.m) : hm(e)).join("·"), nm = `<b>${esc(h.X.nm)}</b>`;
-      if (h.evs.length) out.push(`${nm} ${tm} — ${idRsigXText(h.X, h.x, trk, easy)}`);
-      else if (!easy) idle.push(`${nm} ${h.lvOK ? "오늘 없음" : `전날 국면 ${ID_RSIG_LV[h.lv] || "미확인"} — 조건(${ID_RSIG_LV[h.X.lv]}) 아님`} — ${idRsigXText(h.X, h.x, trk, false)}`);
-    }
-    if (!out.length && !idle.length) return "";
-    const idleBox = idle.length ? `<details class="id-rsig-idle"><summary>오늘 조건이 안 맞은 연구 신호 ${idle.length}개</summary>${idle.join("<br>")}</details>` : "";
-    return `<div class="id-rsig" data-rsig="${out.length}" data-rsigx="${out.length - nX0}" data-rsigidle="${idle.length}">🔬 <b>연구 신호</b>${easy ? "" : " (원호스트 승인 2026-12-17·12-18 · 시험 종목 · 독립 검증과 전체 구간을 나눠 표시)"}${out.length ? "<br>" + out.join("<br>") : ""}${idleBox}<br><span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요(55%는 표시 기준일 뿐이에요).</span></div>`;
+    if (o && o.rsigGate && idRsigOn(t)) return `<div class="id-rsig" data-rsig="0" data-rsiggate="1">🔬 <b>55% 이상 연구 신호</b> <b class="cap-unk">미확인</b> — ${esc(o.rsigGate)}</div>`;
+    const easy = ID.mode === "easy", L = idSig55Lines(G, easy);
+    const idle = easy ? [] : G.idle.map(x => `<b>${esc(x.nm)}</b> ${x.lvOK === false ? `전날 국면 ${ID_RSIG_LV[x.lv] || "미확인"} — 조건(${ID_RSIG_LV[x.X.lv]}) 아님` : "오늘 없음"} — 과거 ${x.h ? x.h + "분 후" : "그날 종가까지"} 상승 적중률 ${x.hit}% (${x.n.toLocaleString()}건 · ${x.sp === "ind" ? "독립 검증" : "전체 구간"}) · 통계 검증 미통과 · 비용 뒤 평균 손익 ${idP2(x.net)}%`);
+    const idleBox = idle.length ? `<details class="id-rsig-idle"><summary>오늘 조건이 안 맞은 55% 이상 연구 신호 ${idle.length}개</summary>${idle.join("<br>")}</details>` : "";
+    const none = !G.on ? "이 종목은 사이트 관심종목이 아니라 연구 신호를 계산하지 않아요" : "";
+    return `<div class="id-rsig" data-rsig="${L.length}" data-rsigev="${G.rs.length}" data-rsigidle="${idle.length}" data-trk="${G.trk}">🔬 <b>55% 이상 연구 신호</b>${easy ? "" : ` <small>(원호스트 승인 2026-12-17·12-18 · 전체 관심종목 · ${ID_RSIG_TRK[G.trk]} 숫자만 · 다른 지연 조건 숫자와 섞지 않음)</small>`}`
+      + (L.length ? L.join("") : `<div class="id-s55 none" data-s55none="1"><b>55% 이상 연구 신호 없음</b>${none ? ` <span>· ${none}</span>` : ""}</div>`)
+      + `${idleBox}<span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요(55%는 표시 기준일 뿐이에요).</span></div>`;
   })();
   const starLine = SS ? `<div class="id-starline" data-starsum="${SS.ev.ts}" data-stardir="${SS.ev.dir}">${esc(SS.text)}</div>` : "";
   /* 오늘(마지막 거래일) 상승·하락 후보 각각 — 같은 사건 목록(SV)에서만 센다 */
-  const dayEv = SV.filter(e => e.day === lastDay), upEv = dayEv.filter(e => e.dir !== "down"), dnEv = dayEv.filter(e => e.dir !== "up");
+  const upEv = G.band.filter(e => e.dir !== "down"), dnEv = G.dn;
   const dayWord = A.open ? "오늘" : `${idMD(lastDay)}`;
-  const starDay = `<div class="id-starday" data-up="${upEv.length}" data-down="${dnEv.length}">⭐ ${dayWord} 상승 연구 후보 ${upEv.length ? `${upEv.length}건 (${upEv.map(e => idHM(e.m)).join("·")})` : "없음"} · ⚠️ ${dayWord} 하락 주의 연구 후보 ${dnEv.length ? `${dnEv.length}건 (${dnEv.map(e => idHM(e.m)).join("·")})` : "없음"} <span>· 연구 후보 · 매매 신호 아님</span></div>`;
+  const starDay = `<div class="id-starday" data-up="${upEv.length}" data-down="${dnEv.length}" data-ref55="${G.nRef}">🔬 ${dayWord} 55% 이상 연구 신호 ${upEv.length ? `${upEv.length}건 (${upEv.map(e => ((e.rsig && e.rsig[0]) || {}).at || idHM(e.m)).join("·")})` : "없음"} · ⚠️ ${dayWord} 하락 주의 연구 후보 ${dnEv.length ? `${dnEv.length}건 (${dnEv.map(e => idHM(e.m)).join("·")})` : "없음"} <span>· 매매 신호 아님</span></div>`;
+  /* 55% 미만 — 전문가: 접힌 참고 메뉴(▲·⭐·횡보 필터 설명) · 초보자: 숨긴 개수만 한 줄 */
+  const refBox = ID.mode === "easy" ? "" : idSig55Ref(G, (G.rbShow ? "" : rbLine) + trialLine);
+  const easyNote = ID.mode === "easy" && G.nRef ? `<div class="id-s55note" data-ref55="${G.nRef}">55% 미만 기존 신호 ${G.nRef}개(⭐ 별표·▲ 재돌파)는 기본 화면에서 숨겼어요 — 전문가 모드의 참고 메뉴에서 볼 수 있어요.</div>` : "";
+  const rbLineShow = G.rbShow ? rbLine : "";
   /* 확정·지연 줄 — 두 모드 공통 */
   const krNote = !A.kr ? "" : CI ? ` · <b>15:00~15:30 5분봉 미제공</b> · 공식 종가 15:30 <b>${P$(CI.price)}</b>${CI.receivedAt ? ` (서버 수신 ${idHM(idLocal(CI.receivedAt, 32400).m)})` : ""}`
     : (now >= A.regEnd - 1800 ? " · 15:00~15:30 5분봉 미제공 · 공식 종가는 마감 뒤 야후 반영 후 표시" : "");
@@ -12293,7 +12517,7 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
       : `⏳ 5분봉: 다시 상승하려는 신호를 ${hl("기다리는 중이에요")}.`;
     sum = `<div class="id-big ${st.cls} id-easy"><b>${ez.t}</b></div>
       <ul class="id-elines"><li>${l30}</li><li>${l15}</li><li>${l5}</li></ul>
-      ${trialLine}${rbLine}${rsLine}${starLine}${starDay}
+      ${rbLineShow}${rsLine}${starLine}${starDay}${easyNote}
       ${levels}
       <div class="id-do"><div>💬 지금 할 일: <b>${act}</b></div>${rbWarn}<p>“${ez.g}”</p></div>
       <details class="id-more"><summary>쉬운 말 풀이</summary>
@@ -12314,7 +12538,7 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
         <li><em>15분 지지</em><span>${P.atr == null ? "자료 부족" : `<mark class="id-hl">${P.broken ? '<span class="down">이탈</span>' : P.held ? '<span class="up">지지 확인</span>' : P.pull ? "눌림 진행" : "눌림 아님"}</mark> · S ${P.S != null ? `${P$(P.S)} (${P.Sname})` : "없음"} · R ${P.R != null ? P$(P.R) : "—"}${P.breakout ? ' <span class="up">돌파</span>' : ""} · ATR ${P$(P.atr)}`}</span></li>
         <li><em>5분 진입</em><span>${E.early ? '<mark class="id-hl">장 시작 30분 제외</mark>' : E.ok ? `<mark class="id-hl"><span class="up">충족</span></mark> ${idHM(E.hit.m)} 확정 봉 · 무효화 기준 저가 ${P$(E.hit.low)}` : '<mark class="id-hl">미충족</mark> (최근 확정 3봉)'}</span></li>
       </ul>
-      ${trialLine}${rbLine}${rsLine}${starLine}${starDay}
+      ${rbLineShow}${rsLine}${starLine}${starDay}${refBox}
       ${levels}
       <details class="id-more" open><summary>정밀 지표</summary>
         <table class="id-tbl">
@@ -12362,10 +12586,10 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
     </div>
     <div class="id-card id-sum">${sum}</div>
   </div>
-  ${o ? o.foot : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
+  ${o ? (o.foot || "") : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
   const lastRow = rows[rows.length-1];
   const closeDot = CI && lastRow && lastRow.day === lastDay ? { price: CI.price, slots: Math.round((A.regEnd - (lastRow.ts + IV*60)) / (IV*60)) + 1 } : null;
-  idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? P : null, IV === 5 ? rbAll.map(z => z.ts) : null, closeDot, IV === 5 ? SV : null);
+  idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? P : null, IV === 5 && G.rbShow ? rbAll.map(z => z.ts) : null, closeDot, IV === 5 ? G.band : null);
 }
 /* 원장(signals.json)에서 그날 공식 종가(yfinance 일봉) — 국장 전일 종가 대비 표시용. 없으면 null */
 function idLedgerClose(tk, day){
@@ -12378,6 +12602,8 @@ function idLedgerClose(tk, day){
   } catch(e){ return null; }
 }
 
+/* ⤴️ VWAP 아래 선반등만 있는 차트 사건(⭐·⚠️ 항목 없음) — 차트 모양·범례 구분용 */
+const idVwOnly = ev => ev.dir === "up" && (ev.rsig || []).length > 0 && ev.rsig.every(r => r.vw) && !(ev.items || []).some(c => c.dir === "up");
 function idDraw(box, rows, t, lv, marks, closeDot, stars){
   if (!box || !rows.length) return;
   const W = Math.max(260, box.clientWidth || 600), narrow = W < 420;
@@ -12417,7 +12643,7 @@ function idDraw(box, rows, t, lv, marks, closeDot, stars){
     g += `<rect x="${(x - bw/2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${hb.toFixed(1)}" fill="${col}"/></g>`;
     const vh = r.v / vmax * VH;
     g += `<rect x="${(x - bw/2).toFixed(1)}" y="${(PH + VG + VH - vh).toFixed(1)}" width="${bw.toFixed(1)}" height="${vh.toFixed(1)}" fill="${col}" opacity="${r.done ? .45 : .2}"/>`;
-    if (mk.has(r.ts)) g += `<text class="id-rb" data-ts="${r.ts}" x="${x.toFixed(1)}" y="${Math.min(PH - 2, Y(r.l) + 13).toFixed(1)}" font-size="11" fill="var(--buy)" text-anchor="middle">▲<title>${idHM(r.m + 5)} ${idTrialOn(t) ? "개선 재돌파(RB1 · 시험 적용 연구 신호)" : "5분 재돌파"} 발생(봉 확정) — 지난 사건이에요</title></text>`;
+    if (mk.has(r.ts)) g += `<text class="id-rb" data-ts="${r.ts}" x="${x.toFixed(1)}" y="${Math.min(PH - 2, Y(r.l) + 13).toFixed(1)}" font-size="11" fill="var(--buy)" text-anchor="middle">▲<title>${idHM(r.m + 5)} ${idTrialOn(t) ? "개선 재돌파(RB1 · 55% 이상 연구 신호)" : "5분 재돌파"} 발생(봉 확정) — 지난 사건이에요</title></text>`;
   });
   lines.forEach(z => { const y = Y(z.p).toFixed(1); g += `<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" stroke="${z.c}" stroke-width="1.3" stroke-dasharray="2 3"/><text x="${W-padR-3}" y="${(+y-3).toFixed(1)}" font-size="10" fill="${z.c}" text-anchor="end">${z.s}</text>`; });
   const path = k => { let s = "", pen = false; rows.forEach((r, i) => { if (r[k] == null){ pen = false; return; } s += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(r[k]).toFixed(1); pen = true; }); return s; };
@@ -12441,12 +12667,15 @@ function idDraw(box, rows, t, lv, marks, closeDot, stars){
       /* ⭐ = 상승 연구 후보 · ⚠ = 하락 주의 연구 후보 · 둘 다면 나란히(방향 충돌) */
       const star = cx => `<text x="${cx.toFixed(1)}" y="11" font-size="11" text-anchor="middle" fill="#facc15" stroke="#a16207" stroke-width=".6">★</text>`;
       const warn = cx => `<path d="M${cx.toFixed(1)} 2 L${(cx + 5.5).toFixed(1)} 12 L${(cx - 5.5).toFixed(1)} 12 Z" fill="#facc15" stroke="#a16207" stroke-width=".7"/><text x="${cx.toFixed(1)}" y="11" font-size="7.5" font-weight="800" text-anchor="middle" fill="#713f12">!</text>`;
-      const glyph = ev.dir === "up" ? star(x) : ev.dir === "down" ? warn(x) : star(x - 5) + warn(x + 5);
-      g += `<g class="id-star" data-star="${k}" data-ts="${ev.ts}" data-dir="${ev.dir}" data-glyph="${ev.dir === "up" ? "star" : ev.dir === "down" ? "warn" : "both"}" role="button" tabindex="0" aria-label="${ev.dir === "down" ? "하락 주의" : ev.dir === "up" ? "상승" : "방향 충돌"} 연구 후보 ${idHM(ev.m)}"><rect x="${(x - 9).toFixed(1)}" y="0" width="18" height="15" fill="transparent"/>${glyph}</g>`; });
+      /* ⤴️ VWAP 아래 선반등만 있는 봉은 ★ 대신 청록 ⤴(⭐·▲와 구분) */
+      const vwOnly = idVwOnly(ev);
+      const vwg = cx => `<text x="${cx.toFixed(1)}" y="12" font-size="13" font-weight="800" text-anchor="middle" fill="#0d9488" stroke="#134e4a" stroke-width=".4">⤴</text>`;
+      const glyph = vwOnly ? vwg(x) : ev.dir === "up" ? star(x) : ev.dir === "down" ? warn(x) : star(x - 5) + warn(x + 5);
+      g += `<g class="id-star" data-star="${k}" data-ts="${ev.ts}" data-dir="${ev.dir}" data-glyph="${vwOnly ? "vwgc" : ev.dir === "up" ? "star" : ev.dir === "down" ? "warn" : "both"}" role="button" tabindex="0" aria-label="${vwOnly ? "VWAP 아래 선반등 연구 신호" : (ev.rsig || []).length ? (ev.dir === "mixed" ? "연구 신호·하락 주의" : "55% 이상 연구 신호") : ev.dir === "down" ? "하락 주의 연구 후보" : ev.dir === "up" ? "상승 연구 후보" : "방향 충돌 연구 후보"} ${idHM(ev.m)}"><rect x="${(x - 9).toFixed(1)}" y="0" width="18" height="15" fill="transparent"/>${glyph}</g>`; });
   }
   const z = rows[n-1];
   box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t)} 장중 ${ID.cap && !ID.t ? 5 : ID.iv}분봉 차트">${g}</svg>
-    <div class="id-leg"${ST ? ` style="top:${ST + 4}px"` : ""}><i style="background:#8b5cf6"></i>VWAP <b>${z.vw == null ? "—" : idPx(t, z.vw)}</b><br><i style="background:#0ea5e9"></i>EMA 9 <b>${idPx(t, z.e9)}</b><br><i style="background:#f59e0b"></i>EMA 20 <b>${idPx(t, z.e20)}</b>${marks ? `<br><span style="color:var(--buy)">▲</span> ${idTrialOn(t) ? "개선 재돌파(RB1·시험)" : "5분 재돌파"}` : ""}${extra ? `<br>● 15:30 공식 종가 <b>${idPx(t, closeDot.price)}</b>` : ""}${ST && stars.some(e => e.dir !== "down") ? `<br><span style="color:#eab308">★</span> 상승 연구 후보` : ""}${ST && stars.some(e => e.dir !== "up") ? `<br><span style="color:#eab308">▲!</span> 하락 주의 연구 후보` : ""}</div><div class="id-pop" hidden></div>`;
+    <div class="id-leg"${ST ? ` style="top:${ST + 4}px"` : ""}><i style="background:#8b5cf6"></i>VWAP <b>${z.vw == null ? "—" : idPx(t, z.vw)}</b><br><i style="background:#0ea5e9"></i>EMA 9 <b>${idPx(t, z.e9)}</b><br><i style="background:#f59e0b"></i>EMA 20 <b>${idPx(t, z.e20)}</b>${marks ? `<br><span style="color:var(--buy)">▲</span> ${idTrialOn(t) ? "개선 재돌파(RB1)" : "5분 재돌파"}` : ""}${extra ? `<br>● 15:30 공식 종가 <b>${idPx(t, closeDot.price)}</b>` : ""}${ST && stars.some(e => e.dir !== "down" && !idVwOnly(e)) ? `<br><span style="color:#eab308">★</span> ${stars.some(e => (e.rsig || []).some(r => !r.vw)) ? "55% 이상 연구 신호" : "상승 연구 후보"}` : ""}${ST && stars.some(idVwOnly) ? `<br><span style="color:#0d9488;font-weight:800">⤴</span> VWAP 아래 선반등` : ""}${ST && stars.some(e => e.dir !== "up") ? `<br><span style="color:#eab308">▲!</span> 하락 주의 연구 후보` : ""}</div><div class="id-pop" hidden></div>`;
   if (ST) box.onclick = ev => {
     const pop = box.querySelector(".id-pop");
     if (ev.target.closest(".id-pop-x")){ pop.hidden = true; return; }

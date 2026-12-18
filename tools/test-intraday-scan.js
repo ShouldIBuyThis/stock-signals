@@ -40,7 +40,14 @@ function mk(t, nowBase){ const kr = /\.(KS|KQ)$/.test(t), off = kr ? 32400 : -18
     const r1 = await pg.evaluate(() => { const S = ID.scan, h = document.querySelector('.id-shead'); const rows = [...document.querySelectorAll('.id-srow')].map(e => ({ t: e.dataset.idopen, kind: e.dataset.kind, ts: +e.dataset.ts, text: e.textContent.replace(/\s+/g, ' ') }));
       const hits = S.rows.filter(r => r.kind === 'hit'); return { total: +h.dataset.scanTotal, hit: +h.dataset.scanHit, failN: +h.dataset.scanFail, head: h.textContent, rows, hits: hits.map(r => ({ t: r.t, dir: r.dir, ts: r.ts })), failTxt: (document.querySelector('.id-sfail') || {}).textContent || '', kinds: S.rows.reduce((a, r) => (a[r.kind] = (a[r.kind] || 0) + 1, a), {}) }; });
     ok(r1.failN === 2 && /조회 실패 2종목/.test(r1.failTxt) && r1.failTxt.includes(tks[3]), `[${nm}] 일부 실패: ${r1.failTxt.slice(0, 60)}`);
-    ok(r1.rows.length === r1.hits.length && r1.rows.every(x => r1.hits.some(h => h.t === x.t && h.dir === x.kind && h.ts === x.ts)) && !r1.rows.some(x => x.kind === 'rb'), `[${nm}] 후보 목록 ${r1.rows.length}줄 = ⭐·⚠️ 계산 결과 ${r1.hits.length}건(티커·종류·시각 일치) · ▲만 있는 종목은 목록에 없음 · 분류 ${JSON.stringify(r1.kinds)}`);
+    /* 2026-12-18 55% 표시 기준: 기본 목록 = 🔬 55% 이상 연구 신호 줄 + ⚠️ 하락 주의 줄만 · 55% 미만 ⭐·▲는 기본 목록에 없음(전문가 접힌 참고 .id-sref) */
+    const r55 = await pg.evaluate(() => { const S = ID.scan, def = [...document.querySelectorAll('.id-srow')].filter(e => !e.closest('.id-sref')).map(e => ({ t: e.dataset.idopen, kind: e.dataset.kind, ts: +e.dataset.ts }));
+      const hits = S.rows.filter(r => r.kind === 'hit'), rs = hits.filter(r => (r.rs || []).length), dn = hits.filter(r => (r.dn || []).length);
+      const low = hits.flatMap(r => r.rs || []).filter(x => !(x.hit >= 55 && x.n >= 15)).length, upDn = hits.flatMap(r => r.dn || []).filter(e => e.items.some(c => c.dir === 'up')).length;
+      return { def, rsT: rs.map(r => r.t).sort(), dnT: dn.map(r => r.t).sort(), low, upDn, refN: S.rows.filter(r => (r.ref || []).length).length }; });
+    const defRs = r55.def.filter(x => x.kind === 'rsig').map(x => x.t).sort(), defDn = r55.def.filter(x => x.kind === 'down').map(x => x.t).sort();
+    ok(JSON.stringify(defRs) === JSON.stringify(r55.rsT) && JSON.stringify(defDn) === JSON.stringify(r55.dnT) && !r55.def.some(x => ['up', 'ref', 'rb', 'mixed'].includes(x.kind)) && !r55.low && !r55.upDn,
+      `[${nm}] 기본 목록 ${r55.def.length}줄 = 🔬 ${defRs.length}종목 + ⚠️ ${defDn.length}종목(계산과 일치) · 55% 미만 ${r55.low}건 · ⭐·▲ 줄 0 · 55% 미만 참고 종목 ${r55.refN} · 분류 ${JSON.stringify(r1.kinds)}`);
     /* 2026-12-16: ▲ 5분 재돌파만 있는 종목은 매수 후보 목록이 아니라 상태 비교표(+차트)에만 */
     if (await pg.$('[data-idstall]')) { await pg.click('[data-idstall]'); await pg.waitForTimeout(100); }
     const sT = await pg.evaluate(() => { const S = ID.scan, open = S.rows.filter(r => r.open && r.state && r.state !== 'hold'), trs = [...document.querySelectorAll('.id-stt')][0];
