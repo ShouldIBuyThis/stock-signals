@@ -20,7 +20,7 @@ module.exports = function run(L){
   };
   /* 조합(§22 정의 그대로) */
   const G1 = g => g.G.below, S = g => !!g.G.held, V = g => g.F.vtr != null && g.F.vtr >= 1, RM = g => g.G.room != null && g.G.room >= 0.5;
-  const CB = {
+  const CB = L.CBX || {   // L.CBX: 다른 연구(§26)가 자기 조합으로 같은 짝 비교를 부를 때 { 키: [이름, 함수] }
     'B+V': ['15분 지지 + VWAP 아래 골든크로스 + 거래량 회복(kr20 선정)', g => G1(g) && S(g) && V(g)],
     'G1+RM': ['VWAP 아래 골든크로스 + VWAP까지 0.5%↑(kr5 선정)', g => G1(g) && RM(g)],
     B: ['15분 지지 + VWAP 아래 골든크로스(사용자 조합)', g => G1(g) && S(g)],
@@ -81,14 +81,15 @@ module.exports = function run(L){
       PAIR[[ck, sk, tk, c, ex].join('|')] = agg(R.map(g => one(g, T.d, c, ex)).filter(Boolean), withCI); } }
   /* 판정(§24-3 사전 고정) — 확인 신호 any */
   const VERD = {};
-  for (const [ck, tk] of [['B+V', 'kr20'], ['G1+RM', 'kr5'], ['B', 'kr20'], ['B', 'kr5'], ['B', 'us0'], ['G1', 'kr20'], ['G1', 'kr5'], ['G1', 'us0'], ['B+V', 'kr5'], ['G1+RM', 'kr20']]) for (const ex of Object.keys(EX)){
+  const VL = L.CBX ? Object.keys(CB).flatMap(ck => Object.keys(TR).map(tk => [ck, tk])) : [['B+V', 'kr20'], ['G1+RM', 'kr5'], ['B', 'kr20'], ['B', 'kr5'], ['B', 'us0'], ['G1', 'kr20'], ['G1', 'kr5'], ['G1', 'us0'], ['B+V', 'kr5'], ['G1+RM', 'kr20']];
+  for (const [ck, tk] of VL) for (const ex of Object.keys(EX)){
     const dv = PAIR[[ck, 'dev', tk, 'any', ex].join('|')], iv = PAIR[[ck, 'ind', tk, 'any', ex].join('|')], why = [];
     if (!(dv.n && dv.D > 0)) why.push(`개발 D ${dv.n ? dv.D : '표본 없음'} ≤ 0`);
     if (!(iv.n && iv.D > 0)) why.push(`독립 D ${iv.n ? iv.D : '표본 없음'} ≤ 0`);
     if (!(iv.ciD && iv.ciD[0] > 0)) why.push(`독립 95% 하한 ${iv.ciD ? iv.ciD[0] : '없음'} ≤ 0`);
     if (!(iv.n >= 30)) why.push(`독립 사건 ${iv.n || 0} < 30`);
     const improve = !why.length, profit = improve && iv.E > 0;
-    VERD[ck + '|' + tk + '|' + ex] = { primary: (ck === 'B+V' && tk === 'kr20') || (ck === 'G1+RM' && tk === 'kr5'), improve, profit, why: improve && !profit ? [`독립 E 평균 ${iv.E}% ≤ 0 — 덜 잃음`] : why }; }
+    VERD[ck + '|' + tk + '|' + ex] = { primary: !L.CBX && ((ck === 'B+V' && tk === 'kr20') || (ck === 'G1+RM' && tk === 'kr5')), improve, profit, why: improve && !profit ? [`독립 E 평균 ${iv.E}% ≤ 0 — 덜 잃음`] : why }; }
   return { meta: { prereg: 'docs/2026-12-17-intraday-v3.md §24', generated: new Date().toISOString(), tracks: TR, win: WIN, exits: { m120: 'E 진입 뒤 120분 봉 종가(두 전략 같은 봉)', cl: '그날 마지막 봉 종가' },
       conf: CONF, combos: Object.fromEntries(Object.entries(CB).map(([k, [nm]]) => [k, nm])), sets: Object.keys(SETS), gapQ20: GAPQ20,
       rule: '개선 = 개발·독립 D>0 ∧ 독립 날짜 묶음 부트스트랩 95% 하한>0 ∧ 독립 사건≥30 · 수익 = 개선 ∧ 독립 E 평균>0 · 다중 비교 보정 없음',
