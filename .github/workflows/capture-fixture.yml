@@ -1,0 +1,75 @@
+name: 캡처 판독 정답 자료 수집 (수동)
+
+# 연구 자료(원장 아님) — 📷 캡처 분석 판독 정확도를 재는 '정답' 5분봉. 2026-12-18 원호스트 허락.
+# 야후 5분봉(공개 시세)만 받아 backtest/capture-fixtures/에 커밋한다. 캡처 이미지는 저장소·CI 어디에도 올리지 않는다.
+# 화면 배포(_site)에는 들어가지 않는다(tools/build-site.py는 화면이 읽는 파일만 올린다).
+on:
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: '쉼표 구분 티커 (예: 053800.KQ)'
+        required: true
+        default: '053800.KQ'
+      period:
+        description: '야후 5분봉 기간'
+        required: false
+        default: '5d'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture-fixture
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas
+      - name: 5분봉 받기 (정규 5분봉 밖 봉도 남김)
+        env:
+          TK: ${{ inputs.tickers }}
+          PER: ${{ inputs.period || '5d' }}
+        run: |
+          set -euo pipefail
+          python tools/intraday-fetch.py --tickers "$TK" --period "$PER" --keep-extra --out "$RUNNER_TEMP/raw.json"
+          python - "$RUNNER_TEMP/raw.json" <<'PY'
+          import json, os, sys, time, datetime
+          d = json.load(open(sys.argv[1]))
+          if not d: sys.exit("::error::받은 종목 없음")
+          now = int(time.time())
+          kst = datetime.datetime.utcfromtimestamp(now + 9 * 3600).strftime("%Y%m%d_%H%M")
+          os.makedirs("backtest/capture-fixtures", exist_ok=True)
+          for t, v in d.items():
+              v["fetched_at"] = now
+              v["source"] = "yahoo 5m (tools/intraday-fetch.py --keep-extra)"
+              p = f"backtest/capture-fixtures/{t}_{kst}.json"
+              json.dump({t: v}, open(p, "w"), separators=(",", ":"))
+              print(p, len(v["bars"]), "봉")
+          PY
+      - name: 결과만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BR="${GITHUB_REF_NAME}"
+          mkdir -p "$RUNNER_TEMP/out" && cp backtest/capture-fixtures/*.json "$RUNNER_TEMP/out/"
+          for i in 1 2 3 4; do
+            git fetch origin "$BR"
+            git switch -C capfix-out "origin/$BR"
+            mkdir -p backtest/capture-fixtures && cp "$RUNNER_TEMP/out/"*.json backtest/capture-fixtures/
+            git add backtest/capture-fixtures
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 캡처 판독 정답 5분봉 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
