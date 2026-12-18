@@ -1275,7 +1275,7 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .cap-t{width:100%;border-collapse:collapse;font-size:11px;margin:4px 0;font-variant-numeric:tabular-nums}
 .cap-t td,.cap-t th{border-top:1px solid var(--line);padding:3px 5px;text-align:right}
 .cap-t td:first-child,.cap-t th:first-child{text-align:left}
-.cap-sum span{display:block}
+.cap-sum>span{display:block}
 .cap-s{color:var(--muted);font-size:11.5px;font-weight:400;line-height:1.6}
 .cap-h .cap-s{display:block}
 .cap-ok,.cap-no,.cap-unk{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;font-weight:800}
@@ -1283,6 +1283,14 @@ html[data-theme="dark"] .id-starline{color:#fde68a;background:#3b3212}
 .cap-no{background:var(--neutral-soft);color:var(--muted)}
 .cap-unk{background:var(--neutral-soft);color:var(--ink);border:1px dashed var(--faint)}
 .cap-card .lv2{color:var(--faint);font-size:11px;margin-left:6px}
+/* 캡처 분석 v2(2026-12-18): 확인·추정·미확인 표시 · 단계(A 수치/B 추정/C 모양) · 좁은 화면에서 표 가로 스크롤 */
+.cap-est{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;font-weight:800;background:var(--sell-soft);color:var(--sell)}
+.cap-ok,.cap-no,.cap-unk,.cap-est{white-space:nowrap}
+.cap-tier{display:inline-block;border-radius:999px;padding:0 8px;margin-left:6px;font-size:11px;font-weight:800;border:1px solid currentColor}
+.cap-tier-A{color:var(--buy)}.cap-tier-B{color:var(--sell)}.cap-tier-C{color:var(--muted)}
+.cap-why{font-size:11.5px;line-height:1.6;color:var(--ink);background:var(--neutral-soft);border-radius:8px;padding:5px 8px;margin:4px 0}
+.cap-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cap-tw .cap-t{min-width:300px}
 .id-iv[hidden]{display:none}
 .id-prog{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
 .id-prog i{display:block;height:100%;background:#2f6fed;transition:width .15s}
@@ -1517,7 +1525,7 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
       </div>
       <label class="cap-file"><input id="capFile" type="file" accept="image/*" aria-label="증권사 5분봉 차트 캡처 이미지"><span id="capFileT">🖼️ 5분봉 차트 캡처 고르기</span></label>
       <button type="button" class="id-go cap-go" id="capGo" disabled>캡처로 분석하기</button>
-      <div class="cap-note">ⓘ <b>시험판</b> — 실제 증권사 캡처로 판독 보정 중이에요. 캡처 봉을 지연 시세와 <b>8봉 이상 겹쳐 맞춘 경우에만</b> 분석하고, 못 맞추면 분석하지 않아요. 확인할 수 없는 지표는 <b>미확인</b>으로 보여요.<br>🔒 이미지는 이 기기 안에서만 읽고 <b>저장·전송하지 않아요</b>. 매매 신호가 아니에요.</div>
+      <div class="cap-note">ⓘ <b>시험판</b> — 평소 보는 증권사 5분봉 화면을 보조지표·확대 설정 그대로 캡처해 올리면 돼요. 캡처 봉을 지연 시세와 <b>8봉 이상 맞추면 수치 분석</b>, 덜 맞으면 <b>추정 분석</b>, 못 맞추면 가격 없이 <b>모양 분석</b>으로 보여 줘요. 확인할 수 없는 값은 <b>미확인</b>으로 표시해요.<br>🔒 이미지는 이 기기 안에서만 읽고 <b>저장·전송하지 않아요</b>. 매매 신호가 아니에요.</div>
     </div>
     <datalist id="idList"></datalist>
     <div class="id-msg" id="idMsg" role="status"></div>
@@ -11220,7 +11228,7 @@ document.querySelector(".id-iv").addEventListener("click", ev => {
 let capJs = null;
 function capLoad(){
   if (window.CAPX) return Promise.resolve();
-  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=2"; sc.async = true;
+  if (!capJs) capJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "capture.js?v=3"; sc.async = true;
     sc.onload = () => window.CAPX ? ok() : no(new Error("판독 코드를 읽지 못했어요")); sc.onerror = () => { capJs = null; no(new Error("판독 코드를 받지 못했어요")); }; document.head.appendChild(sc); });
   return capJs;
 }
@@ -11242,7 +11250,7 @@ capGo.addEventListener("click", async () => {
   ID.capBusy = true; capReady(); const my = ++ID.seq;
   idMsg(`⏳ ${esc(pick.t)} 캡처를 읽고 지연 시세와 맞추는 중…`);
   try {
-    const [, c] = await Promise.all([capLoad(), idFetch(pick.t)]);
+    const [, c] = await Promise.all([capLoad(), idFetch(pick.t).catch(() => null)]);   // 지연 시세를 못 받아도 캡처 모양 분석(C단계)은 한다
     if (my !== ID.seq || !ID.on) return;
     const R = await window.CAPX.analyze({ file: f, t: pick.t, name: pick.name, c, hm: document.getElementById("capTime").value || "", fileTs: f.lastModified || null });
     if (my !== ID.seq || !ID.on) return;
@@ -12178,8 +12186,9 @@ document.querySelector(".id-mode").addEventListener("click", ev => {
   else if (ID.cap) idRender(ID.cap);                    // 캡처 분석 결과도 같은 자료로 다시 그린다
 });
 
-function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foot } — 없으면 기존 개별 조회 그대로 */
-  const c = o ? o.c : ID.cache.get(ID.t); if (!c) return;
+function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foot, rsigGate } — 없으면 기존 개별 조회 그대로 */
+  const c = o ? o.c : ID.cache.get(ID.t);
+  if (!c){ if (o && o.head) idOut.innerHTML = o.head(ID.mode) + (o.foot || ""); return; }   // 캡처 분석 C단계(지연 시세 없음): 캡처 해설 카드만
   const IV = o ? 5 : ID.iv;   // 개별 조회 = 선택한 봉 간격 · 캡처 분석 = 5분 (12-17 캡처 작업에서 자기 참조로 잘못 넣어 개별 조회가 멈췄던 것 수정)
   const d = c.d, t = o ? o.t : ID.t, now = o ? o.now : Date.now()/1000, tzn = idTzName(d.tz), off = d.gmtoffset || 0;
   const A = idMtf(d, now); if (!A) return;
@@ -12230,6 +12239,8 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
      초보자는 오늘 사건이 있을 때만, 전문가는 산식·적중률·표본·비용 뒤·기준선 대비·통계 검증까지(오늘 없음도 표시). */
   const rsLine = (() => {
     if (!idRsigOn(t)) return "";
+    /* 캡처 분석 v2: 캡처 가격이 추정·미확인이거나 거래량을 못 읽었으면 산식 조건을 확인할 수 없어 과거 적중률을 보이지 않는다(capture.js rsigGate) */
+    if (o && o.rsigGate) return `<div class="id-rsig" data-rsig="0" data-rsiggate="1">🔬 <b>연구 신호</b> <b class="cap-unk">미확인</b> — ${esc(o.rsigGate)}</div>`;
     const easy = ID.mode === "easy", out = [], hm = L => idHM(L.m + 5);
     if (A.kr){ if (TRB && (rbAll.length || !easy)) out.push(`▲ <b>${ID_RSIG_STATS.rb1.nm}</b> ${rbAll.length ? rbAll.map(hm).join("·") : "오늘 없음"} — ${idRsigText("rb1", o ? "kr5" : "kr20", easy)}`); }
     else { const R = idRsigUS(t, d); if (R) for (const k of ["upgap", "consres"]){ const ev = R[k]; if (!ev.length && easy) continue;

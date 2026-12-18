@@ -1,25 +1,32 @@
-/* 📷 캡처 분석(시험판) — 2026-12-17 사용자 지시(원호스트 허락) · 설계 docs/2026-12-17-capture-analysis-review.md
- * 증권사 앱 5분봉 차트 캡처를 이 기기 안에서만 픽셀로 읽는다.
- *  · 지연 시세(야후 · 기존 Worker · 같은 90초 캐시)와 겹치는 봉으로 '세로 픽셀 → 가격' 식을 최소제곱으로 맞춘다(축 숫자 OCR 없음).
- *    정렬(캡처의 몇 번째 봉이 몇 시 봉인지)도 맞춤 오차가 가장 작은 위치로 찾는다.
- *  · 겹치지 않는 최근 봉만 이어 붙인다. 진행 중인 마지막 봉은 확정봉이 아니라 뺀다(캡처 시각을 입력해 끝났다고 확인될 때만 넣는다).
- *  · 새 산식 없음 — index.html의 idMtf·idStarEvents·idRender를 그대로 다시 부른다.
+/* 📷 캡처 분석 v2 — 2026-12-18 사용자 지시(원호스트 허락) · 설계·정확도 docs/2026-12-18-capture-reader-v2.md (v1: docs/2026-12-17-capture-analysis-review.md)
+ * 증권사 앱 5분봉 차트 캡처를 이 기기 안에서만 픽셀로 읽는다. 보조지표를 끄거나 확대·축소를 맞추지 않아도 되게 한다.
+ *  · 판독: 화면 배치(창 경계·가격 격자선·가격 축) → 봉 간격(격자) → 칸마다 가운데 띠를 세로로 훑어 몸통·꼬리를 읽는다.
+ *    이동평균선·볼린저밴드·일목균형표 같은 선·구름이 겹쳐도 '가는 선 · 옅은 채움'은 몸통으로 세지 않는다(실제 토스증권 캡처로 맞춤).
+ *  · 가격: 지연 시세(야후 · 기존 Worker · 같은 90초 캐시)와 겹치는 봉으로 '세로 픽셀 → 가격' 식을 맞춘다(축 숫자 OCR 없음).
+ *    캡처 앞쪽의 시간외(NXT)·다른 날 봉은 지연 시세와 안 맞으므로 '가장 길게 연속으로 맞는 구간'만 쓴다. 가격 격자선이 보이면 축을 둥근 값으로 다듬는다.
+ *  · 단계: A(8봉+ 일치 → 수치 분석, 기존 산식 그대로 다시 계산) · B(4봉+ 또는 오차 큼 → 가격은 추정, 산식·연구 신호 없음) · C(못 맞춤 → 모양만 보는 정성 분석).
+ *    정확한 OHLC를 복원할 수 없으면 숫자를 지어내지 않는다 — C단계는 가격을 '미확인'으로 두고 화면 위치(봉 크기 몇 개)로만 말한다.
+ *  · 새 산식 없음 — 판정은 index.html의 idMtf·idStarEvents·idTrial*·idRender를 그대로 다시 부른다. 아래 RSI·스토캐스틱·MACD·지지·저항·흐름 해설은
+ *    화면 설명용이고 신호등·점수·▲·⭐ 판정에 쓰지 않는다.
+ *  · 연구 신호(과거 55%+ 적중률)는 A단계 ∧ 가격 판독 오차 1틱 이하 ∧ 새 봉 거래량 확인일 때만 보인다. 그 밖에는 '미확인'과 이유만(o.rsigGate).
  *  · 이미지는 fetch·localStorage·IndexedDB·Cache에 넣지 않는다. 읽은 뒤 비트맵을 닫고 캔버스를 비운다. 판독 숫자도 저장하지 않는다.
- *  · 못 읽거나 지연 시세와 맞지 않으면 숫자를 지어내지 않고 분석하지 않는다(이유만 보인다).
- *  · 거래량을 못 맞추면 새 봉 거래량은 '미확인'이다. 거래량에 따라 바뀌는 조건은 0과 '당일 최대의 3배' 두 경우로 계산해 같을 때만 충족/불충족으로 적는다.
- *  · 시험판: 실제 증권사 화면으로 보정하기 전이다. 합격 기준(최근 봉 오차 ≤ 1틱 등)은 실제 캡처로 다시 잰다.
  */
 (function(){
 "use strict";
-const MAXSIDE = 2600;          // 긴 변 최대 픽셀(휴대폰 캡처는 그대로)
-const MIN_PAIR = 8;            // 지연 시세와 겹쳐야 하는 최소 봉 수
-const MAX_ERR = 0.2;           // 맞춤 오차 ÷ 겹친 봉의 고저폭 중앙값 — 이보다 크면 거부
-const MIN_DIR = 0.85;          // 겹친 봉의 상승·하락 색 일치율 하한
-const AMBIG = 1.5;             // 2등 정렬의 오차가 1등의 1.5배 미만이면 '정렬이 모호' → 거부
+const MAXSIDE = 2600;               // 긴 변 최대 픽셀(휴대폰 캡처는 그대로)
+const A_MIN = 8, B_MIN = 4;         // 지연 시세와 연속으로 맞은 봉 수 — A(수치) · B(추정)
+const A_ERR = 0.25, B_ERR = 0.45;   // 맞춤 오차 ÷ 겹친 봉 고저폭 중앙값
+const A_DIR = 0.85, B_DIR = 0.8;    // 겹친 봉의 상승·하락 색 일치율
+const NEAR = 0.1;                   // 캡처 마지막 봉 가격이 지연 시세 마지막 가격 ±10% 밖이면 엉뚱한 날·종목에 맞춘 것으로 본다
+const AMBIG = 0.8;                  // 다른 정렬이 1등 일치 봉 수의 80% 이상이면 '정렬 모호' → A 대신 B
+const RSIG_TICK = 1.0;              // 연구 신호 표시 조건: 가격 판독 오차 1틱 이하
 const isKRt = t => /\.(KS|KQ)$/i.test(t);
 const tickOf = (t, p) => !isKRt(t) ? 0.01 : p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000;
 const rTick = (t, p) => { const k = tickOf(t, p); return Math.round(p / k) * k; };
-const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+const med = a => { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const px$ = (t, p) => p == null || !isFinite(p) ? "—" : isKRt(t) ? idPx(t, p) + "원" : "$" + idPx(t, p);   // 카드 글 속 가격(표 안 숫자는 단위 없이)
+const clock = () => (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
 
 /* ── 1. 픽셀 읽기(기기 안) ── */
 async function pixels(file){
@@ -37,269 +44,666 @@ async function pixels(file){
   } finally { if (bmp.close) bmp.close(); }
 }
 
-/* ── 2. 봉 색 가르기: 파랑이 보이면 국내 규칙(빨강 상승 · 파랑 하락), 아니면 초록 상승 · 빨강 하락 ── */
-function colorMask(P){
-  const { W, H, px } = P, n = W * H, cls = new Uint8Array(n); let nb = 0, ng = 0;
-  for (let i = 0, j = 0; i < n; i++, j += 4){
-    const r = px[j], g = px[j + 1], b = px[j + 2];
-    if (r >= 150 && g <= 125 && r - g >= 80 && r - b >= 50) cls[i] = 1;
-    else if (b >= 140 && b - r >= 60 && b - g >= 20){ cls[i] = 2; nb++; }
-    else if (g >= 120 && g - r >= 50 && g - b >= 25){ cls[i] = 3; ng++; }
-  }
-  const kr = nb >= ng, UP = kr ? 1 : 3, DN = kr ? 2 : 1, m = new Uint8Array(n);
-  for (let i = 0; i < n; i++) m[i] = cls[i] === UP ? 1 : cls[i] === DN ? 2 : 0;
-  return { m, scheme: kr ? "빨강 상승 · 파랑 하락" : "초록 상승 · 빨강 하락" };
-}
-
-/* ── 3. 가로로 긴 선(이동평균선·현재가 점선·가격 표시 상자) 지우기: 봉 몸통 폭의 1.8배보다 긴 가로 줄 ── */
-function dropLines(W, H, m){
-  const hist = new Map();
-  for (let y = 0; y < H; y++){ let x = 0; while (x < W){ const k = m[y * W + x]; if (!k){ x++; continue; } let e = x; while (e < W && m[y * W + e] === k) e++; const L = e - x; if (L >= 3) hist.set(L, (hist.get(L) || 0) + 1); x = e; } }
-  let mode = 0, best = 0; for (const [L, c] of hist) if (c > best || (c === best && L < mode)){ best = c; mode = L; }
-  const lim = Math.max(4, Math.round(mode * 1.8));
-  for (let y = 0; y < H; y++){ let x = 0; while (x < W){ const k = m[y * W + x]; if (!k){ x++; continue; } let e = x; while (e < W && m[y * W + e] === k) e++; if (e - x > lim) m.fill(0, y * W + x, y * W + e); x = e; } }
-  return { bodyW: mode, lim };
-}
-
-/* ── 4. 같은 색으로 이어진 덩어리 ── */
-function components(W, H, m){
-  const lab = new Int32Array(W * H), st = new Int32Array(W * H), C = []; let n = 0;
-  for (let i = 0; i < W * H; i++){
-    if (!m[i] || lab[i]) continue;
-    const k = m[i], id = ++n; let sp = 0; st[sp++] = i; lab[i] = id; let x0 = W, x1 = -1, y0 = H, y1 = -1, a = 0;
-    while (sp){ const p = st[--sp], x = p % W, y = (p - x) / W; a++;
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (x > 0 && m[p - 1] === k && !lab[p - 1]){ lab[p - 1] = id; st[sp++] = p - 1; }
-      if (x < W - 1 && m[p + 1] === k && !lab[p + 1]){ lab[p + 1] = id; st[sp++] = p + 1; }
-      if (y > 0 && m[p - W] === k && !lab[p - W]){ lab[p - W] = id; st[sp++] = p - W; }
-      if (y < H - 1 && m[p + W] === k && !lab[p + W]){ lab[p + W] = id; st[sp++] = p + W; } }
-    C.push({ k, x0, x1, y0, y1, a, ids: new Set([id]) });
-  }
-  return { lab, C };
-}
-
-/* 배경색 = 가장 흔한 색(16단계로 묶어 센다, 64칸 간격 표본) */
+/* ── 2. 픽셀 분류 ──
+   하위 2비트 = 1 빨강 · 2 파랑 · 3 초록(색상각), 4 = 진한 색(채도 90+ · 몸통급), 8 = 배경·구름·볼린저 채움·격자(색이 거의 없고 배경 밝기 ±28).
+   볼린저밴드 선(하늘색)은 하락 봉과 색상각이 같다 — 색으로는 못 가르고 '모양'(가는 선 vs 몸통 직사각형)으로 가른다. */
 function bgColor(P){
   const { W, H, px } = P, cnt = new Map(); let best = 0, key = 0;
-  for (let i = 0; i < W * H; i += 64){ const j = i * 4, k = (px[j] >> 4) << 8 | (px[j + 1] >> 4) << 4 | (px[j + 2] >> 4), n = (cnt.get(k) || 0) + 1; cnt.set(k, n); if (n > best){ best = n; key = k; } }
+  for (let i = 0; i < W * H; i += 61){ const j = i * 4, k = (px[j] >> 4) << 8 | (px[j + 1] >> 4) << 4 | (px[j + 2] >> 4), n = (cnt.get(k) || 0) + 1; cnt.set(k, n); if (n > best){ best = n; key = k; } }
   return [((key >> 8) & 15) * 16 + 8, ((key >> 4) & 15) * 16 + 8, (key & 15) * 16 + 8];
 }
-
-/* ── 5. 봉·거래량 막대 찾기 ── */
-function readChart(P){
-  const { W, H } = P, { m, scheme } = colorMask(P), ln = dropLines(W, H, m), { lab, C } = components(W, H, m);
-  const maxW = Math.max(8, W * 0.05);
-  let O = C.filter(c => c.a >= 3 && c.x1 - c.x0 + 1 <= maxW && c.y1 - c.y0 + 1 >= 2 && c.y1 - c.y0 + 1 <= H * 0.7);
-  /* 다른 색 선이 가로질러 둘로 갈라진 같은 봉 합치기 */
-  const gapY = Math.max(4, Math.round(H / 500));
-  /* 이동평균선 여러 개가 같은 자리에서 꼬리를 가로지르면 틈이 10~20px까지 벌어진다(합성 캡처 시험: 꼬리 끝을 2틱 놓침).
-     틈이 배경색 없이 다른 색 선으로만 채워져 있을 때만 잇는다 — 봉과 아래 거래량 막대처럼 배경이 끼어 있으면 잇지 않는다. */
-  const bgc = bgColor(P), px = P.px, isBg = (x, y) => { const j = (y * W + x) * 4; return Math.abs(px[j] - bgc[0]) + Math.abs(px[j + 1] - bgc[1]) + Math.abs(px[j + 2] - bgc[2]) < 45; };
-  const filled = (A, B) => { const x = Math.round((Math.max(A.x0, B.x0) + Math.min(A.x1, B.x1)) / 2), ya = Math.min(A.y1, B.y1) + 1, yb = Math.max(A.y0, B.y0) - 1;
-    if (yb - ya + 1 > H * 0.04) return false; let nb = 0; for (let y = ya; y <= yb; y++) if (isBg(x, y)) nb++; return nb <= 1; };
-  O.sort((a, b) => a.x0 - b.x0);
-  for (let i = 0; i < O.length; i++){ if (!O[i]) continue; for (let j = i + 1; j < O.length; j++){
-    const A = O[i], B = O[j]; if (!B) continue; if (B.x0 > A.x1) break; if (A.k !== B.k) continue;
-    const ov = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0) + 1, wmin = Math.min(A.x1 - A.x0, B.x1 - B.x0) + 1;
-    const gy = Math.max(A.y0, B.y0) - Math.min(A.y1, B.y1);
-    if (ov >= 0.5 * wmin && (gy <= gapY || filled(A, B))){ A.x0 = Math.min(A.x0, B.x0); A.x1 = Math.max(A.x1, B.x1); A.y0 = Math.min(A.y0, B.y0); A.y1 = Math.max(A.y1, B.y1); A.a += B.a; B.ids.forEach(x => A.ids.add(x)); O[j] = null; }
-  } }
-  O = O.filter(Boolean);
-  /* 거래량 막대 = 바닥선이 같은 막대 무리 */
-  const cnt = new Map(); for (const c of O) for (let d = -1; d <= 1; d++) cnt.set(c.y1 + d, (cnt.get(c.y1 + d) || 0) + 1);
-  let yb = null, ybN = 0; for (const [y, n] of cnt) if (n > ybN){ ybN = n; yb = y; }
-  let V = [];
-  if (ybN >= Math.max(8, O.length * 0.2)){ V = O.filter(c => Math.abs(c.y1 - yb) <= 2); const vTop = Math.min(...V.map(c => c.y0)); O = O.filter(c => Math.abs(c.y1 - yb) > 2 && c.y1 < vTop); }
-  /* 글자(등락률·가격 숫자) 걸러내기: 키가 작고(화면 높이 2% 이하) 위·아래 끝이 같은 덩어리 3개 이상이 거의 붙어 있는 줄.
-     호가 단위가 큰 종목은 고가·저가가 같은 봉이 흔해서, 키·간격 조건 없이 거르면 진짜 봉을 지운다(합성 캡처 시험에서 확인). */
-  const txt = new Set(), hMax = Math.max(6, H * 0.02);
-  for (const c of O){
-    const h = c.y1 - c.y0 + 1; if (h > hMax || txt.has(c)) continue;
-    const same = O.filter(d => Math.abs(d.y0 - c.y0) <= 2 && Math.abs(d.y1 - c.y1) <= 2).sort((a, b) => a.x0 - b.x0), gapMax = Math.max(3, 0.6 * h);
-    let run = [same[0]];
-    for (let i = 1; i <= same.length; i++){
-      const d = same[i];
-      if (d && d.x0 - run[run.length - 1].x1 <= gapMax){ run.push(d); continue; }
-      if (run.length >= 3) run.forEach(x => txt.add(x));
-      run = d ? [d] : [];
+function classify(P){
+  const { W, H, px } = P, n = W * H, cl = new Uint8Array(n), bg = bgColor(P), bgL = (bg[0] + bg[1] + bg[2]) / 3;
+  const lut = new Uint8Array(1 << 21).fill(255);   // 7비트 색 → 분류(같은 색을 다시 계산하지 않는다 · 채널당 ±1 오차)
+  for (let i = 0, j = 0; i < n; i++, j += 4){
+    const key = (px[j] >> 1) << 14 | (px[j + 1] >> 1) << 7 | (px[j + 2] >> 1), hit = lut[key];
+    if (hit !== 255){ cl[i] = hit; continue; }
+    const r = px[j] | 1, g = px[j + 1] | 1, b = px[j + 2] | 1, mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), ch = mx - mn;
+    let v = 0;
+    if (ch < 40){ if (ch < 30 && Math.abs((r + g + b) / 3 - bgL) < 28) v = 8; }
+    else {
+      let h = mx === r ? 60 * (g - b) / ch : mx === g ? 60 * ((b - r) / ch + 2) : 60 * ((r - g) / ch + 4); if (h < 0) h += 360;
+      const k = (h >= 340 || h <= 20) ? 1 : (h >= 195 && h <= 250) ? 2 : (h >= 80 && h <= 180) ? 3 : 0;
+      if (k) v = k | (ch >= 90 ? 4 : 0);
     }
+    lut[key] = v; cl[i] = v;
   }
-  O = O.filter(c => !txt.has(c));
-  if (O.length < 10) return { fail: "차트에서 봉을 충분히 찾지 못했어요(10개 미만). 5분봉 차트가 크게 보이게 캡처해 주세요" };
-  /* 같은 간격으로 늘어선 가장 긴 줄 = 봉 */
-  O.sort((a, b) => (a.x0 + a.x1) - (b.x0 + b.x1));
-  const cx = c => (c.x0 + c.x1) / 2, diffs = []; for (let i = 1; i < O.length; i++){ const d = cx(O[i]) - cx(O[i - 1]); if (d >= 2) diffs.push(d); }
-  const s0 = med(diffs); if (!s0) return { fail: "봉 간격을 찾지 못했어요" };
-  const chains = []; let cur = [O[0]];
-  for (let i = 1; i < O.length; i++){
-    const d = (cx(O[i]) - cx(cur[cur.length - 1] || O[i - 1])) / s0, last = cur[cur.length - 1];
-    if (d < 0.5){ if (last && O[i].a > last.a) cur[cur.length - 1] = O[i]; continue; }
-    if (d <= 1.5) cur.push(O[i]);
-    else if (d <= 3.5){ for (let g = 1; g < Math.round(d); g++) cur.push(null); cur.push(O[i]); }
-    else { chains.push(cur); cur = [O[i]]; }
-  }
-  chains.push(cur);
-  const real = ch => ch.filter(Boolean).length, K = chains.sort((a, b) => real(b) - real(a))[0];
-  if (real(K) < 10) return { fail: "고르게 늘어선 봉 10개 이상을 찾지 못했어요" };
-  const kd = []; for (let i = 1; i < K.length; i++) if (K[i] && K[i - 1]) kd.push(cx(K[i]) - cx(K[i - 1]));
-  const s = med(kd), regular = kd.filter(d => d >= 0.8 * s && d <= 1.2 * s).length / Math.max(1, kd.length);
-  if (regular < 0.7) return { fail: "봉 간격이 고르지 않아 읽을 수 없어요(확대·축소 중 캡처는 피해 주세요)" };
-  /* 봉마다 고가·저가(꼬리 끝)·몸통 위·아래 */
-  const bars = K.map(c => {
-    if (!c) return null;
-    let mw = 0; const rows = [];
-    for (let y = c.y0; y <= c.y1; y++){ let w = 0; for (let x = c.x0; x <= c.x1; x++) if (c.ids.has(lab[y * W + x])) w++; rows.push(w); if (w > mw) mw = w; }
-    const thr = Math.max(2, 0.6 * mw); let bt = null, bb = null; rows.forEach((w, i) => { if (w >= thr){ if (bt == null) bt = c.y0 + i; bb = c.y0 + i; } });
-    if (bt == null){ bt = bb = Math.round((c.y0 + c.y1) / 2); }
-    const vb = V.find(v => Math.abs(cx(v) - cx(c)) <= 0.45 * s);
-    return { up: c.k === 1, yh: c.y0, yl: c.y1, yt: bt, yb: bb, x: cx(c), vh: vb ? yb - vb.y0 + 1 : null };
-  });
-  return { bars, scheme, spacing: s, bodyW: ln.bodyW, vol: V.length > 0, W, H };
+  return { cl, bg, bgL, dark: bgL < 128 };
 }
 
-/* ── 6. 지연 시세와 맞추기(정렬 + 가격 축) ── */
-function fit(t, X, Y){
-  const N = X.length, M = Y.length, cand = [];
-  for (let s = -(N - 1); s <= M - 1; s++){
-    const P = [], Q = [], pairs = [];
-    for (let i = 0; i < N - 1; i++){ const j = i + s; if (j < 0 || j >= M || !X[i]) continue; pairs.push([i, j]);
-      const r = X[i], b = Y[j]; P.push(b.h, b.l, Math.max(b.o, b.c), Math.min(b.o, b.c)); Q.push(r.yh, r.yl, r.yt, r.yb); }
-    if (pairs.length < MIN_PAIR) continue;
-    const n = P.length, mq = Q.reduce((a, b) => a + b, 0) / n, mp = P.reduce((a, b) => a + b, 0) / n;
-    let sqq = 0, sqp = 0; for (let k = 0; k < n; k++){ sqq += (Q[k] - mq) ** 2; sqp += (Q[k] - mq) * (P[k] - mp); }
-    if (!(sqq > 0)) continue; const b1 = sqp / sqq, a0 = mp - b1 * mq; if (!(b1 < 0)) continue;   // 화면 아래로 갈수록 가격이 낮아야 한다
-    let se = 0; for (let k = 0; k < n; k++) se += (P[k] - (a0 + b1 * Q[k])) ** 2;
-    const rms = Math.sqrt(se / n), rng = med(pairs.map(([, j]) => Y[j].h - Y[j].l)) || 0;
-    let dn = 0, dk = 0; for (const [i, j] of pairs){ const b = Y[j]; if (Math.abs(b.c - b.o) < 2 * tickOf(t, b.c)) continue; dn++; if ((b.c > b.o) === X[i].up) dk++; }
-    cand.push({ s, a: a0, b: b1, rms, err: rng > 0 ? rms / rng : Infinity, dir: dn >= 5 ? dk / dn : null, n: pairs.length, pairs });
+/* ── 3. 화면 배치 ── */
+/* 창 경계: 화면 전체 폭(가격 축 글자 칸 포함)으로 고른 가로줄. 가격 격자선은 축 글자 칸에서 끊겨 걸리지 않는다 */
+function separators(P, bgL){
+  const { W, H, px } = P, x0 = Math.floor(W * 0.01), x1 = Math.ceil(W * 0.99), rows = [];
+  for (let y = 0; y < H; y++){
+    let s = 0, s2 = 0, m = 0;
+    for (let x = x0; x < x1; x += 2){ const j = (y * W + x) * 4, L = (px[j] + px[j + 1] + px[j + 2]) / 3; s += L; s2 += L * L; m++; }
+    const mu = s / m, sd = Math.sqrt(Math.max(0, s2 / m - mu * mu));
+    if (sd < 4 && Math.abs(mu - bgL) >= 5) rows.push(y);
   }
-  cand.sort((x, y) => x.err - y.err);
-  return cand;
+  const g = []; for (const y of rows){ const l = g[g.length - 1]; if (l && y - l[1] <= 2) l[1] = y; else g.push([y, y]); }
+  return g;
+}
+function panesOf(seps, H){
+  const out = []; let prev = 0;
+  for (const [a, b] of seps){ if (a - prev >= H * 0.04) out.push([prev, a - 1]); prev = b + 1; }
+  if (H - prev >= H * 0.04) out.push([prev, H - 1]);
+  return out.length ? out : [[0, H - 1]];
+}
+/* 같은 색 가로 줄(좌우 끝이 같은 줄)을 위아래로 쌓은 직사각형 — 봉 간격을 재는 후보로만 쓴다 */
+function stacks(P, C, k, maxW){
+  const { W, H } = P, cl = C.cl, out = [], open = [];
+  const G = Math.max(3, Math.round(H * 0.003)), BR = Math.max(3, Math.round(W * 0.002)) + 1;
+  for (let y = 0; y < H; y++){
+    const runs = []; let x = 0;
+    while (x < W){
+      if ((cl[y * W + x] & 3) !== k){ x++; continue; }
+      let e = x, ns = 0, last = x;
+      while (e < W){ const v = cl[y * W + e];
+        if ((v & 3) === k){ if (v & 4) ns++; last = e; e++; continue; }
+        if (v & 8) break;
+        let f = e; while (f < W && f - e < BR && (cl[y * W + f] & 3) !== k && !(cl[y * W + f] & 8)) f++;
+        if (f < W && f - e < BR && (cl[y * W + f] & 3) === k){ e = f; continue; }
+        break; }
+      runs.push([x, last, ns]); x = last + 1;
+    }
+    const used = new Uint8Array(runs.length);
+    for (const S of open){
+      if (S.dead) continue;
+      let hit = -1;
+      for (let i = 0; i < runs.length; i++){ const r = runs[i]; if (!used[i] && Math.abs(r[0] - S.x0) <= 1 && Math.abs(r[1] - S.x1) <= 1){ hit = i; break; } }
+      if (hit >= 0){ used[hit] = 1; S.y1 = y; S.rows++; S.ns += runs[hit][2]; S.na += runs[hit][1] - runs[hit][0] + 1; S.gap = 0; }
+      else if (++S.gap > G){ S.dead = true; out.push(S); }
+    }
+    for (let i = 0; i < runs.length; i++){ if (used[i]) continue; const r = runs[i], w = r[1] - r[0] + 1; if (w < 2 || w > maxW) continue;
+      open.push({ x0: r[0], x1: r[1], y0: y, y1: y, rows: 1, ns: r[2], na: w, gap: 0 }); }
+    if (open.length > 3000){ for (let i = open.length - 1; i >= 0; i--) if (open[i].dead) open.splice(i, 1); }
+  }
+  for (const S of open) if (!S.dead) out.push(S);
+  return out.map(S => ({ k, x0: S.x0, x1: S.x1, y0: S.y0, y1: S.y1, w: S.x1 - S.x0 + 1, h: S.y1 - S.y0 + 1, fill: S.rows / (S.y1 - S.y0 + 1), strong: S.ns / Math.max(1, S.na), cx: (S.x0 + S.x1) / 2 }));
+}
+/* 봉 간격 s·위상 x0: 후보 중심들의 위상 일치도. s의 약수(s/2…)도 일치도가 높으므로 '최고의 85% 이상인 것 중 가장 큰 s' */
+function gridFit(cands, W){
+  if (cands.length < 8) return null;
+  const xs = cands.map(c => c.cx), ws = cands.map(c => Math.min(3, c.h / 4) + 0.5), tw = ws.reduce((a, b) => a + b, 0);
+  const R = s => { let cs = 0, sn = 0; for (let i = 0; i < xs.length; i++){ const a = 2 * Math.PI * xs[i] / s; cs += ws[i] * Math.cos(a); sn += ws[i] * Math.sin(a); } return [Math.hypot(cs, sn) / tw, Math.atan2(sn, cs)]; };
+  /* s 간격은 s에 비례(0.2%) — 봉 100개 폭에서도 일치도 봉우리(폭 ≈ s/2N)를 건너뛰지 않는다 */
+  const sc = []; let best = 0;
+  for (let s = 3; s <= W / 10; s *= 1.002){ const [r, ph] = R(s); sc.push([s, r, ph]); if (r > best) best = r; }
+  let pick = null; for (const z of sc) if (z[1] >= 0.85 * best && (!pick || z[0] > pick[0])) pick = z;
+  for (const z of sc) if (Math.abs(z[0] / pick[0] - 1) <= 0.025 && z[1] > pick[1]) pick = z;
+  for (let s = pick[0] * 0.997; s <= pick[0] * 1.003; s += pick[0] * 0.0002){ const [r, ph] = R(s); if (r > pick[1]) pick = [s, r, ph]; }
+  let s = pick[0], x0 = ((pick[2] / (2 * Math.PI)) * s + s) % s;
+  for (let it = 0; it < 3; it++){
+    const Q = []; for (const x of xs){ const k = Math.round((x - x0) / s); if (Math.abs(x - (x0 + k * s)) <= 0.2 * s) Q.push([k, x]); }
+    if (Q.length < 8) break;
+    const mk = avg(Q.map(q => q[0])), mx = avg(Q.map(q => q[1])); let skk = 0, skx = 0;
+    for (const [k, x] of Q){ skk += (k - mk) ** 2; skx += (k - mk) * (x - mx); }
+    if (skk > 0){ s = skx / skk; x0 = mx - s * mk; }
+  }
+  x0 = ((x0 % s) + s) % s;
+  return { s, x0, R: pick[1] };
+}
+const onGrid = (c, g, tol) => Math.abs(c.cx - (g.x0 + Math.round((c.cx - g.x0) / g.s) * g.s)) <= tol * g.s;
+
+/* 꼬리: 몸통 가운데 세로줄(±1)에서 가는(몸통 폭 45% 이하) 같은 색만 따라간다. 다른 색 선은 G줄까지 건너뛰고 배경에서 멈춘다 */
+function wick(P, C, xc, k, t, b, yLo, yHi, w){
+  const { W } = P, cl = C.cl, G = Math.max(3, Math.round(P.H * 0.003)), lim = Math.max(2, Math.round(0.45 * w)), c = Math.round(xc);
+  const thin = (x, y) => { if ((cl[y * W + x] & 3) !== k) return false; let l = x, r = x;
+    while (l - 1 >= 0 && x - l < lim && (cl[y * W + l - 1] & 3) === k) l--; while (r + 1 < W && r - x < lim && (cl[y * W + r + 1] & 3) === k) r++; return r - l + 1 <= lim; };
+  const scan = (y, dir, end) => { let last = y - dir, gap = 0;
+    for (; dir < 0 ? y >= end : y <= end; y += dir){
+      let hit = false; for (let x = c - 1; x <= c + 1; x++) if (thin(x, y)){ hit = true; break; }
+      if (hit){ last = y; gap = 0; continue; }
+      let bg = true; for (let x = c - 1; x <= c + 1; x++) if (!(cl[y * W + x] & 8)) bg = false;
+      if (bg || ++gap > G) break; }
+    return last; };
+  return [Math.min(t, scan(t - 1, -1, yLo)), Math.max(b, scan(b + 1, 1, yHi))];
+}
+/* 칸 하나의 후보들: 가운데 띠(몸통 폭 60%)의 60% 이상이 진한 같은 색인 줄 묶음 = 몸통(얇아서 옅게 찍힌 도지 가로획은 3줄 이하 묶음만 따로).
+   버림: 실측 폭이 기준 폭 절반 미만(글자 획) · 5줄 이하인데 같은 색이 기준 폭 3배 넘게 가로로 이어짐(지나가는 선).
+   점수 = 몸통 줄 수 + 꼬리 길이 보너스(몸통 폭 6배까지 절반) */
+function slotCands(P, C, xc, w, y0, y1, kinds){
+  const { W } = P, cl = C.cl, G = Math.max(3, Math.round(P.H * 0.003));
+  const c = Math.max(1, Math.floor(0.3 * w)), xi = Math.round(xc), xa = xi - c, xb = xi + c, cw = xb - xa + 1;
+  if (xa < 0 || xb >= W) return [];
+  const ext = (y, k, cap, st) => { const m = st ? 7 : 3, kk = st ? (k | 4) : k; if ((cl[y * W + xi] & m) !== kk) return [xi, xi - 1]; let l = xi, r = xi;
+    while (l - 1 >= 0 && xi - (l - 1) <= cap && (cl[y * W + l - 1] & m) === kk) l--; while (r + 1 < W && (r + 1) - xi <= cap && (cl[y * W + r + 1] & m) === kk) r++; return [l, r]; };
+  const runs = [];
+  for (const k of kinds) for (const weak of [false, true]){
+    let run = null, miss = 0;
+    const close = () => { if (run && (!weak || run.rows <= 3)) runs.push(run); run = null; miss = 0; };
+    for (let y = y0; y <= y1; y++){
+      let n = 0, nbg = 0; for (let x = xa; x <= xb; x++){ const v = cl[y * W + x]; if ((v & 3) === k && (weak || (v & 4))) n++; else if (v & 8) nbg++; }
+      if (n >= (weak ? 0.75 : 0.6) * cw){ if (!run) run = { k, t: y, b: y, rows: 0 }; run.b = y; run.rows++; miss = 0; }
+      else if (run){ if (nbg >= 0.5 * cw || ++miss > G) close(); }
+    }
+    close();
+  }
+  const out = [];
+  for (const r of runs){
+    const cs = [], ws = [], step = Math.max(1, Math.floor((r.b - r.t + 1) / 12)); let longRows = 0, nr = 0;
+    for (let y = r.t; y <= r.b; y += step){
+      nr++;
+      let [l, rr] = ext(y, r.k, w + 2, true);
+      if (!(rr - l + 1 >= 0.5 * w && rr - l + 1 <= w + 2)) [l, rr] = ext(y, r.k, w + 2, false);
+      if (rr >= l && rr - l + 1 <= w + 2){ cs.push((l + rr) / 2); ws.push(rr - l + 1); }
+      if (r.rows <= 5){ const [L2, R2] = ext(y, r.k, 4 * w, false); if (R2 - L2 + 1 > 3 * w) longRows++; }
+    }
+    const bw = ws.length ? med(ws) : null; if (bw != null && bw < 0.5 * w) continue;
+    if (r.rows <= 5 && longRows * 2 > nr) continue;
+    const x = cs.length ? med(cs) : xc, [hi, lo] = wick(P, C, x, r.k, r.t, r.b, y0, y1, w);
+    out.push({ k: r.k, t: r.t, b: r.b, rows: r.rows, x, bw, hi, lo, score: r.rows + 0.5 * Math.min((r.t - hi) + (lo - r.b), 6 * w) });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+/* 거래량 창: 바닥이 창 아래 끝 8픽셀 안에 몰린 막대. 칸마다 바닥에서 위로 같은 색 줄을 센다.
+   양옆 틈까지 칠해진 줄(거래량 평균선)은 높이에 넣지 않고 건너뛴다 */
+function volRead(P, C, xs, w, s, pane, kinds){
+  const { W } = P, cl = C.cl, G = Math.max(3, Math.round(P.H * 0.003)), c = Math.max(1, Math.floor(0.3 * w));
+  const gap = s - w, fo = gap >= 1.5 ? Math.round(w / 2 + gap / 2) : 0;
+  const bots = [];
+  for (const xc of xs){ const xi = Math.round(xc); for (let y = pane[1]; y >= pane[0]; y--){ const v = cl[y * W + xi]; if (kinds.includes(v & 3) && (v & 4)){ bots.push(y); break; } } }
+  const cnt = new Map(); for (const y of bots) cnt.set(y, (cnt.get(y) || 0) + 1);
+  let base = null, bn = 0; for (const [y, n] of cnt){ const m = n + (cnt.get(y - 1) || 0) + (cnt.get(y + 1) || 0); if (m > bn){ bn = m; base = y; } }
+  if (base == null || bn < Math.max(6, xs.length * 0.3) || pane[1] - base > 8) return null;
+  const hs = xs.map(xc => {
+    const xi = Math.round(xc), xa = xi - c, xb = xi + c, cw = xb - xa + 1; let top = null, miss = 0;
+    for (let y = base + 1; y >= pane[0]; y--){
+      let n = 0; for (let x = xa; x <= xb; x++){ const v = cl[y * W + x]; if (kinds.includes(v & 3)) n++; }
+      const line = fo && xi - fo >= 0 && xi + fo < W && kinds.includes(cl[y * W + xi - fo] & 3) && kinds.includes(cl[y * W + xi + fo] & 3);
+      if (n >= 0.6 * cw && !line){ top = y; miss = 0; } else if (top != null && ++miss > G) break; else if (top == null && y < base - 2) break;
+    }
+    return top == null ? 0 : base - top + 1;
+  });
+  const nzv = hs.filter(h => h > 0);
+  if (nzv.length < xs.length * 0.4 || Math.max(...nzv) - Math.min(...nzv) < 3) return null;
+  return { base, hs, pane };
+}
+/* 가격 격자선: 위아래 3줄보다 조금 밝고(어두운 화면)·어둡고(밝은 화면) 색이 거의 없는 픽셀이 줄의 30% 이상 → 같은 간격으로 3줄 이상 */
+function gridRows(P, C, x0, x1, y0, y1){
+  const { W, px } = P, L = (x, y) => { const j = (y * W + x) * 4; return (px[j] + px[j + 1] + px[j + 2]) / 3; }, sgn = C.dark ? 1 : -1, rows = [];
+  for (let y = y0 + 3; y <= y1 - 3; y++){
+    let n = 0, m = 0;
+    for (let x = x0; x < x1; x += 3){ const j = (y * W + x) * 4, ch = Math.max(px[j], px[j + 1], px[j + 2]) - Math.min(px[j], px[j + 1], px[j + 2]);
+      if (sgn * (L(x, y) - (L(x, y - 3) + L(x, y + 3)) / 2) > 4 && ch < 25) n++; m++; }
+    if (m && n / m >= 0.3) rows.push(y);
+  }
+  const g = []; for (const y of rows){ const l = g[g.length - 1]; if (l && y - l[1] <= 2) l[1] = y; else g.push([y, y]); }
+  const ys = g.map(([a, b]) => (a + b) / 2); if (ys.length < 3) return null;
+  const d = []; for (let i = 1; i < ys.length; i++) d.push(ys[i] - ys[i - 1]);
+  const sp = med(d.filter(v => v > 10)); if (!sp) return null;
+  const keep = ys.filter((y, i) => ys.some((z, j) => { if (j === i) return false; const q = Math.abs(y - z) / sp; return Math.round(q) >= 1 && Math.abs(q - Math.round(q)) < 0.06; }));
+  if (keep.length < 3) return null;
+  const ks = keep.map(y => Math.round((y - keep[0]) / sp)), mk = avg(ks), my = avg(keep); let skk = 0, sky = 0;
+  ks.forEach((k, i) => { skk += (k - mk) ** 2; sky += (k - mk) * (keep[i] - my); });
+  const step = skk > 0 ? sky / skk : sp;
+  return { ys: keep, step, y0: my - step * mk };
+}
+/* 그림 오른쪽 끝(가격 축 시작): 오른쪽 40% 안에서 '가격 창 높이의 80% 이상 이어진 세로선' 가운데 가장 오른쪽(화면 끝 30픽셀 제외) */
+function plotRight(P, C, y0, y1){
+  const { W, px } = P; let found = null;
+  for (let x = Math.floor(W * 0.6); x < W - 30; x++){
+    let n = 0, m = 0;
+    for (let y = y0; y <= y1; y += 3){ const j = (y * W + x) * 4, jl = (y * W + x - 2) * 4, jr = (y * W + x + 2) * 4;
+      const L = (px[j] + px[j + 1] + px[j + 2]) / 3, Ln = (px[jl] + px[jl + 1] + px[jl + 2] + px[jr] + px[jr + 1] + px[jr + 2]) / 6;
+      if ((C.dark ? L - Ln : Ln - L) > 6) n++; m++; }
+    if (m && n / m >= 0.8) found = x;
+  }
+  return found;
+}
+/* 가격 축 칸의 색 상자(현재가 표시): 폭 25픽셀 이상 진한 색 가로줄이 4줄 이상 */
+function priceTags(P, C, xr, y0, y1){
+  const { W } = P, cl = C.cl, out = [];
+  for (const k of [1, 2, 3]){
+    let run = null;
+    for (let y = y0; y <= y1; y++){
+      let n = 0; for (let x = xr + 2; x < W; x++){ const v = cl[y * W + x]; if ((v & 3) === k && (v & 4)) n++; }
+      if (n >= 25){ if (!run) run = { k, t: y, b: y }; run.b = y; }
+      else if (run){ if (run.b - run.t >= 3) out.push({ ...run, y: (run.t + run.b) / 2 }); run = null; }
+    }
+    if (run && run.b - run.t >= 3) out.push({ ...run, y: (run.t + run.b) / 2 });
+  }
+  return out;
+}
+
+/* ── 4. 차트 읽기 ── */
+function readChart(P){
+  const t0 = clock(), { W, H } = P, C = classify(P), seps = separators(P, C.bgL), panes = panesOf(seps, H), maxW = Math.max(8, W * 0.06);
+  const ST = {}; for (const k of [1, 2, 3]) ST[k] = stacks(P, C, k, maxW);
+  const candOf = ks => ks.flatMap(k => ST[k]).filter(c => c.h >= 3 && c.fill >= 0.6 && c.strong >= 0.4 && c.w >= 3);
+  /* 색 규칙: 빨강 상승·파랑 하락(국내) vs 초록 상승·빨강 하락 — 봉 간격 격자에 더 많이 붙는 쪽 */
+  const SC = [{ up: 1, dn: 2, name: "빨강 상승 · 파랑 하락" }, { up: 3, dn: 1, name: "초록 상승 · 빨강 하락" }].map(sc => {
+    const cs = candOf([sc.up, sc.dn]), g = gridFit(cs, W); return { ...sc, cs, g, n: g ? cs.filter(c => c.h >= 4 && onGrid(c, g, 0.15)).length : 0 }; });
+  const S = SC[0].n >= SC[1].n ? SC[0] : SC[1], g = S.g;
+  if (!g || S.n < 8) return { fail: "차트에서 봉을 충분히 찾지 못했어요(같은 간격으로 늘어선 봉 8개 미만). 5분봉 차트 부분이 보이게 캡처해 주세요", ms: clock() - t0 };
+  /* 가격 창 = 격자에 붙은 몸통 면적이 가장 큰 창 */
+  const area = panes.map(([a, b]) => S.cs.filter(c => c.y0 >= a && c.y1 <= b && onGrid(c, g, 0.15)).reduce((s, c) => s + c.w * c.h, 0));
+  const pane = panes[area.indexOf(Math.max(...area))], py0 = pane[0] + 2, py1 = pane[1] - 2;
+  const onG = S.cs.filter(c => c.y0 >= pane[0] && c.y1 <= pane[1] && c.h >= 4 && onGrid(c, g, 0.15));
+  if (onG.length < 6) return { fail: "가격 창에서 봉 몸통을 충분히 찾지 못했어요", ms: clock() - t0 };
+  const w = med(onG.map(c => c.w));
+  /* 칸 범위: 후보가 몰린 첫 칸 ~ 마지막 칸(동떨어진 글자 하나로 범위가 늘지 않게 — 앞뒤 10칸 안에 후보 3개 이상) */
+  const ks = onG.map(c => Math.round((c.cx - g.x0) / g.s)).sort((a, b) => a - b), dense = k => ks.filter(z => Math.abs(z - k) <= 10).length >= 3;
+  const kmin = ks.find(dense), kmax = ks.slice().reverse().find(dense);
+  const slots = [];
+  for (let k = kmin; k <= kmax; k++){ const xc = g.x0 + k * g.s; slots.push({ k, xc, cands: slotCands(P, C, xc, w, py0, py1, [S.up, S.dn]) }); }
+  /* 1차: 점수 1등. 2차: 이웃(±6칸) 가운데값에서 멀리(봉 크기 중앙값의 6배+) 떨어진 1등은 이웃과 맞는 다른 후보로 바꾸거나 비운다(범례 글자·선 조각) */
+  const pick = slots.map(z => z.cands[0] || null), mid = c => (c.hi + c.lo) / 2;
+  const size = med(pick.filter(Boolean).map(c => c.lo - c.hi + 1)) || 10;
+  const chosen = pick.map((c, i) => {
+    if (!c) return null;
+    const nb = []; for (let j = Math.max(0, i - 6); j <= Math.min(pick.length - 1, i + 6); j++) if (j !== i && pick[j]) nb.push(mid(pick[j]));
+    const m0 = med(nb); if (m0 == null || Math.abs(mid(c) - m0) <= 6 * size) return c;
+    return slots[i].cands.find(z => Math.abs(mid(z) - m0) <= 6 * size) || null;
+  });
+  const bars = chosen.map(c => c ? { up: c.k === S.up, yh: c.hi, yl: c.lo, yt: c.t, yb: c.b, x: c.x, bw: c.bw, sc: c.score, weak: c.score < 6 } : null);
+  /* 거래량 창 */
+  const xs = slots.map((z, i) => bars[i] ? bars[i].x : z.xc);
+  let vol = null; for (const pn of panes){ if (pn === pane) continue; const V = volRead(P, C, xs, w, g.s, pn, [S.up, S.dn]); if (V && (!vol || V.hs.filter(Boolean).length > vol.hs.filter(Boolean).length)) vol = V; }
+  if (vol) bars.forEach((b, i) => { if (b) b.vh = vol.hs[i] || 0; });
+  const pr = plotRight(P, C, pane[0], pane[1]), lastX = Math.max(...bars.filter(Boolean).map(b => b.x));
+  const grid = gridRows(P, C, Math.round(W * 0.02), pr && pr > lastX ? pr : Math.round(W * 0.98), pane[0], pane[1]);
+  const tags = priceTags(P, C, Math.max(pr && pr > lastX ? pr : 0, Math.round(lastX + 2 * g.s)), pane[0], pane[1]);
+  return { bars, scheme: S.name, spacing: g.s, bodyW: w, gridR: g.R, pane, panes: panes.length, seps: seps.length, vol: !!vol, volPane: vol ? vol.pane : null,
+    grid, plotRight: pr, tags, W, H, dark: C.dark, nSlots: bars.length, nBars: bars.filter(Boolean).length, nWeak: bars.filter(b => b && b.weak).length, ms: clock() - t0 };
+}
+
+/* ── 5. 지연 시세와 맞추기(정렬 + 가격 축) ──
+   정렬 s마다(캡처 k번째 칸 = 지연 시세 k+s번째 봉) 연속 6쌍 창으로 축을 맞춰 보고, 그 축으로 '연속해서 맞는 쌍'이 가장 긴 구간을 찾는다.
+   캡처 앞쪽의 시간외·다른 날 봉, 몇 칸의 판독 실수는 구간 밖으로 밀려난다. 쌍 하나의 오차 = 고가·저가·몸통 위·아래 4점 중 가장 큰 차이. */
+function lsq(Pp, Q){
+  const n = Q.length; if (n < 2) return null;
+  const mq = avg(Q), mp = avg(Pp); let sqq = 0, sqp = 0;
+  for (let i = 0; i < n; i++){ sqq += (Q[i] - mq) ** 2; sqp += (Q[i] - mq) * (Pp[i] - mp); }
+  if (!(sqq > 0)) return null; const b = sqp / sqq; return { a: mp - b * mq, b };
+}
+const pts = (x, y) => [[y.h, x.yh], [y.l, x.yl], [Math.max(y.o, y.c), x.yt], [Math.min(y.o, y.c), x.yb]];
+function fitPairs(X, Y, pairs){ const Pp = [], Q = []; for (const [k, j] of pairs) for (const [p, q] of pts(X[k], Y[j])){ Pp.push(p); Q.push(q); } return lsq(Pp, Q); }
+function pairErr(F, x, y){
+  const top = Math.max(y.o, y.c), bot = Math.min(y.o, y.c);
+  return Math.max(Math.abs(y.h - F.a - F.b * x.yh), Math.abs(y.l - F.a - F.b * x.yl), Math.abs(top - F.a - F.b * x.yt), Math.abs(bot - F.a - F.b * x.yb));
+}
+function fit(t, X, Y){
+  const N = X.length, M = Y.length, out = [];
+  const tk = tickOf(t, med(Y.slice(-30).map(b => b.c)) || 1), rngAll = med(Y.slice(-80).map(b => b.h - b.l)) || tk;
+  const thr = Math.max(1.5 * tk, 0.35 * rngAll), WIN = 6;
+  for (let s = -(N - 1); s <= M - 1; s++){
+    const pairs = []; for (let k = 0; k < N; k++){ const j = k + s; if (j >= 0 && j < M && X[k]) pairs.push([k, j]); }
+    if (pairs.length < B_MIN) continue;
+    let best = null;
+    const nw = Math.max(1, pairs.length - WIN + 1), starts = [];
+    for (let w0 = 0; w0 < nw; w0 += 2) starts.push(w0); if (starts[starts.length - 1] !== nw - 1) starts.push(nw - 1);   // 맨 끝 창은 꼭 본다(겹친 봉이 끝에만 몇 개일 때)
+    for (const w0 of starts){
+      const F = fitPairs(X, Y, pairs.slice(w0, w0 + WIN)); if (!F || !(F.b < 0)) continue;
+      /* 연속 구간: 맞는 쌍은 잇고, 틀린 쌍 1개까지는 건너뛴다(2개 연속이면 끊김) */
+      let cur = [], miss = 0, blk = [];
+      for (const p of pairs){
+        const yb = Y[p[1]], colorOK = Math.abs(yb.c - yb.o) < 2 * tk || (yb.c > yb.o) === X[p[0]].up;   // 2틱 이상 움직인 봉은 색도 맞아야 한다
+        if (colorOK && pairErr(F, X[p[0]], yb) <= thr){ cur.push(p); miss = 0; }
+        else if (cur.length && ++miss < 2) continue;
+        else { if (cur.length > blk.length) blk = cur; cur = []; miss = 0; }
+      }
+      if (cur.length > blk.length) blk = cur;
+      if (!best || blk.length > best.length) best = blk;
+    }
+    if (!best || best.length < B_MIN) continue;
+    /* 구간 안 쌍으로 다시 맞추고 한 번 더 걸러 낸다 */
+    let blk = best, F = fitPairs(X, Y, blk);
+    if (!F || !(F.b < 0)) continue;
+    const blk2 = blk.filter(p => pairErr(F, X[p[0]], Y[p[1]]) <= thr); if (blk2.length >= B_MIN && blk2.length < blk.length){ blk = blk2; F = fitPairs(X, Y, blk); }
+    let se = 0, n = 0; for (const [k, j] of blk) for (const [p, q] of pts(X[k], Y[j])){ se += (p - (F.a + F.b * q)) ** 2; n++; }
+    const rms = Math.sqrt(se / n), rng = med(blk.map(([, j]) => Y[j].h - Y[j].l)) || 0;
+    let dn = 0, dk = 0; for (const [k, j] of blk){ const b = Y[j]; if (Math.abs(b.c - b.o) < 2 * tickOf(t, b.c)) continue; dn++; if ((b.c > b.o) === X[k].up) dk++; }
+    out.push({ s, a: F.a, b: F.b, rms, err: rng > 0 ? rms / rng : Infinity, dir: dn >= 5 ? dk / dn : null, n: blk.length, pairs: blk, k0: blk[0][0], k1: blk[blk.length - 1][0], thr, tk });
+  }
+  out.sort((x, y) => y.n - x.n || x.err - y.err);
+  return out;
+}
+/* 가격 격자선 간격 × 1픽셀 가격 ≈ 둥근 값(1·2·2.5·5 × 10ⁿ)이면 축을 그 값에 맞춘다. 맞춘 축의 오차가 15% 넘게 나빠지면 쓰지 않는다 */
+function snapAxis(F, grid, X, Y){
+  if (!grid || !F) return null;
+  const stepP = grid.step * Math.abs(F.b), e = Math.pow(10, Math.floor(Math.log10(stepP)));
+  let nice = null; for (const m of [1, 2, 2.5, 5, 10]) if (Math.abs(stepP / (m * e) - 1) <= 0.05) nice = m * e;
+  if (!nice) return null;
+  const b = -nice / grid.step, M0 = Math.round((F.a + F.b * grid.y0) / nice) * nice, a = M0 - b * grid.y0;
+  let se = 0, n = 0; for (const [k, j] of F.pairs) for (const [p, q] of pts(X[k], Y[j])){ se += (p - (a + b * q)) ** 2; n++; }
+  const rms = Math.sqrt(se / n);
+  return rms <= F.rms * 1.15 ? { a, b, rms, nice, lines: grid.ys.length } : null;
+}
+
+/* ── 6. 화면 설명용 지표(판정에 쓰지 않음) ── 가격이 없는 C단계는 '세로 위치'(위가 큼)로 계산 — RSI·스토캐스틱은 축 배율과 무관 */
+function emaArr(v, n){ const k = 2 / (n + 1), o = []; let e = null; for (const x of v){ e = e == null ? x : e + k * (x - e); o.push(e); } return o; }
+function rsi14(c){ if (c.length < 15) return null; let g = 0, l = 0;
+  for (let i = 1; i <= 14; i++){ const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; } g /= 14; l /= 14;
+  for (let i = 15; i < c.length; i++){ const d = c[i] - c[i - 1]; g = (g * 13 + Math.max(0, d)) / 14; l = (l * 13 + Math.max(0, -d)) / 14; }
+  return l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l); }
+function stoch(B, n, dN){ if (B.length < n + dN) return null; const K = [];
+  for (let i = n - 1; i < B.length; i++){ let hh = -Infinity, ll = Infinity; for (let j = i - n + 1; j <= i; j++){ hh = Math.max(hh, B[j].h); ll = Math.min(ll, B[j].l); } K.push(hh > ll ? (B[i].c - ll) / (hh - ll) * 100 : 50); }
+  return { k: K[K.length - 1], d: avg(K.slice(-dN)) }; }
+function macd(c){ if (c.length < 35) return null; const a = emaArr(c, 12), b = emaArr(c, 26), m = a.map((x, i) => x - b[i]), s = emaArr(m.slice(25), 9), L = m.length - 1;
+  return { m: m[L], s: s[s.length - 1], h: m[L] - s[s.length - 1], hp: m[L - 1] - s[s.length - 2] }; }
+
+/* 흐름 해설: B = 시간순 봉 [{o,h,l,c,v?}] (가격 또는 '위로 갈수록 큰' 세로 위치) */
+function qual(B, priced, Hist){   // Hist = 지표 계산용 더 긴 봉(없으면 B) — EMA·MACD는 앞 구간이 짧으면 값이 크게 달라진다
+  const n = B.length; if (n < 8) return null;
+  const u = med(B.slice(-40).map(b => b.h - b.l).filter(x => x > 0)) || 1, C = B.map(b => b.c), last = B[n - 1];
+  /* 지금 상태: 최근 12봉 종가 기울기(봉 크기 기준) */
+  const R = B.slice(-12), xm = (R.length - 1) / 2, ym = avg(R.map(b => b.c)); let sxx = 0, sxy = 0;
+  R.forEach((b, i) => { sxx += (i - xm) ** 2; sxy += (i - xm) * (b.c - ym); });
+  const z = sxx ? (sxy / sxx) * R.length / u : 0, trend = z > 1.2 ? "up" : z < -1.2 ? "down" : "flat";
+  /* 큰 흐름: 최근 최대 60봉의 고점·저점 순서와 되돌림 */
+  const Wn = B.slice(-60), off = n - Wn.length; let ip = 0, it = 0;
+  Wn.forEach((b, i) => { if (b.h >= Wn[ip].h) ip = i; if (b.l <= Wn[it].l) it = i; });
+  const Hh = Wn[ip].h, Ll = Wn[it].l, span = Hh - Ll; let phase = "range", pct = null, fast = false;
+  if (span >= 4 * u){
+    if (ip > it){ pct = (Hh - last.c) / span; fast = ip - it <= 12; phase = pct <= 0.2 ? "upHigh" : pct <= 0.7 ? "pullback" : "upGiveback"; }
+    else { pct = (last.c - Ll) / span; fast = it - ip <= 12; phase = pct <= 0.2 ? "downLow" : pct <= 0.7 ? "rebound" : "downRecover"; }
+  }
+  /* 지지·저항: 최근 48봉의 꺾인 저점·고점(양옆 2봉보다 낮고/높고) + 범위 고·저 */
+  const S = B.slice(-48), so = n - S.length, lows = [], highs = [];
+  for (let i = 2; i < S.length - 2; i++){
+    if (S[i].l <= Math.min(S[i - 1].l, S[i - 2].l, S[i + 1].l, S[i + 2].l)) lows.push({ p: S[i].l, i: so + i });
+    if (S[i].h >= Math.max(S[i - 1].h, S[i - 2].h, S[i + 1].h, S[i + 2].h)) highs.push({ p: S[i].h, i: so + i });
+  }
+  lows.push({ p: Ll, i: off + it }); highs.push({ p: Hh, i: off + ip });
+  const sup = lows.filter(x => x.p < last.c - 0.1 * u).sort((a, b) => b.p - a.p)[0] || null;
+  const res = highs.filter(x => x.p > last.c + 0.1 * u).sort((a, b) => a.p - b.p)[0] || null;
+  /* 거래량(있을 때만): 최근 3봉 평균 ÷ 그 앞 20봉 평균 · 최근 12봉 상승 봉과 하락 봉의 평균 거래량 */
+  const V = B.map(b => b.v), hasV = n >= 23 && V.slice(-23).every(v => v != null);
+  const vr = hasV ? avg(V.slice(-3)) / Math.max(1e-9, avg(V.slice(-23, -3))) : null;
+  const up12 = B.slice(-12).filter(b => b.c > b.o), dn12 = B.slice(-12).filter(b => b.c < b.o);
+  const vUpDn = hasV && up12.length && dn12.length ? avg(up12.map(b => b.v)) / Math.max(1e-9, avg(dn12.map(b => b.v))) : null;
+  const HB = Hist && Hist.length > n ? Hist : B, HC = HB.map(b => b.c), hn = HC.length;
+  const e9 = emaArr(HC, 9), e20 = emaArr(HC, 20), emaUp = e9[hn - 1] > e20[hn - 1];
+  const ind = { rsi: rsi14(HC), st: stoch(HB, 14, 3), md: macd(HC), emaUp, e9: e9[hn - 1], e20: e20[hn - 1], hn };
+  /* 재돌파 근거(점검표 — 확률 아님) */
+  const chk = [];
+  if (res) chk.push({ ok: res.p - last.c <= 1.0 * u, t: "저항 바로 아래(봉 크기 1개 이내)" });
+  if (phase === "pullback" || phase === "upHigh") chk.push({ ok: pct != null && pct <= 0.5, t: "눌림이 얕음(오른 폭의 절반 이하 되돌림)" });
+  if (vr != null) chk.push({ ok: vr >= 1.2, t: "최근 거래량 증가(평균의 1.2배 이상)" });
+  if (vUpDn != null) chk.push({ ok: vUpDn >= 1, t: "오른 봉 거래량 ≥ 내린 봉 거래량" });
+  chk.push({ ok: emaUp, t: "짧은 평균(EMA9)이 긴 평균(EMA20) 위" });
+  return { n, u, z, trend, phase, pct, fast, Hh, Ll, sup, res, vr, vUpDn, ind, chk, last, priced };
 }
 
 /* ── 7. 분석 ── */
 async function analyze(o){
-  const t = o.t, c0 = o.c, d = c0.d, nowReal = Date.now() / 1000, kr = isKRt(t);
-  const off = d.gmtoffset || 0;
+  const t0 = clock();
   let P = await pixels(o.file); o.file = null;
+  const t1 = clock();
   let R; try { R = readChart(P); } finally { P.px = null; P = null; }
-  if (R.fail) return { ok: false, msg: R.fail };
-  const A0 = idMtf(d, nowReal); if (!A0) return { ok: false, msg: "지연 시세로 장중 계산을 하지 못했어요" };
-  const Y = A0.tf[5].filter(r => r.done);
-  if (Y.length < MIN_PAIR) return { ok: false, msg: "지연 시세의 확정 5분봉이 너무 적어요" };
-  const X = R.bars, cand = fit(t, X, Y);
-  if (!cand.length) return { ok: false, msg: `캡처 봉 ${X.filter(Boolean).length}개를 지연 시세와 ${MIN_PAIR}봉 이상 겹치게 맞출 수 없었어요. 입력한 티커(${t})와 캡처 종목이 같은지 확인해 주세요` };
-  const F = cand[0], F2 = cand.find(x => x.s !== F.s && Math.abs(x.s - F.s) > 1);
-  const why = [];
-  if (!(F.err <= MAX_ERR)) why.push(`가격 맞춤 오차가 커요(봉 폭의 ${Math.round(F.err * 100)}% · 기준 ${MAX_ERR * 100}% 이하)`);
-  if (F.dir != null && F.dir < MIN_DIR) why.push(`겹친 봉의 상승·하락 색이 지연 시세와 ${Math.round(F.dir * 100)}%만 맞아요(기준 ${MIN_DIR * 100}%)`);
-  if (F2 && F2.err < F.err * AMBIG && F.err > 0.02) why.push("캡처 봉이 몇 시 봉인지 하나로 정해지지 않아요(정렬 모호)");
-  if (why.length) return { ok: false, msg: `캡처를 지연 시세와 맞추지 못해 분석하지 않았어요 — ${why.join(" · ")}. 입력한 티커(${t})와 캡처 종목이 같은지, 5분봉 차트인지 확인해 주세요` };
-  /* 새 봉 = 지연 시세 확정봉 뒤의 캡처 봉 */
-  const M = Y.length, lastY = Y[M - 1], firstI = M - F.s, N = X.length;
-  const capEndBarTs = lastY.ts + 300 * (N - 1 + F.s - (M - 1));          // 캡처 마지막 봉(진행 중일 수 있음) 시작 시각
+  R.msDecode = t1 - t0;
+  return run(o, R, t0);
+}
+function run(o, R, t0){
+  if (t0 == null) t0 = clock();
+  if (R.fail) return { ok: false, msg: `${R.fail} (판독 ${Math.round((R.msDecode || 0) + (R.ms || 0))}ms)` };
+  const t = o.t, d = o.c && o.c.d, kr = isKRt(t), nowReal = o.nowReal || Date.now() / 1000, off = d ? d.gmtoffset || 0 : (kr ? 32400 : -18000);
+  const A0 = d ? idMtf(d, nowReal) : null, Y = A0 ? A0.tf[5].filter(r => r.done) : [], X = R.bars, why = [];
+  let F = null, F2 = null, tier = "C", snap = null;
+  if (!d) why.push("지연 시세를 받지 못했어요");
+  else if (Y.length < B_MIN) why.push("지연 시세의 확정 5분봉이 너무 적어요");
+  else {
+    /* 안전장치(12-18 실제 캡처 시험: 지연 시세가 오늘 4~12봉뿐일 때 전날 급등 봉에 잘못 맞춰 15~19% 틀린 추정가·정렬 모호가 나와 추가) — 후보마다 본다:
+       ① 가격 격자선이 보이면 격자 한 칸의 가격이 둥근 값(1·2·2.5·5×10ⁿ ±4%) ② 캡처 마지막 봉 가격이 지연 시세 마지막 가격 ±10% 안
+       ③ 캡처 마지막 칸이 지연 시세 마지막 봉과 같거나 뒤(캡처는 지금 화면이다) — 예외: 16봉 이상 연속으로 오차 작게 맞으면 예전 캡처로 인정 */
+    const refP = Y[Y.length - 1].c, lb = X.filter(Boolean).slice(-1)[0];
+    const sane = c => {
+      const stepP = R.grid ? R.grid.step * Math.abs(c.b) : null, e10 = stepP ? Math.pow(10, Math.floor(Math.log10(stepP))) : 0;
+      const gridOK = !R.grid || [1, 2, 2.5, 5, 10].some(m => Math.abs(stepP / (m * e10) - 1) <= 0.04);
+      const lastP = lb ? c.a + c.b * (lb.up ? lb.yt : lb.yb) : null, nearOK = lastP != null && Math.abs(lastP / refP - 1) <= NEAR;
+      const timeOK = X.length - 1 + c.s >= Y.length - 1 || (c.n >= 2 * A_MIN && c.err <= A_ERR);
+      return { gridOK, nearOK, timeOK, stepP, lastP };
+    };
+    const cand = fit(t, X, Y), ok = cand.filter(c => { const z = sane(c); return z.gridOK && z.nearOK && z.timeOK; });
+    F = ok[0] || null;
+    F2 = F && ok.find(x => Math.abs(x.s - F.s) > 1 && x.n >= AMBIG * F.n) || null;
+    if (!cand.length) why.push(`캡처 봉을 지연 시세와 ${B_MIN}봉 이상 연속으로 맞출 수 없었어요 — 입력한 티커(${t})와 캡처 종목이 같은지, 5분봉인지 확인해 주세요`);
+    else if (!F){
+      const z = sane(cand[0]);
+      if (!z.timeOK) why.push("가장 잘 맞는 정렬이 캡처를 며칠 전 봉으로 놓아요");
+      if (!z.gridOK) why.push(`맞춘 축으로는 가격 격자선 한 칸이 ${Math.round(z.stepP).toLocaleString()}원이라 둥근 값이 아니에요`);
+      if (!z.nearOK && z.lastP != null) why.push(`맞춘 축으로 읽은 마지막 가격이 지연 시세(${px$(t, refP)})와 ${Math.round(Math.abs(z.lastP / refP - 1) * 100)}% 달라요`);
+      why.push("다른 날 봉에 잘못 맞춘 것으로 보여 가격을 쓰지 않아요(장 시작 직후처럼 지연 시세와 겹치는 오늘 봉이 적으면 생겨요 — 20~30분 뒤 다시 해 보세요)");
+    } else {
+      snap = snapAxis(F, R.grid, X, Y); if (snap){ F.a0 = F.a; F.b0 = F.b; F.rms0 = F.rms; F.a = snap.a; F.b = snap.b; F.rms = snap.rms; }
+      F.ticks = F.rms / tickOf(t, refP);
+      const aOK = F.n >= A_MIN && F.err <= A_ERR && (F.dir == null || F.dir >= A_DIR) && !F2;
+      const bOK = F.n >= B_MIN && F.err <= B_ERR && (F.dir == null || F.dir >= B_DIR) && !F2;
+      tier = aOK ? "A" : bOK ? "B" : "C";
+      if (tier !== "A"){
+        if (F.n < A_MIN) why.push(`지연 시세와 연속으로 맞은 봉이 ${F.n}개(수치 분석 기준 ${A_MIN}개)`);
+        if (F.err > A_ERR) why.push(`가격 맞춤 오차가 봉 고저폭의 ${Math.round(F.err * 100)}%(기준 ${A_ERR * 100}%)`);
+        if (F.dir != null && F.dir < A_DIR) why.push(`상승·하락 색 일치 ${Math.round(F.dir * 100)}%(기준 ${A_DIR * 100}%)`);
+        if (F2) why.push("캡처 봉이 몇 시 봉인지 하나로 정해지지 않아요(정렬 모호 — 가격을 쓰지 않아요)");
+      }
+      if (tier === "C") F = null;   // 못 믿을 맞춤은 가격 표시에 쓰지 않는다
+      if (tier === "A"){
+        const lastY = Y[Y.length - 1], capEnd = lastY.ts + 300 * (X.length - 1 + F.s - (Y.length - 1));
+        if (idLocal(capEnd, off).day !== lastY.day && capEnd > lastY.ts){ tier = "B"; why.push(`오늘 지연 시세가 아직 없어 캡처 봉의 시각을 맞출 수 없어요${kr ? "(국장은 09:20쯤부터)" : ""}`); }
+      }
+    }
+  }
+  const base = { t, off, name: o.name || "", kr, R, F, F2, snap, tier, why, nowReal, fileTs: o.fileTs || null, msRead: Math.round((R.msDecode || 0) + R.ms) };
+  const px2 = F ? (y => F.a + F.b * y) : null;
+  /* 캡처 칸 → 가격(A·B) 또는 세로 위치(C · 위로 갈수록 큰 값) 봉 */
+  const capBars = (k0, priced) => X.slice(k0).map((x, i) => x && (priced
+    ? { k: k0 + i, o: rTick(t, px2(x.up ? x.yb : x.yt)), h: rTick(t, px2(x.yh)), l: rTick(t, px2(x.yl)), c: rTick(t, px2(x.up ? x.yt : x.yb)), vh: x.vh == null ? null : x.vh, weak: x.weak }
+    : { k: k0 + i, o: -(x.up ? x.yb : x.yt), h: -x.yh, l: -x.yl, c: -(x.up ? x.yt : x.yb), vh: x.vh == null ? null : x.vh, weak: x.weak })).filter(Boolean);
+  /* 화면 현재가 표시(가격 축 색 상자) — 마지막 봉 종가 높이에 가장 가까운 상자 */
+  const tagPrice = F && R.tags.length ? (() => { const lb = X.filter(Boolean).slice(-1)[0], yc = lb ? (lb.up ? lb.yt : lb.yb) : null;
+    const tg = R.tags.slice().sort((a, b) => Math.abs(a.y - yc) - Math.abs(b.y - yc))[0]; return tg && Math.abs(tg.y - yc) <= 8 * (R.bodyW || 10) ? rTick(t, px2(tg.y)) : null; })() : null;
+  if (tier === "A") return runA(o, R, F, Y, A0, d, base, capBars, tagPrice, t0);
+  /* B·C: 지연 시세 화면은 그대로(캡처 봉을 이어 붙이지 않는다) + 캡처 해설 */
+  let Qsrc, cb;
+  if (tier === "B"){
+    cb = capBars(Math.max(0, F.k0), true); base.estNew = cb.filter(b => b.k >= Y.length - F.s);
+    Qsrc = `캡처 봉 ${cb.length}개(지연 시세와 맞은 구간부터 · 가격은 추정)`;
+  } else {
+    cb = capBars(0, false).filter(b => !b.weak);
+    Qsrc = `캡처 봉 ${cb.length}개(가격 미확인 · 화면 위치로만)`;
+  }
+  const Q = qual(cb.map(b => ({ ...b, v: R.vol ? b.vh : null })), tier === "B");
+  const info = { ...base, Q, Qsrc, tagPrice, prevClose: d && d.prevClose, lastY: Y[Y.length - 1] || null, msTotal: Math.round(clock() - t0) };
+  const rO = { c: d ? { at: o.c.at, d } : null, t, name: o.name || "", now: nowReal, head: mode => headBC(info, mode), foot: foot(info),
+    rsigGate: tier === "B" ? "캡처 가격이 추정값이라 연구 신호 조건을 확인할 수 없어요(아래는 지연 시세 기준 화면)" : "캡처를 지연 시세와 맞추지 못해 연구 신호 조건을 확인할 수 없어요(아래는 지연 시세 기준 화면)" };
+  return { ok: true, tier, o: rO, info };
+}
+function runA(o, R, F, Y, A0, d, base, capBars, tagPrice, t0){
+  const t = base.t, kr = base.kr, nowReal = base.nowReal, X = R.bars, M = Y.length, lastY = Y[M - 1], N = X.length, firstI = M - F.s;
+  const L = ts => idLocal(ts, base.off);
+  const capEndBarTs = lastY.ts + 300 * (N - 1 + F.s - (M - 1)), stale = capEndBarTs <= lastY.ts;
   const regEnd = kr ? (d.reg && d.reg.start ? d.reg.start + 21600 : null) : (d.reg && d.reg.end) || null;   // 국장 야후 5분봉은 15:00 전까지
-  const L = ts => idLocal(ts, off);
-  /* 캡처 시각: 입력값(시:분) → 캡처 마지막 봉과 같은 날로 */
   let hmTs = null, hmNote = "";
-  if (o.hm && /^\d{1,2}:\d{2}$/.test(o.hm)){ const [h, mi] = o.hm.split(":").map(Number), Ld = L(capEndBarTs); hmTs = capEndBarTs - Ld.m * 60 + (h * 60 + mi) * 60;
+  if (!stale && o.hm && /^\d{1,2}:\d{2}$/.test(o.hm)){ const [h, mi] = o.hm.split(":").map(Number), Ld = L(capEndBarTs); hmTs = capEndBarTs - Ld.m * 60 + (h * 60 + mi) * 60;
     if (hmTs < capEndBarTs){ hmNote = `입력한 캡처 시각 ${o.hm}이 캡처 마지막 봉(${idHM(Ld.m)} 시작)보다 앞서 무시했어요`; hmTs = null; } }
-  const lastDone = hmTs != null && hmTs >= capEndBarTs + 300;          // 입력 시각이 마지막 봉 끝을 지났을 때만 그 봉도 확정
-  const NEW = [], miss = [];
-  for (let i = Math.max(0, firstI); i < N; i++){
+  const lastDone = hmTs != null && hmTs >= capEndBarTs + 300;
+  const NEW = [], miss = []; let outReg = 0;
+  for (let i = Math.max(0, firstI); i < N && !stale; i++){
     if (i === N - 1 && !lastDone) break;
     const ts = lastY.ts + 300 * (i + F.s - (M - 1));
-    if (L(ts).day !== lastY.day || (regEnd && ts + 300 > regEnd)) break;   // 다른 날·정규장 밖이면 이어 붙이지 않는다
-    const r = X[i]; if (!r){ miss.push(ts); break; }                       // 못 읽은 봉에서 멈춘다(뒤를 지어내지 않음)
+    if (L(ts).day !== lastY.day) break;
+    if (regEnd && ts + 300 > regEnd){ outReg = N - i - (lastDone ? 0 : 1); break; }   // 정규장 밖(국장 15:00 뒤 · 시간외)은 이어 붙이지 않는다
+    const r = X[i]; if (!r){ miss.push(ts); break; }
     const p = y => F.a + F.b * y, hi = rTick(t, p(r.yh)), lo = rTick(t, p(r.yl)), top = rTick(t, p(r.yt)), bot = rTick(t, p(r.yb));
     const op = r.up ? bot : top, cl = r.up ? top : bot;
-    NEW.push({ ts, o: op, h: Math.max(hi, op, cl), l: Math.min(lo, op, cl), c: cl, vh: r.vh, i });
+    NEW.push({ ts, o: op, h: Math.max(hi, op, cl), l: Math.min(lo, op, cl), c: cl, vh: r.vh, i, weak: r.weak });
   }
-  if (capEndBarTs <= lastY.ts) return { ok: false, msg: "캡처가 지연 시세보다 새롭지 않아요 — 지금 지연 시세 화면과 같은 구간이에요" };
-  if (L(capEndBarTs).day !== lastY.day) return { ok: false, msg: `오늘 지연 시세가 아직 없어 캡처 봉의 시각을 맞출 수 없어요${kr ? "(국장은 09:20쯤부터 가능)" : ""}` };
-  /* 거래량: 겹친 봉으로 비례식 맞춤 · 오차가 크면 미확인 */
+  /* 거래량: 맞은 구간의 쌍으로 비례식 · 막대 4픽셀 이상만 · 오차 35% 넘으면 미확인 */
   let vk = null, vErr = null;
-  const vp = F.pairs.filter(([i, j]) => X[i].vh && Y[j].v > 0).map(([i, j]) => [X[i].vh, Y[j].v]);
-  if (vp.length >= 6){ const k = vp.reduce((a, [h, v]) => a + h * v, 0) / vp.reduce((a, [h]) => a + h * h, 0); vErr = med(vp.map(([h, v]) => Math.abs(k * h - v) / v)); if (vErr <= 0.3) vk = k; }
-  const volOK = vk != null && NEW.every(b => b.vh != null);
+  const vp = F.pairs.filter(([i, j]) => X[i].vh >= 4 && Y[j].v > 0).map(([i, j]) => [X[i].vh, Y[j].v]);
+  if (vp.length >= 6){ const k = vp.reduce((a, [h, v]) => a + h * v, 0) / vp.reduce((a, [h]) => a + h * h, 0); vErr = med(vp.map(([h, v]) => Math.abs(k * h - v) / v)); if (vErr <= 0.35) vk = k; }
+  const volOK = vk != null && NEW.every(b => b.vh != null && b.vh > 0);
   const dayMaxV = Math.max(1, ...Y.filter(b => b.day === lastY.day).map(b => b.v));
-  /* 이어 붙인 자료(지연 시세 확정봉 + 캡처 확정봉). 거래량 미확인이면 0(보수)과 당일 최대 3배 두 벌 */
   const firstNewTs = NEW.length ? NEW[0].ts : lastY.ts + 300;
-  const base = d.bars.filter(b => b[0] < firstNewTs && b[0] <= lastY.ts);
-  const mk = vf => base.concat(NEW.map(b => [b.ts, b.o, b.h, b.l, b.c, vf(b)]));
+  const baseB = d.bars.filter(b => b[0] < firstNewTs && b[0] <= lastY.ts);
+  const mk = vf => baseB.concat(NEW.map(b => [b.ts, b.o, b.h, b.l, b.c, vf(b)]));
   const endTs = NEW.length ? NEW[NEW.length - 1].ts + 300 : lastY.ts + 300;
-  const now = hmTs != null ? Math.max(hmTs, endTs) : endTs;
+  const now = stale ? nowReal : hmTs != null ? Math.max(hmTs, endTs) : endTs;
   const dd = bars => ({ ...d, bars, lastTrade: endTs, price: NEW.length ? NEW[NEW.length - 1].c : lastY.c, fetchedAt: now });
-  const dLo = dd(mk(b => volOK ? Math.round(vk * b.vh) : 0)), dHi = volOK ? dLo : dd(mk(() => dayMaxV * 3));
+  /* 새 봉 거래량: 읽었으면 판독 오차 범위의 양끝(×(1∓오차)), 못 읽었으면 0과 오늘 최대의 3배 — 두 경우 판정이 다르면 '미확인' */
+  const dLo = NEW.length ? dd(mk(b => volOK ? Math.round(vk * b.vh * (1 - vErr)) : 0)) : d, dHi = !NEW.length ? dLo : dd(mk(b => volOK ? Math.round(vk * b.vh * (1 + vErr)) : dayMaxV * 3));
   const A1 = idMtf(dLo, now), A1h = idMtf(dHi, now);
-  if (!A1) return { ok: false, msg: "이어 붙인 자료로 장중 계산을 하지 못했어요" };
+  if (!A1 || !A1h) return { ok: false, msg: "이어 붙인 자료로 장중 계산을 하지 못했어요" };
   const w52 = typeof idW52Lo === "function" ? idW52Lo(t) : null;
-  /* 🧪 시험 적용(index.html ID_TRIAL · 원호스트 승인 2026-12-17): 시험 종목이면 ⭐ 횡보 별표 숨김 · ▲ = RB1 — 화면(idRender)과 같은 함수. 아니면 그대로 */
-  const trS = (A, S) => { const r = typeof idTrialStars === "function" ? idTrialStars(t, A, S) : null; return r ? r.stars : S; };
+  /* 🧪 시험 적용(index.html ID_TRIAL · 원호스트 승인 2026-12-17): 시험 종목이면 ⭐ 횡보 별표 숨김 · ▲ = RB1 — 화면(idRender)과 같은 함수 */
+  const trS = (A, S) => { const r = typeof idTrialStars === "function" ? idTrialStars(t, A, S) : null; return r ? r : { stars: S, hid: [] }; };
   const trE = (dd0, A) => (typeof idTrialRb === "function" ? idTrialRb(t, dd0, A) : null) || A.E.bars || [];
-  const S0 = trS(A0, idStarEvents({ ...d, w52lo: w52 }, nowReal)), S1 = trS(A1, idStarEvents({ ...dLo, w52lo: w52 }, now)), S1h = volOK ? S1 : trS(A1h, idStarEvents({ ...dHi, w52lo: w52 }, now));
+  const T1 = trS(A1, idStarEvents({ ...dLo, w52lo: w52 }, now)), T1h = dHi === dLo ? T1 : trS(A1h, idStarEvents({ ...dHi, w52lo: w52 }, now));
+  const S1 = T1.stars, S1h = T1h.stars;
   const tri = (a, b) => a === b ? (a ? "충족" : "불충족") : "미확인";
   const newSet = new Set(NEW.map(b => b.ts));
-  const evKey = ev => ev.items.map(c => ev.ts + "|" + (c.id || c.pat) + "|" + c.dir);
-  const k1 = new Set(S1.filter(ev => newSet.has(ev.ts)).flatMap(evKey)), k2 = new Set(S1h.filter(ev => newSet.has(ev.ts)).flatMap(evKey));
-  const evAll = new Map(); for (const ev of S1.concat(S1h)) if (newSet.has(ev.ts)) for (const c of ev.items){ const k = ev.ts + "|" + (c.id || c.pat) + "|" + c.dir; if (!evAll.has(k)) evAll.set(k, { ts: ev.ts, m: ev.m, c, st: tri(k1.has(k), k2.has(k)) }); }
+  const evKey = (ev, c) => ev.ts + "|" + (c.id || c.pat) + "|" + c.dir;
+  const k1 = new Set(S1.filter(ev => newSet.has(ev.ts)).flatMap(ev => ev.items.map(c => evKey(ev, c)))), k2 = new Set(S1h.filter(ev => newSet.has(ev.ts)).flatMap(ev => ev.items.map(c => evKey(ev, c))));
+  const evAll = new Map(); for (const ev of S1.concat(S1h)) if (newSet.has(ev.ts)) for (const c of ev.items){ const k = evKey(ev, c); if (!evAll.has(k)) evAll.set(k, { ts: ev.ts, m: ev.m, c, st: tri(k1.has(k), k2.has(k)) }); }
   const rb1 = new Set(trE(dLo, A1).map(z => z.ts)), rb2 = new Set(trE(dHi, A1h).map(z => z.ts));
-  const lagMin = Math.round((nowReal - (lastY.ts + 300)) / 60);
-  const info = { t, off, name: o.name || "", kr, F, X, R, NEW, miss, volOK, vErr, vk, hmTs, hmNote, lastDone, capEndBarTs, lastY, now, nowReal, lagMin, fileTs: o.fileTs || null,
-    st0: A0.state, st1: A1.state, st1h: A1h.state, T1: A1.T ? A1.T.dir : null, held: tri(!!A1.P.held, !!A1h.P.held), down: tri(A1.state === "down", A1h.state === "down"),
-    rb: NEW.map(b => ({ ts: b.ts, st: tri(rb1.has(b.ts), rb2.has(b.ts)) })), stars: [...evAll.values()],
-    s0new: S0.filter(ev => ev.ts > lastY.ts - 3600).length, last3: (A1.E.last3 || []).map((z, i) => ({ ...z, vol2: ((A1h.E.last3 || [])[i] || {}).vol })) };
-  const rO = { c: { at: now, d: dLo }, t, name: o.name || "", now, head: mode => head(info, mode), foot: foot(info) };
-  return { ok: true, o: rO, info };
+  /* 흐름 해설: 오늘 정규장 확정봉(지연 시세 + 캡처 새 봉) */
+  const today = dLo.bars.filter(b => L(b[0]).day === lastY.day && (!regEnd || b[0] + 300 <= regEnd))
+    .map(b => { const nb = newSet.has(b[0]) ? NEW.find(z => z.ts === b[0]) : null; return { o: b[1], h: b[2], l: b[3], c: b[4], v: !nb ? b[5] : volOK ? Math.round(vk * nb.vh) : null }; });
+  const hist = A1.tf[5].filter(r => r.done).slice(-300).map(r => ({ o: r.o, h: r.h, l: r.l, c: r.c }));   // 지표용: 며칠치 정규장 확정봉(지연 시세 + 캡처 새 봉)
+  const Q = qual(today.length >= 8 ? today : dLo.bars.slice(-60).map(b => ({ o: b[1], h: b[2], l: b[3], c: b[4], v: b[5] })), true, hist);
+  if (Q && Q.vr == null && R.vol){   /* 새 봉 거래량을 못 맞췄으면 캡처 막대 높이 비율로 대신(추정) */
+    const hv = X.slice(Math.max(0, F.k0)).filter(Boolean).map(b => b.vh).filter(v => v != null);
+    if (hv.length >= 23){ Q.vr = avg(hv.slice(-3)) / Math.max(1e-9, avg(hv.slice(-23, -3))); Q.vrEst = true; Q.chk.splice(Q.chk.length - 1, 0, { ok: Q.vr >= 1.2, t: "최근 거래량 증가(막대 높이 · 평균의 1.2배 이상)" }); }
+  }
+  const rbT = NEW.map(b => ({ ts: b.ts, st: tri(rb1.has(b.ts), rb2.has(b.ts)) })), held = tri(!!A1.P.held, !!A1h.P.held), down = tri(A1.state === "down", A1h.state === "down");
+  /* 연구 신호(55%) 표시 조건: 가격 판독 오차 1틱 이하 ∧ 새 봉 거래량을 읽음 ∧ 거래량 오차 범위 양끝에서 판정·⭐·▲가 모두 같음(또는 새 봉 없음) */
+  const unsure = I0 => I0.st1 !== I0.st1h || [...evAll.values()].some(x => x.st === "미확인") || rbT.some(x => x.st === "미확인") || held === "미확인" || down === "미확인";
+  const rsigGate = F.ticks > RSIG_TICK ? `캡처 가격 판독 오차가 약 ${F.ticks.toFixed(1)}틱이라(기준 ${RSIG_TICK}틱 이하) 연구 신호 조건을 확인할 수 없어요`
+    : !NEW.length ? null
+    : !volOK ? "새 봉 거래량을 읽지 못해 연구 신호 조건(거래량 포함)을 확인할 수 없어요"
+    : unsure({ st1: A1.state, st1h: A1h.state }) ? `새 봉 거래량 판독 오차(±${Math.round(vErr * 100)}%) 안에서 조건 충족 여부가 바뀌어 연구 신호를 확인할 수 없어요` : null;
+  const info = { ...base, F, NEW, miss, outReg, volOK, vErr, vk, hmTs, hmNote, lastDone, capEndBarTs, stale, lastY, now, prefix: F.k0,
+    st0: A0.state, st1: A1.state, st1h: A1h.state, T1: A1.T ? A1.T.dir : null, held, down, rb: rbT, stars: [...evAll.values()], hid: T1.hid.filter(e => newSet.has(e.ts)).length,
+    last3: (A1.E.last3 || []).map((z, i) => ({ ...z, vol2: ((A1h.E.last3 || [])[i] || {}).vol })), vw: (A1.tf[5].filter(r => r.done).slice(-1)[0] || {}).vw,
+    Q, tagPrice, prevClose: d.prevClose, rsigGate, msTotal: Math.round(clock() - t0) };
+  const rO = { c: { at: now, d: dLo }, t, name: o.name || "", now, head: mode => headA(info, mode), foot: foot(info), rsigGate };
+  return { ok: true, tier: "A", o: rO, info };
 }
 
-/* ── 8. 화면(머리말) — 아래는 기존 장중 분석 화면(idRender) 그대로 ── */
-function head(I, mode){
-  const d0 = ID_STATE[I.st0] || {}, d1 = ID_STATE[I.st1] || {}, d1h = ID_STATE[I.st1h] || {};
-  const t = I.t, P$ = p => idPx(t, p), T = ts => idHM(idLocal(ts, I.off).m);
-  return headHTML(I, mode, { d0, d1, d1h, P$, T });
+/* ── 8. 화면 ── */
+const PH = { upHigh: "상승 지속(고점 부근)", pullback: "급등 후 눌림", upGiveback: "오른 폭 대부분 반납", downLow: "하락 지속(저점 부근)", rebound: "하락 후 반등", downRecover: "내린 폭 대부분 회복", range: "좁은 범위 횡보" };
+const TR = { up: "상승", down: "하락", flat: "횡보" };
+const badge = s => `<b class="cap-${s === "확인" ? "ok" : s === "추정" ? "est" : "unk"}">${s}</b>`;
+const tw = h => `<div class="cap-tw">${h}</div>`;
+function phaseName(Q){ let p = PH[Q.phase]; if (Q.phase === "pullback" && !Q.fast) p = "상승 후 눌림"; if (Q.phase === "rebound" && !Q.fast) p = "내린 뒤 반등"; return p; }
+/* 가격 표시: A = 판독값 · B = 추정 · C = 미확인(현재가에서 '봉 크기 n개' 위·아래) */
+function lvTxt(I, Q, p){
+  if (p == null) return "—";
+  if (I.tier === "C"){ const dv = (p - Q.last.c) / Q.u; return `현재 위치보다 봉 ${Math.abs(dv).toFixed(1)}개 크기 ${dv > 0 ? "위" : "아래"} <span class="cap-s">(가격 미확인)</span>`; }
+  return `<b>${px$(I.t, p)}</b>${I.tier === "B" ? " <span class=\"cap-s\">(추정)</span>" : ""}`;
 }
-function headHTML(I, mode, z){
-  const { d0, d1, d1h, P$, T } = z, pro = mode === "pro", L = I.lastY;
-  const capRange = `${T(I.capEndBarTs)}~${T(I.capEndBarTs + 300)} 사이`;
-  const capTxt = I.hmTs != null ? `<b>${T(I.hmTs)}</b> <span class="cap-s">입력값</span> · 차트로 확인된 범위 ${capRange}` : `<b>${capRange}</b> <span class="cap-s">차트 마지막 봉 위치로 확인 · 정확한 시각은 미확인</span>`;
-  const fileTxt = I.fileTs ? ` · 파일 시각 ${new Date(I.fileTs).toTimeString().slice(0, 5)}(참고 — 기기마다 캡처 시각과 다를 수 있어요)` : "";
-  const nowTxt = T(I.nowReal);   // 다른 시각들과 같은 시장 현지 시각으로
-  const nNew = I.NEW.length, newTxt = nNew ? `${T(I.NEW[0].ts)}~${T(I.NEW[nNew - 1].ts + 300)} 확정봉 ${nNew}개` : "새 확정봉 없음";
+function easyBlock(I, Q){
+  if (!Q) return `<div class="cap-sum"><span>읽은 봉이 8개보다 적어 흐름 해설을 만들지 않았어요.</span></div>`;
+  const ph = phaseName(Q), pctTxt = Q.pct != null ? ` · 되돌림 ${Math.round(Q.pct * 100)}%` : "";
+  const sup = Q.sup ? lvTxt(I, Q, Q.sup.p) : "가까운 지지 없음(최근 저점 아래)", res = Q.res ? lvTxt(I, Q, Q.res.p) : "가까운 저항 없음(최근 고점 위)";
+  const est = I.tier !== "A" || Q.vrEst || (I.NEW && I.NEW.length > 0);
+  const volTxt = Q.vr == null ? "거래량은 읽지 못했어요(미확인)" : `최근 3봉 거래량이 그 앞 20봉 평균의 <b>${Q.vr.toFixed(1)}배</b>${Q.vr >= 1.5 ? " — 크게 늘었어요" : Q.vr >= 1.2 ? " — 늘었어요" : Q.vr <= 0.7 ? " — 줄었어요" : " — 보통이에요"}${est ? " <span class=\"cap-s\">(캡처 막대 높이 포함 · 추정)</span>" : ""}`;
+  const ok = Q.chk.filter(c => c.ok).length, P$ = p => I.tier === "C" ? "" : ` ${px$(I.t, p)}`;
+  const watch = [];
+  if (Q.res) watch.push(`저항${P$(Q.res.p)} ${I.tier === "C" ? "(최근 고점) " : ""}위에서 5분봉이 <b>마감</b>하는지`);
+  watch.push("그 봉 거래량이 최근 20봉 평균의 1.5배 이상인지");
+  if (Q.sup) watch.push(`지지${P$(Q.sup.p)} ${I.tier === "C" ? "(최근 저점) " : ""}아래로 마감하면 눌림이 아니라 하락 전환일 수 있어요`);
+  return `<div class="cap-sum">
+    <span>📈 지금 5분봉: <b>${TR[Q.trend]}</b> · 큰 흐름: <b>${ph}</b>${pctTxt}</span>
+    <span>🧱 지지 ${sup} · 저항 ${res}</span>
+    <span>📊 ${volTxt}</span>
+    <span>🔁 재돌파 근거 <b>${ok}/${Q.chk.length}</b>: ${Q.chk.map(c => `${c.ok ? "✅" : "⬜"} ${c.t}`).join(" · ")} <span class="cap-s">(점검표일 뿐 상승 확률이 아니에요)</span></span>
+    <span>👀 앞으로 볼 것: ${watch.join(" · ")}</span>
+  </div>`;
+}
+function indTable(I, Q){
+  if (!Q) return "";
+  const f1 = x => x == null ? "—" : x.toFixed(1), Z = Q.ind;
+  const rows = [
+    ["RSI(14)", f1(Z.rsi), Z.rsi == null ? "봉 부족" : Z.rsi >= 70 ? "과열권(70+)" : Z.rsi <= 30 ? "침체권(30-)" : "중간", Z.rsi == null ? "미확인" : "추정"],
+    ["스토캐스틱(14,1,3) %K · %D", Z.st ? `${f1(Z.st.k)} · ${f1(Z.st.d)}` : "—", Z.st ? (Z.st.k > Z.st.d ? "%K가 %D 위" : "%K가 %D 아래") : "봉 부족", Z.st ? "추정" : "미확인"],
+    ["MACD(12,26,9)", Z.md ? (Q.priced ? `${Z.md.m.toFixed(I.kr ? 0 : 2)} · 시그널 ${Z.md.s.toFixed(I.kr ? 0 : 2)}` : (Z.md.m > 0 ? "0 위" : "0 아래")) : "—", Z.md ? `${Z.md.h > 0 ? "시그널 위" : "시그널 아래"}${Z.md.h > Z.md.hp ? " · 막대 커짐" : " · 막대 작아짐"}` : "봉 부족", Z.md ? "추정" : "미확인"],
+    ["EMA9 · EMA20", Q.priced ? `${px$(I.t, Z.e9)} · ${px$(I.t, Z.e20)}` : "—", Z.emaUp ? "EMA9가 위(단기 강세)" : "EMA9가 아래(단기 약세)", "추정"],
+    ["최근 3봉 거래량 ÷ 앞 20봉 평균", Q.vr == null ? "—" : Q.vr.toFixed(2) + "배", Q.vUpDn == null ? "" : `오른 봉/내린 봉 거래량 ${Q.vUpDn.toFixed(2)}배`, Q.vr == null ? "미확인" : I.tier === "A" && !Q.vrEst && !(I.NEW && I.NEW.length) ? "확인" : "추정"],
+  ];
+  return tw(`<table class="cap-t"><thead><tr><th>지표(화면 설명용 · 판정에 안 씀 · 5분봉 ${Q.ind.hn}개로 계산)</th><th>값</th><th>읽는 법</th><th>상태</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${badge(r[3])}</td></tr>`).join("")}</tbody></table>`);
+}
+function readTxt(I){
+  const R = I.R, g = R.grid ? `가격 격자선 ${R.grid.ys.length}줄(간격 ${R.grid.step.toFixed(1)}px)` : "가격 격자선 못 찾음";
+  return `봉 ${R.nBars}/${R.nSlots}칸 인식(흐린 후보 ${R.nWeak}) · 봉 간격 ${R.spacing.toFixed(2)}px · 몸통 폭 ${R.bodyW}px · ${R.scheme} · ${R.dark ? "어두운" : "밝은"} 화면 · 창 ${R.panes}개 · ${R.vol ? "거래량 막대 읽음" : "거래량 막대 못 찾음"} · ${g}${R.tags.length ? ` · 가격 축 색 상자 ${R.tags.length}개` : ""} · 판독 ${I.msRead}ms`;
+}
+function timeRows(I){
+  const T = ts => idHM(idLocal(ts, I.off).m);
+  const fileTxt = I.fileTs ? ` · 파일 시각 ${T(I.fileTs / 1000)}(참고 — 기기마다 캡처 시각과 다를 수 있어요)` : "";
+  let r = `<tr><th>분석 시각</th><td><b>${T(I.nowReal)}</b> <span class="cap-s">지금(${I.kr ? "한국" : "미국 동부"} 시각)</span></td></tr>`;
+  if (I.lastY) r += `<tr><th>지연 시세 기준</th><td><b>${T(I.lastY.ts)}~${T(I.lastY.ts + 300)}</b> 확정봉까지 <span class="cap-s">야후 · 지금보다 약 ${Math.max(0, Math.round((I.nowReal - (I.lastY.ts + 300)) / 60))}분 늦음</span></td></tr>`;
+  if (I.tier === "A" && !I.stale){
+    const capRange = `${T(I.capEndBarTs)}~${T(I.capEndBarTs + 300)} 사이`;
+    r += `<tr><th>캡처 시각</th><td>${I.hmTs != null ? `<b>${T(I.hmTs)}</b> <span class="cap-s">입력값</span> · 차트로 확인된 범위 ${capRange}` : `<b>${capRange}</b> <span class="cap-s">차트 마지막 봉 위치로 확인 · 정확한 시각은 미확인</span>`}${fileTxt}</td></tr>`;
+    r += `<tr><th>아래 분석 기준</th><td><b>${T(I.now)}</b> <span class="cap-s">캡처의 마지막 확정봉 끝(또는 입력한 캡처 시각) 기준으로 다시 계산</span></td></tr>`;
+  } else if (I.tier === "A") r += `<tr><th>캡처 시각</th><td><b>지연 시세보다 앞선 구간</b> <span class="cap-s">캡처 봉이 이미 지연 시세에 다 들어 있어요 — 새로 더할 봉이 없어요</span>${fileTxt}</td></tr>`;
+  else r += `<tr><th>캡처 시각</th><td><b>미확인</b> <span class="cap-s">캡처 봉의 시각을 지연 시세로 확정하지 못했어요</span>${fileTxt}</td></tr>`;
+  return r;
+}
+const TIER = { A: ["A · 수치 분석", "지연 시세와 맞춘 가격으로 기존 판정을 다시 계산했어요"], B: ["B · 추정 분석", "가격은 추정값이에요 — 기존 판정·연구 신호는 지연 시세 그대로예요"], C: ["C · 모양 분석", "가격을 확인하지 못해 차트 모양만 해설해요 — 가격 숫자는 만들지 않았어요"] };
+function wrap(I, body){
+  const [a, b] = TIER[I.tier];
+  return `<div class="cap-card" data-captier="${I.tier}"><div class="cap-h">📷 캡처 분석 결과 <span class="cap-tier cap-tier-${I.tier}">${a}</span><span class="cap-s">${b}</span></div><table class="cap-time"><tbody>${timeRows(I)}</tbody></table>${body}</div>`;
+}
+function headA(I, mode){
+  const d0 = ID_STATE[I.st0] || {}, d1 = ID_STATE[I.st1] || {}, d1h = ID_STATE[I.st1h] || {};
+  const t = I.t, P$ = p => px$(t, p), T = ts => idHM(idLocal(ts, I.off).m), pro = mode === "pro", F = I.F;
+  const nNew = I.NEW.length, newTxt = nNew ? `${T(I.NEW[0].ts)}~${T(I.NEW[nNew - 1].ts + 300)} 확정봉 ${nNew}개` : "새로 더한 확정봉 없음";
   const stLine = I.st1 === I.st1h ? `<b>${d1.t || I.st1}</b>` : `<b>미확인</b> <span class="cap-s">(새 봉 거래량에 따라 ${d1.t || I.st1} 또는 ${d1h.t || I.st1h})</span>`;
   const starsNow = I.stars.filter(x => x.c.dir === "up"), warns = I.stars.filter(x => x.c.dir === "down");
   const evTxt = list => list.length ? list.map(x => `${idHM(x.m)} ${x.c.dir === "up" ? "⭐" : "⚠️"} ${x.c.name || x.c.pat || x.c.id} <b class="cap-${x.st === "충족" ? "ok" : x.st === "미확인" ? "unk" : "no"}">${x.st}</b>`).join(" · ") : "없음";
-  const volTxt = I.volOK ? `거래량 맞춤 오차 ${Math.round(I.vErr * 100)}% — 새 봉 거래량은 캡처 판독값` : `<b>새 봉 거래량 미확인</b>${I.vErr != null ? `(맞춤 오차 ${Math.round(I.vErr * 100)}%)` : "(거래량 막대를 찾지 못함)"} — 아래 화면은 새 봉 거래량을 0으로 둔 보수 계산이고, 거래량에 따라 바뀌는 조건은 이 표의 '미확인'을 보세요`;
-  const tickE = (I.F.rms / tickOf(I.t, L.c));
-  const easy = `<div class="cap-sum"><b>${I.st0 === I.st1 && I.st1 === I.st1h ? "캡처를 반영해도 판정이 같아요" : "캡처를 반영하면 판정이 달라져요"}</b>
-      <span>지연 시세만: <b>${d0.t || I.st0}</b> → 캡처 반영: ${stLine}</span>
-      <span>새로 읽은 봉: ${newTxt}${I.lastDone ? "" : " · 진행 중인 마지막 봉은 확정 전이라 뺐어요"}</span>
-      <span>새 봉의 ⭐ 연구 후보: ${evTxt(starsNow)} · ⚠️ 하락 주의: ${evTxt(warns)}</span></div>`;
-  const rows = I.NEW.map(b => `<tr><td>${T(b.ts)}</td><td>${P$(b.o)}</td><td>${P$(b.h)}</td><td>${P$(b.l)}</td><td>${P$(b.c)}</td><td>${I.volOK ? Math.round(I.vk * b.vh).toLocaleString() : "미확인"}</td><td>${(I.rb.find(x => x.ts === b.ts) || {}).st || "—"}</td></tr>`).join("");
-  const l3 = I.last3.map(x => `<tr><td>${idHM(x.m)} 봉</td><td>EMA9 재돌파 ${x.cross ? "충족" : "불충족"}</td><td>캔들 ${x.candle ? "충족" : "불충족"}</td><td>거래량 1.2배 ${I.volOK ? (x.vol ? "충족" : "불충족") : (x.vol === x.vol2 ? (x.vol ? "충족" : "불충족") : "미확인")}</td></tr>`).join("");
-  const proBox = pro ? `<details class="cap-pro" open><summary>판독 세부(전문가)</summary>
-      <div class="cap-s">캡처 봉 ${I.X.filter(Boolean).length}개 인식(봉 간격 ${I.R.spacing.toFixed(1)}px · ${I.R.scheme}) · 지연 시세와 겹친 봉 ${I.F.n}개 · 가격 맞춤 오차 ±${P$(I.F.rms)}(약 ${tickE.toFixed(1)}틱 · 봉 고저폭의 ${Math.round(I.F.err * 100)}%) · 1픽셀 ≈ ${P$(Math.abs(I.F.b))} · 상승·하락 색 일치 ${I.F.dir == null ? "판단 표본 부족" : Math.round(I.F.dir * 100) + "%"}</div>
+  const last = nNew ? I.NEW[nNew - 1].c : I.lastY.c, chg = I.prevClose ? (last / I.prevClose - 1) * 100 : null;
+  const sess = `정규장 봉만 이어 붙였어요${I.prefix ? ` · 앞쪽 ${I.prefix}칸은 지연 시세와 안 맞아(시간외·다른 날로 보임) 뺐어요` : ""}${I.outReg > 0 ? ` · 정규장 5분봉 뒤(15:00~ · 시간외) ${I.outReg}칸은 이어 붙이지 않았어요` : ""}`;
+  const easy = `<div class="cap-sum">
+      <span>💰 캡처 기준 마지막 확정봉 종가 <b>${P$(last)}</b>${chg != null ? ` (전일 대비 ${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` : ""} <span class="cap-s">판독 오차 ±${P$(F.rms)}</span>${I.tagPrice != null ? ` · 화면 현재가 표시 ≈ ${P$(I.tagPrice)} <span class="cap-s">(추정)</span>` : ""}</span>
+      <span><b>${I.st0 === I.st1 && I.st1 === I.st1h ? "캡처를 반영해도 판정이 같아요" : "캡처를 반영하면 판정이 달라져요"}</b> — 지연 시세만: <b>${d0.t || I.st0}</b> → 캡처 반영: ${stLine}</span>
+      <span>새로 읽은 봉: ${newTxt}${I.lastDone || I.stale ? "" : " · 진행 중인 마지막 봉은 확정 전이라 뺐어요"} · ${sess}</span>
+      <span>새 봉의 ⭐ 연구 후보: ${evTxt(starsNow)} · ⚠️ 하락 주의: ${evTxt(warns)}${I.hid ? ` · 횡보 필터로 숨긴 ⭐ ${I.hid}개` : ""}</span>
+    </div>${easyBlock(I, I.Q)}`;
+  if (!pro) return wrap(I, easy + `<div class="cap-s">${!I.NEW.length ? "새로 더한 봉이 없어요" : I.volOK ? `새 봉 거래량은 캡처 막대 높이로 추정했어요(오차 ±${Math.round(I.vErr * 100)}% — 이 범위에서 바뀌는 조건은 '미확인')` : "새 봉 거래량은 읽지 못해 거래량 조건은 '미확인'이에요"} · 가격 판독 오차 약 ${F.ticks.toFixed(1)}틱 · 연구 신호(과거 55%+ 적중률): ${I.rsigGate ? "<b>미확인</b>" : "아래 장중 화면에 표시"} · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`);
+  const volTxt = I.volOK ? `거래량 맞춤 오차 ±${Math.round(I.vErr * 100)}%(겹친 봉의 막대 높이 ↔ 실제 거래량) — 새 봉 거래량은 막대 높이로 추정했고, 아래 장중 화면은 오차 범위의 <b>낮은 쪽</b>으로 계산 · 범위 양끝에서 달라지는 조건은 '미확인'` : `<b>새 봉 거래량 미확인</b>${I.vErr != null ? `(맞춤 오차 ${Math.round(I.vErr * 100)}%)` : "(거래량 막대를 못 찾았거나 맞출 쌍 부족)"} — 아래 화면은 새 봉 거래량을 0으로 둔 보수 계산이고, 거래량에 따라 바뀌는 조건은 '미확인'으로 적어요`;
+  const trialOn = typeof idTrialOn === "function" && idTrialOn(t);
+  const rows = I.NEW.map(b => `<tr><td>${T(b.ts)}</td><td>${idPx(t, b.o)}</td><td>${idPx(t, b.h)}</td><td>${idPx(t, b.l)}</td><td>${idPx(t, b.c)}</td><td>${I.volOK ? `≈${Math.round(I.vk * b.vh).toLocaleString()}` : "미확인"}</td><td>${(I.rb.find(x => x.ts === b.ts) || {}).st || "—"}</td></tr>`).join("");
+  const l3 = I.last3.map(x => `<tr><td>${idHM(x.m)} 봉</td><td>EMA9 재돌파 ${x.cross ? "충족" : "불충족"}</td><td>캔들 ${x.candle ? "충족" : "불충족"}</td><td>거래량 1.2배 ${x.vol === x.vol2 ? (x.vol ? "충족" : "불충족") : "미확인"}</td></tr>`).join("");
+  const ax = I.snap ? `가격 격자선 ${I.snap.lines}줄로 축 보정(한 칸 ${P$(I.snap.nice)} · 보정 전 오차 ±${P$(F.rms0)})` : "격자선 축 보정 없음";
+  const proBox = `<details class="cap-pro" open><summary>판독 세부(전문가)</summary>
+      <div class="cap-s">${readTxt(I)}</div>
+      <div class="cap-s">지연 시세와 연속으로 맞은 봉 <b>${F.n}개</b>(캡처 ${F.k0 + 1}~${F.k1 + 1}번째 칸) · 가격 맞춤 오차 ±${P$(F.rms)}(약 ${F.ticks.toFixed(1)}틱 · 봉 고저폭의 ${Math.round(F.err * 100)}%) · 1픽셀 ≈ ${P$(Math.abs(F.b))} · 상승·하락 색 일치 ${F.dir == null ? "판단 표본 부족" : Math.round(F.dir * 100) + "%"} · ${ax}</div>
       <div class="cap-s">${volTxt}</div>
       ${I.miss.length ? `<div class="cap-s">⚠️ ${T(I.miss[0])} 봉을 읽지 못해 그 뒤는 이어 붙이지 않았어요</div>` : ""}${I.hmNote ? `<div class="cap-s">⚠️ ${I.hmNote}</div>` : ""}
-      ${rows ? `<table class="cap-t"><thead><tr><th>캡처 봉</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>${typeof idTrialOn === "function" && idTrialOn(I.t) ? "▲ 개선 재돌파(RB1 · 시험)" : "▲ 재돌파"}</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
-      ${l3 ? `<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)${typeof idTrialOn === "function" && idTrialOn(I.t) ? " · 🧪 시험 종목은 여기에 30분 추세 위·직전 12봉 고가 돌파·VWAP 위가 더해져야 ▲(RB1)" : ""}</th></tr></thead><tbody>${l3}</tbody></table>` : ""}
-      <div class="cap-s">30분 추세 ${I.T1 === "up" ? "위" : I.T1 === "down" ? "아래" : I.T1 === "flat" ? "옆" : "미확인"} · 15분 지지 확인 ${I.held} · 하락 주의 상태 ${I.down} · 읽은 가격은 가장 가까운 호가 단위로 반올림 · 캡처 판독값은 ±${P$(I.F.rms)} 오차가 있어요</div>
-      <div class="cap-s">연구 항목(v3.1) — 판정에 쓰지 않아요. 검증을 통과한 산식이 생기면 여기에 충족/불충족/미확인으로 표시해요.</div>
-    </details>` : `<div class="cap-s">${I.volOK ? "새 봉 거래량은 캡처에서 읽은 값이에요" : "새 봉 거래량은 읽지 못해 거래량 조건은 '미확인'이에요"} · 가격 판독 오차 약 ${tickE.toFixed(1)}틱 · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`;
-  return `<div class="cap-card">
-    <div class="cap-h"><b>📷 캡처 분석 결과</b><span class="lv2">시험판</span><span class="cap-s">실제 증권사 화면으로 보정하기 전 — 판독 오차가 있을 수 있어요</span></div>
-    <table class="cap-time"><tbody>
-      <tr><th>분석 시각</th><td><b>${nowTxt}</b> <span class="cap-s">지금(${I.kr ? "한국" : "미국 동부"} 시각)</span></td></tr>
-      <tr><th>지연 시세 기준</th><td><b>${T(L.ts)}~${T(L.ts + 300)}</b> 확정봉까지 <span class="cap-s">야후 · 지금보다 약 ${I.lagMin}분 늦음</span></td></tr>
-      <tr><th>캡처 시각</th><td>${capTxt}${fileTxt}</td></tr>
-      <tr><th>아래 분석 기준</th><td><b>${T(I.now)}</b> <span class="cap-s">캡처의 마지막 확정봉 끝(또는 입력한 캡처 시각) 기준으로 다시 계산</span></td></tr>
-    </tbody></table>
-    ${easy}${proBox}
-  </div>`;
+      ${rows ? tw(`<table class="cap-t"><thead><tr><th>캡처 봉 ${badge("추정")}</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>${trialOn ? "▲ 개선 재돌파(RB1 · 시험)" : "▲ 재돌파"}</th></tr></thead><tbody>${rows}</tbody></table>`) : ""}
+      ${l3 ? tw(`<table class="cap-t"><thead><tr><th colspan="4">▲ 5분 재돌파 조건(최근 확정 3봉)${trialOn ? " · 🧪 시험 종목은 여기에 30분 추세 위·직전 12봉 고가 돌파·VWAP 위가 더해져야 ▲(RB1)" : ""}</th></tr></thead><tbody>${l3}</tbody></table>`) : ""}
+      <div class="cap-s">30분 추세 ${I.T1 === "up" ? "위" : I.T1 === "down" ? "아래" : I.T1 === "flat" ? "옆" : "미확인"} · 15분 지지 확인 ${I.held} · 하락 주의 상태 ${I.down}${I.vw != null ? ` · VWAP ${P$(I.vw)}` : ""} · 읽은 가격은 가장 가까운 호가 단위로 반올림</div>
+      ${indTable(I, I.Q)}
+      <div class="cap-s">🔬 연구 신호(과거 55%+ 적중률): ${I.rsigGate ? `<b>미확인</b> — ${I.rsigGate}` : "가격 오차 1틱 이하·새 봉 거래량 확인 → 아래 장중 화면의 연구 신호 줄에 캡처 반영 값으로 표시돼요(과거 적중률이지 앞으로의 상승 확률이 아니에요)"}</div>
+      <div class="cap-s">화면에 적힌 지표 숫자(RSI·스토캐스틱·MACD 값)·등락률은 글자 판독(OCR)을 하지 않아 읽지 않았어요 — 같은 지표를 봉에서 직접 계산했어요(증권사는 시간외 봉도 넣어 계산해 값이 조금 다를 수 있어요).</div>
+    </details>`;
+  return wrap(I, easy + proBox);
+}
+function headBC(I, mode){
+  const pro = mode === "pro", Q = I.Q, F = I.F;
+  const whyTxt = I.why.length ? `<div class="cap-why">ⓘ ${I.tier === "B" ? "수치 분석 대신 추정 분석인 이유" : "가격을 확인하지 못한 이유"}: ${I.why.join(" · ")}</div>` : "";
+  const lastEst = I.tier === "B" && I.estNew && I.estNew.length ? I.estNew[I.estNew.length - 1] : null;
+  const est = lastEst ? `<span>💰 캡처 마지막 봉 종가 <b>${px$(I.t, lastEst.c)}</b> <span class="cap-s">(추정 · ±${px$(I.t, F.rms)})</span>${I.tagPrice != null ? ` · 화면 현재가 표시 ≈ ${px$(I.t, I.tagPrice)} <span class="cap-s">(추정)</span>` : ""}</span>` : "";
+  const top = `<div class="cap-sum">${est}<span>${I.lastY ? "아래 장중 화면은 <b>지연 시세만</b>으로 계산한 기존 판정이에요(캡처 값을 섞지 않았어요)." : "지연 시세를 받지 못해 장중 화면은 없어요."}</span><span class="cap-s">해설 자료: ${I.Qsrc}</span></div>`;
+  if (!pro) return wrap(I, whyTxt + top + easyBlock(I, Q) + `<div class="cap-s">연구 신호(과거 55%+ 적중률): <b>미확인</b> — 캡처 가격을 확인하지 못해 조건을 볼 수 없어요 · 자세한 판독표는 🧑‍💼 전문가 보기에서 볼 수 있어요</div>`);
+  const fitTxt = F ? `가장 길게 맞은 구간 ${F.n}봉 · 오차 ±${px$(I.t, F.rms)}(약 ${(F.ticks || 0).toFixed(1)}틱 · 봉 고저폭의 ${Math.round(F.err * 100)}%) · 색 일치 ${F.dir == null ? "표본 부족" : Math.round(F.dir * 100) + "%"}${I.F2 ? ` · 다른 정렬도 ${I.F2.n}봉 맞음(모호)` : ""}` : "믿을 만한 맞춤 구간 없음";
+  const estRows = I.tier === "B" && I.estNew ? I.estNew.map(b => `<tr><td>${b.k + 1}번째 칸</td><td>${idPx(I.t, b.o)}</td><td>${idPx(I.t, b.h)}</td><td>${idPx(I.t, b.l)}</td><td>${idPx(I.t, b.c)}</td></tr>`).join("") : "";
+  const proBox = `<details class="cap-pro" open><summary>판독 세부(전문가)</summary>
+      <div class="cap-s">${readTxt(I)}</div>
+      <div class="cap-s">지연 시세 맞춤: ${fitTxt}</div>
+      ${estRows ? tw(`<table class="cap-t"><thead><tr><th>지연 시세 뒤 캡처 봉 ${badge("추정")}</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th></tr></thead><tbody>${estRows}</tbody></table>`) : ""}
+      ${indTable(I, Q)}
+      <div class="cap-s">기존 산식(▲ 재돌파·⭐ 별표·횡보 필터·주의장 연구)은 캡처 값으로 다시 계산하지 않았어요 — 가격이 ${I.tier === "B" ? "추정값" : "미확인"}이라 조건을 확인할 수 없어요. 아래 장중 화면이 있으면 지연 시세 기준 그대로예요.</div>
+      <div class="cap-s">${I.tier === "C" ? "C단계 지표는 가격 대신 화면 세로 위치로 계산했어요 — RSI·스토캐스틱·EMA 위아래는 축 배율과 무관해 의미가 있고, MACD는 부호·방향만 봐요. " : ""}화면에 적힌 지표 숫자·등락률은 글자 판독(OCR)을 하지 않아 읽지 않았어요.</div>
+    </details>`;
+  return wrap(I, whyTxt + top + easyBlock(I, Q) + proBox);
 }
 function foot(I){
-  return `<div class="id-foot"><button type="button" class="id-re" data-capclose="1">✕ 캡처 분석 닫기</button><span>📷 이미지는 이 기기 안에서만 읽었고 저장·전송하지 않았어요 · 판독 숫자도 닫으면 사라져요</span></div>`;
+  return `<div class="id-foot"><button type="button" class="id-re" data-capclose="1">✕ 캡처 분석 닫기</button><span>📷 이미지는 이 기기 안에서만 읽었고 저장·전송하지 않았어요 · 판독 숫자도 닫으면 사라져요 · 판독 ${I.msRead}ms · 전체 ${I.msTotal}ms</span></div>`;
 }
 
-window.CAPX = { analyze, _test: { readChart, fit, colorMask } };
+window.CAPX = { analyze, _test: { readChart, run, fit, classify, gridFit, qual, snapAxis } };
 })();
