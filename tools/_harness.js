@@ -106,9 +106,10 @@ ${o.tail || ''}
  *   patch  [[찾을 문자열, 바꿀 문자열], ...] — 페이지를 올리기 전에 코드를 고친다.
  *          진단용으로 내부 값을 밖으로 빼낼 때만 쓴다(예: result._rows=out).
  *          찾는 문자열이 없으면 즉시 죽는다 — 조용히 원본이 도는 걸 막는다.
+ *   source 다른 판의 index.html 본문(문자열) — 예전 커밋과 지금을 나란히 대조할 때(tools/check-kr-theme-l5.js --ref).
  */
 function loadPage(opts){
-  let code = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/.exec(src())[1];   // 외부 파일(<script src=…>, 예: opex.js)은 건너뛰고 본문 스크립트만
+  let code = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/.exec((opts && opts.source) || src())[1];   // 외부 파일(<script src=…>, 예: opex.js)은 건너뛰고 본문 스크립트만
   ((opts && opts.patch) || []).forEach(([from, to]) => {
     if(!code.includes(from)) die(`loadPage patch 앵커 없음: ${from.slice(0,60)}`);
     code = code.replace(from, to);
