@@ -721,13 +721,27 @@
       return u === 'hundred million' ? sg + '$' + fmt(v / 10) + 'B' : sg + '$' + fmt(v * 10) + 'M';
     });
   }
+  /* 한국어는 '1년에 약 40번(미장 …)'처럼 괄호를 붙여 쓰지만 영어 문장은 'a year (US market …)'으로 띄운다.
+     붙여 쓰는 표기는 그대로 둔다: 승률(건수) 71%(22)·58%(+42%p) · 티커(만기일) AEM(2027-04-16) · 약어 PCR(OI)·GEX(A) · 함수 max(30%, …)·q(BH) · day(s) */
+  var PFN = /(?:^|[^A-Za-z])(?:max|min|avg|abs|log|ln|exp|sum)$|(?:^|[\s·,;:(\[])[A-Za-z]$/, PAB = /(?:^|[^A-Za-z0-9])[A-Z][A-Z0-9.&\-]{0,7}$/;
+  function needSp(pre, post) {
+    if (!/[A-Za-z0-9%)\]]$/.test(pre) || /^(?:s\)|\))/.test(post)) return false;   /* day(s) · evaluate() */
+    if (PFN.test(pre)) return false;
+    if (PAB.test(pre) && (/^[A-Z0-9]/.test(post) || /^[A-Za-z][\w.%\-]*\)/.test(post))) return false;   /* PCR(volume)·GEX(A) */
+    if (/(?:\d|%|%p)$/.test(pre) && /^[+\-−]?\d/.test(post)) return false;
+    return true;
+  }
+  function pspace(x) {
+    if (x.indexOf('(') < 1) return x;
+    return x.replace(/([^\s(])\(/g, function (all, c, i) { return needSp(x.slice(Math.max(0, i - 23), i + 1), x.slice(i + 2, i + 30)) ? c + ' (' : all; });
+  }
   var CACHE = new Map(), OUTS = new Set();
   function tr(raw) {
     if (!raw || !HG.test(raw) || OUTS.has(raw)) return raw;
     var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
     var s = raw.trim().replace(/\s+/g, ' ');
     var o = CACHE.get(s);
-    if (o === undefined) { try { o = money(core(s)); } catch (e) { o = s; } CACHE.set(s, o); }
+    if (o === undefined) { try { o = core(s); if (o !== s) o = pspace(money(o)); } catch (e) { o = s; } CACHE.set(s, o); }
     var res = lead + o + trail; OUTS.add(res); return res;
   }
 
@@ -747,15 +761,30 @@
   var LEAD = { '보통': 'Typically' };
   function doText(n) {
     var v = n.nodeValue;
-    if (!v || !HG.test(v) || OUTS.has(v)) return;
+    if (!v || OUTS.has(v)) return;
+    if (!HG.test(v) && v.charCodeAt(0) !== 40) return;   /* 한글이 없어도 '('로 시작하면 앞 조각과의 띄어쓰기만 본다 */
     if (skipEl(n.parentElement)) return;
     var t = xl(n, v);
-    if (t !== v) { n.nodeValue = t; ORIG.set(n, [v, t]); }
+    if (t !== v) { n.nodeValue = t; ORIG.set(n, [v, t]); OUTS.add(t); }
   }
   function xl(n, v) {
-    var k = v.trim();
-    if (LEAD[k] && n.nextSibling && n.nextSibling.nodeType === 1 && !n.previousSibling) { var t = v.replace(k, LEAD[k]); OUTS.add(t); return t; }
-    return tr(v);
+    var k = v.trim(), t;
+    if (LEAD[k] && n.nextSibling && n.nextSibling.nodeType === 1 && !n.previousSibling) { t = v.replace(k, LEAD[k]); OUTS.add(t); return t; }
+    return lspace(n, tr(v));
+  }
+  /* 앞 조각(바로 앞 글자 마디 · 굵은 글씨 같은 줄 안 요소)의 끝 글자를 보고 '(' 앞에 한 칸 띄운다 — 번역이 끝난 영어 글자에만 */
+  var INL = { B: 1, I: 1, EM: 1, STRONG: 1, SPAN: 1, SMALL: 1, A: 1, U: 1, MARK: 1, SUB: 1, SUP: 1, ABBR: 1, LABEL: 1, BUTTON: 1 };   /* BUTTON: 옵션·경제의 용어 버튼(ec-term) */
+  function prevTail(n) {
+    var c = n;
+    while (!c.previousSibling && c.parentElement && INL[c.parentElement.tagName]) c = c.parentElement;
+    var p = c.previousSibling; if (!p) return '';
+    var s = p.nodeType === 3 ? p.nodeValue : (p.nodeType === 1 && INL[p.tagName] ? p.textContent : '');
+    return (s || '').slice(-24);
+  }
+  function lspace(n, t) {
+    if (t.charCodeAt(0) !== 40 || HG.test(t)) return t;
+    var pre = prevTail(n);
+    return pre && needSp(pre, t.slice(1, 30)) ? ' ' + t : t;
   }
   function doAttrs(el) {
     if (el.nodeType !== 1 || el.hasAttribute('data-noi18n')) return;
