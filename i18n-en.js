@@ -61,6 +61,30 @@
 
   /* ── 통째 문구(화면에서 모은 문구 · 숫자는 자리표시) ── */
   var D = {
+    /* 2026-12-19 ㉙ 첫 화면의 숨은 장중·캡처 패널(펼쳐야 보임) */
+    "🟢 초보자": "🟢 Beginner",
+    "🔵 전문가": "🔵 Expert",
+    "ⓘ 실시간이 아닌 지연 데이터예요 · 미장 약 1분 · 국장 약 20분": "ⓘ Delayed data, not real-time · US about {} min · Korea about {} min",
+    "버튼을 눌렀을 때만": "Loads only when you press the button",
+    "불러와요(자동 조회 없음). 연구 후보는 매매 신호가 아니에요.": "(no automatic lookup). Research candidates are not trading signals.",
+    "📡 전체종목 신호 조회": "📡 Scan all stocks for signals",
+    "📷 캡처 분석": "📷 Screenshot analysis",
+    "시험판": "Beta",
+    "캡처 시각": "Capture time",
+    "(선택)": "(optional)",
+    "🖼️ 5분봉 차트 캡처 고르기": "🖼️ Choose a {}-min chart screenshot",
+    "캡처로 분석하기": "Analyze screenshot",
+    "— 평소 보는 증권사 5분봉 화면을 보조지표·확대 설정 그대로 캡처해 올리면 돼요. 캡처 봉을 지연 시세와": "— Just upload a screenshot of your broker's {}-min chart as you usually view it, indicators and zoom included. If the screenshot's bars match the delayed quotes on",
+    "8봉 이상 맞추면 수치 분석": "{}+ bars, you get a numeric analysis",
+    ", 덜 맞으면": "; with fewer matches, an",
+    "추정 분석": "estimated analysis",
+    ", 못 맞추면 가격 없이": "; with no match, a price-free",
+    "모양 분석": "shape analysis",
+    "으로 보여 줘요. 확인할 수 없는 값은": ". Values that can't be confirmed are shown as",
+    "으로 표시해요.": ".",
+    "🔒 이미지는 이 기기 안에서만 읽고": "🔒 Images are read only on this device and",
+    "저장·전송하지 않아요": "never saved or sent",
+    ". 매매 신호가 아니에요.": ". Not a trading signal.",
     /* 머리말·탭·공통 버튼 */
     '지금이니?': 'Is It Now?',
     '지금이니? — 매수/매도 기술적 신호 모니터링': 'Is It Now? — Buy/Sell Technical Signal Monitor',
@@ -595,9 +619,14 @@
   Object.keys(P).forEach(function (k) { addFrag(k, P[k]); });
   Object.keys(FR).forEach(function (c) { FR[c].sort(function (a, b) { return b[0].length - a[0].length; }); });
 
+  var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function fill(v, n) {
     var i = 0;
-    return v.replace(/\{(\d*)\}/g, function (_, d) { var x = d !== '' ? n[+d] : n[i++]; return x == null ? '' : x; });
+    /* {m0}: 원문 0번째 숫자를 달 이름으로(예: '10월' → October) */
+    return v.replace(/\{(m?)(\d*)\}/g, function (_, m, d) {
+      var x = d !== '' ? n[+d] : n[i++]; if (x == null) return '';
+      return m ? (MON[+x - 1] || x) : x;
+    });
   }
   function exact(s) {
     var r = normKey(s), v = DX[r.k];
@@ -633,8 +662,15 @@
   var SEPS = [' — ', ' · ', ' / ', ' | ', ' → ', ': ', ', '];
   var SOFT = { ' — ': 1, ' · ': 1, ' / ': 1, ' | ': 1 };
   function balanced(x) { return (x.match(/\(/g) || []).length === (x.match(/\)/g) || []).length; }
+  /* 한 번 계산한 조각 번역은 기억한다(구분자를 여러 개 시험하므로) — 두 번째 사전이 오면 비운다 */
+  var CM = new Map();
+  function hcount(x) { var m = x.match(/[\uAC00-\uD7A3]/g); return m ? m.length : 0; }
   function core(s) {
     if (!HG.test(s)) return s;
+    var c = CM.get(s); if (c !== undefined) return c;
+    var o = core0(s); CM.set(s, o); return o;
+  }
+  function core0(s) {
     var r = exact(s); if (r != null) return r;
     if (P[s] != null) return P[s];
     var lp = /^([·—\/:=•▸▾▴]\s+)(.+)$/.exec(s);
@@ -643,16 +679,21 @@
       var m = RULES[i][0].exec(s);
       if (m) { var o = RULES[i][1](m); if (o != null) return o; }
     }
+    /* 구분자를 차례로 시험해 다 바뀌면 바로 쓴다. 섞여 남으면(' · '·' — '·' / '·' | '만) 한글이 가장 적은 쪽을 고른다
+       (예: ' — '와 ' · '가 섞인 긴 상태 줄). ': '·' → '·', '는 한 문장 안이라 다 못 바꾸면 섞지 않는다 */
+    var best = null, bh = 1e9;
     for (var j = 0; j < SEPS.length; j++) {
       if (s.indexOf(SEPS[j]) <= 0) continue;
       var parts = s.split(SEPS[j]);
       /* 괄호 안을 가르는 구분자는 건너뛴다 — '(… · …)'가 반쪽씩 번역되지 않게 */
       if (!parts.every(balanced)) continue;
       var outp = parts.map(function (x) { var t = x.trim(); return t ? core(t) : x; });
-      /* ' · '·' — '·' / '·' | '로 나뉜 절은 절 단위로 섞여도 읽힌다. ': '·' → '·', '는 한 문장 안이라 다 못 바꾸면 원문 */
-      if (SOFT[SEPS[j]] || !outp.some(function (x) { return HG.test(x); })) return outp.join(SEPS[j]);
-      return phrase(s);
+      var joined = outp.join(SEPS[j]);
+      if (!HG.test(joined)) return joined;
+      if (SOFT[SEPS[j]]) { var h = hcount(joined); if (h < bh) { bh = h; best = joined; } }
+      else { var ph = phrase(s); if (!HG.test(ph)) return ph; }
     }
+    if (best != null) return best;
     var b = /^(.*\S)\s*\(([^()]*)\)$/.exec(s);
     if (b && HG.test(b[1])) {
       var bo = core(b[1]) + ' (' + core(b[2]) + ')';
@@ -660,13 +701,33 @@
     }
     return phrase(s);
   }
+  /* '억 달러'를 숫자 그대로 옮긴 'N hundred million dollars'를 영어 단위로 읽게 한다(같은 금액: N억 = N/10 billion) */
+  /* 서수(1st·2nd·3rd·11th…)는 실제 숫자에 맞게 — 사전의 '{0}th' 틀에 92가 와도 92nd */
+  function ordfix(x) {
+    return x.replace(/(\d+)(st|nd|rd|th)\b/g, function (all, d, sf) {
+      var n = +d % 100, t = n % 10;
+      return d + ((n >= 11 && n <= 13) ? 'th' : t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th');
+    });
+  }
+  function money(x) {
+    x = ordfix(x);
+    if (x.indexOf(' trillion') > 0) x = x.replace(/([+\-−]?)(\$?)(\d[\d,]*(?:\.\d+)?) trillion( USD| dollars)/g, function (all, sg, dl, n) { return sg + '$' + n + 'T'; });
+    if (x.indexOf('hundred million') < 0 && x.indexOf('ten-million') < 0) return x;
+    function num(t) { return parseFloat(t.replace(/,/g, '')); }
+    function fmt(v) { return String(Math.round(v * 100) / 100); }
+    return x.replace(/([+\-−]?)(\$?)(\d[\d,]*(?:\.\d+)?) (hundred million|ten-million)( USD| dollars)?/g, function (all, sg, dl, n, u, sf) {
+      if (!dl && !sf) return all;
+      var v = num(n); if (!isFinite(v)) return all;
+      return u === 'hundred million' ? sg + '$' + fmt(v / 10) + 'B' : sg + '$' + fmt(v * 10) + 'M';
+    });
+  }
   var CACHE = new Map(), OUTS = new Set();
   function tr(raw) {
     if (!raw || !HG.test(raw) || OUTS.has(raw)) return raw;
     var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
     var s = raw.trim().replace(/\s+/g, ' ');
     var o = CACHE.get(s);
-    if (o === undefined) { try { o = core(s); } catch (e) { o = s; } CACHE.set(s, o); }
+    if (o === undefined) { try { o = money(core(s)); } catch (e) { o = s; } CACHE.set(s, o); }
     var res = lead + o + trail; OUTS.add(res); return res;
   }
 
@@ -679,17 +740,31 @@
     }
     return false;
   }
+  /* 바꾼 글자의 원문을 기억한다 — 나중에 두 번째 사전(옵션·경제·도움말)이 오면 원문에서 다시 번역한다 */
+  var ORIG = new WeakMap(), ORIGA = new WeakMap();
+  /* 같은 낱말이 자리에 따라 뜻이 다른 것: 바로 뒤에 굵은 글자가 이어지는 문장 머리일 때만 이 뜻으로
+     (예: 도움말 '보통 <b>1년에 약 40번</b>' — 혼자 쓰인 '보통'은 등급 라벨 'Medium') */
+  var LEAD = { '보통': 'Typically' };
   function doText(n) {
     var v = n.nodeValue;
     if (!v || !HG.test(v) || OUTS.has(v)) return;
     if (skipEl(n.parentElement)) return;
-    var t = tr(v); if (t !== v) n.nodeValue = t;
+    var t = xl(n, v);
+    if (t !== v) { n.nodeValue = t; ORIG.set(n, [v, t]); }
+  }
+  function xl(n, v) {
+    var k = v.trim();
+    if (LEAD[k] && n.nextSibling && n.nextSibling.nodeType === 1 && !n.previousSibling) { var t = v.replace(k, LEAD[k]); OUTS.add(t); return t; }
+    return tr(v);
   }
   function doAttrs(el) {
     if (el.nodeType !== 1 || el.hasAttribute('data-noi18n')) return;
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
-      if (a && HG.test(a) && !OUTS.has(a)) { var t = tr(a); if (t !== a) el.setAttribute(ATTRS[i], t); }
+      if (a && HG.test(a) && !OUTS.has(a)) {
+        var t = tr(a);
+        if (t !== a) { var m = ORIGA.get(el) || {}; m[ATTRS[i]] = [a, t]; ORIGA.set(el, m); el.setAttribute(ATTRS[i], t); }
+      }
     }
   }
   function walk(root) {
@@ -712,7 +787,9 @@
     /* 영어 문구가 길어 왼쪽 알약 라벨이 눌려 티커를 덮지 않게(영어 화면에만 적용) */
     + '.wrow .pl-pill{flex-shrink:0}.wrow .val{white-space:normal;min-width:0}.bodyrow .snote{white-space:normal;min-width:0;text-align:right}'
     /* 영어 탭 이름이 길어 좁은 휴대폰에서 🛒가 밀리지 않게 탭 여백만 줄인다(한국어 화면은 그대로) */
-    + '@media (max-width:480px){.tabs button{padding:11px 7px}}@media (max-width:360px){.tabs button{padding:11px 4px;font-size:11.5px}}';
+    + '@media (max-width:480px){.tabs button{padding:11px 7px}}@media (max-width:360px){.tabs button{padding:11px 4px;font-size:11.5px}}'
+    /* 옵션·경제·도움말 사전(i18n-en2.js)이 아직 안 왔을 때 그 탭을 누르면 본문만 잠깐 가린다(최대 3초) */
+    + 'html.i18n-wait2 #main{visibility:hidden}';
   document.head.appendChild(css);
 
   /* 알림창 문구 */
@@ -741,6 +818,63 @@
     document.addEventListener('DOMContentLoaded', function () { walk(document.body); doTitle(); document.documentElement.classList.remove('i18n-wait'); });
   } else start();
 
-  /* 점검용(화면 동작에는 쓰지 않음) */
-  window.__i18n = { tr: tr, core: core, size: function () { return Object.keys(DX).length; } };
+  /* ── 두 번째 사전(옵션·경제 탭·도움말·용어 팝업) ──
+     첫 화면을 빨리 띄우려고 따로 받는다: 그 탭을 누를 때 바로, 아니면 페이지가 다 뜬 뒤 한가할 때.
+     받으면 사전에 더하고, 이미 화면에 있는 글자는 기억해 둔 원문에서 다시 번역한다. 기존 사전 항목은 덮지 않는다. */
+  function sortFR() { Object.keys(FR).forEach(function (c) { FR[c].sort(function (a, b) { return b[0].length - a[0].length; }); }); }
+  function rewalk(root) {
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, list = [];
+    while ((n = tw.nextNode())) list.push(n);
+    for (var i = 0; i < list.length; i++) {
+      n = list[i]; var o = ORIG.get(n);
+      if (o && n.nodeValue === o[1]) {
+        if (skipEl(n.parentElement)) continue;
+        var t = xl(n, o[0]); if (t !== o[1]) { n.nodeValue = t; ORIG.set(n, [o[0], t]); }
+      } else doText(n);
+    }
+    var els = root.querySelectorAll ? root.querySelectorAll('[title],[placeholder],[aria-label]') : [];
+    for (var j = 0; j < els.length; j++) {
+      var el = els[j]; if (skipEl(el)) continue;
+      var m = ORIGA.get(el);
+      for (var a = 0; a < ATTRS.length; a++) {
+        var cur = el.getAttribute(ATTRS[a]), oa = m && m[ATTRS[a]];
+        if (oa && cur === oa[1]) { var ta = tr(oa[0]); if (ta !== oa[1]) { m[ATTRS[a]] = [oa[0], ta]; el.setAttribute(ATTRS[a], ta); } }
+      }
+      doAttrs(el);
+    }
+  }
+  var de = document.documentElement, D2S = 0;
+  function addDict(d) {
+    d = d || {};
+    Object.keys(d).forEach(function (k) {
+      var nk = normKey(k).k;
+      if (d[k] == null || nk in DX) return;
+      DX[nk] = d[k];
+      if (!/\d/.test(k) && k.length >= 2) addFrag(k, d[k]);
+    });
+    sortFR();
+    CACHE.clear(); OUTS.clear(); CM.clear();
+    D2S = 2;
+    try { rewalk(de); doTitle(); } finally { de.classList.remove('i18n-wait2'); }
+  }
+  var VQ = (function () { try { var q = (document.currentScript && document.currentScript.src || '').split('?')[1]; return q ? '?' + q : ''; } catch (e) { return ''; } })();
+  function loadD2(hide) {
+    if (D2S === 2) return;
+    if (hide) { de.classList.add('i18n-wait2'); setTimeout(function () { de.classList.remove('i18n-wait2'); }, 3000); }
+    if (D2S === 1) return;
+    D2S = 1;
+    var s = document.createElement('script');
+    s.src = 'i18n-en2.js' + VQ; s.async = true;
+    s.onerror = function () { D2S = 0; de.classList.remove('i18n-wait2'); };
+    document.head.appendChild(s);
+  }
+  function onTab(e) { var b = e.target && e.target.closest && e.target.closest('[data-tab="help"],[data-tab="econ"]'); if (b) loadD2(true); }
+  document.addEventListener('pointerdown', onTab, true);
+  document.addEventListener('click', onTab, true);
+  function idle() { (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { loadD2(false); }, { timeout: 4000 }); }
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle);
+
+  /* 점검용(화면 동작에는 쓰지 않음) + 두 번째 사전이 부르는 입구 */
+  window.__i18n = { tr: tr, core: core, add: addDict, size: function () { return Object.keys(DX).length; } };
+  if (window.__I18N_D2) addDict(window.__I18N_D2);
 })();
