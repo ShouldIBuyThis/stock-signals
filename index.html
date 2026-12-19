@@ -9129,7 +9129,10 @@ function load(){
     if (!["all","us","kr","hk"].includes(state.market)) state.market = "all";
     state.showHoldings = !!p.showHoldings;
     ["holdings","favorites","hidden","expanded","placeholders","cart"].forEach(k=>{ if(Array.isArray(p[k])) state[k]=p[k]; });
-    state.themeFilter = typeof p.themeFilter==="string" ? p.themeFilter : "";
+    /* 2026-12-19 테마 필터는 되살리지 않는다 — 탭은 저장하지 않아 늘 테마랭킹으로 열리는데, 남아 있던 필터가 그 화면(테마 흐름·핵심 시그널 TOP 5)을
+       표시 없이 한 테마로 걸러 '미장이 통째로 사라진 것'처럼 보였다(저장된 '항공' 필터로 재현: 🇰🇷 항공 4종목만 · 다중 신호 '없음').
+       테마 필터는 타일을 누른 그 화면에서만 쓴다(판정·순위 계산과 무관). */
+    state.themeFilter = "";
     state.cart = state.cart.slice(0, CART_MAX);   // 저장값이 손상돼도 상한을 넘지 않게
     if (p.overrides) state.overrides = p.overrides;
   }catch(e){}
