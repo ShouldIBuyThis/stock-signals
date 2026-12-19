@@ -423,11 +423,42 @@
     '종가가 60일선 아래로 처음 내려가고 20일선이 5일 전보다 낮음.': 'Close drops below the {0}-day MA for the first time and the {1}-day MA is lower than {2} days ago.',
     '기준 45%·-0.2%': 'Baseline {}%·{}%',
     '조건 없음': 'No condition',
-    '전일 종가 기준': 'Based on the previous close'
+    '전일 종가 기준': 'Based on the previous close',
+    /* 2026-12-19 최신 자료에서 새로 보인 문구 */
+    '⚠ 오늘의 이벤트': '⚠ Today\'s event',
+    '오늘의 이벤트': 'Today\'s event',
+    '과거 10일 뒤 상승 70% (103건 · 평소 57%)': 'Past: up {1}% after {0} days ({2} cases · usual {3}%)',
+    '과거 10일 뒤 상승 70%(103건 · 평소 57%)': 'Past: up {1}% after {0} days ({2} cases · usual {3}%)',
+    '평소 상승 52~57% → 이 신호 70%': 'Usual rise {}–{}% → this signal {}%',
+    '평소 상승 57% → 이 신호 70%': 'Usual rise {}% → this signal {}%',
+    '평소 적중 50% → 이 신호 58%': 'Usual hit rate {}% → this signal {}%',
+    '평소 하락 46% → 이 신호 49%': 'Usual fall {}% → this signal {}%',
+    '신저가 감소': 'Fewer new lows',
+    '🟢 신저가 감소': '🟢 Fewer new lows',
+    '신저가 5%p↑ 감소': 'New lows down {}%p+',
+    '신저가 0개': '{} new lows',
+    '독립 검증 23건 · 신호일 종가 진입 기준(체결 보장 아님) 5일 안 +1% 도달 70%(16승 7패) · 기존 TOP3 65% · 도달 전 낙폭 깊음 · 최근 3년 2건 — 표본 부족': 'Independent test: {0} cases · entry at the signal-day close (fill not guaranteed) · reached {2}% within {1} days {3}% ({4}W {5}L) · previous TOP{6} {7}% · deep drawdown before reaching it · last {8} years {9} cases — too few samples',
+    '독립 검증 23건 · 신호일 종가 진입 기준(체결 보장 아님) 5일 안 +1% 도달 70%(16승 7패) · 기존 TOP3 65% · 도달 전 낙폭 깊음 · 최근 3년 2건 — 표본 부족. 순위·매수 판단에는 쓰지 않아요.': 'Independent test: {0} cases · entry at the signal-day close (fill not guaranteed) · reached {2}% within {1} days {3}% ({4}W {5}L) · previous TOP{6} {7}% · deep drawdown before reaching it · last {8} years {9} cases — too few samples. Not used for ranking or buy decisions.',
+    '최근 5일 평균 0.2개 와 비슷': 'about the same as the {}-day average of {}',
+    '최근 5일 평균 0.2개 보다 많음 ↑': 'above the {}-day average of {} ↑',
+    '최근 5일 평균 0.2개 보다 적음 ↓': 'below the {}-day average of {} ↓',
+    '20일 평균 0.3개 와 비슷': 'about the same as the {}-day average of {}',
+    '20일 평균 0.3개 보다 많음 ↑': 'above the {}-day average of {} ↑',
+    '20일 평균 0.3개 보다 적음 ↓': 'below the {}-day average of {} ↓',
+    '오늘 52주 신고가·신저가를 기록한 관심종목이 없어요.': 'No watchlist stock set a {}-week high or low today.',
+    '최근 2주 신고가·신저가 수에 뚜렷한 변화가 없어요.': 'No clear change in the number of new highs/lows over the last {} weeks.',
+    '💬 최근 2주 신고가·신저가 수에 뚜렷한 변화가 없어요.': '💬 No clear change in the number of new highs/lows over the last {} weeks.',
+    '들고 가기': 'Hold',
+    '대량 거래량(1.8배) 동반 음봉': 'Bearish candle on heavy volume ({}x)',
+    '거래량 1.8배 동반 -0.7% 급락': '{1}% plunge on {0}x volume',
+    '🫗 매도 소진 -1.22': '🫗 Selling exhaustion {}'
   };
 
   /* ── 조각 문구(통째 사전에 없을 때 문장 안에서 바꿔 끼운다) ── */
   var P = {
+    '아래에서 사려는 힘이 들어왔다는 상승 쪽 신호': 'a bullish sign that buyers stepped in from below',
+    '매수세가 넘어온 상승 신호': 'a bullish sign that buyers took over',
+    '효과 미미': 'negligible effect',
     '교수형 포함': 'incl. hanging man',
     '양꼬리': 'both wicks',
     '큰 양봉 다음 날 별': 'star after a big bullish candle',
@@ -516,6 +547,9 @@
 
   /* ── 문장 틀(앞뒤 조각을 다시 번역해 끼운다) ── */
   var RULES = [
+    [/^(.+?)에서 이 캔들에 팔면 평균 (\S+) — 손해$/, function (m) { var t = core(m[1]); return HG.test(t) ? null : t + ': selling on this candle averaged ' + m[2] + ' — a loss'; }],
+    [/^(.+?) 테마에서 이 캔들 표본 (\d+)건 미만$/, function (m) { var t = core(m[1]); return HG.test(t) ? null : 'Fewer than ' + m[2] + ' samples of this candle in ' + t; }],
+    [/^\[([^\]]+)\] (.+)$/, function (m) { var o = '[' + core(m[1]) + '] ' + core(m[2]); return HG.test(o) ? null : o; }],
     [/^(.+?) 종목 모아보기$/, function (m) { return 'View ' + core(m[1]) + ' stocks'; }],
     [/^(.+?) 신고가·신저가 비율\(크게\)$/, function (m) { return core(m[1]) + ' new-high/new-low ratio (large)'; }],
     [/^(.+?) 신고가·신저가 비율$/, function (m) { return core(m[1]) + ' new-high/new-low ratio'; }],
