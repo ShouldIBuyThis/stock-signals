@@ -9,8 +9,8 @@ const fs = require('fs'), vm = require('vm'), crypto = require('crypto'), H = re
 const ARG = process.argv.slice(2), opt = (k, d) => { const i = ARG.indexOf(k); return i < 0 ? d : ARG[i + 1]; }, has = k => ARG.includes(k);
 const CUT = '2026-11-09', NEWTAKE = opt('--newtake', '2026-12-15'), NEWEND = opt('--newend', '2026-12-16'), OUT = opt('--out', has('--v31') ? 'backtest/intraday-v31.json' : 'backtest/intraday-v3.json');
 const V31 = has('--v31');
-const VWGC = opt('--vwgc', null), GCDUMP = opt('--gcdump', null), PAIR = opt('--pair', null), VGC2 = opt('--vgc2', null);   // --vgc2: §26 VWAP 아래 골크 선반등(두 이평 VWAP 아래·30분 상승 추세) 연구 결과 경로
-if (VGC2 && !VWGC) throw new Error('--vgc2는 --vwgc와 함께 써야 해요(같은 재생의 골든크로스 사건을 쓴다)');   // --pair: §24 선진입 짝 비교 + 횡보×반복 교집합(--vwgc와 함께)
+const VWGC = opt('--vwgc', null), GCDUMP = opt('--gcdump', null), PAIR = opt('--pair', null), VGC2 = opt('--vgc2', null), VGC3 = opt('--vgc3', null);   // --vgc3: §28 새 지표 6종 교집합(결과 경로) · --vgc2: §26 VWAP 아래 골크 선반등(두 이평 VWAP 아래·30분 상승 추세) 연구 결과 경로
+if ((VGC2 || VGC3) && !VWGC) throw new Error('--vgc2·--vgc3은 --vwgc와 함께 써야 해요(같은 재생의 골든크로스 사건을 쓴다)');   // --pair: §24 선진입 짝 비교 + 횡보×반복 교집합(--vwgc와 함께)
 if (PAIR && !VWGC) throw new Error('--pair는 --vwgc와 함께 써야 해요(골든크로스 사건을 같은 재생에서 모은다)');   // --gcdump: 골든크로스 사건 원값(화면 대조 시험 tools/test-intraday-vwgc.js용)   // §22 VWAP 아래 골든크로스 선진입 연구 — 결과 파일 경로(v3.1 자료와 함께만 · 기존 결과·기록 REC는 그대로)   // v3.1(§16) — 국장 1차 표본 출처 수정 · 재돌파(▲) 후보 · 5개 산식 비교. 없으면 v3 그대로
 const CASES = ['053800.KQ', '122640.KQ', '067310.KQ'];
 const DCASES = ['298040.KS'];   // §13 탐색(역발상) 사례 전용 — 1·2차 종목 선정(CASES 제외 규칙)에는 넣지 않는다
@@ -179,6 +179,13 @@ function feats(D, n, ctxDay){
 
 /* ── 재생 ── */
 const UNI = [];   // v3.1 §16-3 기회 누락률: 종목·날마다 봉별 '관측됨/유효 신호 자리' 비트(지연 3 × 시간 6)
+/* §28 RL(시장 대비 상대 강도): 같은 보존 자료의 지수 ETF 5분봉 — 코스닥 → 229200.KS · 코스피 → 069500.KS · 미장 → SPY(새 호출 없음) */
+const BENCH = {}, benchOf = t => /\.KQ$/.test(t) ? '229200.KS' : /\.KS$/.test(t) ? '069500.KS' : 'SPY';
+if (VGC3) for (const bt of ['229200.KS', '069500.KS', 'SPY']) if (DATA[bt]){ const by = {}; let lastC = null, cur = null;
+  for (const b of DATA[bt]){ const d = dayOf(b); if (!cur || cur.day !== d){ cur = by[d] = { day: d, pc: lastC, ts: [], c: [] }; } cur.ts.push(b[0]); cur.c.push(b[4]); lastC = b[4]; }
+  BENCH[bt] = by; }
+const benchRet = (t, day, ts) => { const D = BENCH[benchOf(t)] && BENCH[benchOf(t)][day]; if (!D || D.pc == null) return null; let c = null;
+  for (let i = 0; i < D.ts.length && D.ts[i] <= ts; i++) c = D.c[i]; return c == null ? null : (c / D.pc - 1) * 100; };   // 그 봉 시작 시각 이하 마지막 지수 봉(미래 없음)
 const REC = [], BASE = [], BELOW = {}, PERF = { se: [], seLast: [], mtf: [] }, CASE = {}, CBARS = {};
 const GCR = [];   // §22 골든크로스 사건(REC와 따로 — 기존 v3.1 집계에 섞지 않는다)
 const rnd = (x, k = 3) => x == null || !isFinite(x) ? null : +x.toFixed(k);
@@ -223,12 +230,13 @@ for (const [t, bars] of Object.entries(DATA)){
           GCD.push({ ...C0, kind: 'gc', ts: B[k][0], k, F: { m: F.m, chop: F.chop, vtr: F.vtr, vr: F.vr, adx: F.adx, gap: F.gap, state: st, T: F.T },
             G: { below: L.vw != null && L.c < L.vw, vw: L.vw, c: L.c, held: !!(A.P && A.P.held), hl: lowA > lowB, sl20: L.e20 > D[n - 4].e20,
               room: L.vw ? (L.vw - L.c) / L.c * 100 : null, resP: (dHi - L.c) / L.c * 100, dUp: dt ? dt.up : null },
-            O: outs(tau), O1: outs1(tau), ...(PAIR || VGC2 ? { _B: B } : {}),
-            ...(VGC2 ? { X2: (() => { const pv = GCD.length ? GCD[GCD.length - 1] : null, dp = dPull(t, today.day);
+            O: outs(tau), O1: outs1(tau), ...(PAIR || VGC2 || VGC3 ? { _B: B } : {}),
+            ...(VGC2 || VGC3 ? { X2: (() => { const pv = GCD.length ? GCD[GCD.length - 1] : null, dp = dPull(t, today.day);
               const D30 = A.tf && A.tf[30] ? A.tf[30].filter(r => r.done) : [], j3 = D30.length - 1, x3 = D30[j3];   // 화면 idMtf()의 30분 확정봉 그대로
               const t2 = D30.length >= 20 && x3.e9 > x3.e20 && x3.e20 >= D30[j3 - 3].e20;   // §26 T2: 30분 이평 상승(EMA9 > EMA20 ∧ EMA20 3봉 전 이상 · VWAP 조건 없음)
               return { maB: L.vw != null && L.e9 < L.vw && L.e20 < L.vw, t2, c30vw: x3 && x3.vw != null ? x3.c > x3.vw : null, e9: L.e9, e20: L.e20, s9: F.slope9, acc: F.acc, align: F.align, brk: !!F.brk,
-                pb: dp ? dp.pb : null, surge: dp ? rnd(dp.surge, 2) : null, off: dp ? rnd(dp.off, 2) : null, rep: pv ? (B[k][0] - pv.ts) / 60 : null, nGC: GCD.length }; })() } : {}) }); } }   // _B: §24 짝 비교의 같은 청산 봉(그날 5분봉 참조 · 저장 안 함)
+                pb: dp ? dp.pb : null, surge: dp ? rnd(dp.surge, 2) : null, off: dp ? rnd(dp.off, 2) : null, rep: pv ? (B[k][0] - pv.ts) / 60 : null, nGC: GCD.length,
+                og: rnd((B[0][1] / pc - 1) * 100, 3), /* §28 og 시가 갭 · rl 당일 수익률 − 지수 ETF 같은 시각 당일 수익률 */ rl: (() => { const br = VGC3 ? benchRet(t, today.day, L.ts) : null; return br == null ? null : rnd((L.c / pc - 1) * 100 - br, 3); })() }; })() } : {}) }); } }   // _B: §24 짝 비교의 같은 청산 봉(그날 5분봉 참조 · 저장 안 함)
       FE[B[k][0]] = F; if (F && F.below20) (BELOW[t + today.day] = BELOW[t + today.day] || []).push(B[k][0]);
       if (k >= 6 && k % 3 === 0 && F) BASE.push({ ...C0, h: Math.floor(F.m / 60), am: F.m < (kr ? 720 : 750), O: outs(tau), O1: outs1(tau) });
       if (F && st !== prev && ['up', 'go', 'wait'].includes(st)) REC.push({ ...C0, kind: 'state', typ: st, ts: B[k][0], F, O: outs(tau), O1: outs1(tau) });
@@ -707,6 +715,9 @@ if (PAIR){ const PR = require('./intraday-pair-stats')({ GCR, REC, BASES, CATF, 
   fs.writeFileSync(PAIR, JSON.stringify(PR)); console.error(`§24 저장 ${PAIR} · ${(fs.statSync(PAIR).size / 1024).toFixed(0)}KB · 골든크로스 ${GCR.length}`); }
 if (VGC2){ const V2 = require('./intraday-vgc2-stats')({ GCR, REC, stats, dedup, HK, rnd, BASES, CATF, CATX, REG, boot, netOf, CASES, pairStats: require('./intraday-pair-stats') });
   fs.writeFileSync(VGC2, JSON.stringify(V2)); console.error(`§26 저장 ${VGC2} · ${(fs.statSync(VGC2).size / 1024).toFixed(0)}KB · 골든크로스 ${V2.meta.gcs} · 선정 ${Object.entries(V2.sel).map(([k, v]) => k + ':' + (v.chosen ? v.chosen.ck + '@' + v.chosen.h : '없음')).join(' ')}`); }
+if (VGC3){ const V3 = require('./intraday-vgc2-stats')({ GCR, REC, stats, dedup, HK, rnd, BASES, CATF, CATX, REG, boot, netOf, CASES, pairStats: require('./intraday-pair-stats'), V3: true });
+  V3.meta.bench = { tickers: Object.keys(BENCH), rlNull: GCR.filter(g => g.X2 && g.X2.rl == null).length, gcs: GCR.filter(g => g.X2).length };
+  fs.writeFileSync(VGC3, JSON.stringify(V3)); console.error(`§28 저장 ${VGC3} · ${(fs.statSync(VGC3).size / 1024).toFixed(0)}KB · 골든크로스 ${V3.meta.gcs} · 지수 ${Object.keys(BENCH).join(',')} · RL 빈 사건 ${V3.meta.bench.rlNull} · 선정 ${Object.entries(V3.sel).map(([k, v]) => k + ':' + (v.chosen ? v.chosen.ck + '@' + v.chosen.h : '없음')).join(' ')}`); }
 if (VWGC){ const W = require('./intraday-vwgc-stats')({ GCR, REC, BASE, stats, dedup, baseBy, baseAll, HK, rnd, BASES, CATF, CATX, CASES, REG });
   fs.writeFileSync(VWGC, JSON.stringify(W)); console.error(`§22 저장 ${VWGC} · ${(fs.statSync(VWGC).size / 1024).toFixed(0)}KB · 골든크로스 ${GCR.length} · 선정 ${Object.entries(W.sel).map(([k, v]) => k + ':' + (v.chosen ? v.chosen.ck + '@' + v.chosen.h : '없음')).join(' ')}`); }
 console.error(`저장 ${OUT} · ${(fs.statSync(OUT).size / 1024).toFixed(0)}KB · 2차 후보 ${STAGE2.length}개(통과 ${STAGE2.filter(x => x.pass).length}) · 3차 통과 ${STAGE3.filter(x => x.pass).length}${V31 ? ` · v3.1 시험 적용 후보 ${TRIAL.picked.length}개` : ''}`);

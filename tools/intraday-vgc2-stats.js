@@ -36,10 +36,22 @@ module.exports = function run(L){
     NR: { nm: '반복 골든크로스 아님', def: '그날 앞선 골든크로스가 없거나 60분 넘게 지남', f: g => g.X2.rep == null || g.X2.rep > 60 },
   };
   const XK = Object.keys(X);
+  /* §28 새 지표 6종(L.V3일 때만 · 사전 등록 docs §28-2 · 임계값 고정) — 시간대는 방향 가설이 없어 오전·오후 둘 다 */
+  const NX = L.V3 ? {
+    RL: { nm: '시장 대비 상대 강도', def: '당일 수익률 − 같은 시각 지수 ETF 당일 수익률 > 0(코스닥 229200.KS · 코스피 069500.KS · 미장 SPY · 지수 자료 없으면 미충족)', f: g => g.X2.rl != null && g.X2.rl > 0 },
+    SL: { nm: '20EMA 상승 기울기', def: '5분 EMA20 > 3봉 전 EMA20(§22 SL)', f: g => !!g.G.sl20 },
+    AD: { nm: 'ADX 추세 있음', def: 'ADX(14) ≥ 20(기존 횡보 판정 S1의 반대)', f: g => g.F.adx != null && g.F.adx >= 20 },
+    OG: { nm: '시가 갭 하락 아님', def: '당일 첫 5분봉 시가 ≥ 전일 종가', f: g => g.X2.og != null && g.X2.og >= 0 },
+    TA: { nm: '오전', def: '국장 12:00 전 · 미장 12:30 전(랩 기존 오전 정의)', f: g => g.F.m != null && g.F.m < (g.mk === 'kr' ? 720 : 750) },
+    TP: { nm: '오후', def: '국장 12:00 이후 · 미장 12:30 이후', f: g => g.F.m != null && g.F.m >= (g.mk === 'kr' ? 720 : 750) },
+    RR: { nm: '위 저항까지 여유', def: '(당일 고가 − 종가) ÷ 종가 ≥ 1.0%(§22 RS)', f: g => g.G.resP != null && g.G.resP >= 1.0 },
+  } : {};
+  const NK = Object.keys(NX);
   const and = (...fs) => g => fs.every(f => f(g));
   const CB = {}, put = (k, nm, f, kind, parts) => { CB[k] = { nm, f, kind, parts }; };
   const CORE = and(MB, S, T);
   put('C0', '골든크로스 + 두 이평 VWAP 아래', MB, 'dec', ['MB']);
+  if (!L.V3){
   put('C0+S', '골든크로스 + 두 이평 VWAP 아래 + 15분 지지', and(MB, S), 'dec', ['MB', 'S']);
   put('C0+T', '골든크로스 + 두 이평 VWAP 아래 + 30분 이평 상승', and(MB, T), 'dec', ['MB', 'T']);
   put('CORE_TS', '참고: 두 이평 VWAP 아래 + 15분 지지 + 화면 30분 추세 위(30분 종가 VWAP 위 포함)', and(MB, S, TS), 'dec', ['MB', 'S', 'TS']);
@@ -51,6 +63,13 @@ module.exports = function run(L){
   put('B', '§22 15분 지지 + VWAP 아래 골든크로스', g => g.G.below && S(g), 'cmp', []);
   put('GA', 'VWAP 위 골든크로스', g => !g.G.below && g.G.vw != null, 'cmp', []);
   put('GA+T', 'VWAP 위 골든크로스 + 30분 이평 상승', g => !g.G.below && g.G.vw != null && T(g), 'cmp', []);
+  } else {   // §28: 핵심은 참고(이미 §27에서 판정) · 후보 = 핵심 + 새 지표 1개 / + 새 지표 1개 + §26 조건 1개 / + 새 지표 2개(오전+오후 제외)
+    put('CORE', '핵심: 골든크로스 + 두 이평 VWAP 아래 + 15분 지지 + 30분 이평 상승', CORE, 'ref', ['MB', 'S', 'T']);
+    for (const n of NK) put('CORE+' + n, '핵심 + ' + NX[n].nm, and(CORE, NX[n].f), 'cand', ['MB', 'S', 'T', n]);
+    for (const n of NK) for (const x of XK) put(`CORE+${n}+${x}`, `핵심 + ${NX[n].nm} + ${X[x].nm}`, and(CORE, NX[n].f, X[x].f), 'cand', ['MB', 'S', 'T', n, x]);
+    for (let i = 0; i < NK.length; i++) for (let j = i + 1; j < NK.length; j++){ const a = NK[i], b = NK[j]; if (a === 'TA' && b === 'TP') continue;
+      put(`CORE+${a}+${b}`, `핵심 + ${NX[a].nm} + ${NX[b].nm}`, and(CORE, NX[a].f, NX[b].f), 'cand', ['MB', 'S', 'T', a, b]); }
+  }
   const has2 = g => !!g.X2;
   const pick = (f, sk, mk) => dedup(GCR.filter(g => has2(g) && g.mk === mk && SETS[sk](g) && f(g)));
 
@@ -73,25 +92,26 @@ module.exports = function run(L){
 
   /* 2) 기존 신호 비교 — ⭐ 별표 · ▲ 재돌파 · RB1 · VWAP 회복까지 기다린 진입(핵심 사건) */
   const rb1 = r => BASES.rb && BASES.rb(r) && CATX['30분 추세 위'](r) && CATF['직전 12봉 고가 돌파'](r) && CATX['VWAP 위'](r);
-  const CMP = { star: ['⭐ 기존 상승 별표', BASES.star], rb: ['▲ 기존 5분 재돌파', BASES.rb || (() => false)], rb1: ['▲ RB1 개선 재돌파', rb1] };
+  const CMP = L.V3 ? {} : { star: ['⭐ 기존 상승 별표', BASES.star], rb: ['▲ 기존 5분 재돌파', BASES.rb || (() => false)], rb1: ['▲ RB1 개선 재돌파', rb1] };
   const cmp = {};
   for (const [k, [nm, f]] of Object.entries(CMP)) for (const sk of ['dev', 'ind', 'all']) for (const [tk, T0] of Object.entries(TR)){
     const R = dedup(REC.filter(r => r.mk === T0.mk && SETS[sk](r) && f(r))); cmp[k + '|' + sk + '|' + tk] = rowOf(R, T0.d); }
   const wait = {};
-  for (const sk of ['dev', 'ind', 'all']) for (const [tk, T0] of Object.entries(TR)){
+  for (const sk of L.V3 ? [] : ['dev', 'ind', 'all']) for (const [tk, T0] of Object.entries(TR)){
     const R = pick(CORE, sk, T0.mk), W = R.filter(g => g.RC).map(g => ({ ...g, O: g.RC.O, ts: g.RC.ts }));
     const px = R.filter(g => g.RC && g.O[T0.d] && g.RC.O[T0.d]).map(g => (g.RC.O[T0.d].p0 / g.O[T0.d].p0 - 1) * 100);
     wait[sk + '|' + tk] = { n: R.length, reclaim: R.length ? rnd(W.length / R.length * 100, 1) : null, entryGap: px.length ? rnd(px.reduce((a, b) => a + b, 0) / px.length) : null, entryGapMed: rnd(med(px)), rows: rowOf(W, T0.d) }; }
 
   /* 3) 조건 하나 더한 효과 — 남긴(CORE∧X) vs 지운(CORE∧¬X) 표본(§3 '지워지는 표본의 성적') */
   const incr = {};
-  for (const x of XK) for (const sk of ['dev', 'ind', 'all']) for (const [tk, T0] of Object.entries(TR)){
-    const keep = pick(and(CORE, X[x].f), sk, T0.mk), drop = pick(and(CORE, g => !X[x].f(g)), sk, T0.mk);
+  const IX = L.V3 ? NX : X;
+  for (const x of Object.keys(IX)) for (const sk of ['dev', 'ind', 'all']) for (const [tk, T0] of Object.entries(TR)){
+    const keep = pick(and(CORE, IX[x].f), sk, T0.mk), drop = pick(and(CORE, g => !IX[x].f(g)), sk, T0.mk);
     incr[x + '|' + sk + '|' + tk] = Object.fromEntries(HK.map(h => { const a = cell(keep, T0.d, h), b = cell(drop, T0.d, h); return [h, { keep: [a.n, a.hit, a.net], drop: [b.n, b.hit, b.net] }]; })); }
 
   /* 4) 시장 상태(전날 국면 — 기존 분류 그대로) */
   const reg = {};
-  for (const ck of ['C0', 'CORE', 'G1', 'GA']) for (const [rn, rf] of Object.entries(REG)) for (const sk of ['all', 'ind']) for (const [tk, T0] of Object.entries(TR))
+  for (const ck of L.V3 ? [] : ['C0', 'CORE', 'G1', 'GA']) for (const [rn, rf] of Object.entries(REG)) for (const sk of ['all', 'ind']) for (const [tk, T0] of Object.entries(TR))
     reg[ck + '|' + rn + '|' + sk + '|' + tk] = rowOf(pick(and(CB[ck].f, rf), sk, T0.mk), T0.d);
 
   /* 5) 선정·적용 판정(§26-5 사전 등록) — 트랙마다 따로 */
@@ -133,23 +153,23 @@ module.exports = function run(L){
   }
 
   /* 6) 진입 시점 — 같은 골든크로스에서 바로 진입 vs 60분 안 기존 확인(▲·⭐·VWAP 회복) 대기 · §24 짝 비교 모듈 그대로 */
-  const CBX = { CORE: [CB.CORE.nm, g => has2(g) && CORE(g)], C0: [CB.C0.nm, g => has2(g) && MB(g)] };
+  const CBX = L.V3 ? {} : { CORE: [CB.CORE.nm, g => has2(g) && CORE(g)], C0: [CB.C0.nm, g => has2(g) && MB(g)] };   // §28은 통과 조합만(핵심·C0은 §27에 있음)
   for (const tk of Object.keys(TR)){ const c = sel[tk].chosen; if (c && !CBX[c.ck]) CBX[c.ck] = [c.nm, g => has2(g) && CB[c.ck].f(g)]; }
-  const timing = L.pairStats ? L.pairStats({ GCR, REC, BASES, CATF, CATX, dedup, rnd, netOf, boot, SIDEX: null, SIDEXV: null, GAPQ20: null, CBX }) : null;
+  const timing = L.pairStats && Object.keys(CBX).length ? L.pairStats({ GCR, REC, BASES, CATF, CATX, dedup, rnd, netOf, boot, SIDEX: null, SIDEXV: null, GAPQ20: null, CBX }) : null;
 
   /* 7) 사례 3종목(독립·보류 구간) — 핵심 조건 충족 여부와 지연별 결과 */
   const cases = GCR.filter(g => has2(g) && CASES.includes(g.t) && (g.per === 'ind' || g.per === 'new')).map(g => ({ t: g.t, day: g.day, m: g.F.m, c: g.G.c, vw: rnd(g.G.vw, 2), e9: rnd(g.X2.e9, 2), e20: rnd(g.X2.e20, 2),
-    MB: MB(g), S: S(g), T2: g.X2.t2, TS: g.F.T, c30vw: g.X2.c30vw, CORE: CORE(g), x: XK.filter(x => X[x].f(g)), rep: g.X2.rep,
+    MB: MB(g), S: S(g), T2: g.X2.t2, TS: g.F.T, c30vw: g.X2.c30vw, CORE: CORE(g), x: XK.filter(x => X[x].f(g)), rep: g.X2.rep, ...(L.V3 ? { nx: NK.filter(n => NX[n].f(g)), og: g.X2.og, rl: g.X2.rl, adx: rnd(g.F.adx, 1), resP: rnd(g.G.resP, 2), sl20: !!g.G.sl20 } : {}),
     out: Object.fromEntries([0, 5, 20].map(d => { const o = g.O[d]; return [d, o ? { p0: o.p0, m30: o.ex[2] == null ? null : rnd((o.ex[2] / o.p0 - 1) * 100, 2), m60: o.ex[3] == null ? null : rnd((o.ex[3] / o.p0 - 1) * 100, 2), cl: rnd((o.ex[5] / o.p0 - 1) * 100, 2) } : null]; })) }));
 
   /* 8) 빈도 — 종목·날당 핵심 사건 수(반복 제거 전/후) */
   const freq = {};
-  for (const ck of ['C0', 'CORE']) for (const mk of ['kr', 'us']){
+  for (const ck of L.V3 ? [] : ['C0', 'CORE']) for (const mk of ['kr', 'us']){
     const R = GCR.filter(g => has2(g) && g.mk === mk && SETS.all(g) && CB[ck].f(g)), D = dedup(R), cnt = new Map(); for (const g of R) cnt.set(g.t + g.day, (cnt.get(g.t + g.day) || 0) + 1);
     const vs = [...cnt.values()]; freq[ck + '|' + mk] = { raw: R.length, dedup: D.length, tdays: cnt.size, perDay: vs.length ? rnd(R.length / vs.length, 2) : null, ge2: vs.length ? rnd(vs.filter(v => v >= 2).length / vs.length * 100, 1) : null }; }
 
-  return { meta: { prereg: 'docs/2026-12-17-intraday-v3.md §26', generated: new Date().toISOString(), sets: SET_NM, tracks: TR, hk: HK, alignMed: { kr: rnd(ALN.kr, 4), us: rnd(ALN.us, 4) },
-      conds: Object.fromEntries(XK.map(x => [x, { nm: X[x].nm, def: X[x].def }])), combos: Object.fromEntries(Object.entries(CB).map(([k, c]) => [k, { nm: c.nm, kind: c.kind, parts: c.parts }])),
+  return { meta: { prereg: 'docs/2026-12-17-intraday-v3.md ' + (L.V3 ? '§28' : '§26'), generated: new Date().toISOString(), sets: SET_NM, tracks: TR, hk: HK, alignMed: { kr: rnd(ALN.kr, 4), us: rnd(ALN.us, 4) },
+      conds: Object.fromEntries(XK.map(x => [x, { nm: X[x].nm, def: X[x].def }])), ...(L.V3 ? { newConds: Object.fromEntries(NK.map(n => [n, { nm: NX[n].nm, def: NX[n].def }])) } : {}), combos: Object.fromEntries(Object.entries(CB).map(([k, c]) => [k, { nm: c.nm, kind: c.kind, parts: c.parts }])),
       rule: '개발(30건·5일·적중≥55%·비용 뒤>0) → 독립(같은 기준) ∧ 전체≥50건 ∧ 안랩 제외 유지 ∧ 독립 최다 종목 ≤25%·빼도 유지 ∧ 이웃 보유 시간 독립≥52% ∧ (추가 조건이면) 지운 표본이 개발·독립 둘 다 더 나쁨 · 다중 비교 보정 없음',
       gcs: GCR.filter(has2).length },
     cells, cmp, wait, incr, reg, sel, timing, cases, freq };
