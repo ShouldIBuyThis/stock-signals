@@ -15,7 +15,7 @@ on:
         required: false
         default: '49725628691'
       variant:
-        description: 'v3 = 사전 등록 원래 실행 · v31 = §16 국장 1차 표본 출처 수정 + 재돌파 후보 + 5개 산식 비교(결과 backtest/intraday-v31.json) · vwgc = §22 VWAP 아래 골든크로스 선진입(결과 backtest/intraday-vwgc.json · 새 시세 호출 없음) · pair = §24 선진입 짝 비교 + 횡보×반복 교집합(결과 backtest/intraday-pair.json · vwgc와 같은 보존 자료 · 새 시세 호출 없음) · vgc2 = §26 VWAP 아래 골크 선반등(결과 backtest/intraday-vgc2.json · 같은 보존 자료) · vgc3 = §28 안랩 신호 + 새 지표 6종 교집합(결과 backtest/intraday-vgc3.json · 같은 보존 자료)'
+        description: 'v3 = 사전 등록 원래 실행 · v31 = §16 국장 1차 표본 출처 수정 + 재돌파 후보 + 5개 산식 비교(결과 backtest/intraday-v31.json) · vwgc = §22 VWAP 아래 골든크로스 선진입(결과 backtest/intraday-vwgc.json · 새 시세 호출 없음) · pair = §24 선진입 짝 비교 + 횡보×반복 교집합(결과 backtest/intraday-pair.json · vwgc와 같은 보존 자료 · 새 시세 호출 없음) · vgc2 = §26 VWAP 아래 골크 선반등(결과 backtest/intraday-vgc2.json · 같은 보존 자료) · vgc3 = §28 안랩 신호 + 새 지표 6종 교집합(결과 backtest/intraday-vgc3.json · 같은 보존 자료) · ks4 = §30 국장 장중 단타 v4 거래량 중심 교집합·VWAP 4유형·손절(결과 backtest/intraday-ks4.json · 같은 보존 자료 · 새 시세 호출 없음)'
         required: false
         default: 'v3'
       fresh_run:
@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: '22'
       - name: 의존성
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: |
           pip install -q yfinance pandas numpy
           npm install --no-save --silent playwright@1.48.2
@@ -96,7 +96,7 @@ jobs:
           gunzip -c /tmp/v3extra/fresh.json.gz > /tmp/fresh.json
           python -c "import json; d=json.load(open('/tmp/fresh.json')); print('보존 5분봉', len(d), '종목')"
       - name: vwgc — v3.1 실행이 보존한 자료 받기(5분봉 5일치·1분봉 · §22 새 시세 호출 없음)
-        if: ${{ inputs.variant == 'vwgc' || inputs.variant == 'pair' || inputs.variant == 'vgc2' || inputs.variant == 'vgc3' }}
+        if: ${{ inputs.variant == 'vwgc' || inputs.variant == 'pair' || inputs.variant == 'vgc2' || inputs.variant == 'vgc3' || inputs.variant == 'ks4' }}
         uses: actions/download-artifact@v4
         with:
           name: i5v31-extra
@@ -104,7 +104,7 @@ jobs:
           github-token: ${{ github.token }}
           path: /tmp/v31extra
       - name: vwgc — 보존 자료 해시 확인·풀기
-        if: ${{ inputs.variant == 'vwgc' || inputs.variant == 'pair' || inputs.variant == 'vgc2' || inputs.variant == 'vgc3' }}
+        if: ${{ inputs.variant == 'vwgc' || inputs.variant == 'pair' || inputs.variant == 'vgc2' || inputs.variant == 'vgc3' || inputs.variant == 'ks4' }}
         run: |
           cd /tmp/v31extra && grep -E 'fresh.json.gz|m1.json.gz' sha256.txt | sed 's#/tmp/keep/##' | sha256sum -c -
           gunzip -c /tmp/v31extra/fresh.json.gz > /tmp/fresh.json
@@ -150,45 +150,48 @@ jobs:
           a = json.load(open('/tmp/vwgc-rerun.json')); b = json.load(open('backtest/intraday-vwgc.json'))
           print('§22 재현 점검(선정 결과가 같아야 함):', json.dumps(a.get('sel')) == json.dumps(b.get('sel')))
           EOF
+      - name: ks4 — 국장 장중 단타 v4(§30 · 같은 보존 자료 · 새 시세 호출 없음)
+        if: ${{ inputs.variant == 'ks4' }}
+        run: node --max-old-space-size=12000 tools/intraday-ks4-lab.js --old /tmp/old.json --new /tmp/new.json --fresh /tmp/fresh.json --out backtest/intraday-ks4.json
       - name: 단계 표본(1차·2차 종목)
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: node tools/intraday-v3-lab.js --select-only ${{ inputs.variant == 'v31' && '--v31' || '' }} --old /tmp/old.json --new /tmp/new.json --out /tmp/stages.json
       - name: 1분봉(2차 종목 · 지연 비교용)
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: python tools/intraday-fetch-1m.py --stages /tmp/stages.json --out /tmp/m1.json
       - name: 52주 최고·최저(전일까지)
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: python tools/daily-hl-dump.py --out /tmp/hl.json
       - name: 전날 일봉 등급(화면 evaluate 그대로)
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: |
           python -m http.server 8765 >/dev/null 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:8765/index.html >/dev/null && break; sleep 1; done
           node tools/daily-grade-dump.js > /tmp/dg.json
           python -c "import json; d=json.load(open('/tmp/dg.json')); ds=sorted({k for v in d.values() for k in v}); print('일봉 등급', len(d), '종목', ds[0], '~', ds[-1])"
       - name: 새로 받은 자료 보존(재현용)
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         run: |
           mkdir -p /tmp/keep && cp /tmp/fresh.json /tmp/m1.json /tmp/stages.json /tmp/keep/
           gzip -9 /tmp/keep/*.json
           sha256sum /tmp/keep/* | tee /tmp/keep/sha256.txt
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         with:
           name: ${{ inputs.variant == 'v31' && 'i5v31-extra' || 'i5v3-extra' }}
           path: /tmp/keep/
           retention-days: 90
           compression-level: 0
       - name: 연구 실행
-        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' }}
+        if: ${{ inputs.variant != 'vwgc' && inputs.variant != 'pair' && inputs.variant != 'vgc2' && inputs.variant != 'vgc3' && inputs.variant != 'ks4' }}
         env:
           OUTF: ${{ inputs.variant == 'v31' && 'backtest/intraday-v31.json' || 'backtest/intraday-v3.json' }}
           VFLAG: ${{ inputs.variant == 'v31' && '--v31' || '' }}
         run: node --max-old-space-size=12000 tools/intraday-v3-lab.js $VFLAG --old /tmp/old.json --new /tmp/new.json --fresh /tmp/fresh.json --m1 /tmp/m1.json --hl /tmp/hl.json --dg /tmp/dg.json --out "$OUTF"
       - name: 결과 커밋
         env:
-          OUTF: ${{ inputs.variant == 'vgc3' && 'backtest/intraday-vgc3.json' || inputs.variant == 'vgc2' && 'backtest/intraday-vgc2.json' || inputs.variant == 'pair' && 'backtest/intraday-pair.json' || inputs.variant == 'vwgc' && 'backtest/intraday-vwgc.json' || inputs.variant == 'v31' && 'backtest/intraday-v31.json' || 'backtest/intraday-v3.json' }}
-          VNAME: ${{ inputs.variant == 'vgc3' && '안랩 신호 + 새 지표 6종(§28)' || inputs.variant == 'vgc2' && 'VWAP 아래 골크 선반등(§26)' || inputs.variant == 'pair' && '선진입 짝 비교(§24)' || inputs.variant == 'vwgc' && 'VWAP 아래 골든크로스(§22)' || inputs.variant == 'v31' && 'v3.1' || 'v3' }}
+          OUTF: ${{ inputs.variant == 'ks4' && 'backtest/intraday-ks4.json' || inputs.variant == 'vgc3' && 'backtest/intraday-vgc3.json' || inputs.variant == 'vgc2' && 'backtest/intraday-vgc2.json' || inputs.variant == 'pair' && 'backtest/intraday-pair.json' || inputs.variant == 'vwgc' && 'backtest/intraday-vwgc.json' || inputs.variant == 'v31' && 'backtest/intraday-v31.json' || 'backtest/intraday-v3.json' }}
+          VNAME: ${{ inputs.variant == 'ks4' && '국장 장중 단타 v4(§30)' || inputs.variant == 'vgc3' && '안랩 신호 + 새 지표 6종(§28)' || inputs.variant == 'vgc2' && 'VWAP 아래 골크 선반등(§26)' || inputs.variant == 'pair' && '선진입 짝 비교(§24)' || inputs.variant == 'vwgc' && 'VWAP 아래 골든크로스(§22)' || inputs.variant == 'v31' && 'v3.1' || 'v3' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
