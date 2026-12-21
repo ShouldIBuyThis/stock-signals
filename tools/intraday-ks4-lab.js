@@ -82,7 +82,7 @@ function priorRef(days, di, s, w){   // w=0: 거래량, w>0: w분 누적 거래�
 /* 테마 강세(THM): 업종 동료 · 지수 ETF 당일 수익률 — 그 봉 시작 시각 이하 마지막 봉 종가(미래 없음) */
 const DRET = {};   // t → day → {pc, ts[], c[]}
 for (const t of Object.keys(DATA)){ const by = {}; let lastC = null, cur = null;
-  for (const b of DATA[t]){ const d = dayOf(b); if (!cur || cur.day !== d) cur = by[d] = { pc: lastC, ts: [], c: [] }; cur.ts.push(b[0]); cur.c.push(b[4]); lastC = b[4]; }
+  for (const b of DATA[t]){ const d = dayOf(b); if (!cur || cur.day !== d) cur = by[d] = { day: d, pc: lastC, ts: [], c: [] }; cur.ts.push(b[0]); cur.c.push(b[4]); lastC = b[4]; }   // day 필드 빠짐 버그(run 50732817809 · THM 0%) 수정
   DRET[t] = by; }
 const retAt = (t, day, ts) => { const D = DRET[t] && DRET[t][day]; if (!D || !(D.pc > 0)) return null; let c = null;
   for (let i = 0; i < D.ts.length && D.ts[i] <= ts; i++) c = D.c[i]; return c == null ? null : (c / D.pc - 1) * 100; };
