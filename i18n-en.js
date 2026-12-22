@@ -42,6 +42,7 @@
     '삼성에피스홀딩스': 'Samsung Epis Holdings', 'SK이노베이션': 'SK Innovation', '고려아연': 'Korea Zinc', 'HL만도': 'HL Mando',
     '로보티즈': 'Robotis', '현대모비스': 'Hyundai Mobis', '대한항공': 'Korean Air', '제주항공': 'Jeju Air', '진에어': 'Jin Air',
     '트리니티항공': 'Trinity Air', '삼성전기': 'Samsung Electro-Mechanics', '하이브': 'HYBE',
+    '한화에어로스페이스': 'Hanwha Aerospace', '현대로템': 'Hyundai Rotem',
     '호라이즌 로보틱스': 'Horizon Robotics', '화홍반도체': 'Hua Hong Semiconductor', 'SMIC(중신궈지)': 'SMIC', '센스타임': 'SenseTime'
   };
   /* ── 테마 이름 ── */
@@ -54,7 +55,7 @@
     '원자재·금': 'Commodities·Gold', '원자재·농산물': 'Commodities·Agri', '원자재·유가': 'Commodities·Oil', '원자재·희토류': 'Commodities·Rare Earths',
     '은행·증권·보험': 'Banks·Brokers·Insurers', '인터넷·소프트웨어': 'Internet·Software', '자동차·로봇': 'Autos·Robotics',
     '전기차·자율주행': 'EV·Autonomous', '전력기기·원전': 'Power Equipment·Nuclear', '전자부품': 'Electronic Components', '정유': 'Refining',
-    '정치·의회 거래': 'Politics·Congress Trades', '주택': 'Housing', '지주회사': 'Holding Companies', '철강·금속': 'Steel·Metals',
+    '정치·의회 거래': 'Politics·Congress Trades', '조선·방산': 'Shipbuilding·Defense', '주택': 'Housing', '지주회사': 'Holding Companies', '철강·금속': 'Steel·Metals',
     '통신': 'Telecom', '한국 지수': 'Korea Index', '항공': 'Airlines', '해운': 'Shipping', '헬스케어': 'Healthcare',
     '나스닥': 'Nasdaq', '나스닥100': 'Nasdaq-100', '배당(SCHD 편입 종목)': 'Dividend (SCHD holdings)', '양자': 'Quantum', '소프트': 'Software'
   };
