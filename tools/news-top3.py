@@ -42,14 +42,15 @@ RULES = [
     ("china_japan", "gm", "중국·일본 갈등", [r"china|chinese|beijing", r"japan|tokyo|takaichi", r"tension|militar|row|dispute|warn|ban|radar|island|jets?\b"], []),
     ("nkorea", "gm", "북한 핵·미사일", [r"north korea|pyongyang|kim jong"], [("북한 핵전력 확대 선언", r"nuclear (force|arsenal|weapon)|expan"), ("북한 미사일 발사", r"launch|fires|test")]),
     ("indpak", "gm", "인도·파키스탄 긴장", [r"\bindia", r"pakistan", r"attack|strike|militar|border|cease ?fire|war\b|terror"], []),
-    ("venezuela", "gm", "베네수엘라 긴장", [r"venezuela|maduro|caracas"], [("베네수엘라 원유 봉쇄", r"oil|tanker|blockade")]),
+    ("venezuela", "gm", "베네수엘라 긴장", [r"venezuela|maduro|caracas", r"\boil\b|tanker|blockade|militar|airstrike|warship|troops|sanction|invasion|coup"], [("베네수엘라 원유 봉쇄", r"oil|tanker|blockade")]),
     ("nato", "gm", "유럽 방위비·나토 군비", [r"\bnato\b|european defen[cs]e|defen[cs]e spending|rearm"], []),
     ("terror", "gm", "테러 공격", [r"terror(ist|ism)?\b|suicide bomb|car bomb", r"attack|bomb|kill|plot|arrest|threat"], []),
     ("cyber", "gm", "사이버 공격", [r"cyber ?-?attack|cyber ?-?security|ransomware|\bhack(ed|ers|ing)?\b|data breach|cyber threat"],
      [("호주 사이버 공격", r"australia"), ("랜섬웨어 공격", r"ransomware"), ("개인정보 유출 사고", r"data breach|breach")]),
     ("sanction", "gm", "경제 제재", [r"\bsanction(s|ed|ing)?\b"], [("러시아 제재", r"russia|moscow"), ("이란 제재", r"\biran"), ("중국 제재", r"china|chinese|beijing"), ("베네수엘라 제재", r"venezuela")]),
-    ("tariff", "gm", "관세·무역 갈등", [r"\btariffs?\b|trade war|trade deal|trade talks|import dut"],
-     [("미 대법원 관세 판결", r"supreme court|refund"), ("미·중 무역 협상", r"china|beijing"), ("미국·캐나다 무역 갈등", r"canad"), ("미국·EU 무역 갈등", r"\beu\b|europe"), ("미국·인도 무역 협상", r"\bindia"), ("관세 부담 물가 영향", r"price|inflation|cost")]),
+    ("tariff", "gm", "관세·무역 협상", [r"\btariffs?\b|trade war|trade deal|trade talks|import dut"],
+     [("미 대법원 관세 판결", r"supreme court|refund"), ("미·중 무역 협상", r"(china|beijing).*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*(china|beijing)"), ("미국·EU 무역 협상", r"(\beu\b|europe).*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*(\beu\b|europe)"),
+      ("캐나다·인도 무역 협상", r"canad.*\bindia|\bindia.*canad"), ("미국·캐나다 무역 협상", r"canad.*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*canad"), ("미국·인도 무역 협상", r"\bindia.*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*\bindia"), ("관세 부담 물가 영향", r"price|inflation|cost")]),
     ("chipban", "gm", "AI 반도체 수출 규제", [r"\bchips?\b|nvidia|semiconductor", r"export|curb|restrict|\bban\b|smuggl|\bbill\b|congress|senate|loophole|countermeasure|beijing"],
      [("미 의회, AI 반도체 수출 규제 통과", r"pass(es|ed)|backs|approves|congress (just|moves)"), ("중국, 반도체 수출 규제에 반발", r"(china|beijing).*(warn|countermeasure|retaliat|oppos)")]),
     ("rareearth", "gm", "희토류·핵심광물 공급", [r"rare earths?|critical minerals?"], []),
@@ -58,13 +59,13 @@ RULES = [
     ("fed", "m", "연준 금리 전망", [r"\bfed\b|federal reserve|fomc|powell|fed chair", r"\brates?\b|\bcuts?\b|hike|hold|polic|inflation|chair|minutes|independen|nominee|pick"],
      [("차기 연준 의장 인선", r"chair|nominee|pick|successor"), ("연준 금리 인상 전망", r"(rate )?hikes?\b|rais(e|es|ing) rates|higher rates"), ("연준 금리 인하 전망", r"rate cuts?|cut(s|ting)? rates|lower rates|\bcuts?\b")]),
     ("boj", "m", "일본은행 금리 정책", [r"bank of japan|\bboj\b"], [("일본은행 금리 인상", r"hike|rais|highest")]),
-    ("inflation", "m", "미국 물가", [US, r"\binflation\b|consumer prices|\bcpi\b|\bpce\b"], [("미국 물가 둔화", r"cool|eas(e|es|ing)|slow|lower|fall"), ("미국 물가 부담", r"high|rise|rising|concern|hot|accelerat|soar")]),
-    ("jobs", "m", "미국 고용", [US, r"jobless claims|unemployment|payrolls?\b|jobs report|labor market|hiring"], [("신규 실업수당 청구", r"jobless claims"), ("미국 실업률 상승", r"unemployment.*(rise|high|jump|climb)")]),
+    ("inflation", "m", "물가 지표", [US, r"\binflation\b|consumer prices|\bcpi\b|\bpce\b"], [("물가 상승세 둔화", r"cool|eas(e|es|ing)|slow|lower|fall"), ("물가 상승 압력", r"high|rise|rising|concern|hot|accelerat|soar")]),
+    ("jobs", "m", "고용 지표", [US, r"jobless claims|unemployment|payrolls?\b|jobs report|labor market|hiring"], [("신규 실업수당 청구", r"jobless claims"), ("실업률 상승", r"unemployment.*(rise|high|jump|climb)")]),
     ("layoff", "m", "기업 감원", [r"\blay ?-?offs?\b|job cuts|cut(ting)? \d[\d,]* jobs|workforce reduction"], []),
-    ("consumer", "m", "미국 소비", [US, r"consumer (confidence|sentiment|spending)|retail sales|holiday (sales|spending)"],
-     [("미국 소비자 신뢰 하락", r"confidence.*(drop|fall|fell|slip|slid|declin|sink|slump|low|worsen|weak)"), ("미국 연말 소비", r"holiday|christmas")]),
-    ("gdp", "m", "미국 성장률", [US, r"\bgdp\b|economic growth|economy (grew|grows|expand|shr[ia]nk|slow)"], []),
-    ("housing", "m", "미국 주택시장", [US, r"mortgage rates?|home sales|housing (starts|market)|home prices"], [("미국 모기지 금리", r"mortgage rate")]),
+    ("consumer", "m", "소비 지표", [US, r"consumer (confidence|sentiment|spending)|retail sales|holiday (sales|spending)"],
+     [("소비자 신뢰지수 하락", r"confidence.*(drop|fall|fell|slip|slid|declin|sink|slump|low|worsen|weak)"), ("연말 소비", r"holiday|christmas")]),
+    ("gdp", "m", "경제 성장률", [US, r"\bgdp\b|economic growth|economy (grew|grows|expand|shr[ia]nk|slow)"], []),
+    ("housing", "m", "주택시장", [US, r"mortgage rates?|home sales|housing (starts|market)|home prices"], [("모기지(주택담보대출) 금리", r"mortgage rate")]),
     ("yield", "m", "국채 금리", [r"(treasury|bond|gilt) yields?|bond market|treasur(y|ies) (sell|auction)"], []),
     ("shutdown", "m", "미 연방정부 셧다운", [r"(government|federal|partial) shutdown|shutdown (deadline|threat|looms)"], []),
     ("trumpacc", "m", "어린이 '트럼프 계좌' 주식 지급", [r"trump accounts?"], [("어린이 '트럼프 계좌'에 스페이스X 주식", r"space ?x")]),
@@ -73,7 +74,7 @@ RULES = [
     ("airule", "m", "AI 규제·안전 논의", [r"\bai\b|artificial intelligence", r"regulat|\blaws?\b|safety|safeguard|catastroph|guardrail|\bbill\b|executive order|task force|legislat|moratorium"], [("AI 안전장치 요구", r"safeguard|catastroph|safety|warning"), ("트럼프 정부 AI 정책", r"trump|white house|executive order")]),
     ("datacenter", "m", "데이터센터 건설·전력", [r"data cent(er|re)s?", r"power|electric|grid|energy|water|moratorium|oppos|bill|resident|zoning|cost|nuclear|proposal|protest"], [("데이터센터 건설 반대", r"oppos|moratorium|protest|\bban\b|reject"), ("데이터센터 전력 수요", r"power|electric|grid|energy")]),
     ("nvidia", "m", "엔비디아", [r"nvidia|jensen huang"], [("엔비디아 칩 유통 추적 강화", r"track|where its chips"), ("엔비디아 수출 통제 논란", r"scandal|hearing|smuggl|export|china")]),
-    ("memory", "m", "메모리 반도체 가격", [r"\bdram\b|memory (chip|price|shortage)|\bhbm\b|micron|sk hynix"], [("마이크론 실적", r"micron")]),
+    ("memory", "m", "메모리 반도체 가격", [r"\bdram\b|memory (chip|price|shortage)|\bhbm\b|micron|sk hynix"], [("애플·마이크론 반도체 계약", r"apple.*micron|micron.*apple"), ("마이크론 실적", r"micron.*(earnings|results|revenue|profit|forecast|guidance|quarter)")]),
     ("bigtech", "m", "빅테크 규제·소송", [r"google|alphabet|\bapple\b|\bmeta\b|amazon|microsoft|openai", r"antitrust|lawsuit|\bsue[sd]?\b|\bfined?\b|probe|investigat|ruling|monopol|settle"], []),
     ("oil", "m", "국제유가", [r"oil prices?|crude|\bopec\b|\bbrent\b|\bwti\b"], [("국제유가 상승", UP), ("국제유가 하락", DN)]),
     ("gas", "m", "천연가스·LNG", [r"natural gas|\blng\b"], [("천연가스 가격 상승", r"(price|futures).*" + UP), ("천연가스 가격 하락", r"(price|futures).*" + DN)]),
@@ -90,16 +91,19 @@ RULES = [
     ("ipo", "m", "신규 상장(IPO)", [r"\bipos?\b|goes public|public offering"], []),
     ("nuke", "m", "원전·우라늄", [r"nuclear (power|reactor|plant|energy|fuel|fusion)|\buranium\b|small modular reactor|\bsmrs?\b"], [("원전 재가동·신규 건설", r"restart|reopen|build|construct|new")]),
     ("grid", "m", "전력 요금·전력망", [r"electric(ity)? (prices?|bills?|rates?|costs?|demand)|power grid|power lines?|blackout|power outage|utility bills?"], [("대규모 정전", r"blackout|outage")]),
-    ("renew", "m", "태양광·풍력 정책", [r"offshore wind|wind farms?|wind power|solar (power|farm|energy|panel|project)"], [("해상풍력 사업 중단", r"offshore.*(halt|pause|stop|suspend|block)|(halt|pause|stop|suspend|block).*(offshore|wind)")]),
+    ("renew", "m", "태양광·풍력 정책", [r"offshore wind|wind farms?|wind power|solar (power|farm|energy|panel|project)", r"trump|polic|tax credit|halt|court|judge|permit|tariff|lawsuit|cancel|interior department|subsid"], [("해상풍력 사업 중단", r"offshore.*(halt|pause|stop|suspend|block)|(halt|pause|stop|suspend|block).*(offshore|wind)")]),
     ("ev", "m", "전기차·테슬라", [r"\btesla\b|electric (vehicle|car)s?|\bevs?\b|robotaxi"], [("테슬라 로보택시", r"robotaxi|autonom|self-driving|driverless"), ("전기차 판매 둔화", r"(sales|demand).*(slow|fall|drop|slump|declin|weak)")]),
     ("crypto", "m", "가상자산", [r"bitcoin|\bcrypto\w*|ethereum|stablecoin"], [("가상자산 규제 법안", r"\bbill\b|regulat|\bsec\b|senate|legislat|clarity"), ("비트코인 하락", r"(bitcoin|crypto).*" + DN), ("비트코인 상승", r"(bitcoin|crypto).*" + UP)]),
     ("credit", "m", "기업 파산·채무불이행", [r"bankruptc(y|ies)|chapter 11|private credit|bank failure|credit (crunch|crisis)|\bdefaults?\b.*(debt|loan|bond)"], []),
     ("supply", "m", "공급망 차질", [r"supply chains?|port strike|dockworker|shortage", r"disrupt|strike|shortage|risk|crisis|delay|warn"], []),
     ("chinaeco", "m", "중국 경기", [r"china|chinese|beijing", r"\beconom(y|ic)\b|growth|stimulus|property (crisis|market|sector)|deflation|factory (output|activity)|yuan|vanke"], [("중국 부동산 위기", r"property|vanke|evergrande|developer")]),
-    ("boeing", "m", "보잉·항공 안전", [r"boeing|\bfaa\b"], []),
+    ("boeing", "m", "보잉·항공 안전", [r"boeing|\bfaa\b.*(ground|outage|probe|investigat|order)"], []),
 ]
 C = [(i, t, n, [re.compile(p) for p in ps if p != US], [(vn, re.compile(vp)) for vn, vp in vs], US in ps) for i, t, n, ps, vs in RULES]      # 소문자 제목에 맞춘다
 ANY = re.compile("|".join(f"(?:{next(p for p in ps if p != US)})" for _, _, _, ps, _ in RULES))      # 어느 주제에도 안 걸리는 제목을 먼저 버린다(속도)
+# 눌렀을 때 열리는 대표 기사 주소 — 같은 제목이 여러 곳에 있으면 널리 알려진 매체를 먼저
+PREFER = set("apnews.com bbc.com bbc.co.uk theguardian.com npr.org pbs.org cnbc.com cbsnews.com nbcnews.com abcnews.go.com cnn.com aljazeera.com france24.com dw.com yahoo.com finance.yahoo.com marketwatch.com "
+             "fortune.com politico.com thehill.com axios.com usatoday.com latimes.com independent.co.uk japantimes.co.jp straitstimes.com channelnewsasia.com scmp.com euronews.com voanews.com time.com seekingalpha.com investing.com".split())
 RULE_HASH = hashlib.sha256(json.dumps([RULES, NOISE.pattern, ABROAD.pattern, FLOOR, NEAR], ensure_ascii=False).encode()).hexdigest()[:10]
 
 
@@ -133,6 +137,7 @@ def titles(day):
                 k = norm(t)[:90]
                 if len(k) < 18: continue
                 g = G.setdefault(k, [t[:180], set(), a["date"][:16], a["url"]]); g[1].add(a["domain"])
+                if a["domain"] in PREFER and g[3].split("/")[2].removeprefix("www.") not in PREFER: g[2], g[3] = a["date"][:16], a["url"]
     return G, files
 
 
