@@ -8,6 +8,7 @@
  *
  * 자료: backtest/capture-fixtures(CI가 받은 실제 국장 5분봉 4종목) + 그중 2종목을 미장 시간대로 옮긴 사본(미장 경로 대조용 · 가격 그대로)
  * 사용: node tools/test-intraday-55.js [--old <커밋>]   (기본 --old HEAD — 커밋 전이면 바뀌기 전 화면)
+ *       --only <티커>  그 자료 한 벌만(검사 내용은 같음 · 종목별로 나눠 동시에 돌릴 때) — 6벌: 053800.KQ 067310.KQ 122640.KQ 229200.KS COHR NET
  */
 const fs = require('fs'), cp = require('child_process'), H = require('./_harness');
 const ARG = process.argv.slice(2), opt = (k, d) => { const i = ARG.indexOf(k); return i < 0 ? d : ARG[i + 1]; };
@@ -32,6 +33,7 @@ for (const [src, us] of [['053800.KQ', 'COHR'], ['122640.KQ', 'NET']]){
   SETS.push({ T: us, tz: 'America/New_York', off: -18000, B: S.B.map(b => [b[0] - shift, ...b.slice(1)]), open: 570, close: 960, from: src });
 }
 
+const ONLY = opt('--only'); if (ONLY){ const k = SETS.filter(s => s.T === ONLY); if (!k.length) H.die('--only 자료 없음: ' + ONLY); SETS.splice(0, SETS.length, ...k); }
 const key = G => JSON.stringify({ rs: G.rs.map(r => [r.key, r.ts]), dn: G.dn.map(e => [e.ts, e.items.map(c => c.pat)]), ref: G.ref.map(s => [s.ev.ts, s.rows.map(r => r.id)]) });
 const tNew = [], tOld = []; let nCmp = 0, nRs = 0, nDn = 0, nRef = 0, fullFall = 0;
 for (const S of SETS){
@@ -90,7 +92,8 @@ for (const S of SETS) for (let k = 20; k < S.B.length; k += 9){
   ok(JSON.stringify(r.band) === JSON.stringify(r.scan) && !r.low && r.trk, `${S.T} 봉 ${k}: 55%↑ ⭐ 차트 띠 ${r.band.length}개 ≠ 전체 조회 ${r.scan.length}개\n  띠 ${r.band.join(',')}\n  조회 ${r.scan.join(',')}`);
 }
 P.runInPage('ID_STAR_GATE.min = ID_STAR_GATE.__min;');
-ok(nShowEv > 0, '기준을 낮춘 대조에서 ⭐ 사건이 하나도 없어 시험이 비었음');
+/* 미장 사본은 국장 봉을 옮긴 것이라 ⭐ 사건이 원래 0개 — 한 벌만 돌릴 때(--only)는 국장 자료에서만 '시험이 비었음'을 본다(전체 실행은 합계로 본다) */
+if (!(ONLY && SETS[0].from)) ok(nShowEv > 0, '기준을 낮춘 대조에서 ⭐ 사건이 하나도 없어 시험이 비었음');
 console.log(`같은 기준 대조: 기준을 0%로 낮춘 상태에서 차트 띠 ⭐ ${nShowEv}개 = 전체 조회 ⭐`);
 const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '—', p95 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(1) : '—';
 console.log(`대조 ${nCmp}회(${SETS.length}개 자료 × 최근 2일 × 봉마다) · 창 안 연구 신호 ${nRs} · ⚠️ ${nDn} · 참고 ⭐ ${nRef} · 기본 띠 사건 ${nBand}`);
