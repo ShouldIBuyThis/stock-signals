@@ -21,6 +21,18 @@ on:
         description: '보존한 5분봉 스냅샷의 run id (intraday-snapshot.yml) — 주면 /tmp/i5.json(정규봉)·/tmp/i5-raw.json으로 풀어 준다'
         required: false
         default: ''
+      raw:
+        description: 'no면 관심종목 원본(raw.json) 수집을 건너뛴다 — 자기 자료를 직접 받는 연구용'
+        required: false
+        default: 'yes'
+      save_dir:
+        description: '끝난 뒤 5일 보관할 폴더(다음 실행이 야후를 다시 부르지 않게) — 비우면 보관 안 함'
+        required: false
+        default: ''
+      data_run:
+        description: 'save_dir로 보관한 실행의 run id — 주면 /tmp/lab-data로 받는다'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -56,11 +68,26 @@ jobs:
           [ "$want" = "$got" ] || { echo "::error::스냅샷 해시 불일치"; exit 1; }
           echo "스냅샷 run ${{ inputs.snapshot_run }} · sha256 $got"; cat /tmp/snap/meta.json; echo
           python tools/intraday-regular.py /tmp/i5-raw.json /tmp/i5.json
+      - name: 보관한 연구 자료 받기 (지정 시)
+        if: ${{ inputs.data_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: lab-data
+          run-id: ${{ inputs.data_run }}
+          github-token: ${{ github.token }}
+          path: /tmp/lab-data
       - name: 장기 원본 수집 (야후 1년)
-        if: ${{ inputs.snapshot_run == '' }}
+        if: ${{ inputs.snapshot_run == '' && inputs.data_run == '' && inputs.raw != 'no' }}
         run: python tools/backfill_backtest.py --years "${{ inputs.years || '1' }}" --days "${{ inputs.days || '180' }}" --out backtest/raw.json
       - name: 실험 실행
         run: ${{ inputs.cmd || 'node tools/v13-lab.js backtest/raw.json --only=E' }}
+      - name: 연구 자료 보관 (지정 시 · 5일)
+        if: ${{ inputs.save_dir != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-data
+          path: ${{ inputs.save_dir }}
+          retention-days: 5
       - name: 원본 삭제 · 변경 없음 확인
         run: |
           rm -f backtest/raw.json backtest/pattern-entries.json
