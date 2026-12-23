@@ -66,12 +66,11 @@ def _yahoo(tk):
     return tk, None, [], err
 
 
-def _robots(url, log=None):
+def _robots(url):
     """robots.txt를 먼저 읽고 금지면 받지 않는다(우회하지 않는다)."""
     import requests, urllib.robotparser as rp
     from urllib.parse import urlparse
     h = urlparse(url); r = requests.get(f"{h.scheme}://{h.netloc}/robots.txt", headers=UA, timeout=30)
-    if log: log(f"robots {h.netloc} HTTP {r.status_code} · 앞부분 {re.sub(chr(10), ' / ', r.text[:160])!r}")
     if r.status_code == 404: return True
     if r.status_code != 200: return False
     p = rp.RobotFileParser(); p.parse(r.text.splitlines()); return p.can_fetch(UA["User-Agent"], url)
@@ -101,7 +100,7 @@ def fetch_nport(tickers, log):
     import requests
     base = "https://www.sec.gov"
     page = base + "/data-research/sec-markets-data/form-n-port-data-sets"
-    if not _robots(page, log) or not _robots(base + "/files/company_tickers_mf.json"): log("N-PORT: robots 금지 — 받지 않음"); return None
+    if not _robots(page) or not _robots(base + "/files/company_tickers_mf.json"): log("N-PORT: robots 금지 — 받지 않음"); return None
     r = requests.get(base + "/files/company_tickers_mf.json", headers=UA, timeout=60)
     if r.status_code != 200: log(f"N-PORT: 티커표 HTTP {r.status_code} — 우회하지 않고 중단"); return None
     j = r.json(); ix = {f: i for i, f in enumerate(j["fields"])}
@@ -178,15 +177,6 @@ def fetch(dst):
     log(f"저장 {os.path.getsize(os.path.join(dst, 'etf.pkl')) / 1e6:.0f}MB")
 
 
-def nport(dst):
-    """SEC 자료만 다시 — 이용 안내대로 자기 이름을 밝히는 일반 이름으로 한 번만 시도하고, 거절이면 거기서 멈춘다."""
-    UA["User-Agent"] = "etf-research-script/1.0 (non-commercial study)"
-    f = os.path.join(dst, "etf.pkl"); Z = pickle.load(open(f, "rb")); U = universe(); log = lambda *a: print(*a, flush=True)
-    try: Z["NP"] = fetch_nport([t for t, v in U.items() if v["cls"] in ("US1", "USL", "INV") and "." not in t and t != "VNQ"], log)
-    except Exception as e: log("N-PORT 실패", str(e)[:200]); return
-    pickle.dump(Z, open(f, "wb"))
-
-
 # ══════════════ 강한매수 소급(main.analyze + 화면 evaluate 그대로) ══════════════
 SB_YEARS = 13
 def _sb_one(a):
@@ -238,7 +228,6 @@ if __name__ == "__main__":
     cmd, dst = (sys.argv + ["", ""])[1:3]
     if cmd == "fetch": fetch(dst)
     elif cmd == "sb": sb(dst)
-    elif cmd == "nport": nport(dst)
     elif cmd == "run":
         sys.path.insert(0, os.path.join(ROOT, "tools")); import etf_bottom_stats as S; S.run(dst, universe(), sys.argv[3:])
     else: sys.exit(__doc__)
