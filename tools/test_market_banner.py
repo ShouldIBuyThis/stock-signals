@@ -14,7 +14,7 @@ class News:
         return {"rules": "r1", "hist": {**hist, str(end): {}}, "top": {"g": [], "m": [item(str(end)), {**item("나쁜 주소"), "url": "javascript:1"}]}}
 class Spread:
     def __init__(s, day, bad=False): s.day, s.bad = day, bad
-    def spread(s):
+    def spread(s, session):
         calls.append(("spread", s.day))
         if s.bad: raise RuntimeError("야후 실패")
         return dict(date=s.day, index=.1, n=500, members=503, up=50., beat=50., sectors_up=5, best=["에너지", 1.2], worst=["기술", -1.])

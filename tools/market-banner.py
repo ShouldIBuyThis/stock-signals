@@ -55,7 +55,7 @@ def update(folder, session, now, news=None, spread=None):
 
     def f_spread():
         if (old.get("spread") or {}).get("date", "") >= session: return None
-        r = (spread or tool("sp500-spread")).spread()
+        r = (spread or tool("sp500-spread")).spread(session)
         return {**{k: r[k] for k in ("date", "index", "n", "members", "up", "beat", "sectors_up")}, "best": [*r["best"], SEC_EN.get(r["best"][0], "")]}
 
     st = (load(os.path.join(folder, "alternative_data.json")).get("geo") or {}).get("state") or {}
