@@ -9,7 +9,7 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=6"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=7"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
@@ -1355,6 +1355,7 @@ html[data-theme="dark"] .id-stc.st-go{background:#173a26;color:#a9ecc2}html[data
 .id-bt summary{cursor:pointer;font-size:13px;font-weight:800}
 .id-bt summary small{font-weight:500;color:var(--muted);font-size:11px}
 .id-btt td{white-space:normal;min-width:64px}
+.id-kst td:first-child{min-width:168px}.id-kst td:nth-child(2){min-width:128px}.id-kst .s55st{margin-left:0;white-space:nowrap}
 .id-s52 small{color:var(--faint)}
 .id-slag.old,.id-sev.old{color:var(--sell);border-color:var(--sell)}
 .id-pill.old{background:var(--sell-soft);color:var(--sell)}
@@ -11464,7 +11465,7 @@ function idScanRender(){
       <span class="id-srank">${i + 1}</span>
       <span class="id-stk">🔬 ${esc(r.t)}<small>${esc(r.name)}</small></span>
       ${lagS(r)}
-      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : x.star ? "" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
+      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : x.star ? "" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.key === "ks5:LIM" ? "체결 뒤 60분" : x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
       <span class="id-ssum">${r.rsAt} 확정 · ${r.rsAge}분 전${pxS(r)} · 지금 상태 ${st(r.state)} · ${ID_RSIG_TRK[r.trk || trk]}</span>
       <span class="id-sev id-s55m">${B.map(({ x }) => `${esc(x.nm)}: <span data-test="0">통계 검증 <b>미통과</b>${pro ? ` (${esc(x.test.replace(/^미통과\(?|\)$/g, ""))})` : ""}</span> · <span data-cost="${x.net}">비용 뒤 평균 손익 <b class="${x.net > 0 ? "up" : x.net < 0 ? "down" : ""}">${idP2(x.net)}%</b></span>`).join("<br>")}</span>
       ${tail(r)}
@@ -12308,7 +12309,7 @@ function idSig55(t, d, A, P){
 function idKs5PlanTxt(p, t){
   const P$ = v => idPx(t, v), T = { pre: "주문 전 — 지금 실제 가격이 이 값보다 3호가 이상 높을 때만 유효", wait: `기다리는 중(${idHM(p.to)}까지)`, fill: `${idHM(p.at || 0)} 봉에서 닿아 체결로 봐요(지난 계획)`,
     miss: "60분 안에 닿지 않아 끝난 계획", skip: "해당 없음 — 20분 뒤 가격이 이미 이 근처였거나 너무 멀어졌어요", cancel: `취소 — ${idHM(p.at || 0)} 봉이 ${P$(p.inv)} 아래로 열렸어요` };
-  return `<b>${P$(p.px)}</b> · ${T[p.st]}`;
+  return `<b>${P$(p.px)}</b> · ${T[p.st]}${p.st === "pre" || p.st === "wait" ? ` · ${P$(p.inv)} 아래로 열리면 취소` : ""}`;
 }
 function idKs5Line(r, evs, at, trk, easy){
   const x = r.x, I = x[2], D = x[3], lim = !!r.ks.z.lim, L = ID_KS5.lim, hz = lim ? "체결 뒤 60분" : r.h ? r.h + "분 후" : "그날 종가까지", pl = evs.filter(e => e.ks.plan).pop();
@@ -12325,7 +12326,7 @@ function idKs5Table(KS, trk){
   const st = z => z.why ? ["na", "판정 불가", z.why] : z.evs.length ? ["on", "발생", hm(z.evs)] : z.na.length ? ["na", "판정 불가", `${hm(z.na.slice(0, 3))} · ${naWhy(z)}`] : z.late.length ? ["none", "측정 밖", `${hm(z.late)} · 마감 전에 보유 시간이 안 끝나 과거 성적이 없는 시간대`] : ["none", "없음", ""];
   const S = KS.rules.map(z => [z, st(z)]), n = k => S.filter(([, a]) => a[1] === k).length;
   return `<details class="id-rsig-idle" data-ks5tbl="${KS.rules.length}"><summary>국장 단타 교집합 규칙 ${KS.rules.length}개 — 오늘 발생 ${n("발생")} · 없음 ${n("없음") + n("측정 밖")} · 판정 불가 ${n("판정 불가")}</summary>
-    <div class="id-sttw"><table class="id-stt id-btt"><thead><tr><th>규칙</th><th>오늘</th><th>보유</th><th>독립 승률</th><th>비용 뒤 이익 비율</th><th>비용 뒤 평균</th><th>개발 승률</th><th>손익비</th></tr></thead><tbody>
+    <div class="id-sttw"><table class="id-stt id-btt id-kst"><thead><tr><th>규칙</th><th>오늘</th><th>보유</th><th>독립 승률</th><th>비용 뒤 이익 비율</th><th>비용 뒤 평균</th><th>개발 승률</th><th>손익비</th></tr></thead><tbody>
     ${S.map(([z, [c, w, s]]) => { const [k, h, I, D] = z.x; return `<tr data-ks5r="${esc(k)}" data-st="${c}"><td>${esc(idKs5Nm(k))}</td><td><span class="s55st s55-${c}">${w}</span>${s ? ` <small>${esc(s)}</small>` : ""}</td><td class="num">${h ? h + "분" : "당일 종가"}</td><td class="num">${I[1]}% <small>${I[0]}건${I[0] < 50 ? " · 방향만" : ""}</small></td><td class="num">${I[2]}%</td><td class="num">${idP2(I[4])}%</td><td class="num">${D[1]}% <small>${D[0]}건</small></td><td class="num">${I[5]}</td></tr>`; }).join("")}</tbody></table></div>
     <span>독립 구간(${ID_KS5.ind.map(idMD).join("~")})은 약한 장 ${ID_KS5.indReg.weak}일·중립 ${ID_KS5.indReg.neutral}일뿐이라 강한 장 성적은 몰라요 · ${ID_KS5.cells.toLocaleString()}칸을 시험해 고른 규칙이라 우연히 좋았던 것이 섞였을 수 있어요 · 진입 = 신호 봉 끝 ${trk === "kr20" ? 20 : 5}분 뒤 봉 시가 · 비용 = 0.21% + 진입·청산 각 1호가 · 당일 종가 = 14:55 봉 종가</span></details>`;
 }
@@ -12682,11 +12683,11 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
   const gap = L5 && L5.vw ? (L5.c / L5.vw - 1) * 100 : null;
   /* ① 초보자 핵심 가격(2026-12-21) — 사전 관심 가격은 ID_PULL 승인 후보가 있을 때만 · 무효화 = 기존 판정 기준가(15분 이탈 P.inv · 5분 재돌파 봉 저가) — 새 산식 없음 */
   const pullOn = !!ID_PULL.tr[G.trk] && !!G.ks && !G.ks.out, PL = pullOn ? G.ks.plan : null, plAct = !!PL && A.open && (PL.st === "pre" || PL.st === "wait"), LM = ID_KS5.lim;
-  const plSm = `과거 닿은 비율 ${LM.reach}% · 체결된 뒤 60분 상승 ${LM.r[2][1]}%(${LM.r[2][0]}건) · 통계 검증 미통과`;
+  const plSm = `과거 닿은 비율 ${LM.reach}% · 체결된 뒤 60분 상승 ${LM.r[2][1]}%(${LM.r[2][0]}건) · 통계 검증 미통과`;   // 신호 줄에 계획이 이미 있으면 되풀이하지 않는다
   const invTxt = P.inv != null ? `<b>${P$(P.inv)}</b> <small>15분봉 종가가 이 아래면 지지 붕괴(하락 주의)</small>` : "<b>—</b> <small>15분 자료 부족</small>";
   const keyPx = `<div class="id-keypx" data-pull="${PL ? 1 : 0}">
     <div><em>현재가</em><b>${P$(price)}</b></div>
-    <div><em>사전 관심 가격</em>${PL ? `${idKs5PlanTxt(PL, t)} <small>${plSm}</small>` : pullOn ? `<b class="id-mute">오늘 계획 없음</b> <small>국장 단타 신호가 나온 봉에서만 계산해요 · ${plSm}</small>` : `<b class="id-mute">55% 이상 후보 없음</b> <small>미리 정한 눌림목 가격 중 체결 뒤 과거 상승 55%를 넘긴 검증 후보가 아직 없어요</small>`}</div>
+    <div><em>사전 관심 가격</em>${PL ? `${idKs5PlanTxt(PL, t)} <small>과거 성적은 위 🟢 줄에 · 통계 검증 미통과</small>` : pullOn ? `<b class="id-mute">오늘 계획 없음</b> <small>국장 단타 신호가 나온 봉에서만 계산해요 · ${plSm}</small>` : `<b class="id-mute">55% 이상 후보 없음</b> <small>미리 정한 눌림목 가격 중 체결 뒤 과거 상승 55%를 넘긴 검증 후보가 아직 없어요</small>`}</div>
     <div><em>무효화 가격</em>${invTxt}${E.ok && E.hit ? ` · 재돌파 무효 <b>${P$(E.hit.low)}</b>` : ""}</div>
     <div><em>지지 · 저항</em><b>${P.S != null ? P$(P.S) : "—"}</b> · <b>${P.R != null ? P$(P.R) : "—"}</b></div></div>`;
   const vTxt = vr == null ? "비교할 수 없어요" : vr >= 1.5 ? `평소보다 <b>크게 늘었어요</b> (${vr.toFixed(1)}배)` : vr >= 1.2 ? `평소보다 <b>늘었어요</b> (${vr.toFixed(1)}배)` : vr < 0.8 ? `평소보다 <b>줄었어요</b> (${vr.toFixed(1)}배)` : `<b>평소 수준</b>이에요 (${vr.toFixed(1)}배)`;

@@ -10,6 +10,7 @@
  *  산식을 다시 짜지 않는다 — 실험실도 화면도 원본 파일에서 꺼내 쓴다.
  *
  *  사용: node tools/test-intraday-ks5.js                          (저장소의 캡처 시험 자료 + 합성 자료 — 1분 안)
+ *        node tools/test-intraday-ks5.js --new /tmp/i5.json --tk 011200.KS   (몇 종목만 · 진단)
  *        node tools/test-intraday-ks5.js --new /tmp/i5.json --stats (CI lab-quick · snapshot_run=49725628691)
  */
 const fs = require('fs'), os = require('os'), path = require('path'), H = require('./_harness'), GEN = require('./intraday-ks5-gen');
@@ -23,6 +24,7 @@ if (line !== 'const ID_KS5 = ' + JSON.stringify(GEN.gen()) + ';') fail('ID_KS5 �
 /* 자료: --new 가 없으면 캡처 시험 자료(실제 국장 4종목 5일) + 합성 자료(시드 고정 · 업종 동료가 있는 실제 종목 이름을 빌린다)를 만들어 쓴다 */
 let NEWF = opt('--new'), minPrior = opt('--minprior', '10');
 const SIG = JSON.parse(fs.readFileSync('signals.json', 'utf8'));
+if (NEWF && opt('--tk')){ const X = JSON.parse(fs.readFileSync(NEWF, 'utf8')), o = {}; for (const t of opt('--tk').split(',').concat('069500.KS', '229200.KS')) if (X[t]) o[t] = X[t]; NEWF = path.join(os.tmpdir(), 'ks5-tk.json'); fs.writeFileSync(NEWF, JSON.stringify(o)); }   // 몇 종목만 빨리(진단용)
 if (!NEWF){
   minPrior = '2';
   const out = {}, R0 = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -45,7 +47,7 @@ const planA = labSrc.indexOf('const floorTick ='), planB = labSrc.indexOf('const
 if (cutA < 0 || planA < 0 || planB < 0) H.die('실험실 구획 표시가 바뀌었다');
 const planSrc = labSrc.slice(planA, planB).replace(/function levelVal[\s\S]*?\n(?=const WB)/, 'const levelVal = (i, j) => bars[i].LV[j];\n');
 const argv0 = process.argv; process.argv = [argv0[0], 'lab', '--new', NEWF, '--minprior', minPrior, '--selftest', '20', '--newtake', '2026-12-31', '--newend', opt('--newend', '2026-12-16')];
-const L = new Function('require', 'process', 'console', labSrc.slice(0, cutA) + '\n' + planSrc + '\nreturn { bars, CTX, TK, DAYS, VI, PI, OG, ON, chain, MVa, MPa, MMa, plan, exitOf, N, entryIdx };')(x => require(x === './_harness' ? path.join(__dirname, '_harness') : x), process, { ...console, error: m => /불일치 [1-9]|실패/.test(m) ? console.log(m) : 0 });
+const L = new Function('require', 'process', 'console', labSrc.slice(0, cutA) + '\n' + planSrc + '\nreturn { features, bars, CTX, TK, DAYS, VI, PI, OG, ON, chain, MVa, MPa, MMa, plan, exitOf, N, entryIdx };')(x => require(x === './_harness' ? path.join(__dirname, '_harness') : x), process, { ...console, error: m => /불일치 [1-9]|실패/.test(m) ? console.log(m) : 0 });
 process.argv = argv0; if (!opt('--new')) fs.unlinkSync(NEWF);
 console.log(`자료: 종목 ${L.TK.length} · 봉 ${L.N} · 종목·날 ${L.CTX.length}`);
 
@@ -70,7 +72,16 @@ const cacheDay = (day, upTo) => { P.__C = []; for (const t of Object.keys(L.DAYS
   P.runInPage('ID.cache = new Map(__C);'); };
 const run = (d, now, trk) => { P.__d = d; P.__now = now; P.__trk = trk; return P.runInPage('(() => { const A = idMtf(__d, __now); return A ? idKs5Hits(__d.t, __d, A, __trk) : null; })()'); };
 const byDay = new Map(); L.CTX.forEach((c, ci) => { if (!byDay.has(c.day)) byDay.set(c.day, []); byDay.get(c.day).push(ci); });
-let nDay = 0, nCmp = 0, planN = 0, cutN = 0, dupN = 0, tMs = 0, tN = 0; const flat = h => JSON.stringify(h.rules.map(z => z.evs.map(e => e.ts)));
+let nDay = 0, nCmp = 0, planN = 0, cutN = 0, dupN = 0, tMs = 0, tN = 0; /* 어긋난 봉 진단: 이 규칙이 쓰는 볼린저·골든크로스·돌파·거래량 비교의 여유(값 차이 ÷ 값)를 그대로 찍는다. 여유가 1e-12보다 작으면 두 값이 사실상 같은 '동률'(소수점 끝자리 반올림 차이) */
+const diag = (t, di, ts, key) => { const F = L.features(t, di, null), R = F.R, i = R.findIndex(r => r.ts === ts), c = F.c, bw = [], bm = [];
+  for (let k = 19; k <= i; k++){ let a = 0, q = 0; for (let j = k - 19; j <= k; j++) a += c[j]; const m = a / 20; for (let j = k - 19; j <= k; j++){ const z = c[j] - m; q += z * z; } bm[k] = m; bw[k] = 4 * Math.sqrt(q / 20) / m; }
+  const w = bw.slice(i - 60, i).filter(x => x != null).sort((a, b) => a - b), m6 = Math.min(...bw.slice(i - 6, i)), rel = (a, b) => (a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-300), M = {};
+  if (/BBX/.test(key)) Object.assign(M, { 폭좁음: rel(w[Math.floor(w.length * 0.2)], m6), 폭확장: rel(bw[i], m6 * 1.3), 중심선: rel(c[i], bm[i]) });
+  if (/GC/.test(key)) Object.assign(M, { 교차: rel(F.e9[i], F.e20[i]), 교차전: rel(F.e20[i - 1], F.e9[i - 1]) }); if (/GCB/.test(key)) Object.assign(M, { e9아래: rel(F.vw[i], F.e9[i]), e20아래: rel(F.vw[i], F.e20[i]) });
+  if (/BRK/.test(key)) M.돌파 = rel(c[i], Math.max(...F.h.slice(Math.max(0, i - 12), i))); if (/VX|V5/.test(key)) M.거래량배수 = F.v[i] / F.avg20[i];
+  return M; };
+let ties = 0; const tie = (t, di, tss, key) => tss.length > 0 && tss.every(ts => { const M = diag(t, di, ts, key), v = Object.entries(M).filter(([k]) => k !== '거래량배수'); const near = v.filter(([, x]) => Math.abs(x) < 1e-12); console.log(`  · 진단 ${t} ${new Date((ts + 32400) * 1000).toISOString().slice(0, 16)} ${key} ${JSON.stringify(M)}`); return near.length > 0 && v.every(([, x]) => x > -1e-12); });
+const flat = h => JSON.stringify(h.rules.map(z => z.evs.map(e => e.ts)));
 for (const [day, cis] of [...byDay].sort((a, b) => a[0] < b[0] ? -1 : 1)){ cacheDay(day, null); const cuts = [];
   for (const ci of cis){ const C = L.CTX[ci], di = L.DAYS[C.t].findIndex(x => x.day === day); nDay++;
     for (const trk of ['kr20', 'kr5']){ const d = dayD(C.t, di), q0 = process.hrtime.bigint(), G = run(d, d.lastTrade + 3600, trk); tMs += Number(process.hrtime.bigint() - q0) / 1e6; tN++;
@@ -79,7 +90,7 @@ for (const [day, cis] of [...byDay].sort((a, b) => a[0] < b[0] ? -1 : 1)){ cache
         const labT = (r.lab.get(ci) || []).map(i => ({ i, ts: L.bars[i].ts, m: L.bars[i].m })), naT = new Set(z.na.map(e => e.ts)), hasTA = /TA5/.test(z.x[0]) || r.lim;
         const pg = z.evs.concat(z.late).map(e => e.ts).sort((a, b) => a - b), inNa = ts => [...naT].some(x => x <= ts && ts - x <= 1800 || x === ts);
         s.late += z.late.length; if (hasTA) s.naTA += naT.size; else if (naT.size){ s.naTH += naT.size; fail(`${C.t} ${day} ${r.id}: 자료가 다 있는데 판정 불가`); }
-        const want = labT.map(e => e.ts); if (!hasTA && JSON.stringify(want) !== JSON.stringify(pg)) fail(`${C.t} ${day} ${r.id}: 실험실 ${want.length}건 ≠ 화면 ${pg.length}건`);
+        const want = labT.map(e => e.ts); if (!hasTA && JSON.stringify(want) !== JSON.stringify(pg)) if (tie(C.t, di, want.filter(x => !pg.includes(x)).concat(pg.filter(x => !want.includes(x))), z.x[0])) ties++; else fail(`${C.t} ${day} ${r.id}: 실험실 ${want.length}건 ≠ 화면 ${pg.length}건`);
         if (hasTA){ for (const ts of want) if (!pg.includes(ts) && !inNa(ts) && !pg.some(x => x > ts && x - ts <= 1800)) fail(`${C.t} ${day} ${r.id} ${ts}: 실험실 사건을 화면이 '없음'으로 봄`);   // 거래대금 급가속은 5일치 자료로 못 봄 → 판정 불가여야지 '없음'이면 안 된다
           for (const ts of pg) if (!want.includes(ts) && !want.some(x => x < ts && ts - x <= 5400)) fail(`${C.t} ${day} ${r.id} ${ts}: 실험실에 없는 화면 사건`); }
         for (const e of z.evs) if (e.m + 5 + dl + (hz || 5) > 900) fail(`${r.id}: 측정 밖 시간대가 신호로`);
@@ -102,7 +113,7 @@ for (const [day, cis] of [...byDay].sort((a, b) => a[0] < b[0] ? -1 : 1)){ cache
     const d = dayD(L.CTX[ci].t, di, upTo, live), Q = run(d, upTo + 100, trk); cutN++;
     const want = { rules: G.rules.map(z => ({ evs: z.evs.filter(e => e.ts + 300 <= upTo) })) }; if (flat(want) !== flat(Q)) fail(`${L.CTX[ci].t} ${day} ${trk} ${new Date((upTo + 32400) * 1000).toISOString().slice(11, 16)}: 자른 화면 ≠ 하루 전체`); }
   if (cuts.length) cacheDay(day, null); }
-console.log(`${bad ? '❌' : '✅'} 봉 대조 — 종목·날 ${nDay} · 규칙 칸 ${nCmp} · 화면 사건 ${S.reduce((a, s) => a + s.ev, 0)}건(겹쳐서 대표 뒤로 묶인 것 ${dupN}) · 지정가 계획 ${planN}건 · 중간 자르기 ${cutN}회 · 불일치 ${bad} · 화면 계산 평균 ${(tMs / tN).toFixed(1)}ms`);
+console.log(`${bad ? '❌' : '✅'} 봉 대조 — 종목·날 ${nDay} · 규칙 칸 ${nCmp} · 화면 사건 ${S.reduce((a, s) => a + s.ev, 0)}건(겹쳐서 대표 뒤로 묶인 것 ${dupN}) · 지정가 계획 ${planN}건 · 중간 자르기 ${cutN}회 · 불일치 ${bad} · 동률(값이 같아 끝자리 반올림으로 갈림) ${ties} · 화면 계산 평균 ${(tMs / tN).toFixed(1)}ms`);
 if (ARG.includes('--stats')){ console.log('트랙 | 규칙 | 독립 결과 파일 n/승률/비용 뒤 | 화면 재현 n/승률/비용 뒤 | 개발 파일 n/승률 | 화면 재현 | 판정 불가 봉 | 측정 밖');
   const f = a => a[0] ? `${a[0]}/${(a[1] / a[0] * 100).toFixed(2)}/${(a[2] / a[0] * 100).toFixed(2)}` : '0';
   RULES.forEach((r, j) => console.log([r.trk, r.x[0], r.x[2].slice(0, 3).join('/'), f(S[j].ind), r.x[3].slice(0, 2).join('/'), f(S[j].dev), S[j].naTA + S[j].naTH, S[j].late].join(' | '))); }
