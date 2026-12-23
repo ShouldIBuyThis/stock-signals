@@ -9,7 +9,7 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=6"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=7"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
@@ -1355,6 +1355,7 @@ html[data-theme="dark"] .id-stc.st-go{background:#173a26;color:#a9ecc2}html[data
 .id-bt summary{cursor:pointer;font-size:13px;font-weight:800}
 .id-bt summary small{font-weight:500;color:var(--muted);font-size:11px}
 .id-btt td{white-space:normal;min-width:64px}
+.id-kst td:first-child{min-width:168px}.id-kst td:nth-child(2){min-width:128px}.id-kst .s55st{margin-left:0;white-space:nowrap}
 .id-s52 small{color:var(--faint)}
 .id-slag.old,.id-sev.old{color:var(--sell);border-color:var(--sell)}
 .id-pill.old{background:var(--sell-soft);color:var(--sell)}
@@ -11390,7 +11391,7 @@ function idScanRow(t, name, d, now){
   const shw = G.show.flatMap(ev => ev.items.map(c => idStarGateRow(c, trk)).filter(r => r.ok).map(r => ({ key: "star:" + r.id, star: true, nm: `⭐ ${r.c.pat || r.c.name || r.id}`, h: r.hz, hit: r.hit, n: r.n, net: r.net,
     test: "미통과(별표 단독 · 다중 비교 보정 없음)", trk, ts: ev.ts, m: ev.m, day: ev.day, at: idHM(ev.m + 5) })));
   const rsAll = shw.length ? G.rs.concat(shw).sort((a, b) => a.ts - b.ts) : G.rs;
-  const out = { ...base, now, trk, rs: rsAll, dn: G.dn, ref: G.ref.stars, refRb: rb, rbShow: G.rbShow, off: d.gmtoffset || 0,
+  const out = { ...base, now, trk, ksPend: !!(G.ks && G.ks.pend), rs: rsAll, dn: G.dn, ref: G.ref.stars, refRb: rb, rbShow: G.rbShow, off: d.gmtoffset || 0,
     rbM: rb && rb.evs.length ? rb.evs[rb.evs.length - 1].m : null };
   if (rsAll.length) Object.assign(out, { rsAt: rsAll[rsAll.length - 1].at, rsAge: age(rsAll[rsAll.length - 1].ts) });
   const evs = rsAll.concat(G.dn).sort((a, b) => a.ts - b.ts), ev = evs[evs.length - 1];
@@ -11464,7 +11465,7 @@ function idScanRender(){
       <span class="id-srank">${i + 1}</span>
       <span class="id-stk">🔬 ${esc(r.t)}<small>${esc(r.name)}</small></span>
       ${lagS(r)}
-      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : x.star ? "" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
+      <span class="id-spat id-stbs">${B.map(({ x, at }) => `<span class="id-stb id-rsb" data-rsb="${esc(x.key)}" data-hit="${x.hit}">${x.vw ? "⤴️" : x.star ? "" : "🔬"} ${esc(x.nm)} <b>${x.hit}%</b><small>과거 ${x.key === "ks5:LIM" ? "체결 뒤 60분" : x.h ? x.h + "분 후" : "종가까지"} 상승 적중률 · ${x.n.toLocaleString()}건 · ${at.join("·")}</small></span>`).join("")}</span>
       <span class="id-ssum">${r.rsAt} 확정 · ${r.rsAge}분 전${pxS(r)} · 지금 상태 ${st(r.state)} · ${ID_RSIG_TRK[r.trk || trk]}</span>
       <span class="id-sev id-s55m">${B.map(({ x }) => `${esc(x.nm)}: <span data-test="0">통계 검증 <b>미통과</b>${pro ? ` (${esc(x.test.replace(/^미통과\(?|\)$/g, ""))})` : ""}</span> · <span data-cost="${x.net}">비용 뒤 평균 손익 <b class="${x.net > 0 ? "up" : x.net < 0 ? "down" : ""}">${idP2(x.net)}%</b></span>`).join("<br>")}</span>
       ${tail(r)}
@@ -11571,6 +11572,8 @@ async function idScan(retryOnly){
   };
   await Promise.all([...Array(Math.min(ID_SCAN_CONC, list.length))].map(worker));
   if (my !== S.seq || !ID.on) return;
+  /* '테마 강세' 조건은 같은 업종 동료 시세가 다 와야 판정된다 — 그 조건만 남은 종목은 조회가 끝난 뒤 받아 둔 자료로 한 번 더 계산(새 호출 없음) */
+  S.rows.forEach((r, i) => { const c = r.ksPend && ID.cache.get(r.t); if (c) S.rows[i] = idScanRow(r.t, r.name, c.d, Date.now()/1000); });
   S.running = false; S.at = Date.now()/1000; S.dur = S.at - S.t0; idScanBtn(); idScanRender();
   if (fromCache === list.length && !retryOnly) idMsg("↻ 방금 받은 자료라 같은 결과예요 (같은 종목은 90초 뒤 새로 받아요)");
 }
@@ -12118,6 +12121,108 @@ function idRsigXText(X, x, trk, easy){
   const hz = x.hz.map(([h, v, n]) => `${h ? h + "분" : "종가"} ${v}%(${n})`).join(" · ");
   return `${esc(X.def)} · ${ID_RSIG_TRK[trk]} · <b>${sp}</b> ${H(x.h)} 상승 적중 <b>${x.hit}%</b>(${x.n}건${x.days != null ? ` · ${x.days}일 · ${x.tks}종목` : ""}${crowd}) · 기준선 ${x.base}% 대비 ${p1(x.hit - x.base)}%p · 비용 전 ${p2(x.gross)}% · 비용 뒤 ${p2(x.net)}% · ${oth} · 시간별(${sp}) ${hz} · 보유 시간은 결과를 보고 고른 것 · 통계 검증 미통과(${esc(x.why.join(" · "))})`;
 }
+/* ===== 🔬 국장 단타 교집합 연구 신호 — 원호스트 허락 2026-12-23(docs/2026-12-17-intraday-v3.md §30·§32 사전 등록 → §33 결과 → §35 적용) =====
+   국장 개별 주식만(ETF·지수·레버리지 제외 = 연구 표본). 두 구간(개발·독립) 모두 상승 적중 55% 이상 ∧ 비용 뒤 평균 플러스였던 규칙 26개:
+   20분 지연 화면(kr20) 시장가 9 + 지정가 1 · 캡처 5분 이내(kr5) 16 — 트랙을 섞지 않는다. 숫자는 tools/intraday-ks5-gen.js가 backtest/intraday-ks5.json에서 만든 값 그대로.
+   ⚠️ 통계 검증 통과 0(60,132칸 시험 · 다중 비교 보정) · 독립 구간은 약한 장 위주 → 연구 신호로만 보이고 evaluate·⭐·▲·상태 판정에는 쓰지 않는다.
+   조건 계산은 연구 실험실 tools/intraday-ks5-lab.js features()와 같은 값(tools/test-intraday-ks5.js가 봉마다 대조): 그날 + 직전 4거래일 · 확정봉만 · 15·30분 값은 그 봉까지 잘라 다시 부른 idMtf.
+   세 갈래 판정: true 충족 · false 아님 · null 판정 불가(자료 없음 — 어림값으로 채우지 않는다). 추가 시세 호출 없음. 되돌리기: ID_KS5_ON = false. */
+const ID_KS5 = {"src":"backtest/intraday-ks5.json","min":55,"dev":["2026-09-28","2026-11-09"],"ind":["2026-11-10","2026-12-16"],"indReg":{"weak":24,"neutral":3},"cells":60132,"tr":{"kr20":[["VX3∧MCD∧BBX∧N30",120,[101,57.43,44.55,0.76,0.31,1.8,15.44,23],[68,55.88,48.53,0.32],46.46],["VX3∧MCD∧HL∧THM",120,[90,58.89,47.78,0.7,0.23,1.35,28.94,23],[84,57.14,39.29,0.04],46.46],["GC5∧R15",0,[74,56.76,50,0.6,0.14,1.12,38.06,18],[71,63.38,54.93,0.52],46.8],["GC5∧S15∧R15",0,[69,59.42,52.17,0.75,0.29,1.18,28.49,18],[62,64.52,54.84,0.55],46.8],["VX2∧BRK∧MCD∧ENG",60,[56,58.93,41.07,0.47,0.03,1.5,11.05,23],[39,58.97,51.28,0.37],45.38],["VX3∧MCD∧BBX∧U30",120,[51,58.82,39.22,0.82,0.37,2.5,8,19],[38,65.79,60.53,0.63],46.46],["VX3∧MCD∧THM∧PB∧U30",0,[46,56.52,43.48,0.93,0.47,1.82,30.42,17],[49,57.14,42.86,0.05],46.8],["VX1.5∧BRK∧BBX∧ENG",60,[45,60,48.89,0.74,0.31,1.75,5,21],[39,56.41,41.03,0.13],45.38],["VX2∧BRK∧MCD∧ENG∧N30",60,[38,63.16,44.74,0.7,0.26,1.89,7.43,19],[35,57.14,51.43,0.42],45.38]],"kr5":[["VX3∧MCD∧BBX",120,[131,57.25,48.09,0.79,0.33,1.51,26.99,25],[105,55.24,42.86,0.15],46.51],["VX3∧MCD∧BBX∧N30",120,[107,56.07,46.73,0.89,0.44,1.77,23.48,24],[76,56.58,43.42,0.28],46.51],["VX3∧VWU∧MCD∧BBX",120,[96,56.25,51.04,0.74,0.29,1.32,8.82,24],[78,56.41,46.15,0.02],46.51],["VX3∧BRK∧MCD∧BBX",120,[74,58.11,51.35,0.69,0.24,1.26,10.28,23],[58,60.34,46.55,0.05],46.51],["VX3∧VWU∧MCD∧BBX∧S15",120,[73,58.9,57.53,0.99,0.54,1.29,9.92,21],[58,56.9,44.83,0.01],46.51],["VX3∧MCD∧THM∧PB∧N30",60,[63,65.08,52.38,1.28,0.8,2.23,6.69,19],[65,58.46,44.62,0.06],45.48],["TA5∧MCD∧BBX∧PB",60,[61,59.02,44.26,0.57,0.1,1.49,10.78,25],[57,64.91,54.39,0.22],45.48],["VX3∧BRK∧MCD∧BBX∧N30",120,[59,55.93,47.46,0.71,0.26,1.49,14.45,22],[42,59.52,42.86,0.01],46.51],["TA5∧MCD∧BBX∧PB∧V5",60,[56,57.14,46.43,0.6,0.15,1.45,10.57,25],[56,66.07,55.36,0.26],45.48],["VX3∧MCD∧BBX∧U30",120,[55,56.36,45.45,1,0.54,2.19,9.9,21],[41,65.85,53.66,0.68],46.51],["VX2∧CD5∧R15",0,[50,62,48,0.5,0.07,1.19,14.06,22],[39,56.41,43.59,0.74],46.72],["VX2∧BRK∧VWU∧RDV",0,[48,60.42,56.25,1.68,1.2,1.49,23.72,21],[47,55.32,46.81,0.18],46.72],["VX1.2∧BRK∧BBX∧ENG",120,[40,60,55,0.95,0.51,1.51,7.67,20],[31,58.06,51.61,0.14],46.51],["VX3∧MCD∧THM∧PB∧U30",60,[38,71.05,57.89,1.51,1.04,2.8,3.91,15],[42,59.52,50,0.07],45.48],["VX1.5∧BRK∧GCB∧BBX",30,[35,65.71,40,0.57,0.11,1.81,5.64,19],[54,61.11,40.74,0.05],45.04],["VX2∧BRK∧VWU∧RDV∧S15",0,[30,60,56.67,1.69,1.2,1.4,13.03,18],[35,57.14,45.71,0.13],46.72]]},"lim":{"r":["LIM",60,[59,59.32,42.37,0.64,0.2,1.85,10.21,23],[64,59.38,42.19,0.05],45.38],"reach":50.62,"fill":44.44,"plans":162,"mkt":[138,60.14,0.19],"miss":[76,1.07]},"k31":["VX3∧MCD∧BBX","VX3∧VWU∧MCD∧BBX","VX3∧MCD∧HL∧THM","VX3∧BRK∧MCD∧BBX","VX3∧MCD∧THM∧PB","TA5∧MCD∧BBX∧PB","VX2∧BRK∧MCD∧ENG","VX2∧BRK∧VWU∧RDV","VX1.5∧BRK∧BBX∧ENG","VX1.2∧BRK∧BBX∧ENG","VX1.5∧BRK∧GCB∧BBX"]};
+const ID_KS5_ON = true;
+const ID_KS5_C = {
+  "VX1.2": ["거래량 1.2배", "5분봉 거래량 ≥ 직전 20봉 평균의 1.2배"], "VX1.5": ["거래량 1.5배", "5분봉 거래량 ≥ 직전 20봉 평균의 1.5배"], VX2: ["거래량 2배", "5분봉 거래량 ≥ 직전 20봉 평균의 2배"], VX3: ["거래량 3배", "5분봉 거래량 ≥ 직전 20봉 평균의 3배"],
+  V5: ["거래량 1.5배", "5분봉 거래량 ≥ 직전 20봉 평균의 1.5배"], TA5: ["거래대금 급가속", "최근 5분 거래대금 ≥ 그 직전 5분의 1.5배 ∧ 같은 시각 20거래일 평균 이상"],
+  BRK: ["1시간 고점 돌파", "종가 > 직전 12봉 최고가"], VWU: ["VWAP 위 상승", "종가 > VWAP ∧ 종가 > 직전 종가 ∧ EMA9 상승"], GC5: ["5분 골든크로스", "EMA9가 EMA20을 아래→위로 넘은 봉"], GCB: ["VWAP 아래 골든크로스", "골든크로스 봉 ∧ 두 선 모두 VWAP 아래"],
+  RDV: ["RSI 상승 다이버전스", "가격 저점은 낮아졌는데 RSI14 저점은 3 넘게 높아짐 ∧ RSI 상승 중"], MCD: ["MACD 3봉 개선", "MACD(12·26·9) 막대가 3봉 연속 커짐"], HL: ["저점 상승", "최근 6봉 최저 > 그 앞 12봉 최저"],
+  BBX: ["볼린저 확장", "볼린저(20·2) 폭이 좁아졌다가 1.3배 이상 벌어짐 ∧ 종가 > 중심선"], ENG: ["상승장악형", "앞 음봉을 덮는 양봉"], CD5: ["반등 캔들", "상승장악형·망치형·샛별형 중 하나"],
+  THM: ["테마 강세", "같은 업종 동료 평균 당일 수익률 − 지수 ETF ≥ 1.0%p"], PB: ["눌림 뒤 양봉", "당일 고가에서 0.5~2.5 ATR 내려온 양봉 ∧ 종가·EMA9 > EMA20"],
+  S15: ["15분 지지", "15분봉이 VWAP·EMA20 근처에서 지지 확인"], R15: ["15분 고점 돌파", "오늘 앞선 15분봉 고가 위에서 마감"], U30: ["30분 상승 추세", "30분봉 추세가 위"], N30: ["30분 하락 추세 아님", "30분봉 추세가 아래가 아님"] };
+const ID_KS5_LIM = "지정가 눌림 매수";
+const idKs5Nm = k => k === "LIM" ? ID_KS5_LIM : k.split("∧").map(x => ID_KS5_C[x][0]).join(" + ");
+const idTickKR = p => p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000;
+/* 연구 표본과 같은 범위인지(국장 개별 주식) + 같은 업종 동료. 아니면 null. 목록은 자료가 바뀔 때만 다시 만든다(allStocks()가 전 종목을 다시 계산하므로) */
+let ID_KS5_L = null;
+function idKs5Stock(t){
+  if (!ID_KS5_L || ID_KS5_L.d !== state.data){ let a = []; try { a = allStocks().map(x => ({ ticker: x.ticker, name: x.name, category: x.category, leveraged: x.leveraged })); } catch(e){} ID_KS5_L = { d: state.data, a }; }
+  const L = ID_KS5_L.a;
+  const U = x => String(x.ticker || "").toUpperCase(), one = x => /\.(KS|KQ)$/.test(U(x)) && x.category !== "국장" && !x.leveraged && !/ETF|지수|레버리지|인버스/.test((x.category || "") + (x.name || ""));
+  const u = String(t).toUpperCase(), me = L.find(x => U(x) === u);
+  return me && one(me) ? { peers: me.category ? L.filter(x => U(x) !== u && one(x) && x.category === me.category).map(U) : [] } : null;
+}
+/* 이미 받아 둔 시세(ID.cache)로만 당일 수익률 — undefined = 자료 없음·그 봉이 아직 확정 안 됨(판정 불가) · null = 그날 거래 없음 */
+function idKs5Ret(t, day, ts){
+  const c = ID.cache.get(t), d = c && c.d; if (!d) return undefined;
+  const off = d.gmtoffset || 0; let pc = null, x = null, cov = (d.lastTrade || 0) >= ts + 300;
+  for (const b of d.bars){ const L = idLocal(b[0], off); if (L.day === day && b[0] > ts) cov = true; if (L.m >= 900) continue; if (L.day < day) pc = b[4]; else if (L.day === day && b[0] <= ts) x = b[4]; }
+  return !cov ? undefined : pc > 0 && x != null ? (x / pc - 1) * 100 : null;
+}
+function idKs5Thm(t, peers, day, ts){
+  if (peers.length < 2) return false;
+  const r = peers.map(p => idKs5Ret(p, day, ts)), b = idKs5Ret(/\.KQ$/i.test(t) ? "229200.KS" : "069500.KS", day, ts);
+  if (b === undefined || r.some(x => x === undefined)) return null;
+  const v = r.filter(x => x != null); return v.length >= 2 && b != null && v.reduce((a, x) => a + x, 0) / v.length - b >= 1.0;
+}
+/* 지정가 계획(§32-3 · 신호 봉에서 미리 계산): 지정가 = 종가 − 0.25 ATR(5분)을 호가 단위로 내림 · 신호 봉 끝 20분 뒤부터 60분 동안만 · 1호가 더 내려가야 체결로 본다 */
+function idKs5Plan(R, i, atr){
+  const c = R[i], px0 = c.c - 0.25 * atr, k = idTickKR(px0), px = Math.floor(px0 / k + 1e-9) * k, inv = px - 0.5 * atr, trig = px - idTickKR(px), n = R.length;
+  const o = { px, inv, trig, from: c.m + 25, to: c.m + 85, st: "pre", at: null }, k0 = R.findIndex((r, j) => j > i && r.ts >= c.ts + 1500);
+  if (k0 < 0) return o;
+  const p0 = R[k0].o; if (!(px <= p0 - 3 * idTickKR(p0)) || px < p0 - 3 * atr) return { ...o, st: "skip" };
+  for (let q = k0; q <= Math.min(n - 1, k0 + 11); q++){
+    if (R[q].o < inv) return { ...o, st: "cancel", at: R[q].m };
+    if (R[q].l <= trig) return { ...o, st: "fill", at: R[q].m }; }
+  return { ...o, st: n - 1 >= k0 + 11 ? "miss" : "wait" };
+}
+function idKs5Hits(t, d, A, trk){
+  const K = ID_KS5_ON && ID_KS5.tr[trk]; if (!K) return null;
+  const X = trk === "kr20" ? K.concat([ID_KS5.lim.r]) : K, dl = trk === "kr20" ? 20 : 5, day = A.lastDay, off = d.gmtoffset || 0;
+  const none = why => ({ rules: X.map(x => ({ x, evs: [], na: [], late: [], why })), cl: [], plan: null, pend: false });
+  const me = idKs5Stock(t); if (!me) return { ...none("국장 개별 주식이 아니라 연구 표본 밖"), out: true };
+  const dn = A.tf[5].filter(r => r.done && r.day === day); if (!dn.length) return none("오늘 확정된 5분봉이 아직 없어요");
+  const end = dn[dn.length - 1].ts + 300, B = d.bars.map(b => [b, idLocal(b[0], off)]).filter(([b, L]) => b[0] + 300 <= end && L.m < 900), days = [...new Set(B.map(z => z[1].day))].slice(-5);
+  if (days.length < 5) return none("직전 4거래일 5분봉이 부족해요");
+  const bars = B.filter(z => z[1].day >= days[0]).map(z => z[0]), t0 = B.find(z => z[1].day === day), reg = { start: t0[0][0], end: t0[0][0] + (900 - t0[1].m) * 60 };
+  const mtf = tau => idMtf({ ...d, reg, bars: bars.filter(b => b[0] + 300 <= tau), lastTrade: tau }, tau);
+  const F = mtf(end), R = F.tf[5].filter(r => r.done), n = R.length, first = R.findIndex(r => r.day === day);
+  const c = R.map(r => r.c), h = R.map(r => r.h), l = R.map(r => r.l), v = R.map(r => r.v || 0);
+  const mx = (a, p, q) => { let m = -Infinity; for (let j = Math.max(0, p); j <= q; j++) m = Math.max(m, a[j]); return m; }, mn = (a, p, q) => -mx(a.map(x => -x), p, q);
+  const am = (p, q) => { let m = Infinity, k = -1; for (let j = Math.max(0, p); j <= q; j++) if (l[j] < m){ m = l[j]; k = j; } return k; };
+  const tr = R.map((r, i) => i ? Math.max(r.h - r.l, Math.abs(r.h - c[i - 1]), Math.abs(r.l - c[i - 1])) : r.h - r.l);
+  const atr = i => { if (i < 14) return 0; let s = 0; for (let j = i - 13; j <= i; j++) s += tr[j]; return s / 14; }, avg = i => { if (i < 20) return 0; let s = 0; for (let j = i - 20; j < i; j++) s += v[j]; return s / 20; };
+  /* RSI14(Wilder) · MACD(12·26·9) 막대 · 볼린저(20·2) 폭 — 연구 실험실과 같은 표준 정의 */
+  const rsi = new Array(n).fill(null); { let g = 0, s = 0; const f = () => s === 0 ? 100 : 100 - 100 / (1 + g / s);
+    for (let i = 1; i < n; i++){ const x = c[i] - c[i - 1], u = Math.max(x, 0), w = Math.max(-x, 0); if (i <= 14){ g += u; s += w; if (i === 14){ g /= 14; s /= 14; rsi[i] = f(); } } else { g = (g * 13 + u) / 14; s = (s * 13 + w) / 14; rsi[i] = f(); } } }
+  const e12 = idEma(R, 12), e26 = idEma(R, 26), mac = c.map((x, i) => e12[i] - e26[i]), sg = idEma(mac.map(x => ({ c: x })), 9), mh = mac.map((x, i) => x - sg[i]);
+  const bm = new Array(n).fill(null), bw = new Array(n).fill(null); for (let i = 19; i < n; i++){ let s = 0, q = 0; for (let j = i - 19; j <= i; j++) s += c[j]; const m = s / 20; for (let j = i - 19; j <= i; j++) q += (c[j] - m) ** 2; bm[i] = m; bw[i] = m > 0 ? 4 * Math.sqrt(q / 20) / m : null; }
+  const MT = new Map(), mt = i => { let z = MT.get(i); if (!z) MT.set(i, z = mtf(R[i].ts + 300)); return z; }, cdl = i => { const f = idCandleFeat(F, R[i]); return f ? f.names : []; };
+  const gc = i => R[i].e9 > R[i].e20 && R[i - 1].e9 <= R[i - 1].e20;
+  const ATOM = {
+    TA5: i => { const p = c[i - 1] * v[i - 1]; return i - 1 >= first && p > 0 && c[i] * v[i] / p >= 1.5 ? null : false; },   // 뒤 조건(20거래일 같은 시각 평균)은 5일치 시세로 알 수 없다 → 판정 불가
+    BRK: i => c[i] > mx(h, i - 12, i - 1), VWU: i => R[i].vw != null && c[i] > R[i].vw && c[i] > c[i - 1] && R[i].e9 > R[i - 1].e9,
+    GC5: gc, GCB: i => gc(i) && R[i].vw != null && R[i].e9 < R[i].vw && R[i].e20 < R[i].vw,
+    RDV: i => { const a = am(i - 5, i), b = am(i - 23, i - 6); return l[a] < l[b] && rsi[a] != null && rsi[b] != null && rsi[a] > rsi[b] + 3 && rsi[i] > rsi[i - 1]; },
+    MCD: i => mh[i] > mh[i - 1] && mh[i - 1] > mh[i - 2] && mh[i - 2] > mh[i - 3], HL: i => mn(l, i - 5, i) > mn(l, i - 17, i - 6),
+    BBX: i => { if (i < 66 || bw[i] == null) return false; const w = bw.slice(i - 60, i).filter(x => x != null).sort((a, b) => a - b); if (w.length < 40) return false;
+      const m6 = Math.min(...bw.slice(i - 6, i).filter(x => x != null)); return isFinite(m6) && m6 <= w[Math.floor(w.length * 0.2)] && bw[i] >= m6 * 1.3 && c[i] > bm[i]; },
+    ENG: i => cdl(i).includes("상승장악형"), CD5: i => ["상승장악형", "망치형", "샛별형"].some(x => cdl(i).includes(x)),
+    THM: i => idKs5Thm(t, me.peers, day, R[i].ts), PB: i => { const o = (mx(h, first, i) - c[i]) / atr(i); return o >= 0.5 && o <= 2.5 && c[i] > R[i].e20 && R[i].e9 > R[i].e20 && c[i] > R[i].o; },
+    S15: i => !!(mt(i).P || {}).held, R15: i => !!(mt(i).P || {}).breakout, U30: i => (mt(i).T || {}).dir === "up", N30: i => { const T = mt(i).T; return !!T && T.dir !== "down"; } };
+  const atom = (k, i) => /^VX/.test(k) || k === "V5" ? avg(i) > 0 && v[i] / avg(i) >= (k === "V5" ? 1.5 : +k.slice(2)) : ATOM[k](i);
+  const chk = (key, i) => { let r = true; for (const k of key.split("∧")){ const x = atom(k, i); if (x === false) return false; if (x === null) r = null; } return r; };
+  const any = i => { let r = false; for (const k of ID_KS5.k31){ const x = chk(k, i); if (x) return true; if (x === null) r = null; } return r; };
+  const I = []; for (let i = Math.max(first, 30); i < n; i++) if (R[i].m >= 545 && atr(i) > 0) I.push(i);
+  /* 같은 규칙이 30분 안에 이어지면 첫 봉만(연구와 같은 묶기) · 보유 시간이 14:55 봉 안에 끝나지 않는 늦은 신호(late)는 과거 성적에 없던 시간대라 신호로 보이지 않는다 */
+  const rules = X.map(x => { const z = { x, evs: [], na: [], late: [], lim: x[0] === "LIM" }; let p = null;
+    for (const i of I){ const s = z.lim ? any(i) : chk(x[0], i); if (s === false) continue; const e = { i, ts: R[i].ts, m: R[i].m };
+      if (s === null){ z.na.push(e); continue; }
+      if (p == null || e.ts - p > 1800) (e.m + 5 + dl + (x[1] || 5) <= 900 ? z.evs : z.late).push(e); p = e.ts; }
+    return z; });
+  /* 겹치는 규칙은 한 신호로: 먼저 나온 봉이 대표, 같은 봉이면 독립 표본이 큰 규칙(지정가는 맨 뒤). 그 뒤 30분 안에 맞은 규칙은 '함께 맞은 규칙'으로만 — 한 번 보인 신호가 나중에 바뀌지 않는다 */
+  const cl = []; rules.flatMap((z, j) => z.evs.map(e => ({ ...e, z, j }))).sort((a, b) => a.ts - b.ts || a.j - b.j).forEach(e => { const q = cl[cl.length - 1]; if (q && e.ts - q.ts <= 1800) q.more.push(e); else cl.push({ ts: e.ts, m: e.m, i: e.i, z: e.z, more: [] }); });
+  cl.forEach(q => { const e = q.z.lim ? q : q.more.find(x => x.z.lim); q.plan = e ? idKs5Plan(R, e.i, atr(e.i)) : null; });
+  const lp = cl.filter(q => q.plan).pop();
+  return { rules, cl, plan: lp ? lp.plan : null, pend: rules.some(z => z.na.some(e => /THM/.test(z.lim ? "THM" : z.x[0]))) };
+}
 /* ===== 📏 55% 표시 기준 — 원호스트 허락 2026-12-18(docs/2026-12-17-intraday-v3.md §21) =====
    기본 화면(개별 차트·전체 조회·캡처 분석 · 초보자·전문가 공통)에는 그 트랙의 과거 상승 적중률이 55% 이상(사건 15건 이상)인 신호만 보인다.
    산식(⭐ 별표·▲ 재돌파·연구 신호·신호등 판정)은 그대로 — 보일지만 고른다. 55% 미만 기존 신호는 지우지 않고 전문가 모드의 접힌 참고 메뉴로 옮긴다.
@@ -12147,8 +12252,9 @@ const idP2 = v => v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "�
 function idSig55(t, d, A, P){
   const trk = P.trk, day = A.lastDay, inW = e => !P.from || e.ts >= P.from, TRK = ID_RSIG_TRK[trk] || trk;
   const rs = [], idle = [], dn = [], show = [], ref = { stars: [], rb: null, low: [] }, on = idRsigOn(t);
+  let KS = null;
   const pop = r => `🔬 55% 이상 연구 신호 · ${r.nm} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 ${r.hit}% (${r.n.toLocaleString()}건 · ${TRK} · ${r.sp === "ind" ? "독립 검증" : "전체 구간"})`;
-  const mk = (o, ev) => { const r = { ...o, trk, ts: ev.ts, m: ev.m, day: ev.day || day, at: ev.items ? idHM(ev.m) : idHM(ev.m + 5) };
+  const mk = (o, ev) => { const r = { ...o, t, trk, ts: ev.ts, m: ev.m, day: ev.day || day, at: ev.items ? idHM(ev.m) : idHM(ev.m + 5) };
     r.pop = pop(r); r.popNote = `${r.nm}: 통계 검증 ${r.test} · 비용 뒤 평균 손익 ${idP2(r.net)}%`; return r; };
   if (on && !P.gate){
     for (const h of idRsigXHits(t, d, P.stars0, trk, P.from)){
@@ -12165,6 +12271,11 @@ function idSig55(t, d, A, P){
       const evs = VW.evs.filter(e => e.day === day && inW(e));
       if (!idSigOk(x)) evs.forEach(e => ref.low.push(mk(o, e)));
       else if (evs.length) evs.forEach(e => rs.push({ ...mk(o, e), g: e })); else idle.push(o); }
+    /* 🔬 국장 단타 교집합(§35) — 규칙이 겹치면 대표 하나만 신호로, 나머지는 전문가 표에서 */
+    KS = A.kr ? idKs5Hits(t, d, A, trk) : null;
+    if (KS) for (const q of KS.cl){ const x = q.z.x, I = x[2]; if (!inW(q) || !idSigOk({ hit: I[1], n: I[0] })) continue;
+      rs.push(mk({ key: "ks5:" + x[0], nm: idKs5Nm(x[0]), def: x[0], h: x[1], hit: I[1], n: I[0], sp: "ind", days: I[7], base: x[4], net: I[4], gross: I[3], ks: q, x,
+        test: `미통과(${ID_KS5.cells.toLocaleString()}칸 시험 · 다중 비교 보정 통과 0)` }, q)); }
     const stat = (k, evs, kind) => { const S = ID_RSIG_STATS[k], x = S && S[trk];
       const o = x ? { key: k, nm: S.nm, def: S.def, h: x.h, hit: x.hit, n: x.n, sp: "ind", days: x.days, tks: x.tks, base: x.base, net: x.net, gross: x.gross, test: x.test, s1: x.s1 } : null;
       const E = (evs || []).filter(e => e.day === day && inW(e));
@@ -12192,7 +12303,32 @@ function idSig55(t, d, A, P){
   show.forEach(e => put(e, z => z.items.push(...e.items))); dn.forEach(e => put(e, z => z.items.push(...e.items))); rs.forEach(r => put(r, z => z.rsig.push(r)));
   const band = [...B.values()].sort((a, b) => a.ts - b.ts).map(z => { const u = z.rsig.length || z.items.some(c => c.dir === "up"), w = z.items.some(c => c.dir !== "up"); return { ...z, dir: u && w ? "mixed" : u ? "up" : "down" }; });
   const rbShow = !ID_STAR_GATE_ON || !!ref.rbOK;
-  return { trk, on, rs, idle, dn, show, band, ref, rbShow, nRef: ref.stars.length + (ref.rb && !ref.rbOK ? ref.rb.evs.length : 0) };
+  return { trk, on, rs, idle, dn, show, band, ref, rbShow, ks: KS, nRef: ref.stars.length + (ref.rb && !ref.rbOK ? ref.rb.evs.length : 0) };
+}
+/* 국장 단타 교집합 한 줄(+ 지정가 계획) — 초보자: 무엇이·언제·과거 승률·비용 뒤 / 전문가: 두 구간 성적·손익비·함께 맞은 규칙까지 */
+function idKs5PlanTxt(p, t){
+  const P$ = v => idPx(t, v), T = { pre: "주문 전 — 지금 실제 가격이 이 값보다 3호가 이상 높을 때만 유효", wait: `기다리는 중(${idHM(p.to)}까지)`, fill: `${idHM(p.at || 0)} 봉에서 닿아 체결로 봐요(지난 계획)`,
+    miss: "60분 안에 닿지 않아 끝난 계획", skip: "해당 없음 — 20분 뒤 가격이 이미 이 근처였거나 너무 멀어졌어요", cancel: `취소 — ${idHM(p.at || 0)} 봉이 ${P$(p.inv)} 아래로 열렸어요` };
+  return `<b>${P$(p.px)}</b> · ${T[p.st]}${p.st === "pre" || p.st === "wait" ? ` · ${P$(p.inv)} 아래로 열리면 취소` : ""}`;
+}
+function idKs5Line(r, evs, at, trk, easy){
+  const x = r.x, I = x[2], D = x[3], lim = !!r.ks.z.lim, L = ID_KS5.lim, hz = lim ? "체결 뒤 60분" : r.h ? r.h + "분 후" : "그날 종가까지", pl = evs.filter(e => e.ks.plan).pop();
+  const plan = !pl ? "" : `<div class="id-s55d" data-ks5plan="${pl.ks.plan.st}">🟢 기다려 살 가격(지정가 계획) ${idKs5PlanTxt(pl.ks.plan, r.t)}<br>과거 닿은 비율 ${L.reach}% · 체결된 비율 ${L.fill}% · 체결된 뒤 60분 상승 ${L.r[2][1]}%(${L.r[2][0]}건)${easy ? "" : ` · 비용 뒤 평균 ${idP2(L.r[2][4])}% · 같은 신호를 바로 샀을 때 ${L.mkt[1]}%(${L.mkt[0]}건 · 비용 뒤 ${idP2(L.mkt[2])}%) — 기다리는 쪽이 더 낫다는 근거는 없어요 · 놓친 ${L.miss[0]}건은 평균 ${idP2(L.miss[1])}% 올랐어요`}</div>`;
+  const more = easy ? [] : evs.flatMap(e => e.ks.more.map(q => `${idKs5Nm(q.z.x[0])} ${idHM(q.m + 5)}(${q.z.x[2][1]}% · ${q.z.x[2][0]}건)`));
+  return `<div class="id-s55" data-s55="${esc(r.key)}" data-hit="${r.hit}" data-trk="${trk}" data-ks5="1"><b>${esc(r.nm)}</b> ${at.join("·")} · 과거 ${hz} 상승 적중률 <b>${r.hit}%</b> <span>(${r.n.toLocaleString()}건 · ${ID_RSIG_TRK[trk]} · 독립 검증${r.n < 50 ? " · 표본이 적어 방향만 참고" : ""})</span>`
+    + `<div class="id-s55m"><span data-test="0">통계 검증 <b>미통과</b>${easy ? "" : ` (${esc(r.test.replace(/^미통과\(?|\)$/g, ""))})`}</span> · <span data-cost="${r.net}">비용 뒤 평균 손익 <b class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${idP2(r.net)}%</b>${easy ? "" : ` (비용 전 ${idP2(r.gross)}%)`}</span> · 비용을 빼고도 이익이었던 비율 <b>${I[2]}%</b></div>` + plan
+    + (easy ? "" : `<div class="id-s55d">조건: ${lim ? "§31 규칙 11개 중 하나가 맞은 봉 → 종가 − 0.25 ATR(5분) 지정가 · 20분 뒤부터 60분만 유효" : x[0].split("∧").map(k => esc(ID_KS5_C[k][1])).join(" ∧ ")}<br>개발 구간 ${D[1]}%(${D[0]}건 · 비용 뒤 ${idP2(D[3])}%) · 기준선 ${r.base}% 대비 +${(r.hit - r.base).toFixed(1)}%p · 손익비 ${I[5]} · 누적 최대 낙폭 ${I[6]}%p · ${I[7]}거래일${more.length ? `<br>30분 안에 함께 맞은 규칙: ${more.map(esc).join(" · ")}` : ""}</div>`) + `</div>`;
+}
+/* 전문가 표 — 규칙마다 발생 / 없음 / 판정 불가 / 측정 밖을 따로(어림값 없음) */
+function idKs5Table(KS, trk){
+  if (!KS || KS.out) return "";
+  const hm = a => a.map(e => idHM(e.m + 5)).join("·"), naWhy = z => /TA5/.test(z.x[0]) ? "20거래일 같은 시각 거래대금이 화면 자료에 없음" : z.lim ? "거래대금·업종 동료 시세 없음" : "업종 동료 시세를 아직 안 받음 — 국장 전체 조회를 먼저 하면 판정";
+  const st = z => z.why ? ["na", "판정 불가", z.why] : z.evs.length ? ["on", "발생", hm(z.evs)] : z.na.length ? ["na", "판정 불가", `${hm(z.na.slice(0, 3))} · ${naWhy(z)}`] : z.late.length ? ["none", "측정 밖", `${hm(z.late)} · 마감 전에 보유 시간이 안 끝나 과거 성적이 없는 시간대`] : ["none", "없음", ""];
+  const S = KS.rules.map(z => [z, st(z)]), n = k => S.filter(([, a]) => a[1] === k).length;
+  return `<details class="id-rsig-idle" data-ks5tbl="${KS.rules.length}"><summary>국장 단타 교집합 규칙 ${KS.rules.length}개 — 오늘 발생 ${n("발생")} · 없음 ${n("없음") + n("측정 밖")} · 판정 불가 ${n("판정 불가")}</summary>
+    <div class="id-sttw"><table class="id-stt id-btt id-kst"><thead><tr><th>규칙</th><th>오늘</th><th>보유</th><th>독립 승률</th><th>비용 뒤 이익 비율</th><th>비용 뒤 평균</th><th>개발 승률</th><th>손익비</th></tr></thead><tbody>
+    ${S.map(([z, [c, w, s]]) => { const [k, h, I, D] = z.x; return `<tr data-ks5r="${esc(k)}" data-st="${c}"><td>${esc(idKs5Nm(k))}</td><td><span class="s55st s55-${c}">${w}</span>${s ? ` <small>${esc(s)}</small>` : ""}</td><td class="num">${h ? h + "분" : "당일 종가"}</td><td class="num">${I[1]}% <small>${I[0]}건${I[0] < 50 ? " · 방향만" : ""}</small></td><td class="num">${I[2]}%</td><td class="num">${idP2(I[4])}%</td><td class="num">${D[1]}% <small>${D[0]}건</small></td><td class="num">${I[5]}</td></tr>`; }).join("")}</tbody></table></div>
+    <span>독립 구간(${ID_KS5.ind.map(idMD).join("~")})은 약한 장 ${ID_KS5.indReg.weak}일·중립 ${ID_KS5.indReg.neutral}일뿐이라 강한 장 성적은 몰라요 · ${ID_KS5.cells.toLocaleString()}칸을 시험해 고른 규칙이라 우연히 좋았던 것이 섞였을 수 있어요 · 진입 = 신호 봉 끝 ${trk === "kr20" ? 20 : 5}분 뒤 봉 시가 · 비용 = 0.21% + 진입·청산 각 1호가 · 당일 종가 = 14:55 봉 종가</span></details>`;
 }
 /* 55% 이상 연구 신호 줄(HTML) — 같은 신호는 시각을 모아 한 줄: 시간 + 적중률 한 줄 · 그 아래 통계 검증 / 비용 뒤 손익을 따로 */
 function idSig55Lines(G, easy){
@@ -12206,6 +12342,7 @@ function idSig55Lines(G, easy){
       + `<br>시간별 독립 ${hzT(x.hz)} / 개발 ${hzT(x.hzDev)} · 보유 시간은 결과를 보고 고른 것`
       + `<br>최대 불리한 변동 평균 ${idP2(x.mae)}% · 하위 10% ${idP2(x.mae10)}% · 보유 중 VWAP 회복 ${x.rec}% · 진입 때 이미 VWAP 위 ${x.pre}%</div>`; };
   return [...by.values()].map(({ r, at, evs }) => {
+    if (r.ks) return idKs5Line(r, evs, at, G.trk, easy);
     if (r.vw) return `<div class="id-s55" data-s55="${esc(r.key)}" data-hit="${r.hit}" data-trk="${G.trk}">⤴️ <b>${esc(r.nm)}</b> ${at.join("·")} · 과거 ${r.h ? r.h + "분 후" : "그날 종가까지"} 상승 적중률 <b>${r.hit}%</b> <span>(${r.n.toLocaleString()}건 · ${ID_RSIG_TRK[G.trk]} · 독립 검증)</span>`
       + `<div class="id-s55m"><span data-test="0">통계 검증 <b>미통과</b>${easy ? "" : ` (${esc(r.test.replace(/^미통과\(?|\)$/g, ""))})`}</span> · <span data-cost="${r.net}">비용 뒤 평균 손익 <b class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${idP2(r.net)}%</b>${easy || r.gross == null ? "" : ` (비용 전 ${idP2(r.gross)}%)`}</span></div>`
       + vwD(r, evs, easy) + `</div>`;
@@ -12428,9 +12565,9 @@ const ID_EASY = {
 const ID_BT = { period:"2026-08-18~11-09 · 88종목", base:[117357, -0.032, 48],
   go:[580, -0.091, 48], wait:[5133, -0.026, 48], pull:[3957, 0.051, 51], up:[2989, 0.043, 51], down:[6864, -0.075, 48], flat:[7586, -0.061, 47],
   fakeGo:[158, 491], fakeR:[1793, 3728] };
-/* ⑥ 사전 눌림목 가격(지정가) — §32 사전 등록 · §33-5 결과(2026-12-21): 가격 단독은 체결 뒤 43~48%로 시장가와 같고, c1~c7 통과 1칸도 시장가보다 낫지 않음.
-   체결 뒤 독립 55% 이상 + 통계 검증을 통과한 후보가 트랙별로 생기고 원호스트가 승인할 때만 tr에 넣는다. 지금은 비어 있어 '후보 없음'만 보인다(초록 진입 구간도 그리지 않음). */
-const ID_PULL = { tr: {}, src: "docs/2026-12-17-intraday-v3.md §33-5" };
+/* ⑥ 사전 눌림목 가격(지정가) — §32 사전 등록 · §33-5 결과: 가격 단독은 체결 뒤 43~48%라 쓰지 않는다. 체결 뒤 55%를 넘긴 1칸(kr20 · §31 규칙 봉의 종가 − 0.25 ATR)만
+   원호스트 허락(2026-12-23 · §35)으로 연구 신호로 보인다 — 통계 검증 미통과 · 바로 사는 것보다 낫다는 근거 없음을 함께 적는다. 캡처(kr5)·미장은 통과 칸이 없어 '후보 없음'. */
+const ID_PULL = { tr: { kr20: ID_KS5_ON }, src: "docs/2026-12-17-intraday-v3.md §33-5 · §35" };
 function idModeGet(){ try { return localStorage.getItem("id_mode") === "pro" ? "pro" : "easy"; } catch(e){ return "easy"; } }
 function idModeSet(m){ try { localStorage.setItem("id_mode", m); } catch(e){} }
 ID.mode = idModeGet();
@@ -12512,12 +12649,13 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
     const easy = MODE === "easy", L = idSig55Lines(G, easy);
     const idle = easy ? [] : G.idle.map(x => `<b>${esc(x.nm)}</b> ${x.lvOK === false ? `전날 국면 ${ID_RSIG_LV[x.lv] || "미확인"} — 조건(${ID_RSIG_LV[x.X.lv]}) 아님` : "오늘 없음"} — 과거 ${x.h ? x.h + "분 후" : "그날 종가까지"} 상승 적중률 ${x.hit}% (${x.n.toLocaleString()}건 · ${x.sp === "ind" ? "독립 검증" : "전체 구간"}) · 통계 검증 미통과 · 비용 뒤 평균 손익 ${idP2(x.net)}%`);
     const idleBox = idle.length ? `<details class="id-rsig-idle"><summary>오늘 조건이 안 맞은 55% 이상 연구 신호 ${idle.length}개</summary>${idle.join("<br>")}</details>` : "";
-    const none = !G.on ? "이 종목은 사이트 관심종목이 아니라 연구 신호를 계산하지 않아요" : "";
+    const ksTbl = easy ? "" : idKs5Table(G.ks, G.trk), ksNa = G.ks && !G.ks.out ? G.ks.rules.filter(z => !z.evs.length && (z.why || z.na.length)).length : 0;
+    const none = !G.on ? "이 종목은 사이트 관심종목이 아니라 연구 신호를 계산하지 않아요" : ksNa ? `국장 단타 규칙 ${G.ks.rules.length}개 중 ${ksNa}개는 자료가 없어 판정 불가` : "";
     const S3 = !G.on ? "na" : L.length ? "on" : A.state === "hold" ? "na" : "none";
     const s3 = `<span class="s55st s55-${S3}" data-s55st="${S3}">${S3 === "on" ? "발생" : S3 === "none" ? "없음" : "판정 불가"}</span>`;
-    return `<div class="id-rsig" data-rsig="${L.length}" data-s55st="${S3}" data-rsigev="${G.rs.length}" data-rsigidle="${idle.length}" data-trk="${G.trk}">🔬 <b>55% 이상 연구 신호</b>${easy ? "" : ` <small>(원호스트 승인 2026-12-17·12-18 · 전체 관심종목 · ${ID_RSIG_TRK[G.trk]} 숫자만 · 다른 지연 조건 숫자와 섞지 않음)</small>`}`
+    return `<div class="id-rsig" data-rsig="${L.length}" data-s55st="${S3}" data-rsigev="${G.rs.length}" data-rsigidle="${idle.length}" data-trk="${G.trk}">🔬 <b>55% 이상 연구 신호</b>${easy ? "" : ` <small>(원호스트 승인 2026-12-17·12-18·12-23 · 전체 관심종목 · ${ID_RSIG_TRK[G.trk]} 숫자만 · 다른 지연 조건 숫자와 섞지 않음)</small>`}`
       + ` ${s3}` + (L.length ? L.join("") : `<div class="id-s55 none" data-s55none="1"><b>${S3 === "na" ? "55% 이상 연구 신호 판정 불가" : "55% 이상 연구 신호 없음"}</b>${none ? ` <span>· ${none}</span>` : S3 === "na" ? " <span>· 장 시작 직후거나 자료가 부족해 조건을 볼 수 없어요</span>" : ""}</div>`)
-      + `${idleBox}<span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요(55%는 표시 기준일 뿐이에요).</span></div>`;
+      + `${ksTbl}${idleBox}<span>과거 적중률이에요 — 앞으로 오를 확률이 아니고, 통계 검증을 통과한 매수 신호도 아니에요(55%는 표시 기준일 뿐이에요).</span></div>`;
   })();
   const starLine = SS && SS.ev.dir !== "up" ? `<div class="id-starline" data-starsum="${SS.ev.ts}" data-stardir="${SS.ev.dir}">${esc(SS.text)}</div>` : "";
   /* 오늘(마지막 거래일) 상승·하락 후보 각각 — 같은 사건 목록(SV)에서만 센다 */
@@ -12544,11 +12682,12 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
   const vr = L5 && avgV > 0 && L5.v > 0 ? L5.v / avgV : null;
   const gap = L5 && L5.vw ? (L5.c / L5.vw - 1) * 100 : null;
   /* ① 초보자 핵심 가격(2026-12-21) — 사전 관심 가격은 ID_PULL 승인 후보가 있을 때만 · 무효화 = 기존 판정 기준가(15분 이탈 P.inv · 5분 재돌파 봉 저가) — 새 산식 없음 */
-  const PL = ID_PULL.tr[A.kr ? (o ? "kr5" : "kr20") : "us0"] || null;
+  const pullOn = !!ID_PULL.tr[G.trk] && !!G.ks && !G.ks.out, PL = pullOn ? G.ks.plan : null, plAct = !!PL && A.open && (PL.st === "pre" || PL.st === "wait"), LM = ID_KS5.lim;
+  const plSm = `과거 닿은 비율 ${LM.reach}% · 체결된 뒤 60분 상승 ${LM.r[2][1]}%(${LM.r[2][0]}건) · 통계 검증 미통과`;   // 신호 줄에 계획이 이미 있으면 되풀이하지 않는다
   const invTxt = P.inv != null ? `<b>${P$(P.inv)}</b> <small>15분봉 종가가 이 아래면 지지 붕괴(하락 주의)</small>` : "<b>—</b> <small>15분 자료 부족</small>";
   const keyPx = `<div class="id-keypx" data-pull="${PL ? 1 : 0}">
     <div><em>현재가</em><b>${P$(price)}</b></div>
-    <div><em>사전 관심 가격</em>${PL ? `<b>${esc(PL.txt)}</b>` : `<b class="id-mute">55% 이상 후보 없음</b> <small>미리 정한 눌림목 가격 중 체결 뒤 과거 상승 55%를 넘긴 검증 후보가 아직 없어요</small>`}</div>
+    <div><em>사전 관심 가격</em>${PL ? `${idKs5PlanTxt(PL, t)} <small>과거 성적은 위 🟢 줄에 · 통계 검증 미통과</small>` : pullOn ? `<b class="id-mute">오늘 계획 없음</b> <small>국장 단타 신호가 나온 봉에서만 계산해요 · ${plSm}</small>` : `<b class="id-mute">55% 이상 후보 없음</b> <small>미리 정한 눌림목 가격 중 체결 뒤 과거 상승 55%를 넘긴 검증 후보가 아직 없어요</small>`}</div>
     <div><em>무효화 가격</em>${invTxt}${E.ok && E.hit ? ` · 재돌파 무효 <b>${P$(E.hit.low)}</b>` : ""}</div>
     <div><em>지지 · 저항</em><b>${P.S != null ? P$(P.S) : "—"}</b> · <b>${P.R != null ? P$(P.R) : "—"}</b></div></div>`;
   const vTxt = vr == null ? "비교할 수 없어요" : vr >= 1.5 ? `평소보다 <b>크게 늘었어요</b> (${vr.toFixed(1)}배)` : vr >= 1.2 ? `평소보다 <b>늘었어요</b> (${vr.toFixed(1)}배)` : vr < 0.8 ? `평소보다 <b>줄었어요</b> (${vr.toFixed(1)}배)` : `<b>평소 수준</b>이에요 (${vr.toFixed(1)}배)`;
@@ -12640,7 +12779,7 @@ function idRender(o){   /* o(캡처 분석) = { c, t, name, now, head(mode), foo
   ${o ? (o.foot || "") : `<div class="id-foot"><button type="button" class="id-re" data-idre="1">↻ 새로 조회</button><span>서버가 자료 받은 시각 ${gotTxt} (내 기기 시각) · 봉 시각은 봉이 시작한 시각</span></div>`}`;
   const lastRow = rows[rows.length-1];
   const closeDot = CI && lastRow && lastRow.day === lastDay ? { price: CI.price, slots: Math.round((A.regEnd - (lastRow.ts + IV*60)) / (IV*60)) + 1 } : null;
-  idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? { ...P, zone: (PL && PL.zone) || null } : null, IV === 5 && G.rbShow ? rbAll.map(z => z.ts) : null, closeDot, IV === 5 ? G.band : null);
+  idDraw(document.getElementById("idChart"), rows, t, IV === 15 ? { ...P, zone: plAct ? { lo: PL.trig, hi: PL.px } : null } : null, IV === 5 && G.rbShow ? rbAll.map(z => z.ts) : null, closeDot, IV === 5 ? G.band : null);
 }
 /* 원장(signals.json)에서 그날 공식 종가(yfinance 일봉) — 국장 전일 종가 대비 표시용. 없으면 null */
 function idLedgerClose(tk, day){
@@ -12664,7 +12803,7 @@ function idDraw(box, rows, t, lv, marks, closeDot, stars){
   const H = PH + VG + VH + AX, n = rows.length, cw = (W - padL - padR) / (n + extra);
   const vals = []; rows.forEach(r => { vals.push(r.h, r.l, r.e9, r.e20); if (r.vw != null) vals.push(r.vw); });
   if (extra) vals.push(closeDot.price);
-  /* ⑦ 15분봉 선(2026-12-21 원호스트 지시) — 주황 지지 · 빨강 저항 · 빨강 점선 무효화(= 기존 15분 이탈 기준 P.inv). 초록 진입 구간은 ID_PULL 승인 후보가 있을 때만(lv.zone) */
+  /* ⑦ 15분봉 선(2026-12-21 원호스트 지시) — 주황 지지 · 빨강 저항 · 빨강 점선 무효화(= 기존 15분 이탈 기준 P.inv). 초록 진입 구간은 유효한 지정가 계획이 있을 때만(lv.zone = 지정가 ~ 1호가 아래) */
   const lines = lv ? [lv.S != null && { p:lv.S, c:"#ea580c", s:"지지", d:"5 3", w:1.5 }, lv.R != null && { p:lv.R, c:"#dc2626", s:"저항", d:"5 3", w:1.5 },
     lv.inv != null && { p:lv.inv, c:"#dc2626", s:"무효화", d:"1.5 2.5", w:1.3 }].filter(Boolean) : [];
   if (lv && lv.zone) vals.push(lv.zone.lo, lv.zone.hi);
