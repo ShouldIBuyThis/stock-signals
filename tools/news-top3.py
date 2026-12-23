@@ -1,4 +1,4 @@
-"""보도량 급증 뉴스 TOP3 — 세계 긴장도 · 미국 증시 (시안 · 정보 제공용 · 점수·등급에 쓰지 않는다)
+"""보도량 급증 뉴스 TOP3 — 세계 긴장도 · 미국 증시 (첫 화면 배너 · 정보 제공용 · 점수·등급에 쓰지 않는다)
 
 출처: GDELT Article List(GAL) — 전 세계 온라인 기사의 제목·매체·언어 목록(무료 · 키 없음 · 출처 표시 조건). 본문은 받지도 저장하지도 않는다.
 방법: 최근 24시간(미국 정규장 마감 뒤 22:00 UTC 기준) 영어 기사 제목을 주제 규칙(RULES)에 맞춰 센다.
@@ -9,8 +9,8 @@
   4) 셋이 안 되면 채우지 않는다
 이름: 규칙마다 사람이 쓴 한국어 이름이 있고, 더 구체적인 이름(변형)은 그 말이 실제 제목에 있는 보도가 25% 이상(매체 수로 셈)이고 5건 이상일 때, 가장 비중이 큰 것을 쓴다.
       우려·기대·확산처럼 해석이 들어간 말은 쓰지 않는다. AI 요약·번역 없음.
-사용: python tools/news-top3.py --out backtest/news_top3.json [--end 2026-12-22]        (첫 실행·규칙 변경 때만 30일치를 다시 센다)
-      python tools/news-top3.py --cache <폴더> --end 2026-12-22 --debug                    (연구용)
+운영: tools/market-banner.py가 build()를 부른다. 첫 실행·규칙(RULES 등) 변경 때만 30일치(약 4GB)를 다시 센다
+연구: python tools/news-top3.py --cache <폴더> --end 2026-12-22 --debug
 """
 import argparse, collections, concurrent.futures as cf, datetime as dt, gzip, hashlib, json, math, os, re, time, urllib.error, urllib.request
 
@@ -216,34 +216,36 @@ def pick(tab, today, total, base, debug=False):
     return [{k: v for k, v in r.items() if k not in ("_k", "ok")} for r in out[:3]]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out"); ap.add_argument("--end"); ap.add_argument("--cache"); ap.add_argument("--debug", action="store_true"); ap.add_argument("--min-base", type=int, default=DAYS)
-    a = ap.parse_args()
-    now = dt.datetime.now(dt.timezone.utc)
-    end = dt.date.fromisoformat(a.end) if a.end else (now - dt.timedelta(hours=CUT_H, minutes=20)).date()
-    old = json.load(open(a.out, encoding="utf8")) if a.out and os.path.exists(a.out) else {}
-    hist = old.get("hist", {}) if old.get("rules") == RULE_HASH else {}
+def build(end, hist, folder=None, min_base=DAYS, debug=False):
+    """end 22:00 UTC까지의 TOP3와 갱신된 날짜별 건수(hist). 모자란 과거 날짜만 새로 센다"""
     need = [end - dt.timedelta(days=i) for i in range(1, DAYS + 1)]
-    need = [d for d in need if d.isoformat() not in hist and (not a.cache or os.path.exists(f"{a.cache}/{d:%Y%m%d}.json.gz"))]
+    need = [d for d in need if d.isoformat() not in hist and (not folder or os.path.exists(f"{folder}/{d:%Y%m%d}.json.gz"))]
     with cf.ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
-        for d, v in ex.map(one_day, [(d, a.cache) for d in need]): hist[d] = v
-    G, files = cached(end, a.cache) if a.cache else titles(end)
+        for d, v in ex.map(one_day, [(d, folder) for d in need]): hist[d] = v
+    G, files = cached(end, folder) if folder else titles(end)
     today = count(G)
     lo = (end - dt.timedelta(days=DAYS)).isoformat()
     base = [v for d, v in hist.items() if lo <= d < end.isoformat() and v["files"] >= 120]      # 하루 약 185개 중 3분의 2 미만이면 기준에서 뺀다
-    if files < 120 or len(base) < min(a.min_base, 20): raise SystemExit(f"자료 부족: 오늘 파일 {files} · 기준일 {len(base)}")
-    if a.debug: print(f"■ {end} 파일 {files} · 영어 고유 {len(G)} · 기준 {len(base)}일")
+    if files < 120 or len(base) < min(min_base, 20): raise RuntimeError(f"자료 부족: 오늘 파일 {files} · 기준일 {len(base)}")
+    if debug: print(f"■ {end} 파일 {files} · 영어 고유 {len(G)} · 기준 {len(base)}일")
     res = {}
     for tab in ("g", "m"):
-        if a.debug: print("  [세계 긴장도]" if tab == "g" else "  [미국 증시]")
-        res[tab] = pick(tab, today, len(G), base, a.debug)
+        if debug: print("  [세계 긴장도]" if tab == "g" else "  [미국 증시]")
+        res[tab] = pick(tab, today, len(G), base, debug)
     hist[end.isoformat()] = {"files": files, "all": len(G), "n": {i: len(v) for i, v in today.items()}}
-    out = {"asof": f"{end}T{CUT_H}:00Z", "made": now.strftime("%Y-%m-%dT%H:%MZ"), "rules": RULE_HASH, "source": "GDELT Project · Article List", "articles": len(G), "base_days": len(base),
-           "top": res, "hist": {d: hist[d] for d in sorted(hist) if d >= lo}}
+    return {"asof": f"{end}T{CUT_H}:00Z", "rules": RULE_HASH, "articles": len(G), "base_days": len(base), "top": res, "hist": {d: hist[d] for d in sorted(hist) if d >= lo}}
+
+
+def main():      # 연구용 — 운영은 tools/market-banner.py가 build()를 부른다
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out"); ap.add_argument("--end"); ap.add_argument("--cache"); ap.add_argument("--debug", action="store_true"); ap.add_argument("--min-base", type=int, default=DAYS)
+    a = ap.parse_args()
+    end = dt.date.fromisoformat(a.end) if a.end else (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=CUT_H, minutes=5)).date()
+    old = json.load(open(a.out, encoding="utf8")) if a.out and os.path.exists(a.out) else {}
+    out = build(end, old.get("hist", {}) if old.get("rules") == RULE_HASH else {}, a.cache, a.min_base, a.debug)
     if a.out:
         with open(a.out, "w", encoding="utf8") as f: json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-        print(f"{a.out} {os.path.getsize(a.out) / 1024:.1f}KB · 세계 {[r['name'] for r in res['g']]} · 증시 {[r['name'] for r in res['m']]}")
+        print(f"{a.out} {os.path.getsize(a.out) / 1024:.1f}KB · 세계 {[r['name'] for r in out['top']['g']]} · 증시 {[r['name'] for r in out['top']['m']]}")
 
 
 if __name__ == "__main__":

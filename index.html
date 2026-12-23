@@ -10,6 +10,7 @@
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=7"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="newsbanner.js?v=1" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
@@ -109,6 +110,10 @@ html[data-theme="dark"] .section-h .pill{color:#dbe3f5}   /* 다크에서 --navy
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .up{color:var(--up)} .down{color:var(--down)}
 
+/* 뉴스 배너 자리(자료가 오기 전 높이를 잡아 아래 화면이 밀리지 않게 한다 — 실측 134·151·179px). 모양은 newsbanner.js */
+#nb:not(.nb-on){min-height:134px;margin:12px 0}
+@media (max-width:660px){#nb:not(.nb-on){min-height:151px}}
+@media (max-width:379px){#nb:not(.nb-on){min-height:179px}}
 /* 안내 스트립 */
 .strip{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:12px 0;font-size:12px;color:var(--muted);line-height:1.6}
 .strip b{color:var(--ink)}
@@ -1497,6 +1502,8 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 
 <div class="wrap">
   <div id="holdPanel" class="sresult holdpanel hidden"></div>
+  <!-- 시장 뉴스 TOP3 배너(newsbanner.js · 2026-12-23) — 테마랭킹 탭에서만 보인다. 정보 표시 전용 · 점수와 무관. 자료를 못 받으면 자리째 사라진다. -->
+  <section id="nb" class="nb" data-noi18n aria-label="시장 뉴스"></section>
   <div class="strip">
     <details>
       <summary>🕘 <b>모든 지표는 장 마감 후 종가 기준입니다</b> · 자세히</summary>
@@ -9100,6 +9107,7 @@ function render(){
   document.querySelectorAll("#sheetView button").forEach(b=>b.classList.toggle("on", b.dataset.view===state.view));
   document.querySelectorAll("#sheetFilter button[data-market]").forEach(b=>b.classList.toggle("on", b.dataset.market===state.market));
   const sh = document.getElementById("sheetHold"); if (sh) sh.classList.toggle("on", state.showHoldings);
+  const nb = document.getElementById("nb"); if (nb) nb.classList.toggle("hidden", state.tab !== "theme");
 
   const stamp = document.getElementById("stamp");
   stamp.textContent = state.data ? (state.data.generated_at || "기준 시각 미표기") : "데이터 불러오는 중…";
