@@ -113,6 +113,7 @@ function newsBanner(box, D) {
 
 const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
 const F = 'market_banner.json', RAW = 'https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/';
-const get = u => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); return fetch(u, { signal: c.signal }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(D => { if (!(D.news && D.gpr && D.px && D.spread)) throw new Error('자료 모자람'); return D; }).finally(() => clearTimeout(t)); };
-get(RAW + F).catch(() => get('backtest/' + F)).then(D => { newsBanner(box, D); box.classList.add('nb-on'); }).catch(() => box.remove());
+const get = (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { signal: c.signal }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(D => { if (!(D.news && D.gpr && D.px && D.spread)) throw new Error('자료 모자람'); return D; }).finally(() => clearTimeout(t)); };
+get(RAW + F, 6000).catch(() => get('backtest/' + F, 20000))      // 느린 휴대폰은 첫 화면 계산만 몇 초라서 두 번째는 넉넉히 기다린다
+  .then(D => { newsBanner(box, D); box.classList.add('nb-on'); }).catch(() => box.remove());
 })();

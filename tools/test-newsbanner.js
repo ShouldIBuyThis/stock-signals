@@ -15,7 +15,8 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.goto(base + q); await p.waitForFunction(() => document.querySelector('#nb.nb-on') || !document.getElementById('nb'), null, { timeout: 20000 }); return p;
   };
   const n = p => p.evaluate(() => document.querySelector('.nb-pane:not([inert]) .nb-ctl span')?.textContent), J = [];
-  J.push((async () => { let p = await open({ data: THREE, clock: 1 }); await p.tap('#nb [data-t=m]'); const s = [await n(p)]; for (let i = 0; i < 4; i++) { await p.clock.runFor(5600); s.push(await n(p)); } ok('5초마다 1→2→3→1', s.join() === '1/3,2/3,3/3,1/3,2/3', s.join());
+  J.push((async () => { let p = await open({ data: THREE, clock: 1 }); await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 1000));      // 느린 서버에서 실제 시간이 섞이지 않게 시계를 세운다
+    await p.tap('#nb [data-t=m]'); const s = [await n(p)]; for (let i = 0; i < 4; i++) { await p.clock.runFor(5600); s.push(await n(p)); } ok('5초마다 1→2→3→1', s.join() === '1/3,2/3,3/3,1/3,2/3', s.join());
     await p.tap('.nb-m [data-a=stop]'); const at = +(await n(p))[0], w = k => `${(at + k + 2) % 3 + 1}/3`; await p.clock.runFor(15000); ok('일시정지', await n(p) === w(0), await n(p));
     await p.tap('.nb-m [data-a=next]'); ok('다음', await n(p) === w(1), await n(p)); await p.tap('.nb-m [data-a=prev]'); await p.tap('.nb-m [data-a=prev]'); ok('이전', await n(p) === w(-1), await n(p));
     await p.evaluate(() => { const e = document.querySelector('.nb-m .nb-list a'), t = x => new Touch({ identifier: 1, target: e, clientX: x, clientY: 9 }), f = (k, x) => e.dispatchEvent(new TouchEvent(k, { bubbles: true, touches: k === 'touchend' ? [] : [t(x)], changedTouches: [t(x)] })); f('touchstart', 200); f('touchend', 120); }); ok('왼쪽 밀기 = 다음', await n(p) === w(0), await n(p));
