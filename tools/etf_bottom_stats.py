@@ -230,6 +230,11 @@ def summ(D, E=None):
     t = D.t10.dropna(); r["t10"] = float(t.median()) if len(t) else None; return r
 
 
+def rkc(a, b):
+    """순위 상관(scipy 없이)"""
+    k = a.notna() & b.notna(); return float(a[k].rank().corr(b[k].rank())) if k.sum() >= 20 else np.nan
+
+
 def bh(p, q=.10):
     p = np.array(p); o = np.argsort(p); m = len(p); th = q * np.arange(1, m + 1) / m; k = np.flatnonzero(p[o] <= th); out = np.zeros(m, bool)
     if len(k): out[o[:k[-1] + 1]] = True
@@ -383,11 +388,11 @@ def run(dst, U, args):
     # ⑤ 거래량이 정말 매집이었나 — 실제 순유입과 대조
     q = us & E.liq & ~E.bad & np.isfinite(E.nf); F1 = {}
     for zn, m in (("전체", q), ("저점", q & E.low)):
-        d = E[m]; F1[zn] = dict(n=len(d), corr_vr=float(d.nf.clip(-60, 60).corr(np.log(d.VR1_12), method="spearman")), corr_ret=float(d.nf.clip(-60, 60).corr(d.ret1, method="spearman")), base=[float((d.nf > 0).mean()), float(d.nf.median())])
+        d = E[m]; F1[zn] = dict(n=len(d), corr_vr=rkc(d.nf, d.VR1_12), corr_ret=rkc(d.nf, d.ret1), base=[float((d.nf > 0).mean()), float(d.nf.median())])
         for k in VOLS + ["NONEW", "HL", "MC_반등", "RSI30"]:
             g = d[d["c_" + k] == 1].nf
             if len(g) >= 10: F1[zn][k] = [int(len(g)), float((g > 0).mean()), float(g.median()), float((g >= 5).mean())]
-        for c in ("US1", "USL"): g = d[(d.cls == c)]; F1[zn][c] = [int(len(g)), float((g.nf > 0).mean()), float(g.nf.median()), float(g.nf.clip(-60, 60).corr(np.log(g.VR1_12), method="spearman")), float(g.nf.clip(-60, 60).corr(g.ret1, method="spearman"))]
+        for c in ("US1", "USL"): g = d[(d.cls == c)]; F1[zn][c] = [int(len(g)), float((g.nf > 0).mean()), float(g.nf.median()), rkc(g.nf, g.VR1_12), rkc(g.nf, g.ret1)]
     OUT["flowproxy"] = F1; OUT["flowdose"] = {}
     for col in ("nf3", "rt3"):
         for c in ("US1", "USL"): OUT["flowdose"][f"{col}|{c}"] = [dict(a=a, b=b, **summ(E[m])) for a, b in ((-999, -10), (-10, -3), (-3, 3), (3, 10), (10, 30), (30, 9999)) for m in [E.low & (E.cls == c) & (E[col] > a) & (E[col] <= b)] if m.sum() >= 10]
