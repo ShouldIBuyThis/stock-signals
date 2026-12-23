@@ -19,7 +19,9 @@ CUT_H, DAYS, FLOOR, MIN_A, MIN_O, MIN_X, NEAR = 22, 30, 5.0, 30, 20, 1.5, 0.7
 
 # 인도 개별 주식 시세 페이지·연예·스포츠·날씨처럼 시장 뉴스가 아닌 제목
 NOISE = re.compile(r"share price|stock price|\bbse\b|\bnse\b|\bcrore|\blakh|\bltd\b|horoscope|box office|recipe|celebrit|movie|film|trailer|season \d|episode|\bnfl\b|\bnba\b|\bnhl\b|soccer|football|"
-                   r"cricket|world cup|concert|album|singer|actor|actress|super bowl|bigg boss|premier league|quarterback|coach|playoff|obituary|lottery|video game|xbox|playstation|quiz|crossword")
+                   r"cricket|world cup|concert|album|singer|actor|actress|super bowl|bigg boss|premier league|quarterback|coach|playoff|obituary|lottery|video game|xbox|playstation|quiz|crossword|"
+                   r"private placement|flow-through|closing of .*financing|(shareholder|investor|stockholder)s? alert|lead plaintiff|rns announcement")
+WIRE = set("prnewswire.com prnewswire.co.uk globenewswire.com businesswire.com newsfilecorp.com accesswire.com accessnewswire.com einpresswire.com einnews.com openpr.com prweb.com prlog.org newswire.ca newswire.com 24-7pressrelease.com".split())      # 회사가 낸 보도자료 — 뉴스로 세지 않는다
 UP = r"\b(rise|rises|rising|rose|jump|jumps|jumped|surge|surges|surged|soar|soars|soared|climb|climbs|gain|gains|rally|rallies|higher|record|spike|spikes)\b"
 DN = r"\b(fall|falls|fell|falling|drop|drops|dropped|slump|slumps|slide|slides|plunge|plunges|plunged|tumble|tumbles|sink|sinks|lower|decline|declines|crash|crashes|ease|eases)\b"
 ABROAD = re.compile(r"\b(uk|britain|british|india|indian|rbi|canada|canadian|australia\w*|japan\w*|china|chinese|euro\w*|germany?|turk\w*|nigeria\w*|pakistan\w*|philippine\w*|new zealand|south africa\w*|mexico|brazil\w*|argentin\w*|ghana|kenya|sri lanka|bangladesh|iran\w*|russia\w*|korea\w*|taiwan|singapore|malaysia\w*|indonesia\w*|ireland|irish|scotland|egypt\w*)\b")      # 미국 지표 주제(US 표시)에서 다른 나라 기사를 뺀다
@@ -45,8 +47,9 @@ RULES = [
     ("venezuela", "gm", "베네수엘라 긴장", [r"venezuela|maduro|caracas", r"\boil\b|tanker|blockade|militar|airstrike|warship|troops|sanction|invasion|coup"], [("베네수엘라 원유 봉쇄", r"oil|tanker|blockade")]),
     ("nato", "gm", "유럽 방위비·나토 군비", [r"\bnato\b|european defen[cs]e|defen[cs]e spending|rearm"], []),
     ("terror", "gm", "테러 공격", [r"terror(ist|ism)?\b|suicide bomb|car bomb", r"attack|bomb|kill|plot|arrest|threat"], []),
-    ("cyber", "gm", "사이버 공격", [r"cyber ?-?attack|cyber ?-?security|ransomware|\bhack(ed|ers|ing)?\b|data breach|cyber threat"],
-     [("호주 사이버 공격", r"australia"), ("랜섬웨어 공격", r"ransomware"), ("개인정보 유출 사고", r"data breach|breach")]),
+    ("cyber", "gm", "사이버 공격", [r"cyber ?-?attack|cyber ?-?security|ransomware|\bhack(ed|ers|ing)?\b|cyber threat"],
+     [("호주 사이버 공격", r"australia"), ("랜섬웨어 공격", r"ransomware")]),
+    ("breach", "m", "개인정보 유출 사고", [r"data breach"], []),      # 기업 사고라 세계 긴장도 탭에는 넣지 않는다
     ("sanction", "gm", "경제 제재", [r"\bsanction(s|ed|ing)?\b"], [("러시아 제재", r"russia|moscow"), ("이란 제재", r"\biran"), ("중국 제재", r"china|chinese|beijing"), ("베네수엘라 제재", r"venezuela")]),
     ("tariff", "gm", "관세·무역 협상", [r"\btariffs?\b|trade war|trade deal|trade talks|import dut"],
      [("미 대법원 관세 판결", r"supreme court|refund"), ("미·중 무역 협상", r"(china|beijing).*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*(china|beijing)"), ("미국·EU 무역 협상", r"(\beu\b|europe).*(\bus\b|u\.s|trump|america)|(\bus\b|u\.s|trump|america).*(\beu\b|europe)"),
@@ -104,7 +107,7 @@ ANY = re.compile("|".join(f"(?:{next(p for p in ps if p != US)})" for _, _, _, p
 # 눌렀을 때 열리는 대표 기사 주소 — 같은 제목이 여러 곳에 있으면 널리 알려진 매체를 먼저
 PREFER = set("apnews.com bbc.com bbc.co.uk theguardian.com npr.org pbs.org cnbc.com cbsnews.com nbcnews.com abcnews.go.com cnn.com aljazeera.com france24.com dw.com yahoo.com finance.yahoo.com marketwatch.com "
              "fortune.com politico.com thehill.com axios.com usatoday.com latimes.com independent.co.uk japantimes.co.jp straitstimes.com channelnewsasia.com scmp.com euronews.com voanews.com time.com seekingalpha.com investing.com".split())
-RULE_HASH = hashlib.sha256(json.dumps([RULES, NOISE.pattern, ABROAD.pattern, FLOOR, NEAR], ensure_ascii=False).encode()).hexdigest()[:10]
+RULE_HASH = hashlib.sha256(json.dumps([RULES, sorted(WIRE), NOISE.pattern, ABROAD.pattern, FLOOR, NEAR], ensure_ascii=False).encode()).hexdigest()[:10]
 
 
 def norm(t): return re.sub(r"[^0-9a-z$%]+", " ", t.lower()).strip()
@@ -165,7 +168,7 @@ def count(G):
     hits = collections.defaultdict(list)
     for r in G.values():
         t = r[0].lower()
-        if not ANY.search(t) or NOISE.search(t): continue
+        if not ANY.search(t) or NOISE.search(t) or r[1] & WIRE: continue
         abroad = None
         for i, _, _, ps, _, us in C:
             if not all(p.search(t) for p in ps): continue
