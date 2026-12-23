@@ -10,6 +10,7 @@ on:
       - 'opex.js'
       - 'gloss.js'
       - 'capture.js'
+      - 'newsbanner.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
@@ -59,6 +60,11 @@ jobs:
         run: |
           python tools/check-display-data.py --strict --highlights-only
           python tools/check-display-data.py
+      - name: 첫 화면 뉴스 배너(부분 실패 때 이전 자료 유지 · 넘김·크기·탭·영어 화면)
+        run: |
+          python tools/test_market_banner.py
+          python tools/test_sp500_spread.py
+          node tools/test-newsbanner.js
       - name: 모바일·PC 표시
         run: |
           python -m http.server 8765 >/dev/null 2>&1 &

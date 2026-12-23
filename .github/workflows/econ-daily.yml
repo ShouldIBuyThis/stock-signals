@@ -1,7 +1,7 @@
 name: 옵션·경제 일일 갱신
 
 # 연구 자료(원장 아님). backtest/의 option_daily·alternative_data·cross_analysis·econ_rank_history·econ_summary.json과
-# option_history/·economic_history/ 만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
+# option_history/·economic_history/, 첫 화면 뉴스 배너 자료(market_banner·news_counts.json)만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
 # 2026-12-15 원호스트 허락 요청 — 미국 거래일마다 미장 갱신(07:15 KST 예약 실행) 직후 이어서 돈다.
 # 실패해도 기존 갱신(update.yml)과 사이트에는 영향이 없다(별도 워크플로우 · 실패한 부분은 이전 자료 유지).
 # 화면은 raw.githubusercontent.com의 main 자료를 먼저 읽으므로 Pages 재배포 없이 새 자료가 보인다(opex.js와 같은 방식).
@@ -47,6 +47,7 @@ jobs:
           # 대기열에서 기다린 실행(예: 백업 스케줄)은 앞 실행이 커밋하기 전 코드를 체크아웃했을 수 있다 → 원격 최신 자료로 판단
           git fetch -q origin "${GITHUB_REF_NAME}" && git show "origin/${GITHUB_REF_NAME}:backtest/option_daily.json" > "$RUNNER_TEMP/od.json" 2>/dev/null \
             || cp backtest/option_daily.json "$RUNNER_TEMP/od.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/od.json"
+          git show "origin/${GITHUB_REF_NAME}:backtest/market_banner.json" > "$RUNNER_TEMP/nb.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/nb.json"
           python - <<'PY'
           import os, json, datetime as dt
           from zoneinfo import ZoneInfo
@@ -68,9 +69,15 @@ jobs:
           manual = ev in ("workflow_dispatch", "push")
           force = manual and (ev == "push" or os.environ.get("FORCE_IN") == "true")
           run = manual or have < last
+          # 첫 화면 뉴스 배너(2026-12-23): 뉴스나 확산도가 마지막 거래일보다 오래됐으면 그 부분만 다시 받는다 — 앞 실행에서 실패했을 때 다음 실행이 채운다
+          try:
+              b = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "nb.json"), encoding="utf-8"))
+              nb = b["news"]["date"] < last or b["spread"]["date"] < last
+          except Exception:
+              nb = True
           print(f"event {ev} · 뉴욕 {now:%Y-%m-%d %H:%M} · 기준 거래일 {last} · 저장된 자료 {have or '없음'} · run {run} · force {force}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"run={'1' if run else '0'}\nforce={'1' if force else '0'}\n")
+              f.write(f"run={'1' if run else '0'}\nforce={'1' if force else '0'}\nbanner={'1' if run or nb else '0'}\nsession={last}\n")
           PY
       - name: 의존성 설치
         if: steps.gate.outputs.run == '1'
@@ -113,3 +120,29 @@ jobs:
             sleep $((i * 7))
           done
           echo "::error::푸시 4회 실패"; exit 1
+      # 첫 화면 뉴스 배너 자료(2026-12-23 원호스트 허락) — 위 단계와 서로 독립이다. 여기서 실패해도 이 워크플로·종목 갱신·배포는 그대로 성공하고,
+      # 배너는 마지막 정상 자료를 그 날짜와 함께 계속 보여 준다. 이미 그 거래일 자료가 있으면 건너뛴다(중복 수집 없음).
+      - name: 첫 화면 뉴스 배너 자료 (보도량 TOP3 · S&P500 확산도)
+        if: ${{ !cancelled() && steps.gate.outputs.banner == '1' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          pip install -q yfinance pandas requests lxml
+          git fetch -q origin "$BR" && git switch -qC banner-out "origin/$BR"
+          python tools/market-banner.py --session "${{ steps.gate.outputs.session }}"
+          cp backtest/market_banner.json backtest/news_counts.json "$RUNNER_TEMP/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR" && git switch -qfC banner-out "origin/$BR"
+            cp "$RUNNER_TEMP/market_banner.json" "$RUNNER_TEMP/news_counts.json" backtest/
+            git add backtest/market_banner.json backtest/news_counts.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -qm "auto: 첫 화면 뉴스 배너 자료 [skip ci]"
+            if git push -q origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::warning::뉴스 배너 자료 푸시 4회 실패"; exit 1
