@@ -22,7 +22,7 @@ def spread():
         for i in range(2):
             try:
                 t = yf.Ticker(k); c = t.history(period="7d", interval="1d", auto_adjust=False)["Close"].dropna(); m = t.history_metadata
-                at = dt.datetime.fromtimestamp(m["regularMarketTime"], NY)
+                at = m["regularMarketTime"]; at = at.tz_convert(NY) if hasattr(at, "tz_convert") else dt.datetime.fromtimestamp(at, NY)      # yfinance가 Timestamp로 바꿔 주기도 한다
                 old = {f"{d:%Y-%m-%d}": float(v) for d, v in c.items() if f"{d:%Y-%m-%d}" < f"{at:%Y-%m-%d}"}
                 return k, (f"{at:%Y-%m-%d}", at.strftime("%H:%M"), float(m["regularMarketPrice"]), max(old), old[max(old)])
             except Exception as e: err = type(e).__name__; time.sleep(1.5)
