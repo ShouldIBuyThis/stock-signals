@@ -391,6 +391,21 @@ def run(dst, U, args):
     OUT["flowproxy"] = F1; OUT["flowdose"] = {}
     for col in ("nf3", "rt3"):
         for c in ("US1", "USL"): OUT["flowdose"][f"{col}|{c}"] = [dict(a=a, b=b, **summ(E[m])) for a, b in ((-999, -10), (-10, -3), (-3, 3), (3, 10), (10, 30), (30, 9999)) for m in [E.low & (E.cls == c) & (E[col] > a) & (E[col] <= b)] if m.sum() >= 10]
+    # ⑤-2 바닥 해부(사후 설명 · 문서 §11)
+    AN = {c: {} for c in ("US1", "USL")}; need = {1: .20, 2: .35, 3: .50}; keys = VOLS + ["NONEW", "HL", "DBOT", "SLOW", "RSI30", "RSI35", "RSIDIV", "MACDSHR", "STOGC", "BBRE", "MA6", "MC_반등", "WC_반등", "W_STOGC", "W_MACDGC", "VIX25", "NF1", "NF3", "OUT3"]; TB = []; cnt_ = {}
+    for t, g in E[us].groupby("t"):
+        x = X[t]; ml = x.M["l"]; off = len(ml) - len(g); lo_, i0 = g.low.to_numpy(), np.arange(len(g)) + off; dd = (g.dd3 <= LOWDD[abs(U[t]["lev"])]).to_numpy() & g.liq.to_numpy() & ~g.bad.to_numpy(); mxx = g.mx252.to_numpy(); A = {k: g["c_" + k].to_numpy(float) for k in keys if "c_" + k in g}; c = U[t]["cls"]
+        for r in range(len(g) - 2):
+            m = i0[r]
+            if not dd[r] or m < 12 or m + 12 >= len(ml): continue
+            tb = ml[m] <= ml[m - 12:m + 13].min() * 1.0000001 and np.isfinite(mxx[r]) and mxx[r] >= need[abs(U[t]["lev"])]
+            if not tb and not lo_[r]: continue
+            cnt_.setdefault(c, [0, 0])[0 if tb else 1] += 1
+            if tb: TB.append([t, int(g.ym.iat[r]), rnd(g.dd3.iat[r]), rnd(mxx[r]), rnd(g.VR1_12.iat[r]), rnd(g.nf.iat[r]), rnd(np.nansum(g.nf.to_numpy()[r:r + 3]) if np.isfinite(g.nf.to_numpy()[r:r + 3]).all() else np.nan), "|".join(k for k in keys if k in A and np.nanmax(np.r_[A[k][r:r + 3], 0]) == 1)])
+            for k, v in A.items():
+                w = v[r:r + 3]
+                if np.isfinite(w).any(): q = AN[c].setdefault(k, [0, 0, 0, 0]); q[0 if tb else 2] += int(np.nanmax(w) == 1); q[1 if tb else 3] += 1
+    OUT["anatomy"] = dict(cnt=cnt_, tab=AN, bottoms=TB)
     # ⑥ 진행 중인 달
     PM = {}; cur = {}
     for t, x in X.items():
@@ -458,7 +473,7 @@ def run(dst, U, args):
             if len(sim) == 30: break
         sim = pd.DataFrame(sim); OUT["similar"] = dict(of=str(L3.loc[n0].date), s20=summ(sim.head(20)), s30=summ(sim), base=summ(L3), list=[[r.t, int(r.ym), *[rnd(r[c]) for c in ["dist", "f21", "f63", "f126", "f252", "mn", "mx"] + cols]] for _, r in sim.head(20).iterrows()])
     nl_ = E[(E.t == "NAIL")]; OUT["nail_hist"] = [[int(r.ym), bool(r.low), rnd(r.acc), *[rnd(r[c]) for c in ("d52", "dd3", "VR1_12", "QR1_12", "VR3_12", "rsi", "cmf", "nf", "f21", "f63", "f126", "mn")], "|".join(k for k in ("SURGE", "S_WICK", "S_ABS", "RESURGE", "OBVUP", "CMFPOS", "CMFIMP", "UPVOL", "SELLDRY", "HL", "DBOT", "MC_반등", "W_STOGC") if r["c_" + k] == 1)] for _, r in nl_.iterrows()]
-    OUT["flow_recent"] = {t: [[int(y), rnd(r.nf), rnd(r.na / 1e6), r.src] for y, r in FL[t].tail(30).iterrows()] for t in ("NAIL", "ITB", "SOXL", "TQQQ", "LABU", "FAS", "UYG") if t in FL}; OUT["inf"] = Z.get("INF")
+    OUT["flow_recent"] = {t: [[int(y), rnd(r.nf), rnd(r.na / 1e6), r.src] for y, r in FL[t].iterrows()] for t in ("NAIL", "ITB", "SOXL", "TQQQ", "LABU", "FAS", "UYG") if t in FL}; OUT["inf"] = Z.get("INF")
     OUT["bars"] = {t: [[int(y), *[float(f"{v:.5g}") for v in (a, b, c_, d_)], round(w / 1e6, 2)] for y, a, b, c_, d_, w in zip(X[t].ym_all[X[t].e_all], *[[f(getattr(X[t], k)[i:j + 1]) for i, j in zip(X[t].st_all, X[t].e_all)] for k, f in (("o", lambda v: v[0]), ("h", np.max), ("l", np.min), ("c", lambda v: v[-1]), ("val", np.mean))])] for t in ("NAIL", "ITB", "XHB", "SOXL", "TQQQ", "LABU", "FAS", "UYG") if t in X}
     OUT["home"] = {k: OUT["cond"].get(k) for k in ("PMMSDN", "STUP", "PEUP", "SOUP")}
     hm = E[ok & (E.fam == "HOME")]; OUT["home_all"] = {k: {nm: [int(g.f126.notna().sum()), int(g.ym.nunique()), float((g.f126.dropna() > 0).mean()), float(g.f126.median())] for nm, g in (("켜짐", hm[hm["c_" + k] == 1]), ("꺼짐", hm[hm["c_" + k] == 0])) if g.f126.notna().sum() >= 8} for k in ("PMMSDN", "STUP", "PEUP", "SOUP", "TNXDN", "SURGE", "ACC3") if "c_" + k in hm}
