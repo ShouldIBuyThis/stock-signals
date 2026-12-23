@@ -11,7 +11,7 @@ if '--live' in sys.argv:
     import yfinance as yf
     n = same = fixed = 0; diff = []; T = main._fetch_daily
     keep = main._refetch_if_gaps
-    for t in main.WATCHLIST:
+    for t in [tk for items in main.WATCHLIST.values() for tk in items]:
         try:
             y = yf.Ticker(t).history(period='1y', interval='1d', auto_adjust=False).dropna(subset=['Close', 'High', 'Low'])
             g = yf.Ticker(t).history(start=pd.Timestamp.now() - pd.Timedelta(days=520), interval='1d', auto_adjust=False).dropna(subset=['Close', 'High', 'Low'])
