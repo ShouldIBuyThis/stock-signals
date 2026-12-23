@@ -1905,6 +1905,7 @@ def analyze(ticker, name, category):
     ma120 = close.rolling(120).mean()
     ma200 = close.rolling(200).mean()
     rsi = wilder_rsi(close)
+    bar_day = pd.DatetimeIndex([d.strftime("%Y-%m-%d") for d in df.index])   # 52주 창 계산용(시간대·시각 제거)
     # 표시 전용 패턴 뱃지(pattern_flags.py) — 시가가 없는 피드는 기록하지 않는다.
     try:
         pat_series = (pattern_flags.flag_series(op.values, high.values, low.values, close.values, vol.values, ticker)
@@ -2021,10 +2022,13 @@ def analyze(ticker, name, category):
         # 실제로는 '최근 몇 주 고점'이면서 52주 고점인 척한다. 신규 상장이
         # "고점대비 -2%"로 보이는 착시가 여기서 나온다. 장기 기준선(ma60)조차
         # 없는 구간에서는 값을 아예 주지 않는다 — 틀린 값보다 없는 값이 낫다.
+        # 2026-12-23: 받은 봉 '전부'가 아니라 그날부터 1년 안의 봉만 본다. 야후 1년치가 불완전해 날짜범위(약 360봉 · 17개월)로
+        # 다시 받은 종목은 1년보다 오래된 고점이 52주 고점으로 잡혔다(12-23 늦은 백업 실행 20종목). 정상 1년치에서는 결과가 같다.
         long_ref_ok = end >= LONG_REF_BARS
-        h52 = high.iloc[:end].max() if long_ref_ok else None
+        y0 = int(bar_day.searchsorted(bar_day[end-1] - pd.DateOffset(years=1), side="right"))
+        h52 = high.iloc[y0:end].max() if long_ref_ok else None
         pfh = (c_i / h52 - 1) * 100 if h52 else None
-        l52 = low.iloc[:end].min() if long_ref_ok else None
+        l52 = low.iloc[y0:end].min() if long_ref_ok else None
         pfl = (c_i / l52 - 1) * 100 if l52 else None
         # 미너비니 ②: "200일선이 최소 1개월 이상 상승세". 20거래일 전 대비 기울기로 본다.
         m200_now = ma200.iloc[i]

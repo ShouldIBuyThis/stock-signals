@@ -67,13 +67,14 @@ jobs:
   # 16:10은 Claude 예약 작업의 workflow_dispatch(scope=kr)가 정시 1차, 같은 시각 schedule은 GitHub 쪽 백업이다.
   # 성공 판정: 오늘(KST) 국장 schedule 실행 중 success가 있거나, 오늘자 history/kr 스냅샷이 main에 있다
   # (공식 종가 확인 장치를 통과해야만 스냅샷이 써지므로 수동 kr 실행 성공도 여기서 잡힌다).
+  # 미장 schedule 3개(16:40/17:20/21:30 NY)도 같은 방식 — 이미 정상 갱신·배포됐으면 건너뛴다(2026-12-23).
   precheck:
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
-      skip: ${{ steps.kr.outputs.skip }}
+      skip: ${{ steps.kr.outputs.skip == 'true' || steps.us.outputs.skip == 'true' }}
     steps:
       - name: 국장 재시도 필요 여부
         id: kr
@@ -106,6 +107,45 @@ jobs:
             core.setOutput('skip', skip ? 'true' : 'false');
             core.info(skip ? `건너뜀: ${ok ? `앞선 KR 실행 ${ok.id} 성공` : ''}${snap ? ` · history/kr/${day}.json 있음` : ''}`
                            : `앞선 KR 시도 성공 없음 → ${sch} 재시도 진행`);
+      - name: 미장 백업 필요 여부
+        id: us
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // 2026-12-23: 미장 schedule은 백업인데 정시 갱신이 성공해도 3번 모두 다시 계산·배포했다(늦은 실행이 야후 불완전 자료로 고점까지 바꿨다).
+            // 아래 셋이 모두 확인될 때만 건너뛴다. 하나라도 아니거나 확인에 실패하면 예전처럼 갱신한다. 수동 실행·코드 푸시는 대상이 아니다.
+            //  ① 마지막으로 끝난 거래일의 history/us 스냅샷이 main에 있다  ② 관심종목 미국 종목·QQQ·SPY가 전부 그날 종가다(한 종목이라도 옛값이면 백업이 채운다)
+            //  ③ 그 스냅샷이 저장된 뒤 끝난 update.yml 실행 중 배포까지 성공한 것이 있다
+            const US = ['40 16 * * 1-5', '20 17 * * 1-5', '30 21 * * 1-5'];
+            core.setOutput('skip', 'false');
+            if (context.eventName !== 'schedule' || !US.includes(context.payload.schedule || '')) return;
+            try {
+              const ny = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', hourCycle: 'h23',
+                year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value]));
+              const d = new Date(`${ny.year}-${ny.month}-${ny.day}T00:00:00Z`);
+              if (Number(ny.hour) < 16) d.setUTCDate(d.getUTCDate() - 1);
+              while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
+              const day = d.toISOString().slice(0, 10), path = `history/us/${day}.json`;   // 휴장일이면 파일이 없어 예전처럼 갱신한다
+              const commits = (await github.rest.repos.listCommits({ ...context.repo, sha: 'main', path, per_page: 1 })).data;
+              if (!commits.length) { core.info(`${path} 없음 → 갱신`); return; }
+              const raw = (await github.request('GET /repos/{owner}/{repo}/contents/{path}', { ...context.repo, path: 'signals.json', ref: 'main', mediaType: { format: 'raw' } })).data;
+              const sig = JSON.parse(raw);
+              const rows = [...sig.stocks.filter(x => !/\.K[SQ]$/.test(x.ticker)), sig.qqq_card, sig.spy_card];
+              const old = rows.filter(x => x.last_date !== day).map(x => x.ticker || x.name);
+              if (old.length) { core.info(`${day} 종가가 아닌 종목 ${old.length}개(${old.slice(0, 8).join(', ')}) → 갱신`); return; }
+              const saved = commits[0].commit.committer.date;
+              const runs = (await github.rest.actions.listWorkflowRuns({ ...context.repo, workflow_id: 'update.yml', branch: 'main',
+                status: 'success', created: `>=${day}`, per_page: 50 })).data.workflow_runs.filter(r => r.id !== context.runId && r.updated_at >= saved);
+              for (const r of runs) {
+                const jobs = (await github.rest.actions.listJobsForWorkflowRun({ ...context.repo, run_id: r.id })).data.jobs;
+                if (jobs.some(j => j.name === 'deploy' && j.conclusion === 'success')) {   // 건너뛴 실행도 success라서 deploy 작업까지 본다
+                  core.setOutput('skip', 'true');
+                  core.info(`건너뜀: ${day} 종가 ${rows.length}개 모두 최신 · 실행 ${r.id} 배포 성공`);
+                  return;
+                }
+              }
+              core.info(`${day} 저장 뒤 배포 성공 없음 → 갱신`);
+            } catch (e) { core.setOutput('skip', 'false'); core.warning(`미장 백업 확인 실패(${e.message}) → 예전처럼 갱신`); }
 
   update:
     needs: precheck
