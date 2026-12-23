@@ -4,18 +4,5 @@
       "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=us' -f 'inputs[force_resnap]=false')",
       "Bash(gh api -X POST repos/ShouldIBuyThis/stock-signals/actions/workflows/update.yml/dispatches -f ref=main -f 'inputs[scope]=kr' -f 'inputs[force_resnap]=false')"
     ]
-  },
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-guard.py\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
   }
 }
