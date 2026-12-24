@@ -33,7 +33,7 @@ def save(p, d):
     os.replace(p + ".tmp", p)
 
 
-def update(folder, session, now, news=None, spread=None):
+def update(folder, session, now, news=None, spread=None, redo=()):
     pb, pc = os.path.join(folder, "market_banner.json"), os.path.join(folder, "news_counts.json")
     old, cnt = load(pb), load(pc)
     out, new_cnt = {k: old[k] for k in ("news", "gpr", "px", "spread") if k in old}, None
@@ -54,7 +54,7 @@ def update(folder, session, now, news=None, spread=None):
         return {"date": session, **{t: [{k: x[k] for k in KEEP} for x in r["top"][t] if x["url"].startswith(("https://", "http://"))] for t in "gm"}}
 
     def f_spread():
-        if (old.get("spread") or {}).get("date", "") >= session: return None
+        if "spread" not in redo and (old.get("spread") or {}).get("date", "") >= session: return None   # --redo spread: 그 거래일 확산도를 다시 계산(자료 보완용)
         r = (spread or tool("sp500-spread")).spread(session)
         return {**{k: r[k] for k in ("date", "index", "n", "members", "up", "beat", "sectors_up")}, "best": [*r["best"], SEC_EN.get(r["best"][0], "")]}
 
@@ -76,5 +76,6 @@ def update(folder, session, now, news=None, spread=None):
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--session", required=True); a.add_argument("--dir", default="backtest"); a = a.parse_args()
-    update(a.dir, a.session, dt.datetime.now(dt.timezone.utc))
+    a = argparse.ArgumentParser(); a.add_argument("--session", required=True); a.add_argument("--dir", default="backtest")
+    a.add_argument("--redo", default="", help="쉼표로 구분 — 이미 그 거래일 자료가 있어도 다시 계산할 부분(현재 spread만)"); a = a.parse_args()
+    update(a.dir, a.session, dt.datetime.now(dt.timezone.utc), redo=tuple(x for x in a.redo.split(",") if x))

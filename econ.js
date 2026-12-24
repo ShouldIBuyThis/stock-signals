@@ -808,6 +808,14 @@
 
   /* ── ④ 실물경제 추적기 ── */
   const EL = [["A", "실물경제 강세"], ["B", "성장 가속"], ["C", "둔화"], ["D", "수출·생산 개선"], ["E", "채용·설비투자 개선"], ["F", "수요·판매 개선"]];
+  /* 직전 기록보다 '점수에 쓴 지표 수'가 달라진 테마에 붙인다(2026-12-24) — 점수·순위가 경제 변화가 아니라 자료가 끊기거나 돌아온 탓에 움직였을 수 있다.
+     값은 수집기가 적은 n_prev(직전 기록의 지표 수)와 n(지금)을 그대로 비교한다. 새 점수·판정 없음. */
+  const covNote = r => r && ok(r.n_prev) && ok(r.n) && r.n !== r.n_prev
+    ? `<div class="ec-cov" title="직전 기록보다 이 테마 점수에 쓴 지표 수가 달라졌어요. 점수와 순위가 움직인 까닭이 경제 변화가 아니라 자료 수집 변화일 수 있어요.">${r.n > r.n_prev ? "자료 복구" : "자료 끊김"} · 지표 ${r.n_prev}→${r.n}개</div>` : "";
+  const covLine = M => {
+    const a = ((((M || {}).lists || {}).A || {}).rows || []).filter(r => ok(r.n_prev) && ok(r.n) && r.n !== r.n_prev); if (!a.length) return "";
+    const f = (rs, w) => rs.length ? `<b>${w}</b> ${rs.map(r => `<span>${esc(r.name)}</span> <span class="num">지표 ${r.n_prev}→${r.n}개</span>`).join(", ")}` : "";
+    return `<div class="ec-note ec-covl">${[f(a.filter(r => r.n > r.n_prev), "자료 복구"), f(a.filter(r => r.n < r.n_prev), "자료 끊김")].filter(Boolean).join(" · ")}<div>이 테마의 점수와 순위는 경제 변화가 아니라 자료 수집 변화 때문에 움직였을 수 있어요.</div></div>`; };
   function econRank(alt) {
     const M = alt[S.mk] || {}, el = S.elp || "A";
     const L = (M.lists || {})[el];
@@ -815,12 +823,13 @@
       ["전주", r => mv(r.prevw, r.rank, "지난주")], ["가속도", r => `${sn(r.accel, 2)} <span class="ec-mut">${esc(r.acc_lab || "")}</span>`],
       ["가장 큰 +요인", r => r.up ? `${esc(r.up.name)} <span class="ec-mut">${sn(r.up.c, 2)}</span>` : NA("—")],
       ["가장 큰 −요인", r => r.down ? `${esc(r.down.name)} <span class="ec-mut">${sn(r.down.c, 2)}</span>` : NA("—")],
-      ["대표 종목", r => reps(r.rep)], ["지표·적용률", r => `<span class="num">${r.n}/${r.n_map}</span> <span class="ec-mut">(${fx(r.cov, 0)}%)</span>`],
+      ["대표 종목", r => reps(r.rep)], ["지표·적용률", r => `<span class="num">${r.n}/${r.n_map}</span> <span class="ec-mut">(${fx(r.cov, 0)}%)</span>${covNote(r)}`],
       ["최근 발표·출처", r => `<span class="num">${esc(r.latest || "—")}</span><div class="ec-mut">${(r.src || []).map(esc).join(", ")}</div>`],
       ["품질", r => Q(r.q)], ["검증", r => `<span title="${esc(r.valid || "")}">${String(r.valid || "").indexOf("확인 지평") >= 0 ? TAG.va : TAG.nv}</span>`]];
     return `${seg([btn("mk:us", "🇺🇸 미국", S.mk === "us"), btn("mk:kr", "🇰🇷 한국", S.mk === "kr")])}
       ${seg(EL.map(([k, lab]) => btn("el:" + k, lab, el === k)))}
       <div class="ec-mut ec-unit">${esc(L ? L.title : "")} · 서술형 관찰 순위 ${TAG.nv} — 점수는 상승 확률이 아니에요. 50 = 그 테마 지표들의 자기 역사 평균.</div>
+      ${covLine(M)}
       ${L && (L.rows || []).length ? rankRows(`pe-${S.mk}-${el}`, L, cols) : `<div class="ec-note">${S.mk === "kr" ? "한국 실물경제 순위: <b>순위 산출 불가</b> — 관세청 수출입 자료(무료 서비스 키 필요)가 아직 없어요. 키가 GitHub 비밀값에 들어오면 다음 갱신부터 채워져요(준비 중)." : "순위 산출 불가 — 근거 지표 부족"}</div>
         ${L && (L.na || []).length ? `<div class="ec-na-list"><b>순위 산출 불가</b>: ${L.na.map(esc).join(", ")}</div>` : ""}`}`;
   }
@@ -973,7 +982,7 @@
     const li = (x, w) => `<li><span class="t"><b>${esc(x.name)}</b><em class="num">${fx(x.score, 0)}</em></span><small>${w ? esc(w.name) : "—"}${x.n === 1 ? ", 지표 1개뿐" : ""}</small></li>`, col = (t, L, k) => `<div><h5>${t}</h5>${L.length ? `<ol>${L.map(x => li(x, x[k])).join("")}</ol>` : `<p class="oe-t">지금은 없어요</p>`}</div>`;
     return `<div class="ep-br"><p>${hl}</p><p>${oeSay(m, 1) || oeSay(m)}</p></div>
       ${R.length ? `<div class="ep-im"><p class="ep-ih"><b>테마별 영향</b><span>미국 테마의 실물경제 점수, 50이 평소예요</span></p><div class="ep-i2">${col("평소보다 좋아요", up, "up")}${col("평소보다 약해요", dn, "down")}</div>
-      <p class="oe-t">작은 글씨는 가장 큰 이유예요. 점수는 주가가 오를 확률이 아니에요. ${btn("ept:meta", `테마 ${R.length}개 모두 보기`, false)}</p></div>` : ""}`;
+      <p class="oe-t">작은 글씨는 가장 큰 이유예요. 점수는 주가가 오를 확률이 아니에요. ${btn("ept:meta", `테마 ${R.length}개 모두 보기`, false)}</p>${covLine(alt.us)}</div>` : ""}`;
   }
   function oeOver(D, alt) {
     const m = D.market || {}, spy = (m.opt || {}).spy || {}, L = m.liq || {}, I = alt.indicators || {}, st = (alt.geo || {}).state || {}, cp = n => (st.chokepoints || []).find(c => c.name === n) || {}, g = st.gscpi || {}, q = (I.us_crude_stk || {}).norm5, ip = I.us_ip_total || {}, G = st.gpr || {}, vb = vixB(spy.vix_pctl), mo = s => `${+String(s || "").slice(5, 7)}월`;
@@ -1695,7 +1704,7 @@
     const list = DUPC[`e-${S.mk}-${S.el}`] ? dupNote(DUPC[`e-${S.mk}-${S.el}`]) : rkLine(rows) + ezList(rows, r => `${TLN(r)} ${mv(r.prev, r.rank)} <span class="ez-score"><span class="ec-barw"><span class="ec-barf" style="width:${ok(r.score) ? r.score : 0}%"></span></span> <b class="num">${fx(r.score, 0)}점</b></span>${r.acc_lab ? ` <span class="ec-mut">${esc(ACC[r.acc_lab] || r.acc_lab)}</span>` : ""}${reps(r.rep)}
       <div class="ez-why">${r.up ? `점수를 올린 지표: ${esc(r.up.name)}` : ""}${r.up && r.down ? " · " : ""}${r.down ? `내린 지표: ${esc(r.down.name)}` : ""}${!r.up && !r.down ? "크게 움직인 지표 없음" : ""} · 최근 발표 ${esc(r.latest || "—")} · 자료 신뢰도 ${Q(r.q)}</div>`, 10);
     const geoS = sub("s7", "🌐 지정학·원자재·안전자산", (alt.geo || {}).asof ? `기준 ${esc(md(alt.geo.asof))} · 쉬운 말 요약` : "자료 없음", () => geoEasy(alt));
-    return `${alt.meta && alt.meta.stale ? `<div class="ec-warn">⚠ ${esc(alt.meta.stale)}</div>` : ""}${head}` + ezBox(now, `<div class="ec-h3">테마 순위 TOP10</div>${list}${geoS}`,
+    return `${alt.meta && alt.meta.stale ? `<div class="ec-warn">⚠ ${esc(alt.meta.stale)}</div>` : ""}${head}` + ezBox(now, `<div class="ec-h3">테마 순위 TOP10</div>${covLine(M)}${list}${geoS}`,
       [S.el !== "B" && ((LS.B || {}).rows || []).length ? `실물경제가 빨라지는(가속) 테마: ${names(LS.B.rows)}` : "",
         "지표마다 발표가 늦어요(대개 몇 주~두 달) — 오늘 순위는 그만큼 지난 경제 상태를 보여 줘요."],
       ["실물경제가 좋아도 주가에는 이미 반영됐을 수 있어요(위 '실물경제 강세 + 주가 미반영' 카드에서 따로 봐요).",
@@ -1986,6 +1995,8 @@
 .ec-h4{font-size:12.5px;font-weight:800;margin:10px 0 5px;color:var(--reason)}
 .ec-note{font-size:12.5px;color:var(--muted);padding:7px 2px;line-height:1.6}
 .ec-na{color:var(--faint)} .ec-mut{color:var(--muted)} .ec-warn{color:var(--sell);font-weight:700}
+.ec-covl{border-left:3px solid var(--line);padding-left:9px;margin:4px 0}.ec-covl b{color:var(--ink)}
+.ec-cov{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:var(--surface2,var(--surface));color:var(--ink);font-size:10.5px;font-weight:700;white-space:nowrap}
 .ec-unit{font-size:11px;line-height:1.55;margin:4px 0}
 .ec-meta,.ec-fresh{font-size:11.5px;color:var(--muted);line-height:1.6;padding:6px 9px;border:1px dashed var(--line);border-radius:9px;margin:4px 0 8px}
 .ec-legend{font-size:11.5px;color:var(--muted);margin:2px 0 8px;line-height:1.8}
