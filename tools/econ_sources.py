@@ -2,15 +2,17 @@
 
 원칙
   · 공식·공개 출처만, API 키 없이 받는다. 유료 API·로그인·비공개 내부 API·무단 크롤링은 쓰지 않는다.
-  · 요청 헤더는 일반 브라우저 문자열(Mozilla/5.0)뿐 — 프로젝트명·개인 정보를 싣지 않는다.
+  · 요청 헤더는 일반 문자열뿐 — 프로젝트명·개인 정보를 싣지 않는다. EIA는 브라우저인 척하는 이름을 거절하고
+    프로그램 기본 이름은 받는다(2026-12-24 확인, robots.txt도 허용) → 있는 그대로 파이썬 기본 이름을 쓴다(PLAIN).
   · 각 수집기는 서로 독립이다. 하나가 실패해도 호출자(econ-daily.py)가 그 항목만 '수집 실패'로 표시하고 나머지를 계속한다.
   · 받은 숫자를 고치거나 채워 넣지 않는다. 결측은 결측으로 둔다.
 반환 형식: pandas Series (index = 관측 시점 Timestamp, 월간은 그달 1일) 또는 {이름: Series}.
 """
-import io, json, re, time, urllib.request, urllib.error
+import io, json, re, sys, time, urllib.request, urllib.error
 import numpy as np, pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
+PLAIN = {"User-Agent": "Python-urllib/%d.%d" % sys.version_info[:2]}      # 파이썬 표준 이름 그대로
 
 def http(url, timeout=60, tries=3, pause=3.0, data=None, headers=None):
     h = dict(UA)
@@ -317,7 +319,7 @@ EIA = {"crude_stocks": ("pet", "WCESTUS1", "w", "원유 재고(전략비축 제�
 
 def eia_series(key):
     area, code, f, _ = EIA[key]
-    df = pd.read_excel(io.BytesIO(http(f"https://www.eia.gov/dnav/{area}/hist_xls/{code}{f}.xls")), sheet_name="Data 1", header=None, engine="xlrd")
+    df = pd.read_excel(io.BytesIO(http(f"https://www.eia.gov/dnav/{area}/hist_xls/{code}{f}.xls", headers=PLAIN)), sheet_name="Data 1", header=None, engine="xlrd")
     out = {}
     for i in range(2, len(df)):
         d = pd.to_datetime(df.iloc[i, 0], errors="coerce")
@@ -325,6 +327,24 @@ def eia_series(key):
         if pd.notna(d) and v is not None:
             out[d.normalize()] = v
     return _ser(out)
+
+# ───────────── 유럽통계청(Eurostat Comext) — EU 27개국의 한국 상대 월간 무역, HS 품목별 ─────────────
+def comext_kr(codes, flow, since="2019-01"):
+    """flow 1 = EU가 한국에서 수입, 2 = EU가 한국으로 수출. {HS: 월별 유로 금액}. 한국 전체 수출이 아니라 EU로 간 몫이다."""
+    u = ("https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/ds-045409?format=JSON&lang=en&freq=M&reporter=EU27_2020&partner=KR"
+         f"&flow={flow}&indicators=VALUE_IN_EUROS&sinceTimePeriod={since}" + "".join(f"&product={c}" for c in codes))
+    j = json.loads(http(u, timeout=90, headers=PLAIN))
+    if j.get("size", [])[:3] != [1, 1, 1] or j["id"][3] != "product" or j["id"][-1] != "time":
+        raise ValueError(f"응답 축이 예상과 다름 {j.get('id')} {j.get('size')}")
+    pi, ti = (j["dimension"][k]["category"]["index"] for k in ("product", "time"))
+    out = {}
+    for c in codes:
+        if c in pi:
+            v = {pd.Timestamp(t + "-01"): j["value"].get(str(pi[c] * len(ti) + i)) for t, i in ti.items()}
+            s = _ser({k: x for k, x in v.items() if x is not None})
+            if len(s):
+                out[c] = s
+    return out, str(j.get("updated") or "")[:10]
 
 # ───────────── 연준 G.17 산업생산 — 공개 텍스트 ─────────────
 def fed_g17(codes, fname="ip_sa.txt"):
