@@ -39,6 +39,7 @@ PAGE = r'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>도움말 STEP 영상 시안 v2 — 목록 + STEP 01</title>
+<meta name="claude:search" content="주식 신호 사이트 도움말에 넣을 STEP 영상 시안 v2. 일곱 개의 카드 목록에서 STEP 01 카드를 누르면 실제 화면 조각 위에서 흰 장갑 커서가 누를 곳을 짚고 자막이 단계별로 설명하는 재생 화면이 열린다. 밝은·다크 모드 전환 단추가 있고, 튜토리얼·가이드 영상 프로토타입이라고도 부를 수 있다.">
 <link rel="stylesheet" href="site.css">
 <style>
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}

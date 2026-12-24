@@ -117,7 +117,7 @@
       var b = ev.target.closest("[data-a]"); if (!b) return; var a = b.dataset.a;
       if (a === "x") close(); else if (a === "pp") { if (st.t >= total) { go(0); play(true); } else play(!st.playing); } else if (a === "re") { go(0); play(true); }
       else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); btns(); }
-      else if (a === "fs") { if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); }
+      else if (a === "fs") { try { var fp = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); if (fp && fp.catch) fp.catch(function () { }); } catch (e) { } }   // 거절돼도(끼워 넣은 화면 등) 조용히 넘어간다
       else if (a === "nx") playFn(n + 1);
     });
     st.key = function (ev) {
