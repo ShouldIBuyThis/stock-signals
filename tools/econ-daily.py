@@ -40,6 +40,7 @@ _spec.loader.exec_module(OX)            # 옵션 역산·그릭스·체인 정�
 ET = ZoneInfo("America/New_York")
 T0 = time.time()
 ERR = []                                 # 부분 실패 기록(화면에 그대로 노출)
+NO_GDELT = False                         # 누락분 보완 실행(--supplement): 뉴스 보도량은 요청하지 않고 쌓아 둔 자료만 쓴다
 
 def log(*a):
     print(f"[{time.time() - T0:6.0f}s]", *a, flush=True)
@@ -1095,6 +1096,8 @@ def econ_market(Z, IND, keys, names, reps, today, rank_hist, mkt, val_label):
     rh = rank_hist.setdefault("econ", {})
     pk = sorted(k for k in rh if k < today)
     pd1 = rh[pk[-1]].get(mkt, {}) if pk else {}
+    nh = rank_hist.setdefault("econ_n", {})          # 날짜별 '테마가 쓴 지표 수' — 직전 순위 기록(pk[-1])과 같은 날짜끼리만 비교한다
+    pn = (nh.get(pk[-1]) or {}).get(mkt, {}) if pk else {}
     pw = [k for k in pk if (d - pd.Timestamp(k)).days >= 7]
     pd7 = rh[pw[-1]].get(mkt, {}) if pw else {}
     rk = lambda h, lst: {key: i + 1 for i, key in enumerate(h.get(lst, []))}
@@ -1119,6 +1122,7 @@ def econ_market(Z, IND, keys, names, reps, today, rank_hist, mkt, val_label):
                 "up": {"id": pos, "name": IND[pos]["name"], "c": rnd(c[pos], 2)} if c[pos] > 0 else None,
                 "down": {"id": neg, "name": IND[neg]["name"], "c": rnd(c[neg], 2)} if c[neg] < 0 else None,
                 "rep": reps.get(k, []), "n": v["n"], "n_map": v["n_map"], "cov": rnd(cov * 100, 0),
+                "n_prev": pn.get(k) if lst in "ABC" else None,      # 전체 점수 목록(A·B·C)만 — D·E·F는 일부 지표만 써서 수가 다르다
                 "latest": v["latest"].strftime("%Y-%m") if v.get("latest") is not None else None, "src": srcs, "q": q, "valid": val_label}
     lists = {}
     spec = [("A", "실물경제 강세", now, "z", True), ("B", "성장 가속", now, "accel", True), ("C", "둔화", now, "accel", False),
@@ -1136,6 +1140,7 @@ def econ_market(Z, IND, keys, names, reps, today, rank_hist, mkt, val_label):
         na = [names[k] for k in keys if k not in {r["key"] for r in rows}]
         lists[lst] = {"title": title, "rows": rows, "top": 10, "na": na}
     rh.setdefault(today, {})[mkt] = {lst: [r["key"] for r in v["rows"]] for lst, v in lists.items()}
+    nh.setdefault(today, {})[mkt] = {k: v["n"] for k, v in now.items() if ok(v)}
     detail = {k: {"name": names[k], "score": rnd(100 * sst.norm.cdf(v["z"]), 0) if ok(v) else None, "z": rnd(v["z"], 2) if ok(v) else None,
                   "accel": rnd(v.get("accel"), 2) if ok(v) else None, "n": (v or {}).get("n", 0), "n_map": (v or {}).get("n_map", 0),
                   "contrib": {i: rnd(c, 3) for i, c in sorted((v or {}).get("contrib", {}).items(), key=lambda kv: -abs(kv[1]))} if ok(v) else {},
@@ -1389,7 +1394,9 @@ def collect_geo_daily(repo, out_dir, today, synth):
     if not synth:
         # GitHub 실행 서버는 IP를 여럿이 같이 써서 GDELT가 429(요청 과다)를 자주 낸다(2026-12-15 첫 실행: 8개 중 5개).
         # → 오래된 주제부터 받고, 429가 두 번 이어지면 그날은 멈춘다. 못 받은 주제는 쌓아 둔 자료를 '마지막 날짜'와 함께 보여 준다.
-        order = sorted(GDELT_Q, key=lambda t: max(st["gdelt"].get(t[0]) or {"": 0}))
+        order = [] if NO_GDELT else sorted(GDELT_Q, key=lambda t: max(st["gdelt"].get(t[0]) or {"": 0}))
+        if NO_GDELT:
+            fails.append("GDELT: 누락분 보완 실행이라 요청하지 않음 — 쌓아 둔 자료를 마지막 날짜와 함께 사용")
         n429 = 0
         for i, (k, _, q) in enumerate(order):
             if n429 >= 2:
@@ -2031,6 +2038,17 @@ def keep_prev(repo, name, err):
         prev.setdefault("meta", {})["stale"] = f"이번 갱신 실패 — 이전 자료 표시 ({err[:120]})"
     return prev
 
+def seed_econ_n(repo, rank_hist, today):
+    """저장된 직전 파일의 '쓴 지표 수'를 그 날짜 이력으로 옮긴다 — 이미 있는 날짜·오늘 날짜는 건드리지 않는다."""
+    old = jload(os.path.join(repo, "backtest", "alternative_data.json"), None) or {}
+    day = (old.get("meta") or {}).get("updated") or ""
+    nh = rank_hist.setdefault("econ_n", {})
+    if not day or day >= today or day in nh:
+        return
+    got = {m: {r["key"]: r["n"] for r in (((old.get(m) or {}).get("lists") or {}).get("A") or {}).get("rows", []) if r.get("n") is not None} for m in ("us", "kr")}
+    if any(got.values()):
+        nh[day] = got
+
 def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
     raw, st, extra = collect_econ(repo, out_dir, today, synth)
     key = "" if synth else os.environ.get("DATA_GO_KR_KEY", "").strip()
@@ -2049,6 +2067,7 @@ def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
     names.update({f"kr:{c}": c for c in KR_THEMES})
     kreps = {f"kr:{c}": kr_groups.get(c, [])[:3] for c in KR_THEMES}
     lab = "서술형 관찰 순위 — 예측력 미확인(검증 참조)"
+    seed_econ_n(repo, rank_hist, today)
     us_lists, us_detail = econ_market(Z, IND, us_keys, names, reps, today, rank_hist, "us", lab)
     kr_lists, kr_detail = econ_market(Z, IND, kr_keys, names, kreps, today, rank_hist, "kr", lab)
     for k, v in kr_detail.items():
@@ -2154,6 +2173,8 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--summary-only", action="store_true", help="저장된 세 파일에서 econ_summary.json만 다시 만든다(수집 없음)")
+    ap.add_argument("--supplement", action="store_true",
+                    help="누락분 보완: 같은 거래일이어도 공식 실물경제 자료와 가격만 다시 받는다. 옵션 자료·뉴스 보도량은 요청하지 않고 저장분을 그대로 쓴다")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
     out = os.path.abspath(a.out or os.path.join(repo, "backtest"))
@@ -2167,6 +2188,10 @@ def main():
         return 0
     synth = a.selftest
     parts = set(a.parts.split(","))
+    if a.supplement:
+        global NO_GDELT
+        NO_GDELT = True
+        parts.discard("options")             # 옵션 사슬은 그날 마감 직후 한 번만 찍는다 — 나중에 다시 받으면 다른 시점 자료가 섞인다
     os.makedirs(os.path.join(out, "option_history"), exist_ok=True)
     os.makedirs(os.path.join(out, "economic_history"), exist_ok=True)
     cal = nyse_cal()
@@ -2174,7 +2199,7 @@ def main():
     today = str(now_et().date())
     log(f"기준 거래일 {asof.date()} · 오늘(뉴욕) {today} · 부분 {sorted(parts)}{' · 합성' if synth else ''}")
     prev_opt = jload(os.path.join(repo, "backtest", "option_daily.json"), {}) or {}
-    if not a.force and not synth and prev_opt.get("meta", {}).get("session") == str(asof.date()):
+    if not a.force and not a.supplement and not synth and prev_opt.get("meta", {}).get("session") == str(asof.date()):
         log("같은 거래일 자료가 이미 있다 — 건너뜀(--force로 다시 실행)")
         print("SKIP_DUPLICATE")
         return 0
@@ -2185,7 +2210,8 @@ def main():
     sess = sess_all[(sess_all >= pd.Timestamp("2015-01-01")) & (sess_all <= asof)]
     log(f"가격 {len(tickers)}종목 내려받기")
     px = OX.fetch_prices(tickers, "2015-01-01", synthetic=synth, sess=sess)
-    px = {t: d.loc[:asof] if not is_kr(t) else d for t, d in px.items()}
+    # 보완 실행은 국장도 기준 거래일까지만 쓴다 — 늦게 돌면 국장이 하루 더 진행돼 있어 날짜가 섞인다
+    px = {t: d.loc[:asof] if (a.supplement or not is_kr(t)) else d for t, d in px.items()}
     C = closes(px)
     log(f"  가격 {len(px)}/{len(tickers)}종목")
     opt = econ = geo = cross = None
@@ -2196,6 +2222,8 @@ def main():
         except Exception as e:
             fail("options", e)
             opt = keep_prev(repo, "option_daily.json", str(e))
+    elif a.supplement and prev_opt.get("meta", {}).get("session") == str(asof.date()):
+        opt = prev_opt                       # 교차 비교에는 저장된 그날 옵션 자료를 그대로 쓴다(다시 저장하지 않는다)
     Z, raw_e = {}, {}
     if "econ" in parts:
         try:
@@ -2253,7 +2281,7 @@ def main():
         for k in sorted(sec)[:-400]:
             sec.pop(k, None)
     summ = summary_line(opt, econ, geo, cross)
-    if opt:
+    if opt and "options" in parts:
         opt["summary"] = summ
         jsave(os.path.join(out, "option_daily.json"), opt)
     if econ:
