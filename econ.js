@@ -12,7 +12,8 @@
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
   const FILES = { sum: "econ_summary.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
                   tl: "theme-leadlag.json", tld: "theme-leadlag-detail.json",
-                  bn: "market_banner.json", dash: "econ_dash.json", mdl: "econ_models.json" };   // 2026-12-16 F — 첫 화면 대시보드 요약 · 모델 비교표(tools/econ-dash.py)
+                  bn: "market_banner.json", dash: "econ_dash.json", mdl: "econ_models.json",
+                  nuc: "nuclear_status.json" };   // 미국 원전 가동(tools/nuclear-status.py) — 전문가 전력·산업 칸을 펼칠 때만 받는다   // 2026-12-16 F — 첫 화면 대시보드 요약 · 모델 비교표(tools/econ-dash.py)
   const S = { data: {}, st: {}, open: {}, sub: {}, more: {}, ol: "improve", el: "C", msort: "win", gl: "georisk", cl: "triple", vz: "quad_oe",
               mk: null, sort: "tech", vm: "C", vh: "20", ith: null, lm: "us", lh: null, lt: null,
               lqm: null, lqh: "20", lqk: "us", lqb: "20", lqc: "20" };
@@ -93,7 +94,8 @@
                   lqr: d => d && d.meta && d.markets && !d.meta.synthetic,
                   lx: d => d && d.meta && d.markets && !d.meta.synthetic,
                   tl: d => d && d.meta && d.themes && !d.meta.synthetic, tld: d => d && d.meta && d.themes && !d.meta.synthetic,
-                  bn: d => d && d.news && d.spread, dash: d => d && d.market && Array.isArray(d.core) && Array.isArray(d.sub), mdl: d => d && Array.isArray(d.models) };
+                  bn: d => d && d.news && d.spread, dash: d => d && d.market && Array.isArray(d.core) && Array.isArray(d.sub), mdl: d => d && Array.isArray(d.models),
+                  nuc: d => d && d.meta && d.meta.asof && d.us && d.units && Array.isArray(d.units.list) && Array.isArray(d.week_band) && d.d90 && d.season };
   const ERRAT = {};
   function load(k) {
     if (S.st[k] === "err" && Date.now() - (ERRAT[k] || 0) > 30000) delete S.st[k];
@@ -109,7 +111,7 @@
         const ctl = typeof AbortController === "function" ? new AbortController() : null;
         const tm = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
         try {
-          const cm = k === "bn" ? "default" : "no-cache";   // 뉴스 배너 자료는 첫 화면이 이미 받아 둔 사본을 쓴다
+          const cm = k === "bn" || k === "nuc" ? "default" : "no-cache";   // 뉴스 배너 자료는 첫 화면이 이미 받아 둔 사본을 쓴다
           const r = await fetch(urls[i], ctl ? { cache: cm, signal: ctl.signal } : { cache: cm });
           if (!r.ok) continue;
           const d = await r.json();
@@ -898,6 +900,42 @@
       <div><span class="t"><b>${esc(x.name)}</b><em class="num">${epP(d)}</em></span><p class="v num">${epN(q.v / scale)}<small>${unit}</small></p><p>${esc(md(q.last))} 관측, 5년 평균 대비. ${st}</p>${epRange(q, scale, unit)}</div></div>
       ${(k => `<details class="ep-r" data-ecs="${k}"${S.sub[k] ? " open" : ""}><summary><small>36개월 추세와 원자료 보기</small></summary>${S.sub[k] ? `<div class="ec-sbody">${spark(x.spark, 340, 76)}${epRaw(alt, x)}</div>` : ""}</details>`)("ep-" + id)}</div>`;
   }
+  /* 미국 원전 가동(2026-12-24 승인) — 전력·산업 칸을 펼쳤을 때만 backtest/nuclear_status.json을 받는다(need("nuc")).
+     EIA 공식 파일을 tools/nuclear-status.py가 하루 한 번 요약한 표시 전용 자료다. 테마 점수·순위에는 쓰지 않는다.
+     파일의 값(설비·정지 MW, 정지 비율)과 그 5년 평균·범위만 그린다 — 새 점수·추정값 없음. 냉각탑 하나 = 원자로 한 기(실제 기수). */
+  const NUT = '<path d="M4 1h6c-.5 4 0 8 1.5 12h-9C4 9 4.5 5 4 1z"/>', NUS = { winter: ["겨울", "12~2월"], spring: ["봄", "3~5월"], summer: ["여름", "6~8월"], fall: ["가을", "9~11월"] }, NUD = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  const nuCl = o => o >= 99.9 ? "off" : o > 0 ? "lo" : "on", nuIc = (c, t) => `<svg viewBox="0 0 14 14" class="${c}" aria-hidden="true">${t ? `<title>${t}</title>` : ""}${NUT}</svg>`;
+  function nuChart(N) {
+    const B = N.week_band, D = N.d90, L = 30, R = 312, T = 8, Bt = 124, ym = Math.max(25, Math.ceil(Math.max(...B.map(b => b[3]), ...D.v) / 5) * 5);
+    const X = d => L + d / 365 * (R - L), Y = v => Bt - v / ym * (Bt - T), pt = (d, v) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`, wd = w => (w - .5) * 7;
+    const doy = D.days.map(t => NUD[+t.slice(0, 2) - 1] + +t.slice(3, 5)), seg = [[]];
+    doy.forEach((d, i) => { if (i && d < doy[i - 1]) seg.push([]); seg[seg.length - 1].push(pt(d, D.v[i])); });      // 해가 바뀌면 선을 끊는다
+    const n = D.v.length - 1, ex = X(doy[n]), ey = Y(D.v[n]), up = ey > Bt - 16, lb = (y, t) => `<text class="e" x="${(ex + 8).toFixed(1)}" y="${y.toFixed(1)}">${t}</text>`;
+    return `<svg class="ep-nuc" viewBox="0 0 360 150" role="img" aria-label="주별 정지 비율: 5년 범위와 최근 90일">
+      ${[0, 1, 2, 3, 4, 5].map(i => { const v = ym / 5 * i, y = Y(v).toFixed(1); return `<line x1="${L}" x2="${R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${+y + 4}" text-anchor="end">${v}%</text>`; }).join("")}
+      ${[["1월", 15], ["4월", 105], ["7월", 196], ["10월", 288]].map(([t, d]) => `<text x="${X(d).toFixed(1)}" y="${Bt + 16}" text-anchor="middle">${t}</text>`).join("")}
+      <polygon class="b" points="${B.map(b => pt(wd(b[0]), b[3])).concat(B.slice().reverse().map(b => pt(wd(b[0]), b[2]))).join(" ")}"/><polyline class="a" points="${B.map(b => pt(wd(b[0]), b[1])).join(" ")}"/>
+      ${seg.map(q => `<polyline class="n" points="${q.join(" ")}"/>`).join("")}<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4"/>${lb(up ? ey - 19 : ey - 2, "지금")}${lb(up ? ey - 6 : ey + 11, D.v[n].toFixed(1) + "%")}</svg>`;
+  }
+  function nuclear() {
+    const N = need("nuc");
+    if (!N) return `<div class="ep-nu">${epHead("미국 원전 가동")}${wait("nuc")}</div>`;
+    const u = N.us, U = N.units, M = N.meta, L = U.list.slice().sort((a, b) => a[2] - b[2]), pick = c => L.filter(x => nuCl(x[2]) === c), off = pick("off"), lo = pick("lo"), p1 = v => v.toFixed(1) + "%";
+    const age = Math.floor((Date.now() - Date.parse(M.asof)) / 864e5), sm = Math.max(20, Math.ceil(Math.max(u.out_pct, ...N.season.rows.map(r => r[1])) / 5) * 5);
+    return `<div class="ep-nu">${epHead("미국 원전 가동", `원자로 ${U.n}기의 ${esc(md(M.asof))} 상태예요. 그림 하나가 원자로 한 기예요.`)}
+      ${age > 4 ? `<p class="oe-t">새 자료를 받지 못해 ${esc(md(M.asof))} 관측을 그대로 보여 줘요.</p>` : ""}
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ep-nuh"><stop offset="50%" style="stop-color:var(--ep-n)"/><stop offset="50%" style="stop-color:var(--ep-n);stop-opacity:0"/></linearGradient></defs></svg>
+      <div class="ep-nug" role="img" aria-label="원자로 ${U.n}기: 정상 출력 ${U.on}, 출력 낮춤 ${U.reduced}, 정지 ${U.off}">${L.map(x => nuIc(nuCl(x[2]), `${esc(x[0])} · ${epN(x[1])}MW · ${epN(100 - x[2])}%`)).join("")}</div>
+      <p class="ep-nuk"><span>${nuIc("on")}정상 출력 <b class="num">${U.on}</b></span><span>${nuIc("lo")}출력 낮춤 <b class="num">${U.reduced}</b></span><span>${nuIc("off")}정지 <b class="num">${U.off}</b></span></p>
+      <div class="ep-nuv"><div><span>가동률</span><b class="num">${p1(u.run_pct)}</b><small>설비 용량 기준</small></div><div><span>평년 대비</span><b class="num">${ok(u.vs_norm) ? p1(u.vs_norm) : "—"}</b><small>같은 주 5년 평균 ${p1(u.norm_run_pct)}</small></div><div><span>정지 비율</span><b class="num">${p1(u.out_pct)}</b><small class="num">${epN(u.out_mw)} / ${epN(u.cap_mw)}MW</small></div></div>
+      ${off.length ? `<p class="ep-nul"><b>정지한 원자로</b> ${off.map(x => esc(x[0])).join(" · ")}</p>` : ""}${lo.length ? `<p class="ep-nul"><b>출력을 낮춘 원자로와 지금 출력</b> ${lo.map(x => `${esc(x[0])} ${epN(100 - x[2])}%`).join(" · ")}</p>` : ""}
+      ${epHead("계절별 평균 정지 비율", `봄과 가을에 연료를 갈아 끼우느라 많이 멈춰요. ${M.base_years[0]}~${M.base_years[1]}년 평균이에요.`)}
+      <div class="ep-nus">${N.season.rows.map(([k, v]) => { const now = k === N.season.now; return `<div><span class="l">${NUS[k][0]}<small>${NUS[k][1]}</small></span><span class="k"><i style="width:${(v / sm * 100).toFixed(1)}%"></i>${now ? `<u style="left:${(u.out_pct / sm * 100).toFixed(1)}%"></u>` : ""}</span><span class="v num">${p1(v)}</span>${now ? `<em>지금 ${p1(u.out_pct)}</em>` : ""}</div>`; }).join("")}</div>
+      ${epHead("주별 정지 비율", "1월 1일부터 7일씩 묶은 주예요. 회색 띠는 5년 동안의 최저와 최고, 회색 선은 평균이에요.")}
+      <p class="ep-k"><span><i class="g"></i>5년 범위와 평균</span><span><i class="nl"></i>최근 90일</span></p>${nuChart(N)}
+      <p class="oe-t">가동률은 100에서 정지 비율을 뺀 값이고 설비 용량으로 가중했어요. 보기만 하는 자료라서 테마 점수와 순위에는 쓰지 않아요.</p>
+      ${epSrc(`미국 에너지정보청(EIA) Status of U.S. Nuclear Outages. 원자료는 원자력규제위원회(NRC) 일일 원자로 출력 보고예요. 하루 한 번 갱신, 관측일 <span class="num">${esc(M.asof)}</span>`)}</div>`;
+  }
   const epStrait = { "Malacca Strait": "말라카해협", "Taiwan Strait": "대만해협", "Korea Strait": "대한해협", "Luzon Strait": "루손해협", "Cape of Good Hope": "희망봉", "Suez Canal": "수에즈운하", "Bab el-Mandeb Strait": "바브엘만데브(홍해 입구)", "Panama Canal": "파나마운하", "Strait of Hormuz": "호르무즈해협", "Bosporus Strait": "보스포루스해협" };
   const EPG = { USA: "미국", CHN: "중국", TWN: "대만", KOR: "한국", JPN: "일본", RUS: "러시아", UKR: "우크라이나", ISR: "이스라엘", SAU: "사우디아라비아", TUR: "튀르키예", IND: "인도", DEU: "독일" };
   const epBase = (c, y) => { const v = y ? c.ly7 : c.avg23, r = y ? c.yoy : c.vs2023; return ok(v) ? v : ok(r) && r > -99 ? c.n7 / (1 + r / 100) : null; };
@@ -935,7 +973,7 @@
     },
     ind(alt) {
       const I = alt.indicators, L = Object.keys(I).filter(i => epCat(i, I[i]) === "ind");
-      return `<p class="oe-t">작년 같은 달을 공장 10개로 놓고 비교해요. 생산지수는 2017년 평균이 100인 지수예요. 누르면 36개월 추세와 원자료가 나와요.</p>${epKey("작년 같은 달 = 100")}
+      return `${safe(nuclear)}<p class="oe-t">작년 같은 달을 공장 10개로 놓고 비교해요. 생산지수는 2017년 평균이 100인 지수예요. 누르면 36개월 추세와 원자료가 나와요.</p>${epKey("작년 같은 달 = 100")}
         ${[...new Set(L.map(i => I[i].sub))].map(sb => epHead(esc(sb === "소비" ? "의약품" : sb)) + epInd(alt, L.filter(i => I[i].sub === sb), "fa", epIdx(alt, L))).join("")}
         ${epSrc("연방준비제도 산업생산(G.17), 인구조사국 건설지출")}<p class="oe-t">연준 은행 대출(H.8)은 80MB 파일로만 나와서 매일 받지 않아요.</p>`;
     },
@@ -998,7 +1036,7 @@
     return `<section class="oe-s oe-pro" aria-label="실물경제 데이터 개요"><h3 class="oe-h">실물경제 데이터 개요</h3>${alt ? safe(() => oeOver(D, alt)) : wait("alt")}</section>
       <section class="oe-s" id="ec-a4" aria-label="실물경제 데이터 터미널"><h3 class="oe-h">실물경제 데이터 터미널${alt ? `<small>${esc(md(alt.meta && alt.meta.updated))} 갱신, 지표 ${V.length}개 중 ${V.filter(x => ok(x.value)).length}개 수집</small>` : ""}</h3>
       ${alt && alt.meta && alt.meta.stale ? `<p class="ec-warn">⚠ ${esc(alt.meta.stale)}</p>` : ""}<div class="oe-ms">${EPC.map(([k, n, s, ic]) => { const id = "t-" + k, open = !!S.sub[id];
-        return `<details class="oe-m ep-m" data-ecs="${id}" id="ec-${id}"${open ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${n}</b><small>${k === "trade" && eu ? "EU 27개국과 거래한 품목별 금액, 한국 전체는 아직 없음" : s}</small></span></summary>${open ? `<div class="ec-sbody ep-body${epa === id ? " go" : ""}">${alt ? safe(() => EPP[k](alt)) : wait("alt")}</div>` : ""}</details>`; }).join("")}</div>${(() => { if (alt && S.st[{ "t-liq": "lq", "t-geo": "bn" }[epa]] !== "loading") S.epa = null; return ""; })()}</section>`;
+        return `<details class="oe-m ep-m" data-ecs="${id}" id="ec-${id}"${open ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${n}</b><small>${k === "trade" && eu ? "EU 27개국과 거래한 품목별 금액, 한국 전체는 아직 없음" : s}</small></span></summary>${open ? `<div class="ec-sbody ep-body${epa === id ? " go" : ""}">${alt ? safe(() => EPP[k](alt)) : wait("alt")}</div>` : ""}</details>`; }).join("")}</div>${(() => { if (alt && S.st[{ "t-liq": "lq", "t-geo": "bn", "t-ind": "nuc" }[epa]] !== "loading") S.epa = null; return ""; })()}</section>`;
   }
   function logistics(alt) {
     const st = (alt.geo || {}).state || {}, cps = st.chokepoints || [], gs = st.gscpi, px = st.prices || {};
@@ -2205,6 +2243,17 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .ep-p{position:relative;display:block;height:8px;border-radius:4px;background:var(--ep-g);margin:10px 0 8px}.ep-p i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ep-n);border:2px solid var(--oe-bg)}
 .ep-body .ec-h3,.ep-body .ec-h4{margin-top:26px}.ep-body .ec-sbody>.ec-h3:first-child,.ep-body .ec-sbody>.ec-h4:first-child{margin-top:6px}
 .ep-s{font-size:12px;color:var(--oe-text-tertiary);margin:10px 0 0}.ep-no{background:var(--oe-surface);border-radius:14px;padding:16px}.ep-no b{font-size:15px;font-weight:650}.ep-no p{font-size:13px;color:var(--oe-text-secondary);margin:4px 0 0}
+.ep-nu>.ep-h:first-child{margin-top:4px}.ep-nu+.oe-t{margin-top:30px;padding-top:18px;border-top:1px solid var(--oe-divider)}
+.ep-nug{display:grid;grid-template-columns:repeat(auto-fill,minmax(18px,1fr));gap:5px 0;max-width:420px;margin:12px 0 8px}.ep-nug svg{display:block;width:14px;height:14px;margin:auto}.ep-nuk svg{flex:none;width:12px;height:12px}
+.ep-nu svg.on{fill:var(--ep-n)}.ep-nu svg.lo{fill:url(#ep-nuh);stroke:var(--ep-n);stroke-width:1}.ep-nu svg.off{fill:none;stroke:var(--oe-text-tertiary);stroke-width:1.2}
+.ep-nuk{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--oe-text-secondary);margin:0}.ep-nuk span{display:inline-flex;align-items:center;gap:5px}.ep-nuk b{color:var(--oe-text-primary);font-weight:650}
+.ep-nuv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px;margin:14px 0 4px}.ep-nuv>div{min-width:0;background:var(--oe-surface);border-radius:12px;padding:10px 12px}.ep-nuv span{display:block;font-size:12px;color:var(--oe-text-secondary)}.ep-nuv b{display:block;font-size:20px;font-weight:700;line-height:1.3}.ep-nuv small{display:block;font-size:11px;line-height:1.4;color:var(--oe-text-secondary)}
+.ep-nul{font-size:12px;line-height:1.55;color:var(--oe-text-secondary);margin:8px 0 0}.ep-nul b{font-weight:600;color:var(--oe-text-primary);margin-right:2px}
+.ep-nus{max-width:520px}.ep-nus>div{display:grid;grid-template-columns:78px 1fr 48px;align-items:center;gap:0 8px;padding:5px 0}.ep-nus .l{font-size:13px;font-weight:600;line-height:1.3}.ep-nus .l small{display:block;font-size:11px;font-weight:400;color:var(--oe-text-secondary)}
+.ep-nus .k{position:relative;height:14px}.ep-nus .k i{position:absolute;left:0;top:2px;height:10px;border-radius:0 4px 4px 0;background:var(--ep-g)}.ep-nus .k u{position:absolute;top:-2px;width:3px;height:18px;margin-left:-1.5px;border-radius:2px;background:var(--ep-n);box-shadow:0 0 0 2px var(--oe-bg)}
+.ep-nus .v{font-size:13px;font-weight:650;text-align:right}.ep-nus em{grid-column:2/4;font-style:normal;font-size:11px;font-weight:650;line-height:1.5}.ep-k i.nl{height:2px;border-radius:1px}
+.ep-nuc{display:block;width:100%;max-width:440px;height:auto;margin-top:4px}.ep-nuc text{font-size:11px;fill:var(--oe-text-secondary)}.ep-nuc text.e{fill:var(--oe-text-primary);font-weight:650;paint-order:stroke;stroke:var(--oe-bg);stroke-width:3px}.ep-nuc line{stroke:var(--oe-divider)}.ep-nuc .b{fill:var(--ep-g);opacity:.55}
+.ep-nuc polyline{fill:none;stroke-linejoin:round;stroke-linecap:round}.ep-nuc .a{stroke:var(--oe-text-tertiary);stroke-width:1.5}.ep-nuc .n{stroke:var(--ep-n);stroke-width:2}.ep-nuc circle{fill:var(--ep-n);stroke:var(--oe-bg);stroke-width:2}
 .oe .oe-t .ec-btn{display:inline;border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--ep-n);font-weight:600}
 @media(max-width:600px){.oe .ep-body .ec-sub>summary{display:grid;grid-template-columns:1fr auto;gap:0 10px}.oe .ep-body .ec-sub>summary>b,.oe .ep-body .ec-sub>summary>.sub{grid-column:1}.oe .ep-body .ec-sub>summary::after{grid-column:2;grid-row:1/span 2}}
 @media(min-width:760px){.ep-o{grid-template-columns:repeat(4,1fr)}}@media(max-width:759px){.ep-o button:last-child:nth-child(odd){grid-column:1/-1}}

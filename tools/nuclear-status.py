@@ -67,6 +67,12 @@ def date(d8):
     return dt.date(int(d8[:4]), int(d8[4:6]), int(d8[6:8]))
 
 
+def week(d8):
+    """1월 1일부터 7일씩 끊은 주(1~52, 마지막 주는 남은 하루이틀을 품는다).
+    ISO 주차를 쓰면 53주차가 일부 해에만 있어 평년값이 사흘치로 계산되는 주가 생긴다."""
+    return min((date(d8).timetuple().tm_yday - 1) // 7 + 1, 52)
+
+
 def summarize(ser, today=None):
     """화면용 요약. 검증에 실패하면 ValueError."""
     usp = ser.get("NUC_STATUS.OUT_PCT.US.D")
@@ -91,9 +97,9 @@ def summarize(ser, today=None):
         raise ValueError(f"평년 계산에 쓸 {y0}~{y1}년 자료가 모자람")
     wk = {}
     for d in base:
-        wk.setdefault(date(d).isocalendar()[1], []).append(pct[d])
+        wk.setdefault(week(d), []).append(pct[d])
     band = [[w, round(sum(v) / len(v), 2), round(min(v), 2), round(max(v), 2)] for w, v in sorted(wk.items())]
-    w_now = date(last).isocalendar()[1]
+    w_now = week(last)
     norm = next((b[1] for b in band if b[0] == w_now), None)
     if norm is None:
         raise ValueError(f"{w_now}주차 평년값이 없음")
@@ -195,7 +201,7 @@ def fake_series(last=dt.date(2026, 12, 23), units=6):
     """검사용 가짜 계열 — 매년 같은 모양(주차 × 0.2%), 마지막 날만 따로 정한다."""
     days = [last - dt.timedelta(days=i) for i in range(6 * 366)]
     f = lambda d: d.strftime("%Y%m%d")
-    pct = {f(d): round(d.isocalendar()[1] * 0.2, 2) for d in days}
+    pct = {f(d): round(week(f(d)) * 0.2, 2) for d in days}
     ser = {}
     caps = [1000] * units
     outs = [100.0, 50.0] + [0.0] * (units - 2)          # 1기 정지, 1기 절반 출력
@@ -217,7 +223,7 @@ def selftest():
     last = dt.date(2026, 12, 23)
     ser = fake_series(last, 80)
     s = summarize(ser, today=last + dt.timedelta(days=1))
-    w = last.isocalendar()[1]
+    w = week(last.strftime("%Y%m%d"))
     ok = [
         ("관측일", s["meta"]["asof"] == "2026-12-23"),
         ("평년 기준 연도", s["meta"]["base_years"] == [2021, 2025]),
@@ -225,7 +231,7 @@ def selftest():
         ("정지 비율", s["us"]["out_pct"] == 1.88 and s["us"]["run_pct"] == 98.12),
         ("평년(같은 주 5년 평균)", abs(s["us"]["norm_out_pct"] - w * 0.2) < 1e-9 and s["us"]["norm_run_pct"] == round(100 - w * 0.2, 2)),
         ("평년 대비", s["us"]["vs_norm"] == round(98.12 / (100 - w * 0.2) * 100, 1)),
-        ("주차 띠", len(s["week_band"]) in (52, 53) and all(b[2] <= b[1] <= b[3] for b in s["week_band"])),
+        ("주차 띠(52주, 모든 주에 5개 연도)", [b[0] for b in s["week_band"]] == list(range(1, 53)) and all(b[2] <= b[1] <= b[3] for b in s["week_band"])),
         ("계절", [r[0] for r in s["season"]["rows"]] == ["winter", "spring", "summer", "fall"] and s["season"]["now"] == "winter"),
         ("90일", len(s["d90"]["v"]) == 90 and s["d90"]["days"][-1] == "12-23"),
         ("정렬(정지가 먼저)", s["units"]["list"][0][2] == 100.0 and s["units"]["list"][1][2] == 50.0),
@@ -267,7 +273,7 @@ def main():
         sys.exit(0)
     u, m = s["us"], s["meta"]
     print(f"관측일 {m['asof']} · 원 파일 {len(blob):,}바이트 · 계열 {len(ser)}개")
-    print(f"가동률 {u['run_pct']}% (정지 {u['out_mw']:,} / 설비 {u['cap_mw']:,}MW) · 평년({m['base_years'][0]}~{m['base_years'][1]}년 {m['week']}주차) {u['norm_run_pct']}% · 평년 대비 {u['vs_norm']}%")
+    print(f"가동률 {u['run_pct']}% (정지 {u['out_mw']:,} / 설비 {u['cap_mw']:,}MW) · 평년({m['base_years'][0]}~{m['base_years'][1]}년 같은 주) {u['norm_run_pct']}% · 평년 대비 {u['vs_norm']}%")
     print(f"호기 {s['units']['n']}기: 정상 {s['units']['on']} · 출력 낮춤 {s['units']['reduced']} · 정지 {s['units']['off']}")
     if a.compare:
         compare(ser, a.compare)
