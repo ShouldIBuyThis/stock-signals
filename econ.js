@@ -453,18 +453,14 @@
     "1": { "1": ["실물경제와 나스닥 추세가", "함께 좋은 흐름이에요."], "0": ["실물경제는 좋아지는데", "나스닥 추세는 뚜렷하지 않아요."], "-1": ["실물경제는 좋아지는데", "나스닥은 약해져 있어요."] },
     "0": { "1": ["나스닥 추세는 좋은데", "실물경제는 엇갈려요."], "0": ["실물경제도 나스닥 추세도", "방향이 뚜렷하지 않아요."], "-1": ["나스닥이 약해져 있고", "실물경제는 엇갈려요."] },
     "-1": { "1": ["나스닥 추세는 좋은데", "실물경제는 느려지고 있어요."], "0": ["실물경제가 느려지고", "나스닥 추세도 뚜렷하지 않아요."], "-1": ["실물경제와 나스닥이", "함께 약해져 있어요."] } };
-  /* 공포지수 단계 — 이름과 구간(0~24·25~44·45~55·56~75·76~100)은 CNN 공포·탐욕 지수의 것을 빌리고, 점수는 100 − VIX 10년 백분위로 매긴다(VIX가 낮을수록 Greed).
-     VIX 하나만 본 단계라 CNN 종합 지수(7가지 지표)의 값이 아니다 — 화면에도 'VIX 기준'이라고 적는다. 신호·점수에는 쓰지 않는 표시용 말이다. */
-  const VIXB = [["Extreme Fear", "매우 높은 편"], ["Fear", "높은 편"], ["Neutral", "보통"], ["Greed", "낮은 편"], ["Extreme Greed", "매우 낮은 편"]];
-  const vixB = p => { if (!ok(p)) return -1; const x = Math.round(100 - p); return x < 25 ? 0 : x < 45 ? 1 : x <= 55 ? 2 : x <= 75 ? 3 : 4; };
-  /* 요약 자료 문장 끝의 옛 3단계 말(낮은 편·보통·높은 편)도 같은 5단계로 보여 준다 — 백분위 숫자는 자료 그대로 */
-  const vixSay = s => String(s).replace(/(VIX [\d.]+ \(([\d.]+)백분위\) — )(?:낮은 편|보통|높은 편)/, (_, h, p) => { const b = VIXB[vixB(+p)]; return `${h}${b[0]}(${b[1]})`; });
+  /* VIX 말 — 최근 1년(252거래일) 백분위 80·20 기준(예전부터 쓰던 구간). CNN 공포·탐욕 지수와 다른 지표라 Fear/Greed 이름을 쓰지 않는다 */
+  const vixB = p => !ok(p) ? -1 : p >= 80 ? 2 : p <= 20 ? 0 : 1, VIXW = [["Low", "낮은 편"], ["Normal", "보통"], ["High", "높은 편"]];
   const gprW = p => !ok(p) ? "" : p < 20 ? "낮음" : p < 60 ? "보통" : p < 80 ? "주의" : p < 95 ? "높음" : "매우 높음";   // 첫 화면 뉴스 배너(newsbanner.js)와 같은 구간
   function oeSay(m) {
     const L = m.liq || {}, vp = ((m.opt || {}).spy || {}).vix_pctl, gp = (m.geo || {}).pctl10y, out = [];
     if (L.now != null) out.push(`${T("liq", "유동성")}은 ${{ "1": "늘어나는 쪽이에요", "0": "뚜렷한 방향이 없어요", "-1": "줄어드는 쪽이에요" }[String(L.now)] || esc(L.word || "—")}.`);
-    if (ok(vp) && ok(gp)) { const b = vixB(vp), hot = b >= 2 && gp >= 80;
-      out.push(`<span>공포지수는 ${VIXB[b][0]}(${VIXB[b][1]})이${hot ? "지만" : "고,"} 세계 긴장도는 ${{ "낮음": "낮아요", "보통": "보통이에요", "주의": "주의할 수준이에요", "높음": "높아요", "매우 높음": "매우 높아요" }[gprW(gp)]}.</span>`); }
+    if (ok(vp) && ok(gp)) { const b = vixB(vp), hot = b < 2 && gp >= 80;
+      out.push(`<span>변동성은 ${VIXW[b][1]}이${hot ? "지만" : "고,"} 세계 긴장도는 ${{ "낮음": "낮아요", "보통": "보통이에요", "주의": "주의할 수준이에요", "높음": "높아요", "매우 높음": "매우 높아요" }[gprW(gp)]}.</span>`); }
     return out.join(" ");
   }
   function oeObs(D) {
@@ -483,7 +479,7 @@
     const tl = need("tl"), sc = tl && tl.screen, pr = tl ? preRev() : [];
     const rev = !tl ? wait("tl") : `<p>${pr.length ? `${jo(bn(pr), "은", "는")} 실물경제가 하위권인데 최근 20일 주가는 올랐고, 과거에 주가가 먼저 움직인 테마예요. 악재가 먼저 반영됐을 가능성을 볼 후보예요(참고).` : "실물경제가 하위권인데 주가가 먼저 버티는 테마가 지금은 없어요."}${sc ? ` <span>다만 미리 정한 조합 ${Object.keys(sc.combos || {}).length}개 중 검증을 통과한 것은 ${(sc.passed || []).length}개예요.</span>` : ""} <button type="button" class="ec-link" data-ec="go:a9">발굴 목록 보기</button></p>`;
     return `<div class="oe-bk"><h4 class="oe-h4">뉴스 보도량 TOP3</h4>${safe(() => news)}<h4 class="oe-h4">악재 선반영 여부</h4>${safe(() => rev)}
-      <h4 class="oe-h4">브리핑 근거</h4>${(m.say || []).map(s => `<p>${plain(vixSay(s))}</p>`).join("")}<p class="oe-t">제목은 '실물경제' 판정과 '나스닥 운영 국면' 두 가지를 그대로 옮긴 말이에요. 예측이 아니에요.</p></div>`;
+      <h4 class="oe-h4">브리핑 근거</h4>${(m.say || []).map(s => `<p>${plain(s)}</p>`).join("")}<p class="oe-t">제목은 '실물경제' 판정과 '나스닥 운영 국면' 두 가지를 그대로 옮긴 말이에요. 예측이 아니에요.</p></div>`;
   }
   function oeBrief(D) {
     const m = D.market || {}, R = m.regime || {}, a = OE_E[(m.econ || {}).label], b = OE_R[R.level], hl = a != null && b != null ? OE_HL[a][b] : null;
@@ -505,12 +501,12 @@
     const more = () => `<dl class="oe-dl">
       ${row("시장 수급 환경", `<b>${esc(R.ko || "—")}</b> ${esc(R.detail || "")}<br>나스닥(QQQ) 20일 ${sg(R.ret20, 1, "%")}${ok(spy.pcr_oi) ? ` · ${T("pcr", "PCR(OI)")} ${spy.pcr_oi.toFixed(2)}` : ""}<br>${T("optflow", "옵션")} 수급 ${plain((O.flow || {}).label || "—")} · ${esc(md(O.session || R.date))} 마감 · 딜러 포지션은 가정`
         + (pro && m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 운영 국면에는 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} · 운영 미반영</span>` : ""))}
-      ${row("VIX", `10년 중 ${ok(vp) ? Math.round(vp) : "—"}백분위 · ${plain((O.vol || {}).text || "")}<br><span class="ec-mut">단계 이름과 구간은 CNN 공포·탐욕 지수(0~24 · 25~44 · 45~55 · 56~75 · 76~100)를 빌렸고, 점수는 100에서 VIX 백분위를 뺀 값이에요. CNN이 발표하는 종합 지수가 아니에요.</span>`)}
+      ${row("VIX", `최근 1년 중 ${ok(vp) ? Math.round(vp) : "—"}백분위 · ${plain((O.vol || {}).text || "")}<br><span class="ec-mut">VIX는 S&amp;P500 옵션으로 잰 예상 흔들림이에요. 7가지 지표를 합친 CNN 공포·탐욕 지수와는 다른 값이라 서로 다르게 나올 수 있어요.</span>`)}
       ${row("지정학 위험", `${T("gpr", "GPR")} 30일 평균 ${fx(G.ma30, 0)} · 10년 중 ${fx(gp, 0)}백분위${ok(G.riskoff_share) ? `<br>${T("safe", "안전자산")} 중 S&amp;P500보다 강한 비율 ${Math.round(G.riskoff_share)}%` : ""}`)}
       ${row("순유동성", `${esc(L.word || "—")}${L.since ? ` · ${esc(md(L.since))}부터` : ""}<br><span class="oe-chs">${["1", "5", "20", "60"].map(h => `<span>${h}일 ${sUsd(ch[h])}</span>`).join("")}</span>${drv ? `<br>주요 원인 ${drv}` : ""}<br><span class="ec-mut">기준 ${esc(md(L.asof))} · 연준 총자산 − 재무부 계좌 − 역레포 · 과거 변화(예측 아님)</span>`)}
       ${row("실물경제", `${plain(E.text || "")}<br>강세 ${esc((E.strong || []).join(", ") || "—")}<br>가속 ${esc((E.accel || []).join(", ") || "—")}<br><span class="ec-mut">갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요</span>`)}</dl>`;
-    return `<section class="oe-s oe-health" aria-label="시장 건전성"><h3 class="oe-h">시장 건전성</h3><div class="oe-g">
-      ${cell(`공포지수 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb >= 0 && vb < 2 ? "c" : "p"), vb < 0 ? "" : `${VIXB[vb][0]} <small>(${VIXB[vb][1]})</small>`, vb < 0 || vb === 2 ? "" : vb < 2 ? "c" : "p", ok(vp) ? `VIX 기준 · 10년 중 ${Math.round(vp)}백분위` : "")}
+    return `<section class="oe-s oe-health" aria-label="시장 건전성"><h3 class="oe-h">시장 건전성</h3>${window.__FG ? window.__FG.card(ok(gp) && G.last ? { p: Math.round(gp), date: G.last } : null) : ""}<div class="oe-g">
+      ${cell(`시장 변동성 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb === 2 ? "c" : "p"), vb < 0 ? "" : `${VIXW[vb][0]}${window.__LANG === "en" ? "" : ` <small>(${VIXW[vb][1]})</small>`}`, vb === 2 ? "c" : vb === 0 ? "p" : "", `${ok(vp) ? `최근 1년 중 ${Math.round(vp)}백분위` : ""}`)}
       ${cell("세계 긴장도", ok(gp) ? `<span class="num">${Math.round(gp)}</span><small>/ 100</small>` : "—", oeBar(gp, gp >= 60 ? "c" : "p"), gprW(gp), gp >= 60 ? "c" : gp < 20 ? "p" : "", "10년 백분위")}
       ${cell(T("liq", "순유동성"), `<span class="w">${lw}</span>`, "", esc(L.word || "—"), L.now === 1 ? "p" : L.now === -1 ? "c" : "", ok(ch["20"]) ? `20일 ${sUsd(ch["20"])}` : "")}
       ${cell(T("econind", "실물경제"), `<span class="w">${plain(E.label || "—")}</span>`, split, ok(up) && ok(dn) ? `가속 ${up} · 둔화 ${dn}` : esc(E.text || ""), "", "")}</div>
@@ -584,7 +580,7 @@
     const H = D.heat || {}, mk = S.mk === "kr" ? "kr" : "us", M = H[mk] || {}, MV = (D.market || {}).movers || {}, mv = (MV.up || []).concat(MV.down || []), t = mv[0];
     const go = x => OE_SUB[x.cid] ? `go:${OE_SUB[x.cid]}` : `dk:${x.cid}`;
     const mvs = () => mv.length ? `<ul class="oe-mv">${mv.map(x => `<li><b>${esc(x.name)}</b>${chg(x.prev, x.rank, x.w)}<button type="button" class="ec-link" data-ec="${esc(go(x))}" title="${esc(x.card)} 순위로 이동">${esc(x.card)}</button></li>`).join("")}</ul><p class="oe-t">핵심·보조 순위 안 직전 기록과 비교한 과거 변화예요. 앞으로의 예측이 아니에요.</p>` : `<p>핵심·보조 순위에 직전 대비 변화가 없어요</p>`;
-    const read = () => `<div class="oe-bk">${(M.say || []).map(s => `<p>${plain(vixSay(s))}</p>`).join("")}
+    const read = () => `<div class="oe-bk">${(M.say || []).map(s => `<p>${plain(s)}</p>`).join("")}
       <p class="oe-t">${esc(String(H.rule || "").replace("'진한 초록'(그 지표 안 상위 25%) 칸", "'굵은 숫자'(그 지표 안 상위 25%) 칸"))} 숫자는 그 지표 안 순위(전문가 보기에서 '/전체 수')이고, 제목을 누르면 그 지표 순으로 정렬해요. 기술·옵션·실물경제는 전체 순위, 유동성·AI 종합은 TOP10만 공개돼 나머지는 '밖'으로 적었어요${mk === "kr" ? " · 국장은 옵션·실물경제 자료가 아직 없어요" : ""}.</p></div>`;
     return `<section class="oe-s oe-heat" aria-label="테마 종합 순위"><h3 class="oe-h">테마 종합 순위</h3><div class="oe-h2"><div>${safe(() => heatBlock(D, PRO()))}</div><div>
       <p class="oe-lg"><span class="t">1~3위</span><span class="g">4~10위</span><span class="o">11위부터</span><span class="z">— 자료 없음</span></p><p class="oe-t">굵은 숫자는 그 지표 안 상위 25%예요. 기준 ${esc(md((M.asof || {}).cross))}${(M.asof || {}).live ? ` · 유동성·AI ${esc(md(M.asof.live))}` : ""}${M.prev_date ? ` · ▲▼는 ${esc(md(M.prev_date))} 대비` : ""}</p>
