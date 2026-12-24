@@ -338,6 +338,134 @@ if want("census"):
     page("소매 속보 시계열 API(키 없이)", "https://api.census.gov/data/timeseries/eits/marts?get=cell_value,time_slot_id,error_data,category_code,seasonally_adj,data_type_code&time=2026-11&category_code=44X72&seasonally_adj=yes", js=True)
     page("한국 상대 수입 API(키 없이 · 반도체 HS8542)", "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_NAME,I_COMMODITY,GEN_VAL_MO&time=2026-10&CTY_CODE=5800&COMM_LVL=HS4&I_COMMODITY=8542", js=True)
 
+
+# ═════════════ 2차 시험 (2026-12-24) — 1차에서 남은 것만 ═════════════
+def raw_lines(body, pat, limit=25, width=260):
+    rx = re.compile(pat, re.I)
+    n = 0
+    for l in body.decode("utf-8", "replace").splitlines():
+        if rx.search(l):
+            l = re.sub(r"(api_key=|apiKey['\"]?\s*[:=]\s*['\"]?)[A-Za-z0-9]{12,}", r"\1***", l.strip())
+            print("    ┆ " + l[:width]); n += 1
+            if n >= limit:
+                break
+    if not n:
+        print("    ┆ (해당 줄 없음)")
+
+
+if "eia2" in ONLY:
+    print("\n━━━━━━ 2-b. EIA 원전 정지 — 대량 파일(NUC_STATUS)과 화면이 쓰는 주소 ━━━━━━")
+    st, hd, body, final, dt = get("https://www.eia.gov/nuclear/outages/")
+    if head("EIA 원전 정지 현황 쪽(자료 주소 찾기)", "https://www.eia.gov/nuclear/outages/", st, hd, body, final, dt):
+        raw_lines(body, r"api\.eia|/v2/|\.json|\.csv|\.xls|data-main|download|outages/(js|data|app)|require\(\[|baseUrl")
+    st, hd, mb, final, dt = get("https://www.eia.gov/opendata/bulk/manifest.txt")
+    url = "https://www.eia.gov/opendata/bulk/NUC_STATUS.zip"
+    if st == 200:
+        ds = json.loads(mb.decode("utf-8", "replace")).get("dataset", {})
+        e = ds.get("NUC_STATUS") or {}
+        print("\n● 대량 목록의 NUC_STATUS 항목\n    │ " + json.dumps(e, ensure_ascii=False)[:900])
+        url = e.get("accessURL") or url
+    st, hd, body, final, dt = get(url, timeout=180)
+    if head("EIA 원전 정지 대량 파일", url, st, hd, body, final, dt):
+        z = zipfile.ZipFile(io.BytesIO(body))
+        raw = z.read(z.namelist()[0]).decode("utf-8", "replace").splitlines()
+        ser = []
+        for l in raw:
+            if l.startswith("{") and '"series_id"' in l:
+                try:
+                    ser.append(json.loads(l))
+                except Exception:
+                    pass
+        print(f"    │ 압축 안 {z.namelist()} · 풀면 {sum(len(x) for x in raw):,}자 · 시계열 {len(ser):,}개")
+        kinds = {}
+        for s_ in ser:
+            parts = s_["series_id"].split(".")
+            kinds.setdefault((parts[1] if len(parts) > 1 else "?", parts[-1]), []).append(s_)
+        for k, v in sorted(kinds.items()):
+            ex = v[0]
+            print(f"    │ 종류 {k[0]}·{k[1]}: {len(v)}개 · 예 {ex['series_id']} = {ex.get('name', '')[:90]} [{ex.get('units')}]")
+        us = [s_ for s_ in ser if ".US." in s_["series_id"] or re.search(r"United States|U\.S\. ", s_.get("name", ""))]
+        byid = {}
+        for s_ in us:
+            dd = sorted([(str(a), b) for a, b in s_["data"]], key=lambda x: x[0])
+            byid[s_["series_id"]] = dict(dd)
+            print(f"    │ ★ {s_['series_id']} | {s_.get('name')} | {s_.get('units')} | {dd[0][0]} ~ {dd[-1][0]} · {len(dd):,}점 · 마지막 {dd[-4:]} · 갱신 {s_.get('last_updated')}")
+        pct = next((v for k, v in byid.items() if re.search(r"PCT|PERCENT", k, re.I)), None)
+        if pct is None:
+            cap = next((v for k, v in byid.items() if re.search(r"CAP", k, re.I)), None)
+            out = next((v for k, v in byid.items() if re.search(r"OUT", k, re.I)), None)
+            if cap and out:
+                pct = {d: (out[d] / cap[d] * 100 if cap.get(d) else None) for d in out if isinstance(out[d], (int, float)) and isinstance(cap.get(d), (int, float))}
+        if pct:
+            ds_ = sorted(d for d, v in pct.items() if isinstance(v, (int, float)))
+            last = ds_[-1]
+            print(f"    │ 미국 전체 정지 비율: {ds_[0]} ~ {last} · {len(ds_):,}일 · 마지막 7일 " + " ".join(f"{d[4:]}:{pct[d]:.1f}" for d in ds_[-7:]))
+            import datetime as _dt
+            def wk(d):
+                return _dt.date(int(d[:4]), int(d[4:6]), int(d[6:8])).isocalendar()[1]
+            w = wk(last)
+            line = []
+            for y in sorted({d[:4] for d in ds_})[-8:]:
+                vals = [pct[d] for d in ds_ if d[:4] == y and wk(d) == w]
+                if vals:
+                    line.append(f"{y}:{sum(vals) / len(vals):.1f}")
+            print(f"    │ 같은 주({w}주차)의 연도별 평균 정지 비율(%): " + " ".join(line))
+            mon = {}
+            for d in ds_:
+                if "2021" <= d[:4] <= "2025":
+                    mon.setdefault(d[4:6], []).append(pct[d])
+            print("    │ 달별 5년(2021~25) 평균 정지 비율(%): " + " ".join(f"{m}월 {sum(v) / len(v):.1f}" for m, v in sorted(mon.items())))
+        units = [s_ for s_ in ser if re.search(r"\.D$", s_["series_id"]) and s_ not in us]
+        if units:
+            lastd = max(str(a) for s_ in units[:50] for a, b in s_["data"][:3])
+            print(f"    │ 발전소·호기별 시계열 {len(units):,}개 · 예 {units[0]['series_id']} / {units[len(units) // 2]['series_id']} · 최근 날짜 {lastd}")
+
+if "fema" in ONLY:
+    print("\n━━━━━━ 1-b. 정부 기관이 다시 싣는 NRC 원전 출력 (FEMA·PNNL 지도 서비스) ━━━━━━")
+    F = "https://gis.fema.gov/arcgis/rest/services/Partner/Nuclear_Plant_Power_Reactor_Status/FeatureServer"
+    page("FEMA 서비스 정보", F + "?f=pjson", js=True)
+    page("FEMA 층 0 정보", F + "/0?f=pjson", js=True)
+    page("FEMA 층 0 건수", F + "/0/query?where=1%3D1&returnCountOnly=true&f=json", js=True)
+    page("FEMA 층 0 표본 3건", F + "/0/query?where=1%3D1&outFields=*&returnGeometry=false&resultRecordCount=3&f=json", js=True)
+    page("PNNL 원자로 정지 지도 서비스 정보", "https://eedgis.pnnl.gov/arcgis/rest/services/Hosted/Reator_Shutdown_Map/FeatureServer?f=pjson", js=True)
+
+if "firms2" in ONLY:
+    print("\n━━━━━━ 6-b. FIRMS 열원 CSV — NOAA-20·21 ━━━━━━")
+    for nm, u in (("NOAA-20", "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv"),
+                  ("NOAA-21", "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv")):
+        st, hd, body, final, dt = get(u, timeout=120)
+        if head(f"FIRMS 전 세계 24시간 열원({nm})", u, st, hd, body, final, dt):
+            ls = body.decode("utf-8", "replace").splitlines()
+            cols = ls[0].split(",")
+            i = cols.index("acq_date") if "acq_date" in cols else None
+            ds_ = sorted({l.split(",")[i] for l in ls[1:]}) if i is not None and len(ls) > 1 else []
+            print(f"    │ 머리줄 {ls[0][:160]} · {len(ls) - 1:,}줄 · 관측일 {ds_[0] if ds_ else '-'} ~ {ds_[-1] if ds_ else '-'} · type 칸 {'있음' if 'type' in cols else '없음'}")
+
+if "census2" in ONLY:
+    print("\n━━━━━━ 7-b. 인구조사국 소매판매 — 지금 수집기 그대로(11월 속보가 파일에 있는지) ━━━━━━")
+    sys.path.insert(0, "tools")
+    import pandas as pd
+    import econ_sources as ES
+    try:
+        rawb = ES.http("https://www.census.gov/retail/mrts/www/mrtssales92-present.xlsx")
+        bk = pd.read_excel(io.BytesIO(rawb), sheet_name=None, header=None)
+        ys = sorted([k for k in bk if re.fullmatch(r"\d{4}", str(k).strip())], reverse=True)
+        df = bk[ys[0]]
+        print(f"    │ 파일 {len(rawb):,}바이트 · 시트 {list(bk.keys())[:6]}")
+        for i in range(8):
+            row = [str(x) for x in df.iloc[i].tolist() if str(x) != "nan"]
+            if row:
+                print(f"    │ {ys[0]} 시트 {i}행: {row[:18]}")
+        adj = next((i for i in range(len(df)) if str(df.iloc[i, 1]).strip().upper().startswith("ADJUSTED")), None)
+        if adj is not None:
+            for i in range(adj, adj + 3):
+                print(f"    │ 계절조정 구역 {i}행: {[str(x)[:14] for x in df.iloc[i].tolist()][:18]}")
+        out = ES.census_mrts()
+        for k, v in list(out.items())[:6]:
+            print(f"    │ 수집기 결과 {k}: 마지막 관측 {str(v.index[-1])[:10]} = {v.iloc[-1]}")
+    except Exception as e:
+        print(f"    │ 실패: {type(e).__name__} {str(e)[:200]}")
+
 for u in [x for x in args.extra.split(",") if x]:
     page("추가 주소", u, text_pat=r"licen|terms|api|json|source|updated|free|attribut|rate|cors", link_pat=r"\.json|\.csv|/api|terms|licen")
 

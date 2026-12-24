@@ -233,6 +233,48 @@ for y, g in ALL.groupby("y"):
         cells.append(f"{s[2]:.0f}%({s[0]}) {s[2] - b[2]:+.0f}%p" if s[0] else "—")
     print(f"  {y}: 기준 {b[2]:.0f}%({b[0]}) | down2 {cells[0]} | tier1+ {cells[1]}")
 
+
+# ── 지평별(+1·+3·+5·+10일) 유의성 — 화면 표가 네 지평을 다 보여 주므로 같은 잣대로 전부 잰다.
+#    칸이 8신호×4지평=32개라 그중 하나가 우연히 좋아 보일 수 있다(다중비교) → 보정 문턱 0.05/32≈0.0016도 같이 적는다.
+def hz(name, W):
+    if len(W) < 60:
+        return
+    mid = W.d.iloc[len(W) // 2]
+    F, Bk = W[W.d < mid], W[W.d >= mid]
+    print(f"\n── 지평별 · {name} · {W.d.min()} ~ {W.d.max()} · {len(W)}일")
+    print("  기준선: " + " · ".join(f"+{h}일 {stat(W, h)[2]:.1f}%" for h in HS))
+    for key, mask_all in SIG.items():
+        m = mask_all.reindex(W.index)
+        sub = W[m]
+        cells = []
+        for h in HS:
+            n, k, r, a = stat(sub, h)
+            if n < 5:
+                cells.append(f"+{h}일 —"); continue
+            b = stat(W, h)[2]
+            f_, b_ = stat(F[m.reindex(F.index)], h), stat(Bk[m.reindex(Bk.index)], h)
+            ps = shift_p(W, m, h, B=2000) if len(W) >= 100 else None
+            cells.append(f"+{h}일 {r:.1f}%({r - b:+.1f}) 하한{wilson_lb(r / 100, n) * 100:.1f} p{binom_p(k, n, b / 100):.3f}/{('%.3f' % ps) if ps is not None else '—'}"
+                         f" 반{'' if not f_[0] else '%.0f' % f_[2]}:{'' if not b_[0] else '%.0f' % b_[2]}")
+        print(f"  {key.split()[0]:<10} n{len(sub):>4} | " + " | ".join(cells))
+
+
+hz("3Y", ALL[(ALL.d >= back(3)) & (ALL.d <= last_ok)])
+hz("5Y", ALL[(ALL.d >= back(5)) & (ALL.d <= last_ok)])
+hz("PRE 표본 밖(산식 고르기 전)", ALL[(ALL.d >= back(5)) & (ALL.d < ORIG_LO)])
+hz("OOS 표본 밖 합계", OOS)
+hz("ORIG", ALL[(ALL.d >= ORIG_LO) & (ALL.d <= ORIG_HI)])
+hz("10Y(참고)", ALL)
+print("\n── 연도별 +1일: 기준선 / down2 / down3 (괄호는 표본)")
+for y, g in ALL.groupby("y"):
+    b = stat(g, 1)
+    cells = []
+    for key in ("down2 2일+ 연속 하락", "down3 3일+ 연속 하락"):
+        s_ = stat(g[SIG[key].reindex(g.index)], 1)
+        cells.append(f"{s_[2]:.0f}%({s_[0]}) {s_[2] - b[2]:+.0f}%p" if s_[0] else "—")
+    print(f"  {y}: 기준 {b[2]:.0f}%({b[0]}) | down2 {cells[0]} | down3 {cells[1]}")
+print("  ※ 칸 읽는 법: 적중률(기준선 대비 %p) 하한=윌슨 95% 하한 p=이항/자리옮김 반=전반:후반 적중률")
+
 print("\nJSON " + json.dumps(res, ensure_ascii=False))
 print("\n※ 유의성 읽는 법: 윌슨하한이 기준선보다 높고 p가 0.05 미만이면 우연으로 보기 어렵다.")
 print("  이항p는 표본이 서로 독립이라고 가정해 낙관적이다(연속 하락일은 뭉쳐 나온다) — 자리옮김p를 같이 본다.")
