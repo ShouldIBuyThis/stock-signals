@@ -1,0 +1,53 @@
+name: 위성 산업권 대기 변화 갱신
+
+# 표시 전용 자료(원장 아님). Sentinel-5P NO2 공개 격자 자료에서 산업권 상자 통계만 뽑아(영상 원본은 저장하지 않는다)
+# backtest/sat/no2-daily-YYYY.jsonl(날짜당 한 줄 · 추가 전용)에 새로 확정된 날만 덧붙이고, 화면 파일 backtest/sat_zones.json을 다시 만든다.
+# 전문가 화면의 '위성 관측' 칸이 펼칠 때 읽는다. 테마 점수·순위·신호 산식에는 쓰지 않는다(tools/sat-zones-build.py).
+# 자료가 공개까지 약 9일 걸려 주 1회면 충분하다. 받지 못한 날에서 멈추고 다음 실행에서 이어 받는다(이미 적은 날은 다시 쓰지 않는다).
+# 실패해도 update.yml·econ-daily·사이트에는 영향이 없다. 화면이 main의 새 파일을 먼저 읽으므로 이 워크플로 뒤에 사이트를 다시 배포하지 않는다
+# (tools/check-pages-routes.py NO_DEPLOY).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 2'   # 화요일 04:23 UTC(13:23 KST)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sat-zones-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 수집·커밋 (위성 자료 폴더와 화면 파일만)
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pip install -q rasterio numpy
+          python tools/sat-zones-build.py --selftest
+          python tools/sat-zones-build.py --update
+          rm -rf /tmp/sat-out && mkdir -p /tmp/sat-out
+          cp backtest/sat/no2-daily-*.jsonl backtest/sat_zones.json /tmp/sat-out/
+          for i in 1 2 3 4; do
+            git checkout -- . 2>/dev/null || true
+            git fetch origin "$BR"
+            git switch -C sat-out "origin/$BR"
+            cp /tmp/sat-out/no2-daily-*.jsonl backtest/sat/
+            cp /tmp/sat-out/sat_zones.json backtest/sat_zones.json
+            git add backtest/sat/ backtest/sat_zones.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 위성 산업권 대기 변화 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1

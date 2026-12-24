@@ -14,7 +14,8 @@ miss = []
 # 2026-12-18 capture-fixture.yml(캡처 판독 정답 5분봉 · 시험 전용) — 수집할 때마다 사이트를 다시 배포하지 않으려고 뺀다.
 # 2026-12-24 fear-greed.yml(공포·탐욕 게이지) — 화면이 main의 새 자료를 먼저 읽고, 배포본은 update.yml이 배포할 때 함께 새로워진다. 하루 2~3번 재배포하지 않는다.
 # 2026-12-24 nuclear-status.yml(미국 원전 가동) — 같은 이유. 전문가 전력·산업 칸이 펼칠 때 main의 파일을 먼저 읽는다. 하루 한 번 재배포하지 않는다.
-NO_DEPLOY = ("backtest/capture-fixtures", "backtest/fear_greed.json", "backtest/nuclear_status.json")
+# 2026-12-24 sat-zones.yml(위성 산업권 대기 변화 · 주 1회) — 같은 이유. 전문가 위성 칸이 펼칠 때 main의 파일을 먼저 읽는다. backtest/sat/는 화면이 읽지 않는 일별 기록이다.
+NO_DEPLOY = ("backtest/capture-fixtures", "backtest/fear_greed.json", "backtest/nuclear_status.json", "backtest/sat/", "backtest/sat_zones.json")
 for f in sorted(W.glob("*.yml")):
     if f.name in ("update.yml", "pages-static.yml"): continue
     t = f.read_text(encoding="utf-8")

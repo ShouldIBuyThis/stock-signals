@@ -12,6 +12,7 @@ on:
       - 'capture.js'
       - 'newsbanner.js'
       - 'themeflow.js'
+      - 'help-ui.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
