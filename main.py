@@ -1979,9 +1979,11 @@ def ledger_continuity_gate(results, prev_rows, scope=None):
             if cmp_n >= 10 and len(off) >= GATE_CHANGE_SHARE * cmp_n:
                 out["abort"].append(f"{name} 등락률이 원장의 직전 거래일 종가와 맞지 않음: {len(off)}/{cmp_n}종목이 "
                                     f"{GATE_CHANGE_TOL}%p 넘게 차이 (예: {'; '.join(off[:4])})")
-            elif off:
-                out["warn"].append(f"{name} 등락률이 원장 기준과 {GATE_CHANGE_TOL}%p 넘게 다른 종목 {len(off)}개"
-                                   f"(분할·소급 수정일 수 있어 기록은 진행): {'; '.join(off[:6])}")
+            else:
+                rest = [o for o in off if o.split(" ", 1)[0] not in out["carry"]]   # 직전 값으로 돌린 종목은 다시 알리지 않는다
+                if rest:
+                    out["warn"].append(f"{name} 등락률이 원장 기준과 {GATE_CHANGE_TOL}%p 넘게 다른 종목 {len(rest)}개"
+                                       f"(분할·소급 수정일 수 있어 기록은 진행): {'; '.join(rest[:6])}")
             if holes:
                 out["warn"].append(f"{name} 원장에 빈 거래일: " + ", ".join(f"{d}({c}종목)" for d, c in sorted(holes.items())[-4:])
                                    + " — 그날 기록이 없어 채우지 않음")

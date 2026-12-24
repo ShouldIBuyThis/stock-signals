@@ -61,6 +61,10 @@ ok("그날이 응답에도 없으면 '가릴 수 없음'을 따로 알림", any(
 rows = [fresh(prev[t], "2026-12-23", 0.5, ["2026-12-22"] if t in ("T03", "T07") else None) for t in tks]
 g = G(rows, prev)
 ok("두 종목만 누락 → 그 종목만 직전 값 유지", not g["abort"] and sorted(g["carry"]) == ["T03", "T07"])
+for r in rows:   # 봉이 빠진 두 종목은 등락률도 어긋난다 — 직전 값으로 돌리므로 값 경고에는 다시 나오지 않아야 한다
+    if r["ticker"] in ("T03", "T07"): r["change_1d"] = 1.5
+g = G(rows, prev)
+ok("직전 값으로 돌린 종목은 값 경고에 다시 나오지 않음", sorted(g["carry"]) == ["T03", "T07"] and not g["warn"], str(g["warn"])[:80])
 rows = [fresh(prev[t], "2026-12-23", 0.5, ["2026-12-16"] if t == "T03" else None) for t in tks]
 g = G(rows, prev)
 ok("오래된 누락(직전 3거래일 밖)은 막지 않음", not g["abort"] and not g["carry"])
