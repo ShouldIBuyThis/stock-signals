@@ -1011,8 +1011,9 @@ def build_indicators(raw, repo, out_dir, today, extra, synth):
                    z=rnd(z.iloc[-1], 2) if len(z) else None, zobs=z.index[-1].strftime("%Y-%m") if len(z) else None,
                    yoy=rnd(yoy, 1), cagr2=rnd(cagr2, 1), n_obs=int(len(md)),
                    release_est=str((lo + pd.offsets.MonthEnd(0) + pd.Timedelta(days=r["lag"])).date()),
+                   # lo는 그달 1일이라 MonthEnd(1)은 같은 달 말일이다 → 다음 달 말일은 MonthEnd(2)(2026-12-24 수정: 받은 지표에 지연 경고가 잘못 떴다)
                    # 감사 D(2026-12-16): release_est는 '이미 받은 달'의 추정 발표일이라 지난 날짜다 → 화면은 다음 달 추정(release_next)을 쓴다.
-                   release_next=str((lo + pd.offsets.MonthEnd(1) + pd.Timedelta(days=r["lag"])).date()),
+                   release_next=str((lo + pd.offsets.MonthEnd(2) + pd.Timedelta(days=r["lag"])).date()),
                    spark=[[d.strftime("%Y-%m"), rnd(v, 3)] for d, v in md.tail(36).items()],
                    tspark=[[d.strftime("%Y-%m"), rnd(v, 2)] for d, v in td.tail(36).items()])
         if vs:
