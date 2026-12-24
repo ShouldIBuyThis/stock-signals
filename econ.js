@@ -470,13 +470,15 @@
     const box = (cls, h, rows, why) => `<div class="oe-ob ${cls}"><span class="h">${h}</span>${rows.length ? rows.slice(0, 2).map(r => `<b>${esc(r.name)}</b>`).join("") : `<b class="none">지금은 없어요</b>`}<small>${why}${rows.length > 2 ? ` · 외 ${rows.length - 2}개` : ""}</small></div>`;
     return `<div class="oe-obs">${box("p", "긍정적 관찰", good, `다섯 지표 중 ${k}개 이상이 상위 25%`)}${box("c", "주의 관찰", hot, "주가가 실물경제보다 앞서 있어요")}</div>`;
   }
-  function oeNews(D) {
-    const N = need("bn"), m = D.market || {};
+  function oeNewsTop(N) {
     const li = (r, i) => `<li><i>${i + 1}</i><a href="${/^https?:/.test(r.url) ? esc(r.url) : "#"}" target="_blank" rel="noopener noreferrer" title="${esc(`대표 기사: ${r.title} · 기사 ${r.n}건(평소 ${Math.round(r.usual)}건)`)}">${esc(window.__LANG === "en" ? r.title : r.name)}</a><span class="num">평소의 ${r.x.toFixed(1)}배</span></li>`;
     const grp = (h, a) => `<div class="oe-ng"><h4>${h}</h4>${(a || []).length ? `<ol>${a.map(li).join("")}</ol>` : `<p>평소보다 크게 늘어난 뉴스가 없어요</p>`}</div>`;
     const s = N && N.spread, p = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
-    const news = !N ? wait("bn") : `<div class="oe-n2">${grp("세계", N.news.g)}${grp("미국 증시", N.news.m)}</div>
+    return `<div class="oe-n2">${grp("세계", N.news.g)}${grp("미국 증시", N.news.m)}</div>
       <p class="oe-t"><span>배수는 기사 수가 늘어난 정도이고 주가가 아니에요(${esc(md(N.news.date))} · 뉴스 GDELT).</span>${s ? ` <span>미국 업종은 11개 중 ${s.sectors_up}개가 올랐고 1위는</span> <b>${esc(s.best[0])}</b><span>(${p(s.best[1])})예요.</span> <span>종목은 ${Math.round(s.up)}%가 올랐고 ${Math.round(s.beat)}%가 S&amp;P500을 이겼어요(${esc(md(s.date))}).</span>` : ""}${N.px ? ` <span>20거래일 변화: ${N.px.rows.map(r => `${esc(r[0])} ${p(r[1])}`).join(" · ")}.</span>` : ""}</p>`;
+  }
+  function oeNews(D) {
+    const N = need("bn"), m = D.market || {}, news = !N ? wait("bn") : oeNewsTop(N);
     const tl = need("tl"), sc = tl && tl.screen, pr = tl ? preRev() : [];
     const rev = !tl ? wait("tl") : `<p>${pr.length ? `${jo(bn(pr), "은", "는")} 실물경제가 하위권인데 최근 20일 주가는 올랐고, 과거에 주가가 먼저 움직인 테마예요. 악재가 먼저 반영됐을 가능성을 볼 후보예요(참고).` : "실물경제가 하위권인데 주가가 먼저 버티는 테마가 지금은 없어요."}${sc ? ` <span>다만 미리 정한 조합 ${Object.keys(sc.combos || {}).length}개 중 검증을 통과한 것은 ${(sc.passed || []).length}개예요.</span>` : ""} <button type="button" class="ec-link" data-ec="go:a9">발굴 목록 보기</button></p>`;
     return `<div class="oe-bk"><h4 class="oe-h4">뉴스 보도량 TOP3</h4>${safe(() => news)}<h4 class="oe-h4">악재 선반영 여부</h4>${safe(() => rev)}
@@ -621,7 +623,7 @@
         + acc("aT", "", "테마별 선행·후행 연구", S.data.tl ? `테마 ${Object.keys(S.data.tl.themes || {}).length}개 · 실물경제·유동성·옵션·금리·신용·지정학 중 무엇이 먼저 움직였나 · 검증 ${Object.values(S.data.tl.themes || {}).filter(t => t.verified).length}개` : "주가·실물경제·유동성·옵션·금리 중 무엇이 먼저 움직였나 · 펼치면 불러와요", () => need("tl") ? tlAcc(S.data.tl) : wait("tl"))
         + acc("a5", "", "교집합 및 과거 검증", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제 교차 · 과거 적중률·통계 검증 · 선행 테마 연구(표본 외)` : "불러오는 중", () => xvAcc(alt)))}
       ${menu("o3", "", "경제지표 · 유동성", "세부 지표와 추세 그래프", () => cards(["s1", "s3", "s4"])
-        + (pro ? "" : acc("a4", "", "실물경제 상세 추적", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt")))
+        + (pro ? `<button type="button" class="ep-up" data-ec="go:a4"><b>실물경제 상세 추적</b><span>위쪽 데이터 터미널에서 봐요</span></button>` : acc("a4", "", "실물경제 상세 추적", alt ? `갱신 ${esc(md(alt.meta && alt.meta.updated))} · 무역·위성·물류·소매·채용·산업·지정학` : "불러오는 중", () => need("alt") ? a4(S.data.alt) : wait("alt")))
         + acc("aL", "", "유동성 상세 추적", S.data.lq ? lqSub(S.data.lq) : "TGA·역레포·연준 자산·지준·국채 발행·SOFR·M2 · 재무부·연준·뉴욕 연은 공식 자료 · 펼치면 불러와요", () => need("lq") ? lqBlock(S.data.lq) : wait("lq")))}
       </div></section>`;
   }
@@ -695,7 +697,7 @@
     const opt = lite("opt"), alt = lite("alt"), cx = lite("cx"), D = need("dash");   // 첫 화면 = 요약 두 개(수십 KB) — 큰 파일은 상세 칸을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     return `<section class="section ec oe" id="ecTab">${oeHead(D)}${!D ? (S.st.dash === "err" ? wait("dash") : `<div class="ec-note">시장 브리핑과 핵심 순위를 불러오는 중…</div>`)
-      : `${PRO() ? safe(oePro) : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}`}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) + safe(() => oeModels()) : ""}${oeFoot(D)}</section>`;
+      : `${PRO() ? safe(() => oePro(D)) : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}`}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) + safe(() => oeModels()) : ""}${oeFoot(D)}</section>`;
   }
   /* 테마별 선행·후행 연구 한눈에(2026-12-16 G) — theme-leadlag.json을 그대로 표로(새 계산 없음). 테마 이름 = 선행지표 특성 팝업.
      '일반 특성'(업종 분류 — 일반 지식)과 '검증 통계'(이 사이트 연구 통과)를 칸을 나눠 섞지 않는다. */
@@ -823,70 +825,173 @@
         ${L && (L.na || []).length ? `<div class="ec-na-list"><b>순위 산출 불가</b>: ${L.na.map(esc).join(", ")}</div>` : ""}`}`;
   }
   const a4 = alt => a4e(alt);                       // 초보자 화면 — 전문가 화면은 맨 위 oePro()
-  /* ── 전문가 첫 구역: 요약·예측 순위 없이 실물경제 원자료를 바로 본다(2026-12-24 사용자 요청) ── */
-  const EP = [["now", "한눈에"], ["ind", "산업"], ["trade", "무역"], ["ship", "물류"], ["retail", "소매"], ["hire", "채용"], ["geo", "지정학·원자재"], ["rank", "테마 순위"], ["how", "산식"], ["src", "출처"]];
-  const epN = v => v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 1e3 ? 0 : 2 });
-  function epRow(id, x, o) {
-    const small = x.obs ? `${esc(x.obs)} · ${esc(x.unit)}` : esc(x.unit || "");
-    if (!ok(x.value)) return `<div class="ep-r off"><span class="n"><b>${esc(x.name)}</b><small>${small}</small></span><span class="v"><small>${esc(String(x.status || "자료 없음").split(" — ")[0])}</small></span></div>`;
-    const k = "ep-" + id, open = !!S.sub[k], body = () => `<div class="ec-sbody">${spark(x.spark, 340, 76)}<dl>${o.dl.filter(d => d[1]).map(d => `<div><dt>${d[0]}</dt><dd>${d[1]}</dd></div>`).join("")}</dl></div>`;
-    return `<details class="ep-r" data-ecs="${esc(k)}"${open ? " open" : ""}><summary><span class="n"><b>${esc(x.name)}</b><small>${small}</small></span>${spark(x.spark, 68, 26)}<span class="v"><b class="num">${epN(x.value)}</b><small>${o.sub}</small></span></summary>${open ? body() : ""}</details>`;
+  /* ── 전문가 화면 위쪽(2026-12-24 사용자 확정) — ① 데이터 개요 ② 데이터 터미널(접힌 카테고리). 히트맵부터 아래는 그대로.
+     그림은 모두 '비교 기준 대비 지금'이다: 회색 = 비교 기준, 파랑 = 지금. 새 점수·추정값 없음(자료의 값을 그대로 나눈 비율만).
+     접힌 카테고리는 아무것도 그리지 않고, 늘고 줄어든 것을 좋고 나쁨의 색으로 칠하지 않는다. ── */
+  const EPC = [
+    ["ship", "항만·물류", "해협 통과 선박, 공급망 압력, 운임, 항공 여객", '<path d="M3 15h18l-2.5 5h-13zM6 15V9h5v6M13 15v-4h5v4M8.5 9V5"/>'],
+    ["sat", "위성 관측", "산업단지 야간 조명, 공장 열원, 야적장 면적", '<path d="m9 9 6 6M7.5 10.5l-4-4 3-3 4 4zM16.5 19.5l-4-4 3-3 4 4zM5 14a5 5 0 0 0 5 5M9 9l3-1 4 4-1 3"/>'],
+    ["fuel", "에너지·원자재", "원유와 가스 재고, 생산량, 유가, 금과 구리", '<path d="M12 3s6.5 6.6 6.5 11.2A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.8C5.5 9.6 12 3 12 3zM9 14.5a3 3 0 0 0 3 3"/>'],
+    ["trade", "한국 수출입", "반도체, 자동차, 배터리, 화장품 등 품목별 금액", '<path d="M3 7h18v11H3zM7 7v11M12 7v11M17 7v11"/>'],
+    ["ind", "전력·산업", "발전량, 반도체와 방산 생산, 공장과 데이터센터 건설", '<path d="M3 20V9l6 4V9l6 4V4h5v16zM7 16.5h2M12 16.5h2"/>'],
+    ["liq", "유동성·거시경제", "순유동성 구성, 시장 변동성, 금리, 통화량, 은행 대출", '<path d="M3 9.5 12 4l9 5.5M4 20h16M6 10v7M10 10v7M14 10v7M18 10v7"/>'],
+    ["geo", "지정학·뉴스", "세계와 나라별 위험 지수, 주제별 보도량", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/>'],
+    ["life", "소비·고용·주택", "소매판매, 업종별 고용과 채용 공고, 주택 착공과 판매", '<path d="M4 11.5 12 5l8 6.5M6 10v9.5h12V10M10 19.5v-5h4v5"/>'],
+    ["meta", "순위·산식·출처", "테마별 실물경제 순위, 계산 방법, 자료 상태", '<path d="M6 3.5h9l4 4v13H6zM15 3.5v4h4M9 12h7M9 16h7"/>']];
+  const epN = v => v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 1e3 ? 0 : Math.abs(v) >= 100 ? 1 : 2 });
+  const epP = (v, d = 1, u = "%") => !ok(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}${u}`;
+  const epHead = (t, s, r) => `<div class="ep-h"><h4>${t}</h4>${s ? `<p>${s}</p>` : ""}${r || ""}</div>`;
+  const epKey = b => `<p class="ep-k"><span><i class="g"></i>${b}</span><span><i></i>지금</span></p>`;
+  const epSrc = t => `<p class="ep-s">출처 ${t}</p>`;
+  const epMx = L => { const m = Math.max(100, ...L.filter(ok)); return m <= 150 ? 150 : m <= 200 ? 200 : 300; };
+  /* 비교 막대 — 기준 = 100. 그림(배·상자·공장)이 이어진 길이가 비율이고 점선이 기준 자리다. 그림 하나는 기준의 10%이고 배 한 척이 아니다. */
+  const epBar = (ic, v, mx) => !ok(v) ? "" : `<span class="ep-b ${ic}${v > mx ? " cut" : ""}" style="--n:${mx / 10};--b:${(1e4 / mx).toFixed(2)}%;--v:${(Math.min(v, mx) / mx * 100).toFixed(2)}%" role="img" aria-label="기준 100, 지금 ${v.toFixed(1)}"><i></i><i></i></span>`;
+  const epRow = (r, ic, mx) => { const top = `<span class="t"><b>${r.name}</b><em class="num">${r.d}</em></span>${epBar(ic, r.v, mx)}<small>${r.s}${ok(r.v) && r.v > mx ? ` · 그림은 ${mx / 100}배까지만 그려요` : ""}</small>`;
+    if (!r.more) return `<div class="ep-r">${top}</div>`;
+    const k = "ep-" + r.id, open = !!S.sub[k];
+    return `<details class="ep-r" data-ecs="${esc(k)}"${open ? " open" : ""}><summary>${top}</summary>${open ? `<div class="ec-sbody">${r.more()}</div>` : ""}</details>`; };
+  const epRows = (L, ic, mx) => { mx = mx || epMx(L.map(r => r.v)); return `<div class="ep-l">${L.map(r => epRow(r, ic, mx)).join("")}</div>`; };
+  const epDl = L => `<dl>${L.filter(d => d[1]).map(d => `<div><dt>${d[0]}</dt><dd>${d[1]}</dd></div>`).join("")}</dl>`;
+  const epYm = s => { const m = String(s || "").match(/^(\d{4})-(\d{2})$/); return m ? `${m[1]}년 ${+m[2]}월` : esc(s || ""); };
+  /* 월간 지표 한 줄 — 비교 기준은 작년 같은 달(저장된 36개월 값에서 그대로 읽는다) */
+  function epMon(id, x, scale = 1, more) {
+    const ly = (() => { const m = String(x.obs || "").match(/^(\d{4})(-\d{2})$/), p = m && (x.spark || []).find(q => q[0] === (m[1] - 1) + m[2]); return p && ok(p[1]) ? p[1] : null; })();
+    const v = x.value, pct = x.unit === "%", base = ly && ly > 0;
+    return { id, name: esc(x.name), v: base && ok(v) ? v / ly * 100 : null, d: !ok(v) ? "—" : !base ? "—" : pct ? epP(v - ly, 2, "%p") : epP((v / ly - 1) * 100),
+      s: !ok(v) ? esc(String(x.status || "자료 없음").split(" — ")[0]) : `${base ? `작년 ${epN(ly / scale)} → ` : ""}${epYm(x.obs)} ${epN(v / scale)} ${esc(x.unit)}${base ? "" : " · 작년 같은 달 자료 없음"}`,
+      more: ok(v) ? () => `${spark(x.spark, 340, 76)}${more()}` : null };
   }
-  function epInd(alt, L, byZ) {
-    const I = alt.indicators || {};
-    return `<div class="ep-l">${L.filter(i => I[i]).map(i => { const x = I[i];
-      return epRow(i, x, { sub: byZ ? `${T("z", "표준점수")} ${sg(x.z, 2)}` : sg(x.yoy, 1, "%"), dl: [
-        [esc(x.tfname || "변환값"), ok(x.tval) ? sn(x.tval, 1, /^diff/.test(x.tf) ? (x.unit === "%" ? "%p" : " " + x.unit) : "%") : ""], ["전년 대비", ok(x.yoy) ? sg(x.yoy, 1, "%") : ""], ["2년 연율", ok(x.cagr2) ? sg(x.cagr2, 1, "%") : ""],
-        ["표준점수", ok(x.z) ? sg(x.z, 2) : ""], ["발표", relNextHtml(x)], ["최초 수집", x.first_seen ? esc(x.first_seen) : ""], ["개정", (x.revised || []).map(esc).join(", ")],
-        ["출처", esc((alt.sources[x.src] || {}).org || x.src)], ["상태", x.status === "ok" ? (x.flags || []).map(esc).join(" · ") : esc(x.status)]] }); }).join("")}</div>`;
+  const epIdx = (alt, L) => epMx(L.map(i => epMon(i, alt.indicators[i]).v));          // 한 카테고리 안에서는 같은 눈금을 쓴다
+  const EPRAW = (alt, x) => [[esc(x.tfname || "변환값"), ok(x.tval) ? sn(x.tval, 1, /^diff/.test(x.tf) ? (x.unit === "%" ? "%p" : " " + x.unit) : "%") : ""], ["2년 연율", ok(x.cagr2) ? sn(x.cagr2, 1, "%") : ""],
+        [T("z", "표준점수"), ok(x.z) ? sn(x.z, 2) : ""], x.native_obs && x.native_obs.slice(0, 7) !== x.obs ? [`최근 값(${esc(md(x.native_obs))})`, ok(x.native_value) ? `<span class="num">${epN(x.native_value)}</span>` : ""] : ["", ""],
+        ["발표", relNextHtml(x)], ["최초 수집", x.first_seen ? esc(x.first_seen) : ""], ["개정", (x.revised || []).map(esc).join(", ")], ["출처", esc((alt.sources[x.src] || {}).org || x.src)], ["상태", x.status === "ok" ? (x.flags || []).map(esc).join(" · ") : esc(x.status)]];
+  const epRaw = (alt, x) => epDl(EPRAW(alt, x));
+  function epInd(alt, L, ic, mx) {
+    const R = L.map(i => { const x = alt.indicators[i];
+      return epMon(i, x, 1, () => epRaw(alt, x)); });
+    const have = R.filter(r => r.v != null || r.more), no = R.filter(r => r.v == null && !r.more);
+    return epRows(have, ic, mx) + (no.length ? `<p class="oe-t">아직 못 받은 지표: ${no.map(r => `${r.name}(${r.s})`).join(", ")}</p>` : "");
   }
-  const epHead = (t, s) => `<h4 class="ep-h">${t}${s ? `<small>${s}</small>` : ""}</h4>`;
-  function epPanel(alt, k) {
-    const I = alt.indicators || {}, all = Object.keys(I), ids = f => all.filter(i => f(I[i]));
-    if (k === "now") {
-      const Z = all.filter(i => ok(I[i].z) && ok(I[i].value)).sort((a, b) => I[b].z - I[a].z);
-      return `<div class="ep-2"><div>${epHead("평소보다 흐름이 강한 지표")}${epInd(alt, Z.slice(0, 5), true)}</div><div>${epHead("평소보다 흐름이 약한 지표")}${epInd(alt, Z.slice(-5).reverse(), true)}</div></div>
-        <p class="oe-t">표준점수는 그 지표의 최근 5년 흐름과 견준 값이에요. 재고나 금리처럼 오르는 게 나쁜 지표도 있으니 방향은 산식에서 확인하세요.</p>`;
-    }
-    if (k === "ind") return [...new Set(ids(x => x.cat === "industry").map(i => I[i].sub))].map(sb => epHead(esc(sb)) + epInd(alt, ids(x => x.cat === "industry" && x.sub === sb))).join("")
-      + `<p class="oe-t">연준 은행 대출(H.8)은 80MB 파일로만 나와서 매일 받지 않아요.</p>`;
-    if (k === "trade") {
-      const E = alt.eu_kr || {}, eu = f => (E.rows || []).filter(x => x.flow === f), L = ids(x => x.cat === "trade"), got = L.some(i => ok(I[i].value));
-      const eul = f => `<div class="ep-l">${eu(f).map(x => epRow("eu" + f + x.hs, { name: x.name, obs: x.obs, unit: "백만 유로", value: x.value / 1e6, spark: x.spark }, { sub: sg(x.yoy, 1, "%"), dl: [["전년 대비", sg(x.yoy, 1, "%")], ["최근 3개월 전년 대비", sg(x.yoy3, 1, "%")], ["품목 번호(HS)", esc(x.hs)]] })).join("")}</div>`;
-      return `${eu(1).length ? epHead("EU가 한국에서 사 간 금액", "EU 27개국 몫만 센 금액이라 한국 전체 수출과 달라요. 점수에는 넣지 않아요.") + eul(1) : ""}${eu(2).length ? epHead("EU가 한국에 판 반도체 장비") + eul(2) : ""}
-        ${epHead("한국 전체 수출입", got ? "근무일당 금액 · 품목 기준 추정" : "")}${got ? epInd(alt, L) : `<p class="oe-t">관세청 품목별 수출입은 공공데이터포털의 무료 서비스 키가 있어야 받을 수 있어요. 키가 들어오면 ${L.length}개 품목이 채워져요.</p>`}`;
-    }
-    if (k === "ship") return logistics(alt);
-    if (k === "retail") return epInd(alt, ids(x => x.cat === "retail")) + `<p class="oe-t">${alt.meta && alt.meta.retail_real === false ? "물가 자료를 못 받아 소매판매 전체는 명목 금액이에요." : "소매판매(실질)는 소비자물가지수로 나눈 값이고, 업종별은 명목이에요."}</p>
-      <ul class="ec-ul ec-mut">${((alt.retail_inventory || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
-    if (k === "hire") return hiring(alt, ids, epInd);
-    if (k === "geo") return geoBlock(alt);
-    if (k === "rank") return econRank(alt);
-    if (k === "how") return method(alt);
-    const st = alt.satellite || {};
-    return `${sources(alt)}<div class="ec-h4">위성 자료 <span class="ec-mut">${esc(st.status || "준비 중")}</span></div><ul class="ec-ul">${(st.methods || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  /* 가운데가 0인 막대 — 늘고 줄어든 방향 */
+  const epDiv = (v, mx) => `<span class="ep-d" role="img" aria-label="${epP(v)}"><i style="--w:${(Math.min(1, Math.abs(v) / mx) * 50).toFixed(2)}%" class="${v < 0 ? "m" : ""}"></i></span>`;
+  /* 5년 범위 띠 */
+  function epRange(q, scale, unit) {
+    const lo = Math.min(q.min, q.v), hi = Math.max(q.max, q.v), pad = (hi - lo) * .12 || 1, X = v => ((v - lo + pad) / (hi - lo + 2 * pad) * 100).toFixed(1), n = v => epN(v / scale);
+    return `<svg class="ep-rg" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="5년 최소 ${n(q.min)}, 평균 ${n(q.avg)}, 최대 ${n(q.max)}, 지금 ${n(q.v)} ${unit}"><rect class="r0" y="3" width="100" height="4"/><rect class="r1" x="${X(q.min)}" y="3" width="${(X(q.max) - X(q.min)).toFixed(1)}" height="4"/><path class="r2" d="M${X(q.avg)} 0V10"/><path class="r3" d="M${X(q.v)} 0V10"/></svg>
+      <p class="ep-rl"><span>최소 ${n(q.min)}</span><span>평균 ${n(q.avg)}</span><span>최대 ${n(q.max)}</span></p>`;
   }
-  function oePro() {
-    const alt = need("alt"), I = (alt && alt.indicators) || {}, V = Object.values(I), k = EP.some(e => e[0] === S.ep) ? S.ep : "now";
-    return `<section class="oe-s oe-pro" id="ec-a4" aria-label="실물경제 상세"><h3 class="oe-h">실물경제 상세${alt ? `<small>갱신 ${esc(md(alt.meta && alt.meta.updated))} · 지표 ${V.length}개 중 ${V.filter(x => ok(x.value)).length}개 수집</small>` : ""}</h3>
-      <div class="ep-t" role="group" aria-label="자료 고르기">${EP.map(([id, n]) => btn("ep:" + id, n, k === id)).join("")}</div>${alt ? `${alt.meta && alt.meta.stale ? `<p class="ec-warn">⚠ ${esc(alt.meta.stale)}</p>` : ""}<div class="ep-p">${safe(() => epPanel(alt, k))}</div>` : wait("alt")}</section>`;
+  function epTank(id, x, tank, scale, unit, alt) {
+    const q = x.norm5, d = (q.v / q.avg - 1) * 100, top = q.max * 1.15, Y = v => 92 - v / top * 84, st = q.v > q.max ? "지난 5년 최대보다 많아요" : q.v < q.min ? "지난 5년 최소보다 적어요" : "지난 5년 범위 안이에요";
+    return `<div class="ep-tw"><div class="ep-tk">${tank ? `<svg viewBox="0 0 72 100" aria-hidden="true"><clipPath id="ep-c-${id}"><rect x="4" y="6" width="64" height="88" rx="10"/></clipPath><g clip-path="url(#ep-c-${id})"><rect class="t0" x="4" y="6" width="64" height="88"/><rect class="t1" x="4" y="${Y(q.v).toFixed(1)}" width="64" height="100"/><rect class="t2" x="4" y="${Y(q.max).toFixed(1)}" width="64" height="${(Y(q.min) - Y(q.max)).toFixed(1)}"/></g><path class="t3" d="M0 ${Y(q.avg).toFixed(1)}H72"/></svg>` : ""}
+      <div><span class="t"><b>${esc(x.name)}</b><em class="num">${epP(d)}</em></span><p class="v num">${epN(q.v / scale)}<small>${unit}</small></p><p>${esc(md(q.last))} 관측, 5년 평균 대비. ${st}</p>${epRange(q, scale, unit)}</div></div>
+      ${(k => `<details class="ep-r" data-ecs="${k}"${S.sub[k] ? " open" : ""}><summary><small>36개월 추세와 원자료 보기</small></summary>${S.sub[k] ? `<div class="ec-sbody">${spark(x.spark, 340, 76)}${epRaw(alt, x)}</div>` : ""}</details>`)("ep-" + id)}</div>`;
+  }
+  const epStrait = { "Malacca Strait": "말라카해협", "Taiwan Strait": "대만해협", "Korea Strait": "대한해협", "Luzon Strait": "루손해협", "Cape of Good Hope": "희망봉", "Suez Canal": "수에즈운하", "Bab el-Mandeb Strait": "바브엘만데브(홍해 입구)", "Panama Canal": "파나마운하", "Strait of Hormuz": "호르무즈해협", "Bosporus Strait": "보스포루스해협" };
+  const EPG = { USA: "미국", CHN: "중국", TWN: "대만", KOR: "한국", JPN: "일본", RUS: "러시아", UKR: "우크라이나", ISR: "이스라엘", SAU: "사우디아라비아", TUR: "튀르키예", IND: "인도", DEU: "독일" };
+  const epBase = (c, y) => { const v = y ? c.ly7 : c.avg23, r = y ? c.yoy : c.vs2023; return ok(v) ? v : ok(r) && r > -99 ? c.n7 / (1 + r / 100) : null; };
+  const EPP = {
+    ship(alt) {
+      const st = (alt.geo || {}).state || {}, y = S.eb !== "23", L = (st.chokepoints || []).filter(c => epStrait[c.name]).map(c => { const b = epBase(c, y), r = y ? c.yoy : c.vs2023; return { name: epStrait[c.name], v: ok(r) ? 100 + r : null, d: epP(r),
+        s: `${y ? "작년 하루" : "2023년 하루"} ${b ? epN(+b.toFixed(1)) : "—"}척 → ${esc(md(c.last))} ${epN(c.n7)}척` }; }).filter(r => r.v != null).sort((a, b) => Math.abs(Math.log(b.v / 100 || .01)) - Math.abs(Math.log(a.v / 100 || .01)));
+      const t = st.tsa, tb = t && ok(t.yoy) ? t.v7 / (1 + t.yoy / 100) : null;
+      return `${epHead("해협별 선박 통과량", "최근 7일 하루 평균이에요. 배 하나가 비교 기준의 10%라서 실제 배 척수는 아니에요.", seg([btn("eb:1y", "작년 같은 주와 비교", y), btn("eb:23", "2023년 평균과 비교", !y)]))}${epKey(y ? "작년 같은 주 = 100" : "2023년 평균 = 100")}${epRows(L, "sh")}${epSrc("IMF PortWatch, 위성으로 받은 선박 위치 신호 집계")}
+        ${logistics(alt)}
+        ${tb ? epHead("미국 공항 이용객", "검색대를 통과한 사람, 7일 하루 평균") + epKey("작년 같은 주 = 100") + epRows([{ name: "항공 여객", v: t.v7 / tb * 100, d: epP(t.yoy), s: `작년 약 ${epN(tb / 1e4)}만 명 → ${esc(md(t.last))} ${epN(t.v7 / 1e4)}만 명` }], "bk") + epSrc("미국 교통안전청(TSA)") : ""}`;
+    },
+    sat(alt) {
+      const st = alt.satellite || {};
+      return `<div class="ep-no"><b>아직 보여 줄 실제 관측 자료가 없어요</b><p>자료가 들어오기 전에는 지도나 숫자를 그리지 않아요. 자료가 연결되면 지역별로 기준 기간과 현재의 밝기를 비교해 보여 드려요.</p></div>
+        ${epHead("검토한 자료와 못 쓰는 이유")}<ul class="ec-ul">${(st.methods || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        <p class="oe-t">위성으로 받은 선박 위치 신호(AIS)로 센 통과량은 ${btn("ept:ship", "항만·물류", false)}에서 이미 쓰고 있어요.</p>`;
+    },
+    fuel(alt) {
+      const I = alt.indicators, px = ((alt.geo || {}).state || {}).prices || {}, tk = [["us_crude_stk", 1, 1e3, "백만 배럴"], ["us_ng_stor", 1, 1, "Bcf"], ["us_crude_prod", 0, 1e3, "백만 배럴/일"]].filter(t => I[t[0]] && I[t[0]].norm5);
+      const h = S.ed === "20" ? "20" : "60", P = ["CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F", "DX-Y.NYB", "^OVX", "^GVZ"].map(t => px[t]).filter(p => p && ok(p["d" + h])), mx = Math.max(10, ...P.map(p => Math.abs(p["d" + h]))), r = px.ratios;
+      const rest = Object.keys(I).filter(i => epCat(i, I[i]) === "fuel");
+      return `${tk.length ? epHead("재고와 생산", "지난 5년 같은 주와 비교해요. 재고가 줄어든 이유는 수요 증가일 수도, 공급 차질일 수도 있어요.") + `<p class="ep-k"><span><i class="g"></i>5년 최소~최대</span><span><i class="ln"></i>5년 평균</span><span><i></i>지금</span></p><div class="ep-tks">${tk.map(t => epTank(t[0], I[t[0]], t[1], t[2], t[3], alt)).join("")}</div>` + epSrc("미국 에너지정보청(EIA) 주간 자료, 전략비축유 제외") : ""}
+        ${P.length ? epHead("가격 변화", "선물은 가장 가까운 만기 기준이에요.", seg([btn("ed:20", "20거래일 전과 비교", h === "20"), btn("ed:60", "60거래일 전과 비교", h === "60")])) + `<div class="ep-l">${P.map(p => `<div class="ep-r"><span class="t"><b>${esc(p.name)}</b><em class="num">${epP(p["d" + h])}</em></span>${epDiv(p["d" + h], mx)}<small>${esc(md(p.last))} ${epN(p.v)}</small></div>`).join("")}</div>
+          ${r ? `<p class="oe-t">금/은 비율 ${fx(r.gold_silver, 1)}(60거래일 ${sn(r.gold_silver_d60, 1, "%")}), 구리/금 비율 ×1000 ${fx(r.copper_gold_x1000, 3)}(60거래일 ${sn(r.copper_gold_d60, 1, "%")})</p>` : ""}${epSrc("야후 파이낸스 지연 시세")}` : ""}
+        ${epHead("월간 자료", "누르면 36개월 추세와 원자료가 나와요.")}${epKey("작년 같은 달 = 100")}${epInd(alt, rest, "bk")}`;
+    },
+    trade(alt) {
+      const I = alt.indicators, E = alt.eu_kr || {}, L = Object.keys(I).filter(i => epCat(i, I[i]) === "trade"), got = L.some(i => ok(I[i].value));
+      const eu = f => (E.rows || []).filter(x => x.flow === f).sort((p, q) => (q.value || 0) - (p.value || 0)).map(x => epMon("eu" + f + x.hs, { name: x.name, obs: x.obs, unit: "백만 유로", value: x.value, spark: x.spark }, 1e6, () => epDl([["최근 3개월 전년 대비", sn(x.yoy3, 1, "%")], ["품목 번호(HS)", esc(x.hs)]])));
+      const a = eu(1), b = eu(2), all = S.more.epeu;
+      return `${a.length ? epHead("EU가 한국에서 사 간 금액", "금액이 큰 품목부터예요. EU 27개국 몫만 센 금액이라 한국 전체 수출과 달라요.") + epKey("작년 같은 달 = 100, 컨테이너 하나가 10%") + epRows(all ? a : a.slice(0, 8), "bx", epMx(a.map(r => r.v))) + moreBtn("epeu", a.length, 8) : ""}
+        ${b.length ? epHead("EU가 한국에 판 반도체 장비", "국내 반도체 설비투자를 짐작해 볼 수 있는 자료예요.") + epRows(b, "bx") : ""}${a.length ? epSrc(`유럽통계청(Eurostat Comext), ${esc(E.updated || "")} 갱신`) : ""}
+        ${epHead("한국 전체 수출입", got ? "근무일당 금액, 품목 기준 추정" : "")}${got ? epKey("작년 같은 달 = 100") + epInd(alt, L, "bx") : `<p class="oe-t">관세청 품목별 수출입은 공공데이터포털의 무료 서비스 키가 있어야 받을 수 있어요. 키가 들어오면 ${L.length}개 품목이 채워져요.</p>`}`;
+    },
+    ind(alt) {
+      const I = alt.indicators, L = Object.keys(I).filter(i => epCat(i, I[i]) === "ind");
+      return `<p class="oe-t">작년 같은 달을 공장 10개로 놓고 비교해요. 생산지수는 2017년 평균이 100인 지수예요. 누르면 36개월 추세와 원자료가 나와요.</p>${epKey("작년 같은 달 = 100")}
+        ${[...new Set(L.map(i => I[i].sub))].map(sb => epHead(esc(sb === "소비" ? "의약품" : sb)) + epInd(alt, L.filter(i => I[i].sub === sb), "fa", epIdx(alt, L))).join("")}
+        ${epSrc("연방준비제도 산업생산(G.17), 인구조사국 건설지출")}<p class="oe-t">연준 은행 대출(H.8)은 80MB 파일로만 나와서 매일 받지 않아요.</p>`;
+    },
+    liq() {
+      const d = need("lq"), O = ((S.data.dash || {}).market || {}).opt || {}, spy = O.spy || {};
+      if (!d) return wait("lq");
+      const X = d.latest || {}, v = k => (X[k] || {}).v, h = ["5", "20", "60"].includes(S.eh) ? S.eh : "20", c = k => ((X[k] || {}).chg || {})[h], C = [["연준 총자산", c("walcl"), "늘면 시중 돈이 늘어요"], ["재무부 계좌(TGA)", -c("tga"), "쌓이면 시중 돈이 줄어요"], ["역레포(ON RRP)", -c("onrrp"), "맡기면 시중 돈이 줄어요"], ["순유동성", c("nl"), "위 세 가지를 더한 결과예요"]], mx = Math.max(1, ...C.map(r => Math.abs(r[1])));
+      return `${epHead("순유동성은 이렇게 구성돼요", "연준 총자산에서 재무부 계좌와 역레포에 묶인 돈을 뺀 금액이에요.")}
+        <div class="ep-st" role="img" aria-label="연준 총자산 ${usd(v("walcl"))} 가운데 순유동성 ${usd(v("nl"))}, 재무부 계좌 ${usd(v("tga"))}, 역레포 ${usd(v("onrrp"))}"><i style="flex:${v("nl")}"></i><i class="b" style="flex:${v("tga")}"></i><i class="c" style="flex:${v("onrrp")}"></i></div>
+        <dl class="ep-sl"><div><dt><i></i>순유동성</dt><dd class="num">${usd(v("nl"))}</dd></div><div><dt><i class="b"></i>재무부 계좌(TGA)</dt><dd class="num">${usd(v("tga"))}</dd></div><div><dt><i class="c"></i>역레포(ON RRP)</dt><dd class="num">${usd(v("onrrp"))}</dd></div></dl>
+        ${epHead("무엇이 늘리고 줄였나요", "가운데보다 오른쪽이면 시중 돈을 늘렸고 왼쪽이면 줄였어요.", seg([["5", "5거래일"], ["20", "20거래일"], ["60", "60거래일"]].map(([k, n]) => btn("eh:" + k, n, h === k))))}
+        <div class="ep-l">${C.map((r, i) => `<div class="ep-r${i === 3 ? " sum" : ""}"><span class="t"><b>${r[0]}</b><em class="num">${r[1] > 0 ? "+" : r[1] < 0 ? "−" : ""}${usd(Math.abs(r[1]))}</em></span>${epDiv(r[1], mx)}<small>${r[2]}</small></div>`).join("")}</div>
+        ${epSrc(`연준 H.4.1, 재무부 일일 현금표, 뉴욕 연은. 기준 ${esc(md((d.meta || {}).asof))}`)}
+        ${ok(spy.vix) && ok(spy.vix_pctl) ? epHead("시장 변동성(VIX)", "S&amp;P500 옵션으로 잰 예상 흔들림이에요.") + `<div class="ep-r"><span class="t"><b>${spy.vix.toFixed(2)}</b><em class="num">${Math.round(spy.vix_pctl)}백분위</em></span><span class="ep-p"><i style="left:${spy.vix_pctl}%"></i></span><small>${esc(md((O.vol || {}).asof || O.session))} 기준. 최근 1년에서 0이 가장 낮고 100이 가장 높아요</small></div>` : ""}
+        ${lqTable(d)}<p class="oe-t">국면 판정과 2년 추세 그래프, 재무부 자금 흐름은 아래 ${btn("go:aL", "유동성 상세 추적", false)}에 있어요.</p>`;
+    },
+    geo(alt) {
+      const st = (alt.geo || {}).state || {}, g = st.gpr, y = S.eg !== "1y", R = (st.gpr_c || []).map(c => { const b = y ? c.avg10 : c.ly; return { id: "gc" + c.c, name: EPG[c.c] || c.c, v: b ? c.v / b * 100 : null, d: b ? `${(c.v / b).toFixed(2)}배` : "—", s: `${y ? "10년 평균" : "작년 같은 달"} ${epN(b)}% → ${epYm(c.last)} ${epN(c.v)}%`, more: () => spark(c.spark, 340, 76) }; }).filter(r => r.v != null).sort((a, b) => b.v - a.v);
+      const gd = (st.gdelt || []).filter(x => ok(x.ratio)).map(x => ({ id: "gd" + x.key, name: esc(x.name), v: x.ratio * 100, d: `${x.ratio.toFixed(2)}배`, s: `${esc(md(x.last))}까지 7일 평균, 그 전 180일 평균과 비교`, more: () => spark(x.spark, 340, 76) })).sort((a, b) => b.v - a.v), no = (st.gdelt || []).filter(x => !ok(x.ratio));
+      const N = need("bn");
+      return `${g ? epHead("세계 지정학 위험", "전쟁과 테러, 군사 긴장을 다룬 신문 기사 비중으로 만든 지수예요.") + epKey("1985~2019년 평균 = 100") + epRows([["전체, 최근 7일", g.ma7], ["전체, 최근 30일", g.ma30], ["실제 행동, 최근 30일", g.act30], ["위협 발언, 최근 30일", g.threat30]].filter(r => ok(r[1])).map(([n, v]) => ({ name: n, v, d: epN(v), s: `${esc(md(g.last))}까지` })), "bk") + `<p class="oe-t">30일 평균은 최근 10년에서 ${fx(g.pctl10y, 0)}백분위예요. 하루 값은 ${fx(g.v, 0)}이에요.</p>` : ""}
+        ${R.length ? epHead("나라별 위험", "그 나라의 위험을 다룬 기사 비중이에요. 기준은 그 나라 자신의 과거예요.", seg([btn("eg:10", "10년 평균과 비교", y), btn("eg:1y", "작년 같은 달과 비교", !y)])) + epKey(y ? "10년 평균 = 1배" : "작년 같은 달 = 1배") + epRows(R, "bk") : ""}${g ? epSrc("Caldara &amp; Iacoviello(2022) 지정학 위험 지수") : ""}
+        ${gd.length ? epHead("주제별 뉴스 보도량", "보도가 늘었다는 뜻이고 사건이 늘었다는 뜻은 아니에요.") + epKey("평소 = 1배") + epRows(gd, "bk") + (no.length ? `<p class="oe-t">${no.map(x => `${esc(x.name)}(${esc(x.status || "자료 없음")})`).join(", ")}</p>` : "") + epSrc("GDELT Project") : ""}
+        ${N ? epHead("많이 늘어난 뉴스") + oeNewsTop(N) : wait("bn")}${geoBlock(alt)}`;
+    },
+    life(alt) {
+      const I = alt.indicators, f = t => Object.keys(I).filter(i => epCat(i, I[i]) === t), key = epKey("작년 같은 달 = 100");
+      return `${epHead("소매판매", alt.meta && alt.meta.retail_real === false ? "물가 자료를 못 받아 전체도 명목 금액이에요." : "전체는 물가를 뺀 실질 금액, 업종별은 명목 금액이에요.")}${key}${epInd(alt, f("retail"), "bk")}<ul class="ec-ul ec-mut">${((alt.retail_inventory || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        ${epHead("주택")}${key}${epInd(alt, f("house"), "ho")}${epHead("고용")}${key}${epInd(alt, f("hire"), "bk")}${hiring(alt)}`;
+    },
+    meta: alt => `${sub("ep-rank", "테마별 실물경제 순위", "", () => econRank(alt), true)}${sub("ep-how", "계산 방법", "", () => method(alt))}${sub("ep-srcs", "자료 상태와 출처", "", () => sources(alt))}`
+  };
+  function epCat(i, x) {
+    if (x.cat === "trade" || x.cat === "retail") return x.cat;
+    if (x.cat === "hiring") return "hire";
+    if (x.norm5) return "tank";                      // 재고·생산은 5년 범위 그림에서 보여 준다
+    return x.sub === "주택" ? "house" : x.sub === "에너지" || i === "us_ip_gold" || i === "us_ip_copper" ? "fuel" : "ind";
+  }
+  function oeOver(D, alt) {
+    const m = D.market || {}, spy = (m.opt || {}).spy || {}, L = m.liq || {}, I = alt.indicators || {}, st = (alt.geo || {}).state || {}, cp = n => (st.chokepoints || []).find(c => c.name === n) || {}, g = st.gscpi || {}, q = (I.us_crude_stk || {}).norm5, ip = I.us_ip_total || {}, G = st.gpr || {}, vb = vixB(spy.vix_pctl), mo = s => `${+String(s || "").slice(5, 7)}월`;
+    const card = (to, k, v, s) => v == null ? "" : `<button type="button" data-ec="ept:${to}"><span>${k}</span><b class="num">${v}</b><small>${s}</small></button>`;
+    const hz = cp("Strait of Hormuz"), lz = cp("Luzon Strait"), crude = q ? [epP((q.v / q.avg - 1) * 100), `5년 평균 대비, ${esc(md(q.last))}`] : ok((I.us_crude_stk || {}).yoy) ? [epP(I.us_crude_stk.yoy), `작년 대비, ${mo(I.us_crude_stk.obs)}`] : [null];
+    return `<div class="ep-o">${card("liq", "시장 변동성", ok(spy.vix) ? spy.vix.toFixed(2) : null, `VIX${vb < 0 ? "" : ", " + VIXW[vb][1]}, ${esc(md((m.opt || {}).session))}`)}${card("liq", "순유동성", ok(L.nl) ? usd(L.nl) : null, `20거래일 ${L.chg && ok(L.chg["20"]) ? (L.chg["20"] > 0 ? "+" : "−") + usd(Math.abs(L.chg["20"])) : "—"}`)}
+      ${card("ship", "호르무즈해협", ok(hz.yoy) ? epP(hz.yoy) : null, `통과 선박 작년 대비, ${esc(md(hz.last))}`)}${card("ship", "루손해협", ok(lz.yoy) ? epP(lz.yoy) : null, `통과 선박 작년 대비, ${esc(md(lz.last))}`)}
+      ${card("ship", "공급망 압력", ok(g.v) ? epP(g.v, 2, "") : null, `GSCPI, 평균 0, ${mo(g.last)}`)}${card("fuel", "원유 재고", crude[0], crude[1])}
+      ${card("ind", "미국 산업생산", ok(ip.yoy) ? epP(ip.yoy) : null, `작년 대비, ${mo(ip.obs)}`)}${card("geo", "지정학 위험", ok(G.ma7) ? epN(Math.round(G.ma7)) : null, `GPR 7일, 평균 100, ${esc(md(G.last))}`)}</div>`;
+  }
+  function oePro(D) {
+    const alt = need("alt"), V = Object.values((alt && alt.indicators) || {}), epa = S.epa;
+    return `<section class="oe-s oe-pro" aria-label="실물경제 데이터 개요"><h3 class="oe-h">실물경제 데이터 개요</h3>${alt ? safe(() => oeOver(D, alt)) : wait("alt")}</section>
+      <section class="oe-s" id="ec-a4" aria-label="실물경제 데이터 터미널"><h3 class="oe-h">실물경제 데이터 터미널${alt ? `<small>${esc(md(alt.meta && alt.meta.updated))} 갱신, 지표 ${V.length}개 중 ${V.filter(x => ok(x.value)).length}개 수집</small>` : ""}</h3>
+      ${alt && alt.meta && alt.meta.stale ? `<p class="ec-warn">⚠ ${esc(alt.meta.stale)}</p>` : ""}<div class="oe-ms">${EPC.map(([k, n, s, ic]) => { const id = "t-" + k, open = !!S.sub[id];
+        return `<details class="oe-m ep-m" data-ecs="${id}" id="ec-${id}"${open ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${n}</b><small>${s}</small></span></summary>${open ? `<div class="ec-sbody ep-body${epa === id ? " go" : ""}">${alt ? safe(() => EPP[k](alt)) : wait("alt")}</div>` : ""}</details>`; }).join("")}</div>${(() => { if (alt && S.st[{ "t-liq": "lq", "t-geo": "bn" }[epa]] !== "loading") S.epa = null; return ""; })()}</section>`;
   }
   function logistics(alt) {
     const st = (alt.geo || {}).state || {}, cps = st.chokepoints || [], gs = st.gscpi, px = st.prices || {};
     return `<div class="ec-h4">해협·운하 하루 평균 통과 선박(최근 7일) ${TAG.ob}</div>
       ${st.chokepoints_stale && cps.length ? `<div class="ec-mut ec-unit">⚠ 오늘 PortWatch 수집 실패 — ${esc(md(st.chokepoints_stale))} 자료를 그대로 보여 줘요.</div>` : ""}
       ${cps.length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>해협·운하</th><th>최근 관측</th><th>7일 평균</th><th>1년 전 대비</th><th>2023년 평균 대비</th><th>유조선</th><th>컨테이너선</th></tr></thead><tbody>
-        ${cps.slice(0, S.more.cp ? 40 : 10).map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(md(c.last))}</td><td>${fx(c.n7, 1)}</td><td>${sg(c.yoy, 1, "%")}</td><td>${sg(c.vs2023, 1, "%")}</td><td>${fx(c.tanker7, 1)}</td><td>${fx(c.container7, 1)}</td></tr>`).join("")}
+        ${cps.slice(0, S.more.cp ? 40 : 10).map(c => `<tr><td><b>${esc(epStrait[c.name] || c.name)}</b>${epStrait[c.name] ? `<div class="ec-mut">${esc(c.name)}</div>` : ""}</td><td class="num">${esc(md(c.last))}</td><td>${fx(c.n7, 1)}</td><td>${sg(c.yoy, 1, "%")}</td><td>${sg(c.vs2023, 1, "%")}</td><td>${fx(c.tanker7, 1)}</td><td>${fx(c.container7, 1)}</td></tr>`).join("")}
         </tbody></table></div>${moreBtn("cp", cps.length, 10)}` : NA("PortWatch 수집 실패")}
-      <div class="ec-h4">공급망 압력지수(GSCPI) ${TAG.ob}</div>
-      ${gs ? `<div class="ec-kv"><span>${esc(gs.last)}</span> <b class="num">${fx(gs.v, 2)}</b> <span class="ec-mut">표준편차 단위(0 = 평균, 높을수록 압력) · 3개월 변화 ${sn(gs.d3, 2)}</span> ${spark(gs.spark, 120, 26)}</div>${ez(`선이 0보다 위면 공급망이 평소보다 빡빡하다는 뜻이에요. 지금 ${fx(gs.v, 2)}로 평소보다 ${gs.v > 0 ? "빡빡한" : "여유 있는"} 편이고, 3개월 전보다 ${gs.d3 > 0 ? "더 빡빡해졌어요" : gs.d3 < 0 ? "풀렸어요" : "비슷해요"}.`)}` : NA("GSCPI 수집 실패")}
-      <div class="ec-h4">운임</div>${px.BDRY ? `<div class="ec-kv">건화물 운임 ETF(BDRY) 20일 ${sg(px.BDRY.d20, 1, "%")} · 60일 ${sg(px.BDRY.d60, 1, "%")} <span class="ec-mut">(${esc(md(px.BDRY.last))})</span></div>` : NA("—")}
+      ${gs ? epHead("공급망 압력", "가운데가 1998년 이후 평균이에요. 오른쪽으로 갈수록 평소보다 빡빡해요.") + `<div class="ep-r"><span class="t"><b>GSCPI</b><em class="num">${epP(gs.v, 2, "")}</em></span>${epDiv(gs.v, 4.5)}<small>${epYm(gs.last)}, 표준편차 단위. 3개월 전보다 ${epP(gs.d3, 2, "")}. 막대 끝은 ±4.5예요</small>${spark(gs.spark, 340, 60)}</div>` : NA("GSCPI 수집 실패")}
+      ${px.BDRY ? epHead("건화물 운임", "운임 선물을 담은 ETF(BDRY)의 가격 변화예요.") + `<div class="ep-l">${[["20거래일 전과 비교", px.BDRY.d20], ["60거래일 전과 비교", px.BDRY.d60]].map(q => `<div class="ep-r"><span class="t"><b>${q[0]}</b><em class="num">${epP(q[1])}</em></span>${epDiv(q[1], Math.max(20, Math.abs(px.BDRY.d20 || 0), Math.abs(px.BDRY.d60 || 0)))}<small>${esc(md(px.BDRY.last))} 기준</small></div>`).join("")}</div>` : ""}
       <div class="ec-mut ec-unit">출처: IMF PortWatch(portwatch.imf.org, 통계 자료 — IMF 출처 표기) · © ${new Date().getFullYear()} Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org. 항만별 원자료(약 680MB)는 받지 않아요.</div>`;
   }
-  function hiring(alt, ids, list) {
+  function hiring(alt) {
     const j = alt.jobs || {};
-    return `${list(alt, ids(x => x.cat === "hiring"))}
-      <div class="ec-h4">기업 공개 채용 게시판 공고 수 ${TAG.ob} <span class="ec-mut">— ${esc(j.status || "")}</span></div>
+    return `<div class="ec-h4">기업 공개 채용 게시판 공고 수 ${TAG.ob} <span class="ec-mut">— ${esc(j.status || "")}</span></div>
       ${(j.rows || []).length ? `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>기업</th><th>테마</th><th>공고(중복 제거)</th><th>생산·제조</th><th>시설·건설</th><th>연구개발</th><th>신규</th><th>마감</th><th>상시(90일+)</th><th>재게시</th><th>28일 변화</th><th>누적</th></tr></thead><tbody>
         ${j.rows.map(r => `<tr><td><b>${esc(r.ticker)}</b></td><td class="ec-mut">${esc(r.theme)}</td><td class="num">${r.n}</td><td class="num">${r.prod}</td><td class="num">${r.fac}</td><td class="num">${r.rnd}</td>
           <td class="num">${r.new == null ? "—" : r.new}</td><td class="num">${r.closed == null ? "—" : r.closed}</td><td class="num">${r.evergreen}</td><td class="num">${r.repost}</td><td>${sg(r.chg28, 1, "%")}</td><td class="num">${r.days}일</td></tr>`).join("")}</tbody></table></div>` : NA("수집 실패")}
@@ -895,8 +1000,7 @@
   }
   const GL = [["georisk", "지정학적 위험 민감"], ["commodity", "원자재 공급 변화 민감"], ["safehaven", "안전자산 상대강도"], ["supply", "공급망 악화 영향"], ["global", "글로벌 경제환경 개선"]];
   function geoBlock(alt) {
-    const geo = alt.geo || {}, st = geo.state || {}, g = st.gpr, px = st.prices || {};
-    const gdLast = (st.gdelt || []).reduce((m, x) => x.last && x.last > m ? x.last : m, "");
+    const geo = alt.geo || {};
     const L = (geo.lists || {})[S.gl];
     const sensCols = [["테마", r => `${TLN(r)}${r.extra ? ` <span class="ec-tag nv">보조 업종</span>` : ""}${r.link ? ` <span class="ec-tag ob">${esc(r.link)}</span>` : ""}`],
       ["민감도", r => `${sn(r.eff, 2, "%")}${r.factor ? `<div class="ec-mut">${esc(r.factor)}</div>` : ""}`], ["t값", r => fx(r.t, 1)], ["유의성", r => `<span class="ec-mut">${esc(r.sig || "")}${ok(r.q) ? ` (q ${r.q})` : ""}</span>`],
@@ -904,28 +1008,13 @@
       ["대표 종목", r => reps(r.rep)]];
     if (S.gl === "commodity") sensCols.splice(2, 0, ["최근 20일 시나리오", r => ok(r.scen) ? `${sn(r.scen, 2, "%")}<div class="ec-mut">${esc(r.factor)} ${sn(r.ch20, 1, "%")} 가정</div>` : NA("—")]);
     const shCols = [["자산", r => `<b>${esc(r.name)}</b>`], ["20일 상대강도", r => sg(r.rs20, 1, "%p")], ["60일 상대강도", r => sg(r.rs60, 1, "%p")], ["20일 수익률", r => sg(r.r20, 1, "%")], ["기준", r => `<span class="ec-mut">${esc(md(r.last))}</span>`]];
-    return `<div class="ec-cards ec-cards-w">
-        <div class="ec-card"><div class="ec-ct">지정학 위험 지수(GPR) ${TAG.ob}</div>${g ? `<div class="ec-kv"><b class="num">${fx(g.v, 0)}</b> <span class="ec-mut">${esc(g.last)} 일별</span></div>
-          <div class="ec-mut">7일 ${fx(g.ma7, 0)} · 30일 ${fx(g.ma30, 0)} · 10년 중 ${fx(g.pctl10y, 0)}백분위<br>실제 행위(ACT) 30일 ${fx(g.act30, 0)} · 위협(THREAT) 30일 ${fx(g.threat30, 0)}</div>${spark(g.spark, 150, 30)}${ez("선이 오를수록 신문에 전쟁·테러·군사 긴장 기사가 많았다는 뜻이에요.")}` : NA("GPR 수집 실패")}
-          <div class="ec-mut ec-unit">Caldara & Iacoviello(2022, AER) 신문 기사 기반 지수 · matteoiacoviello.com/gpr.htm · 수집 ${esc(geo.asof || "")}</div></div>
-        <div class="ec-card"><div class="ec-ct">원자재·달러 ${TAG.ob}</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><thead><tr><th>자산</th><th>값</th><th>20일</th><th>60일</th></tr></thead><tbody>
-          ${["CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F", "DX-Y.NYB", "^OVX", "^GVZ"].filter(t => px[t]).map(t => `<tr><td>${esc(px[t].name)}</td><td class="num">${fx(px[t].v, 2)}</td><td>${sg(px[t].d20, 1, "%")}</td><td>${sg(px[t].d60, 1, "%")}</td></tr>`).join("")}
-          ${px.ratios ? `<tr><td>금/은 비율</td><td class="num">${fx(px.ratios.gold_silver, 1)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.gold_silver_d60, 1, "%")}</td></tr><tr><td>구리/금 ×1000</td><td class="num">${fx(px.ratios.copper_gold_x1000, 3)}</td><td class="ec-mut">—</td><td>${sn(px.ratios.copper_gold_d60, 1, "%")}</td></tr>` : ""}
-          </tbody></table></div><div class="ec-mut ec-unit">EIA 원유·가스 재고는 '산업' 칸의 에너지에. 선물은 근월물 기준(만기 교체 잡음 있음).</div></div>
-        <div class="ec-card"><div class="ec-ct">공개 뉴스 보도량(GDELT) ${TAG.ob}</div><div class="ec-scroll"><table class="ec-tbl ec-tight"><tbody>
-          ${(st.gdelt || []).map(x => x.status ? `<tr><td>${esc(x.name)}</td><td colspan="2">${NA(x.status)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td>${ok(x.ratio) ? `<b class="num ${x.ratio >= 1.5 ? "ec-warn" : ""}">${x.ratio.toFixed(2)}배</b>` : "—"}${x.last && x.last < gdLast ? ` <span class="ec-mut">(${esc(md(x.last))} 자료)</span>` : ""}</td><td>${spark(x.spark, 70, 18)}</td></tr>`).join("")}
-          </tbody></table></div>${ez("1.0배 = 평소만큼 보도, 1.5배 이상(굵은 글씨)이면 평소보다 눈에 띄게 많이 보도된 주제예요. 작은 선은 최근 보도량 흐름이에요.")}<div class="ec-mut ec-unit">최근 7일 보도 비중 ÷ 그 전 180일 평균. 기사 본문은 저장하지 않아요. 출처 GDELT Project(gdeltproject.org).</div></div>
-        <div class="ec-card"><div class="ec-ct">항공 여객(TSA 검색대 통과) ${TAG.ob}</div>${st.tsa ? `<div class="ec-kv"><b class="num">${big(st.tsa.v7)}</b> <span class="ec-mut">명/일(7일 평균, ${esc(md(st.tsa.last))})</span></div>
-          <div class="ec-mut">1년 전 같은 주 대비 ${ok(st.tsa.yoy) ? sg(st.tsa.yoy, 1, "%") : "누적 중"} · 저장 ${st.tsa.days}일</div>` : NA("TSA 수집 실패")}
-          <div class="ec-mut ec-unit">미국 교통안전청 공개 자료. 해협·운하 통과량은 '물류' 칸에.</div></div>
-      </div>
-      <div class="ec-h3">지정학·원자재 순위 TOP10 ${(() => { const gv = (geo.validation || {})[S.gl];
+    const rank = () => `<div class="ec-mut ec-unit">${(() => { const gv = (geo.validation || {})[S.gl];
         return gv && gv.verdict === "순위가 표본 밖에서도 유지됨" ? `<span class="ec-tag va" title="민감도 순위가 표본 밖(${esc(gv.split || "")}~)에서도 유지됨(스피어만 ${sn(gv.rho, 2)}) — 수익 예측력 검증은 아님">검증 · 민감도 안정</span>` : TAG.nv; })()}</div>
       ${seg(GL.map(([k, lab]) => btn("gl:" + k, lab, S.gl === k)))}
       ${L ? `<div class="ec-mut ec-unit">${esc(L.unit || "")}${L.state ? ` · 현재 글로벌 요인 4주 합 ${sn(L.state.sum4, 2)} (${esc(L.state.read)}, ${fx(L.state.pctl, 0)}백분위)` : ""}${L.riskoff_share != null ? ` · 안전자산 중 S&P500보다 강한 비율 ${fx(L.riskoff_share, 0)}%` : ""}</div>` : ""}
       ${rankRows("g-" + S.gl, L, S.gl === "safehaven" ? shCols : sensCols)}
-      ${S.gl !== "safehaven" && (geo.validation || {})[S.gl] ? `<div class="ec-mut ec-unit">표본 외 안정성: 2016~2020년 민감도 순위와 2021년~ 순위의 스피어만 상관 ${fx(geo.validation[S.gl].rho, 2)} (p ${esc(geo.validation[S.gl].p)}, 테마 ${geo.validation[S.gl].n}개) → <b>${esc(geo.validation[S.gl].verdict || geo.validation[S.gl].status || "")}</b></div>` : ""}
-      ${pizzaBlock(geo.pizza || {})}
+      ${S.gl !== "safehaven" && (geo.validation || {})[S.gl] ? `<div class="ec-mut ec-unit">표본 외 안정성: 2016~2020년 민감도 순위와 2021년~ 순위의 스피어만 상관 ${fx(geo.validation[S.gl].rho, 2)} (p ${esc(geo.validation[S.gl].p)}, 테마 ${geo.validation[S.gl].n}개) → <b>${esc(geo.validation[S.gl].verdict || geo.validation[S.gl].status || "")}</b></div>` : ""}`;
+    return `<div class="ep-fs">${sub("ep-grank", "지정학·원자재 순위 TOP10", "", rank)}${sub("ep-pizza", "펜타곤 피자 지수", "비공식, 점수 미반영", () => pizzaBlock(geo.pizza || {}))}</div>
       <div class="ec-links"><span class="ec-mut">위 자료의 원출처:</span><a href="https://www.matteoiacoviello.com/gpr.htm" target="_blank" rel="noopener noreferrer">GPR 지수 ↗</a><a href="https://portwatch.imf.org/" target="_blank" rel="noopener noreferrer">IMF PortWatch ↗</a><a href="https://www.eia.gov/" target="_blank" rel="noopener noreferrer">미국 에너지정보청(EIA) ↗</a></div>
       <ul class="ec-ul ec-mut">${(geo.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
       ${((geo.src || {}).fail || []).length ? `<div class="ec-flag">수집 실패: ${geo.src.fail.map(esc).join(" · ")}</div>` : ""}`;
@@ -2053,16 +2142,46 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .oe-seg .ec-btn.on{background:var(--oe-on);color:var(--oe-text-primary);font-weight:600;border:0}
 .oe-seg.sm{display:inline-grid}.oe-seg.sm .ec-btn{font-size:13px;padding:0 16px}
 .oe-top>.oe-brief{border-top:0;margin-top:0}
-/* 전문가 첫 구역 */
+/* 전문가 화면 — 데이터 개요와 터미널 */
 .oe-pro{border-top:0;margin-top:0}
-.ep-t{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}.oe .ep-t .ec-btn{border:0;background:var(--oe-surface);color:var(--oe-text-secondary);border-radius:10px;min-height:40px;padding:0 13px;font-size:14px;font-weight:500}.oe .ep-t .ec-btn.on{background:var(--oe-text-primary);color:var(--oe-bg);font-weight:600}
-.ep-h{font-size:15px;font-weight:650;margin:22px 0 2px}.ep-p>.ep-h:first-child,.ep-2 .ep-h{margin-top:0}.ep-h small{display:block;font-size:12px;font-weight:400;color:var(--oe-text-secondary)}
-.ep-2{display:grid;gap:26px}.ep-p>.oe-t,.ep-p>.ec-ul{margin-top:14px}
-.ep-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 40px;align-items:start}
-.ep-r{border-bottom:1px solid var(--oe-divider);min-width:0}.ep-r>summary,.ep-r.off{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(84px,auto);gap:12px;align-items:center;min-height:60px;padding:9px 0;list-style:none}.ep-r>summary{cursor:pointer}.ep-r>summary::-webkit-details-marker{display:none}.ep-r.off{grid-template-columns:minmax(0,1fr) auto;color:var(--oe-text-secondary)}
-.ep-r b{display:block;font-size:14px;font-weight:600;line-height:1.4}.ep-r small{display:block;font-size:12px;line-height:1.45;color:var(--oe-text-secondary)}.ep-r .v{text-align:right;white-space:nowrap}.ep-r[open]>summary .n b{color:var(--oe-positive)}
-.ep-r .ec-sbody{padding:2px 0 16px}.ep-r .ec-sbody .ec-spark{width:100%;height:auto}.ep-r dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px 16px;margin:10px 0 0}.ep-r dt{font-size:12px;color:var(--oe-text-secondary)}.ep-r dd{margin:0;font-size:13px;line-height:1.5}
-@media(min-width:900px){.ep-2{grid-template-columns:1fr 1fr;gap:40px}}
+.oe{--ep-g:#d3d9e0;--ep-n:#3182f6}html[data-theme="dark"] .oe{--ep-g:#46536a;--ep-n:#5b9dff}
+.ep-o{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ep-o button{display:block;min-width:0;text-align:left;border:0;border-radius:16px;background:var(--oe-surface);color:inherit;font:inherit;letter-spacing:inherit;padding:14px 16px;cursor:pointer}
+.ep-o span,.ep-o small{display:block;font-size:13px;line-height:1.45;color:var(--oe-text-secondary)}.ep-o small{font-size:12px}.ep-o b{display:block;font-size:23px;font-weight:700;line-height:1.4;letter-spacing:-.03em;white-space:nowrap}
+.ep-m{scroll-margin-top:12px}.oe .ep-body{padding:4px 0 28px}
+.ep-h{margin:30px 0 10px}.ep-body>.ep-h:first-child{margin-top:4px}.ep-h h4{font-size:16px;font-weight:650;line-height:1.4;margin:0}.ep-h p{font-size:13px;line-height:1.55;color:var(--oe-text-secondary);margin:2px 0 0}.oe .ep-h .ec-seg{margin:10px 0 0}
+.ep-k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--oe-text-secondary);margin:0 0 4px}.ep-k span{display:inline-flex;align-items:center;gap:6px}.ep-k i{width:12px;height:8px;border-radius:2px;background:var(--ep-n)}.ep-k i.g{background:var(--ep-g)}.ep-k i.ln{height:0;border-top:2px dashed var(--oe-text-primary);background:none;border-radius:0}
+.ep-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px;align-items:start}
+.ep-r{border-bottom:1px solid var(--oe-divider);min-width:0}.ep-r>summary,div.ep-r{display:block;padding:12px 0;list-style:none}.ep-r>summary{cursor:pointer}
+.ep-r .t,.ep-tk .t{display:flex;align-items:baseline;gap:12px}.ep-r b,.ep-tk b{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.4}.ep-r em,.ep-tk em{font-style:normal;font-size:15px;font-weight:700;white-space:nowrap}
+.ep-r small{display:block;font-size:12px;line-height:1.45;color:var(--oe-text-secondary)}.ep-r.sum{border-bottom:0}
+.ep-r>.ec-spark{display:block;width:100%;max-width:480px;height:auto;margin-top:10px}.ep-r .ec-sbody{padding:0 0 16px}.ep-r .ec-sbody .ec-spark{width:100%;max-width:480px;height:auto}.ep-r dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 16px;margin:10px 0 0}.ep-r dt{font-size:12px;color:var(--oe-text-secondary)}.ep-r dd{margin:0;font-size:13px;line-height:1.5}
+.ep-b{position:relative;display:block;height:16px;margin:7px 0 6px;container-type:inline-size}
+.ep-b i{position:absolute;inset:0 auto 0 0;width:var(--b);background:var(--ep-g);-webkit-mask:var(--m) 0 50%/calc(100cqw / var(--n)) 100% repeat-x;mask:var(--m) 0 50%/calc(100cqw / var(--n)) 100% repeat-x}.ep-b i+i{width:var(--v);background:var(--ep-n)}
+.ep-b::after{content:"";position:absolute;left:var(--b);top:-3px;bottom:-3px;border-left:1.5px dashed var(--oe-text-primary)}
+.ep-b.sh{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M1 9h18l-3 6H4zM4 3h6v5H4zM11 5h5v3h-5z'/%3E%3C/svg%3E")}
+.ep-b.bx{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M1 2h18v12H1zM5.6 4.6v6.8h1.8V4.6zM12.6 4.6v6.8h1.8V4.6z'/%3E%3C/svg%3E")}
+.ep-b.fa{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M2 15V6l5 4V6l5 4V1h5v14z'/%3E%3C/svg%3E")}
+.ep-b.ho{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M10 1l8 6.5h-2V15H4V7.5H2z'/%3E%3C/svg%3E")}
+.ep-b.bk{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16' preserveAspectRatio='none'%3E%3Crect x='1' y='2' width='18' height='12' rx='2'/%3E%3C/svg%3E")}
+.ep-b.cut{-webkit-mask:linear-gradient(90deg,#000 84%,transparent);mask:linear-gradient(90deg,#000 84%,transparent)}
+.ep-d{position:relative;display:block;height:10px;margin:9px 0 7px;border-radius:5px;background:var(--oe-surface)}.ep-d::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1.5px solid var(--oe-text-tertiary)}
+.ep-d i{position:absolute;top:0;bottom:0;left:50%;width:var(--w);background:var(--ep-n);border-radius:0 5px 5px 0}.ep-d i.m{left:auto;right:50%;border-radius:5px 0 0 5px}.ep-r.sum .ep-d i{background:var(--oe-text-primary)}
+.ep-tks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 36px;margin-top:12px}.ep-tw{min-width:0}.ep-tw>.ep-r{border:0;margin-top:4px}.ep-tw .ep-r small{color:var(--ep-n)}.ep-tk{display:flex;gap:18px;align-items:center;min-width:0}.ep-tk>svg{flex:none;width:76px;height:106px}.ep-tk>div{flex:1;min-width:0}
+.ep-tk p{font-size:12px;line-height:1.5;color:var(--oe-text-secondary);margin:0}.ep-tk p.v{font-size:22px;font-weight:700;line-height:1.35;color:var(--oe-text-primary)}.ep-tk p.v small{font-size:13px;font-weight:500;margin-left:4px;color:var(--oe-text-secondary)}
+.ep-tk .t0{fill:var(--oe-surface)}.ep-tk .t1{fill:var(--ep-n)}.ep-tk .t2{fill:var(--ep-g);opacity:.62}.ep-tk .t3{stroke:var(--oe-text-primary);stroke-width:1.6;stroke-dasharray:4 3}
+.ep-rg{display:block;width:100%;height:16px;margin-top:8px}.ep-rg .r0{fill:var(--oe-surface)}.ep-rg .r1{fill:var(--ep-g)}.ep-rg path{fill:none;vector-effect:non-scaling-stroke}.ep-rg .r2{stroke:var(--oe-text-primary);stroke-width:2;stroke-dasharray:3 2}.ep-rg .r3{stroke:var(--ep-n);stroke-width:5}
+.ep-tk .ep-rl{display:flex;justify-content:space-between;gap:6px}
+.ep-st{display:flex;gap:2px;height:22px;border-radius:7px;overflow:hidden;margin:4px 0 10px}.ep-st i,.ep-sl i{background:var(--ep-n);min-width:3px}.ep-st .b,.ep-sl .b{background:var(--oe-text-tertiary)}.ep-st .c,.ep-sl .c{background:var(--ep-g)}
+.ep-sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px 14px;margin:0}.ep-sl dt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--oe-text-secondary)}.ep-sl dt i{width:8px;height:8px;border-radius:2px;flex:none}.ep-sl dd{margin:0;font-size:15px;font-weight:650;white-space:nowrap}
+.ep-p{position:relative;display:block;height:8px;border-radius:4px;background:var(--ep-g);margin:10px 0 8px}.ep-p i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ep-n);border:2px solid var(--oe-bg)}
+.ep-body .ec-h3,.ep-body .ec-h4{margin-top:26px}.ep-body .ec-sbody>.ec-h3:first-child,.ep-body .ec-sbody>.ec-h4:first-child{margin-top:6px}
+.ep-s{font-size:12px;color:var(--oe-text-tertiary);margin:10px 0 0}.ep-no{background:var(--oe-surface);border-radius:14px;padding:16px}.ep-no b{font-size:15px;font-weight:650}.ep-no p{font-size:13px;color:var(--oe-text-secondary);margin:4px 0 0}
+.oe .oe-t .ec-btn{display:inline;border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--ep-n);font-weight:600}
+@media(max-width:600px){.oe .ep-body .ec-sub>summary{display:grid;grid-template-columns:1fr auto;gap:0 10px}.oe .ep-body .ec-sub>summary>b,.oe .ep-body .ec-sub>summary>.sub{grid-column:1}.oe .ep-body .ec-sub>summary::after{grid-column:2;grid-row:1/span 2}}
+@media(min-width:760px){.ep-o{grid-template-columns:repeat(4,1fr)}}
+/* 펼친 순간 한 번만 — 비교 기준 길이에서 지금 길이로 바뀌는 변화를 보여 준다(장식용 움직임 없음) */
+@media(prefers-reduced-motion:no-preference){.ep-body.go .ep-b i+i{animation:ep-b .8s ease-out both}.ep-body.go .ep-d i{animation:ep-d .8s ease-out both}}
+@keyframes ep-b{from{width:var(--b)}}@keyframes ep-d{from{width:0}}
 .oe-k{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--oe-text-secondary)}
 .oe-rg{display:inline-flex;align-items:center;gap:6px;font-size:12px}.oe-rg .ec-term{text-decoration:none}
 .oe-rg::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--oe-neutral)}.oe-rg.p::before{background:var(--oe-positive)}.oe-rg.c::before{background:var(--oe-caution)}
@@ -2103,6 +2222,7 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .oe .ec-acc{border-top:1px solid var(--oe-divider)}.oe .ec-acc>summary .ec-ic{display:none}
 .oe .ec-body{padding:2px 0 16px}.oe .ec-body>.ec-modebar{display:none}
 .oe-m .ec-acc .ec-body{padding-bottom:20px}
+.ep-up{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;min-height:48px;padding:10px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}.ep-up b{font-weight:600}.ep-up span{font-size:12px;color:var(--ep-n)}
 .oe-bk p{margin:0 0 8px;color:var(--oe-text-primary)}.oe-h4{font-size:13px;font-weight:600;margin:16px 0 6px;color:var(--oe-text-secondary)}.oe-bk>.oe-h4:first-child{margin-top:4px}
 .oe-t{font-size:12px;line-height:1.6;color:var(--oe-text-secondary)!important}
 .oe-n2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px 24px;margin-bottom:8px}
@@ -2224,10 +2344,10 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-ec]");
     if (!b || !b.closest("#ecTab") || b.closest("#oxPanel")) return;
-    const p = b.dataset.ec.split(":"), a = p[0], v = p[1];
+    const p = b.dataset.ec.split(":"), a = p[0]; let v = p[1];
     if (a === "ol") S.ol = v;
     else if (a === "el") S.el = S.elp = v;
-    else if (a === "ep") S.ep = v;
+    else if (a === "eb" || a === "ed" || a === "eh" || a === "eg") S[a] = v;      // 전문가 터미널의 비교 기준
     else if (a === "gl") S.gl = v;
     else if (a === "cl") S.cl = v;
     else if (a === "vz") S.vz = v;
@@ -2255,8 +2375,14 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     else if (a === "xh") { S.xh = S.xh === v ? null : v; S.xt = 1; }      // 한 번 눌러 봤으면 '눌러 보기' 표시는 끈다
     else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
+    else if (a === "ept") {                          // 개요 카드 → 관련 카테고리를 펼치고 그 자리로
+      if (!S.sub["t-" + v]) S.epa = "t-" + v;
+      S.sub["t-" + v] = true; rerender();
+      setTimeout(() => { const el = document.getElementById("ec-t-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
+      return;
+    }
     else if (a === "go") {
-      if (v === "a4" && PRO()) S.ep = p[2] === "geo" ? "geo" : p[2] === "el" ? "rank" : "ind";      // 전문가 화면은 맨 위 구역의 해당 칸으로
+      if (v === "a4" && PRO()) { if (p[2]) { v = p[2] === "geo" ? "t-geo" : "t-meta"; S.sub[v] = true; } }      // 전문가 화면은 위쪽 터미널의 해당 카테고리로
       else { openAcc(v); if (OE_PAR[v]) openAcc(OE_PAR[v]); }
       if (p[2] === "ol") S.ol = p[3];
       if (p[2] === "el") { S.el = S.elp = p[3]; S.mk = "us"; }
@@ -2283,7 +2409,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
       if (d.open && !d.querySelector(":scope > .ec-body")) rerender();    // 펼쳤는데 내용이 없을 때만 만든다(접힌 동안은 비용 0 · 처음부터 펼쳐 그린 것은 다시 안 그림)
     } else if (d.matches("details[data-ecs]")) {
       S.sub[d.dataset.ecs] = d.open;
-      if (d.open && !d.querySelector(":scope > .ec-sbody")) rerender();
+      if (d.open && !d.querySelector(":scope > .ec-sbody")) { S.epa = d.dataset.ecs; rerender(); }
     }
   }, true);
 
