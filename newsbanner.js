@@ -144,7 +144,7 @@ const CSS = `
 .nb-as{font-size:11px;white-space:nowrap}
 .nb-body{display:grid;padding-top:7px}
 .nb-pane{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:space-between}
-.nb-pane[inert]{visibility:hidden}
+.nb-pane[inert]{visibility:hidden;opacity:0}
 .nb-g .nb-main{display:grid;grid-template-columns:62px minmax(0,1fr);gap:11px;align-items:center}
 .nb-gauge{text-align:center;line-height:1.15}
 .nb-gauge svg{display:block;width:62px;height:35px}
