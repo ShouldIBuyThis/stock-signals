@@ -1,0 +1,143 @@
+/* 도움말 STEP 영상 재생 엔진(시안 v2) — 장면 파일이 올린 window.hvScenes[n]을 재생한다.
+   장면 = { html(실제 화면 조각), tag, end, set(page,i,after), steps:[{t,cap,d,f,hl,tap,z,f2,hl2,z2}] }
+   엔진은 화면 내용을 모른다 → 기능 UI가 바뀌면 장면 파일만 갈아 끼운다. MP4·GIF 없음 · 소리는 브라우저 읽어 주기. */
+(function () {
+  "use strict";
+  var HAND = '<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M10 4a3 3 0 0 1 6 0v12.6l2-.5a2.6 2.6 0 0 1 3.2 1.3l.8-.1a2.6 2.6 0 0 1 2.9 1.6l.6 0a2.5 2.5 0 0 1 2.5 2.5V27c0 3.6-1.9 5.7-4 7H12c-2.400-1.500-5.200-5.800-7.600-9.800a2.300 2.300 0 0 1 3.700-2.600l1.900 2.300z" fill="#fff" stroke="#1f2a44" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 34h13.500v4.500H11z" fill="#1f2a44"/><path d="M16 17v5M21 17.500v4.500M24.700 19v3.500" fill="none" stroke="#1f2a44" stroke-width="1.200" stroke-linecap="round"/></svg>';
+  var IC = { play: '<path d="M8 5.500l11 6.500-11 6.500z" fill="currentColor" stroke="none"/>', pause: '<path d="M8.500 5.500v13M15.500 5.500v13"/>', re: '<path d="M5 12a7 7 0 1 0 2.200-5.100"/><path d="M4.500 4v4h4"/>', vol: '<path d="M5 10v4h3l4 3V7l-4 3z"/><path d="M15.500 9.500a3.500 3.500 0 0 1 0 5"/>', mute: '<path d="M5 10v4h3l4 3V7l-4 3z"/><path d="M16 10l4 4M20 10l-4 4"/>', fs: '<path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
+  function ic(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + "</svg>"; }
+  var CSS = ".hvp{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--font);--hvp-dim:rgba(247,248,250,.68);--hvp-l:rgba(0,0,0,.08);--hvp-b:#2a74e0}" +
+    "html[data-theme=dark] .hvp{--hvp-dim:rgba(15,20,28,.7);--hvp-l:rgba(255,255,255,.1);--hvp-b:#6ea8ff}" +
+    ".hvp-top{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 4px 0 16px;border-bottom:1px solid var(--hvp-l);background:var(--surface)}" +
+    ".hvp-h{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}.hvp-no{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}.hvp-ti{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis}" +
+    ".hvp-ix{flex:none;padding:3px 9px;border-radius:999px;background:rgba(49,130,246,.1);color:var(--hvp-b);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    ".hvp-i{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.hvp-i[hidden]{display:none}" +
+    ".hvp-i:hover{background:var(--hvp-l)}.hvp-i:focus-visible,.hvp-sg:focus-visible,.hvp-bt:focus-visible{outline:2px solid #3182f6;outline-offset:-2px}.hvp-i svg{width:20px;height:20px}" +
+    ".hvp-main{flex:1;min-height:0;display:flex;flex-direction:column}.hvp-stage{flex:1;min-height:0;position:relative;overflow:hidden}" +
+    ".hvp-page{position:absolute;left:0;top:0;box-sizing:border-box;padding:12px 12px 56px;transform-origin:0 0;transition:transform .7s cubic-bezier(.3,.7,.2,1);pointer-events:none}" +
+    ".hvp-spot{position:absolute;z-index:5;border-radius:14px;box-shadow:0 0 0 2px #3182f6,0 0 0 4000px var(--hvp-dim);opacity:0;transition:left .5s,top .5s,width .5s,height .5s,opacity .3s;pointer-events:none}" +
+    ".hvp-hand{position:absolute;left:0;top:0;z-index:7;width:34px;height:42px;margin:-2px 0 0 -14px;opacity:0;transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .3s;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}" +
+    ".hvp-hand svg{display:block;width:100%;height:100%;transform-origin:40% 10%;transition:transform .12s}.hvp-hand.dn svg{transform:scale(.86)}" +
+    ".hvp-rip{position:absolute;left:0;top:0;z-index:6;width:0;height:0;pointer-events:none}.hvp-rip:before,.hvp-rip:after{content:'';position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:2px solid #3182f6;background:rgba(49,130,246,.16);opacity:0}" +
+    ".hvp-rip.on:before{animation:hvp-r .62s ease-out}.hvp-rip.on:after{animation:hvp-r .62s ease-out .15s}@keyframes hvp-r{0%{transform:scale(.2);opacity:.75}100%{transform:scale(1.5);opacity:0}}" +
+    ".hvp-tag{position:absolute;left:10px;bottom:10px;z-index:8;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--hvp-l);color:var(--muted);font-size:11px;font-weight:600}" +
+    ".hvp-side{flex:none;padding:12px 16px 10px;background:var(--surface);border-top:1px solid var(--hvp-l)}.hvp-steps{display:none;margin:0;padding:0;list-style:none}.hvp-cap{margin:0;min-height:4.5em;font-size:15px;font-weight:500;line-height:1.5;word-break:keep-all}" +
+    ".hvp-ctl{flex:none;display:flex;align-items:center;gap:2px;height:52px;padding:0 4px;background:var(--surface);border-top:1px solid var(--hvp-l)}.hvp-bar{flex:1;min-width:0;display:flex;gap:3px;margin:0 6px}" +
+    ".hvp-sg{flex:1 1 0;min-width:0;height:40px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center}.hvp-sg i{display:block;width:100%;height:4px;border-radius:2px;background:var(--hvp-l);overflow:hidden}.hvp-sg u{display:block;width:0;height:100%;background:#3182f6}" +
+    ".hvp-ck{flex:none;margin:0 4px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    ".hvp-end{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--hvp-dim)}.hvp-end[hidden]{display:none}" +
+    ".hvp-ec{width:100%;max-width:320px;padding:22px 20px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--hvp-l);text-align:center}.hvp-ec b{display:block;font-size:17px}.hvp-ec p{margin:6px 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted);word-break:keep-all}" +
+    ".hvp-bt{display:block;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:12px;background:#3182f6;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}.hvp-bt+.hvp-bt{margin-top:8px}.hvp-bt.g{background:var(--hvp-l);color:var(--ink)}" +
+    "@media(min-width:900px){.hvp-main{flex-direction:row}.hvp-side{width:340px;box-sizing:border-box;padding:22px 20px;border-top:0;border-left:1px solid var(--hvp-l);display:flex;flex-direction:column;gap:18px;overflow:auto}.hvp-cap{min-height:6em;font-size:17px}" +
+    ".hvp-steps{display:block}.hvp-steps li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--muted);cursor:pointer}.hvp-steps li b{flex:none;width:22px;font-size:12px;font-variant-numeric:tabular-nums}" +
+    ".hvp-steps li.dn{color:var(--ink)}.hvp-steps li.on{background:rgba(49,130,246,.1);color:var(--ink);font-weight:700}.hvp-steps li.on b{color:var(--hvp-b)}}" +
+    "@media(prefers-reduced-motion:reduce){.hvp-page,.hvp-hand,.hvp-spot{transition-duration:.01s}}";
+  var S = null;
+  function pad(n) { return ("0" + n).slice(-2); }
+  function mmss(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + pad(s % 60); }
+  function quiet() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } }
+  function close() {
+    if (!S) return;
+    cancelAnimationFrame(S.raf); quiet(); removeEventListener("keydown", S.key, true); removeEventListener("resize", S.rs);
+    if (document.fullscreenElement) try { document.exitFullscreen(); } catch (e) { }
+    S.el.remove(); document.documentElement.style.overflow = S.ov; if (S.back && S.back.focus) S.back.focus(); S = null;
+  }
+  function open(n, list, playFn) {
+    close();
+    if (!document.getElementById("hvp-css")) { var c = document.createElement("style"); c.id = "hvp-css"; c.textContent = CSS; document.head.appendChild(c); }
+    var meta = list[n - 1], sc = (window.hvScenes || {})[n], steps = sc ? sc.steps : [], starts = [], total = 0;
+    steps.forEach(function (s) { starts.push(total); total += s.d; });
+    var el = document.createElement("div"); el.className = "hvp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "STEP " + pad(n) + " " + meta.ti);
+    el.innerHTML = '<div class="hvp-top"><div class="hvp-h"><span class="hvp-no">STEP ' + pad(n) + '</span><b class="hvp-ti">' + meta.ti + '</b></div><span class="hvp-ix"></span><button type="button" class="hvp-i" data-a="x" aria-label="닫기">' + ic("x") + "</button></div>" +
+      '<div class="hvp-main"><div class="hvp-stage"><div class="hvp-page">' + (sc ? sc.html : "") + '<i class="hvp-spot"></i></div><i class="hvp-rip"></i><i class="hvp-hand">' + HAND + "</i>" + (sc && sc.tag ? '<span class="hvp-tag">' + sc.tag + "</span>" : "") + '<div class="hvp-end" hidden></div></div>' +
+      '<div class="hvp-side"><p class="hvp-cap" aria-live="polite"></p><ol class="hvp-steps">' + steps.map(function (s, i) { return '<li data-go="' + i + '"><b>' + pad(i + 1) + "</b>" + s.t + "</li>"; }).join("") + "</ol></div></div>" +
+      '<div class="hvp-ctl"><button type="button" class="hvp-i" data-a="pp"></button><button type="button" class="hvp-i" data-a="re" aria-label="처음부터 다시 보기">' + ic("re") + '</button><div class="hvp-bar">' +
+      steps.map(function (s, i) { return '<button type="button" class="hvp-sg" data-go="' + i + '" style="flex-grow:' + s.d + '" aria-label="' + (i + 1) + "단계 · " + s.t + '"><i><u></u></i></button>'; }).join("") +
+      '</div><span class="hvp-ck"></span><button type="button" class="hvp-i" data-a="mu"></button><button type="button" class="hvp-i" data-a="fs" aria-label="전체화면">' + ic("fs") + "</button></div>";
+    var $ = function (q) { return el.querySelector(q); }, page = $(".hvp-page"), stage = $(".hvp-stage"), spot = $(".hvp-spot"), hand = $(".hvp-hand"), rip = $(".hvp-rip"), end = $(".hvp-end");
+    var st = S = { el: el, i: -1, t: 0, after: false, playing: false, mute: false, hold: 0, last: 0, raf: 0, ov: document.documentElement.style.overflow, back: document.activeElement };
+    var Wd = 390, base = 1, sw = 0, sh = 0, C = { s: 1, tx: 0, ty: 0 };
+    function q(sel) { return sel ? page.querySelector(sel) : null; }
+    // 변환(확대·이동)과 무관한 원래 좌표 — offset 사슬로 잰다(전환 도중에 재도 값이 같다)
+    function box(e) { var x = 0, y = 0, o = e; while (o && o !== page) { x += o.offsetLeft; y += o.offsetTop; o = o.offsetParent; } return { x: x, y: y, w: e.offsetWidth, h: e.offsetHeight }; }
+    // 무대가 넓으면 화면 조각을 640px 폭으로 그려 키우고, 좁으면 실제 폭 그대로(1:1) 보여 준다 → 옆 여백 없음
+    function layout() { sw = stage.clientWidth; sh = stage.clientHeight; Wd = sw >= 560 ? Math.min(sw, 640) : Math.min(sw, 430); base = sw / Wd; page.style.width = Wd + "px"; }
+    function cam(b, z) {
+      var s = Math.min(base * (z || 1), (sh - 28) / b.h), tx = sw / 2 - (b.x + b.w / 2) * s, ty = b.h * s > sh * .7 ? (sh - b.h * s) / 2 - b.y * s : sh * .42 - (b.y + b.h / 2) * s, mx = sw - Wd * s, my = sh - page.offsetHeight * s;   // 대상이 무대보다 길면 그만큼만 줄여 통째로 보여 준다
+      tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
+      C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
+    }
+    function pose() {
+      var s = steps[st.i], a = st.after; if (sc.set) sc.set(page, st.i, a);
+      var f = q(a && s.f2 || s.f); cam(f ? box(f) : { x: 0, y: 0, w: Wd, h: 1 }, (a && s.z2) || s.z || 1);
+      var h = q(a && s.hl2 !== undefined ? s.hl2 : s.hl);
+      if (h) { var b = box(h); spot.style.cssText = "left:" + (b.x - 6) + "px;top:" + (b.y - 6) + "px;width:" + (b.w + 12) + "px;height:" + (b.h + 12) + "px;opacity:1"; } else spot.style.opacity = 0;
+      var tp = q(s.tap);
+      if (tp) { var t = box(tp), x = C.tx + (t.x + Math.min(t.w * .5, 150)) * C.s, y = C.ty + (t.y + t.h * .55) * C.s; hand.style.transform = rip.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; hand.style.opacity = 1; } else hand.style.opacity = 0;
+    }
+    function ui() {
+      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap;
+      [].forEach.call(el.querySelectorAll(".hvp-steps li"), function (li, k) { li.className = k === st.i ? "on" : k < st.i ? "dn" : ""; });
+    }
+    function bar() {
+      var u = el.querySelectorAll(".hvp-sg u");
+      for (var k = 0; k < u.length; k++) u[k].style.width = (k < st.i ? 100 : k > st.i ? 0 : Math.min(100, (st.t - starts[k]) / steps[k].d * 100)).toFixed(1) + "%";
+      $(".hvp-ck").textContent = mmss(st.t) + " / " + mmss(total);
+    }
+    function btns() {
+      var pp = $("[data-a=pp]"), mu = $("[data-a=mu]");
+      pp.innerHTML = ic(st.playing ? "pause" : "play"); pp.setAttribute("aria-label", st.playing ? "일시정지" : "재생");
+      mu.innerHTML = ic(st.mute ? "mute" : "vol"); mu.setAttribute("aria-label", st.mute ? "소리 켜기" : "음소거"); mu.setAttribute("aria-pressed", st.mute);
+    }
+    function say(txt) { if (st.mute || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "ko-KR"; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { } }
+    function talking() { try { return !st.mute && !!window.speechSynthesis && speechSynthesis.speaking; } catch (e) { return false; } }
+    function enter(i) { st.i = i; st.after = false; st.hold = 0; end.hidden = true; pose(); ui(); say(steps[i].say || steps[i].cap); }
+    function tap() {
+      st.after = true; hand.classList.add("dn"); setTimeout(function () { hand.classList.remove("dn"); }, 170);
+      rip.classList.remove("on"); void rip.offsetWidth; rip.classList.add("on"); setTimeout(function () { if (S === st && st.after) pose(); }, 150);
+    }
+    function finish() {
+      st.t = total; st.playing = false; bar(); btns(); hand.style.opacity = 0; spot.style.opacity = 0; var nx = list[n];
+      end.innerHTML = '<div class="hvp-ec"><b>STEP ' + pad(n) + " 끝</b><p>" + (sc.end || "") + "</p>" + (nx ? '<button type="button" class="hvp-bt" data-a="nx">다음 · STEP ' + pad(n + 1) + " " + nx.ti + "</button>" : "") + '<button type="button" class="hvp-bt g" data-a="re">다시 보기</button></div>';
+      end.hidden = false; end.querySelector("button").focus();
+    }
+    function play(on) { st.playing = on; try { if (window.speechSynthesis) on ? speechSynthesis.resume() : speechSynthesis.pause(); } catch (e) { } btns(); }
+    function go(i) { st.t = starts[i]; enter(i); bar(); }
+    function tick(now) {
+      st.raf = requestAnimationFrame(tick); var dt = Math.min(100, now - st.last); st.last = now; if (!st.playing) return;
+      var i = st.i, s = steps[i], e = starts[i] + s.d, nt = st.t + dt;
+      if (nt >= e && talking() && st.hold < 4000) { st.hold += dt; nt = e - 1; }   // 읽어 주기가 덜 끝났으면 최대 4초 기다린다
+      st.t = nt;
+      if (s.tap && !st.after && nt - starts[i] >= s.d * (s.at || .42)) tap();
+      if (nt >= e) { if (i + 1 < steps.length) enter(i + 1); else return finish(); }
+      bar();
+    }
+    el.addEventListener("click", function (ev) {
+      var g = ev.target.closest("[data-go]"); if (g) { go(+g.dataset.go); if (!st.playing) play(true); return; }
+      var b = ev.target.closest("[data-a]"); if (!b) return; var a = b.dataset.a;
+      if (a === "x") close(); else if (a === "pp") { if (st.t >= total) { go(0); play(true); } else play(!st.playing); } else if (a === "re") { go(0); play(true); }
+      else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); btns(); }
+      else if (a === "fs") { if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); }
+      else if (a === "nx") playFn(n + 1);
+    });
+    st.key = function (ev) {
+      if (ev.key === "Escape") { if (!document.fullscreenElement) close(); }
+      else if (ev.key === "Tab") { var f = [].filter.call(el.querySelectorAll("button"), function (b) { return b.offsetParent; }), a = f[0], z = f[f.length - 1]; if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } }
+      else if (!sc) return;
+      else if (ev.key === " " && ev.target.tagName !== "BUTTON") { ev.preventDefault(); play(!st.playing); }
+      else if (ev.key === "ArrowRight" && st.i + 1 < steps.length) go(st.i + 1); else if (ev.key === "ArrowLeft" && st.i > 0) go(st.i - 1);
+    };
+    st.rs = function () { layout(); if (sc && st.i >= 0) pose(); };
+    addEventListener("keydown", st.key, true); addEventListener("resize", st.rs);
+    document.body.appendChild(el); document.documentElement.style.overflow = "hidden"; if (!el.requestFullscreen) $("[data-a=fs]").hidden = true;
+    layout();
+    if (!sc) {   // 아직 장면이 없는 편 — 지어낸 화면을 보여 주지 않고 안내만 한다
+      $(".hvp-ix").textContent = "준비 중"; $(".hvp-ctl").style.visibility = "hidden"; $(".hvp-side").style.display = "none";
+      end.innerHTML = '<div class="hvp-ec"><b>STEP ' + pad(n) + " · " + meta.ti + '</b><p>준비 중이에요. 이 기능의 화면이 확정되면 같은 방식으로 만들어요.</p><button type="button" class="hvp-bt g" data-a="x">닫기</button></div>';
+      end.hidden = false; end.querySelector("button").focus(); return;
+    }
+    st.last = performance.now(); enter(0); bar(); play(true); st.raf = requestAnimationFrame(tick); $("[data-a=pp]").focus();
+  }
+  window.hvScenes = window.hvScenes || {};
+  window.hvPlayer = { open: open, close: close };
+})();
