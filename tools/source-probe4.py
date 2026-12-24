@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """읽기 전용 확인(연구용 · 저장 없음): NASA GIBS 층·날짜와 지도 한 장 요청, GDELT 브라우저 직접 호출 조건.
   python tools/source-probe4.py caps            # GIBS WMTS 목록에서 야간 조명·NO2 층과 날짜 범위
-  python tools/source-probe4.py map LAYER DATE lat0,lon0,lat1,lon1 [b64]   # WMS 지도 한 장(상태·형식·크기·CORS)
+  python tools/source-probe4.py map LAYER@DATE@lat0,lon0,lat1,lon1[@jpeg|png][@b64] …   # WMS 지도 한 장(상태·형식·크기·CORS)
+  python tools/source-probe4.py dom LAYER@TileMatrixSet …   # 층 하나의 날짜 범위만 묻는 요청
   python tools/source-probe4.py gdelt           # GDELT DOC 2.0 timelinevol 두 번(8초 간격) — 상태·CORS·캐시 머리말
 요청 식별자는 urllib 기본값, Origin은 example.org(사이트 이름을 밖으로 보내지 않는다). 거절되면 다시 부르지 않는다."""
 import base64
@@ -58,19 +59,28 @@ def wms(layer, date, bbox, w=400, hgt=300, fmt="image/jpeg"):
     return "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?" + urllib.parse.urlencode(q, safe=",:/")
 
 
-def one(layer, date, bbox, b64=False):
-    u = wms(layer, date, bbox)
+def one(layer, date, bbox, fmt="jpeg", b64=False):
+    u = wms(layer, date, bbox, fmt="image/" + fmt)
     st, h, b = get(u)
     ok = st == 200 and h.get("content-type", "").startswith("image/")
-    print(f"[map] {layer} {date} {bbox} → {st} {len(b):,}바이트 {hd(h)}" + ("" if ok else f" 본문 {b[:160]!r}"))
-    if ok:
-        # 거의 한 색(자료 없음)인지 가늠: JPEG 크기가 아주 작으면 빈 그림일 가능성이 높다
-        print(f"  주소 {u}")
-        if b64:
-            s = base64.b64encode(b).decode()
-            for k in range(0, len(s), 3000):
-                print(f"B64 {layer}|{date}|{bbox} {k // 3000:03d} {s[k:k + 3000]}")
+    print(f"[map] {layer} {date} {bbox} {fmt} → {st} {len(b):,}바이트 {hd(h)}" + ("" if ok else f" 본문 {b[:200]!r}"))
+    if ok and b64:
+        s = base64.b64encode(b).decode()
+        for k in range(0, len(s), 3000):
+            print(f"B64 {layer}|{date}|{bbox}|{fmt} {k // 3000:03d} {s[k:k + 3000]}")
     return ok
+
+
+def dom(layer, tms):
+    """층 하나의 날짜 범위만 묻는 가벼운 요청(DescribeDomains)이 되는지 — 주소 형식 두 가지."""
+    base = "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/"
+    for u in (base + f"1.0.0/{layer}/default/{tms}/all/all.xml",
+              base + f"wmts.cgi?SERVICE=WMTS&VERSION=1.0.0&REQUEST=DescribeDomains&LAYER={layer}&TILEMATRIXSET={tms}",
+              base + f"1.0.0/{layer}/default/{tms}/all/2026-11-01--2026-12-31.xml"):
+        st, h, b = get(u, 60)
+        print(f"[dom] {st} {len(b):,}바이트 {hd(h)} {u.split('/best/')[1][:110]}")
+        print("   ", re.sub(r"\s+", " ", b.decode("utf-8", "replace"))[:700])
+        time.sleep(1)
 
 
 def gdelt():
@@ -97,8 +107,11 @@ if __name__ == "__main__":
         caps()
     elif a[0] == "map":
         for spec in a[1:]:
-            p = spec.split("@")          # LAYER@DATE@bbox[@b64]
-            one(p[0], p[1], p[2], len(p) > 3)
+            p = spec.split("@")          # LAYER@DATE@bbox[@jpeg|png][@b64]
+            one(p[0], p[1], p[2], p[3] if len(p) > 3 else "jpeg", len(p) > 4)
             time.sleep(1)
+    elif a[0] == "dom":
+        for spec in a[1:]:
+            dom(*spec.split("@"))
     elif a[0] == "gdelt":
         gdelt()
