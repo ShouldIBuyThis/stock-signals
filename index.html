@@ -9,8 +9,9 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=7"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=8"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=2" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
+<script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
@@ -6576,6 +6577,13 @@ function themeForecastHtml0(){
     </details>
   </div>`;
 }
+/* 2026-12-24 테마 흐름 가변형 히트맵(themeflow.js · 칸 넓이 = 당일 가격 변동 강도). sectorStats() 결과와 강한·약한 테마 고르는 함수를
+   그대로 넘겨 그리기만 맡긴다. 파일을 못 받았거나 그리다 오류가 나면 기존 칸 화면(legacy)을 그대로 보인다.
+   등락률·1배 환산·테마 구성·종목 분류는 여기서 바뀌지 않는다. */
+function themeFlowHtml(groups, hotOf, coldOf, legacy){
+  try { const h = window.ThemeFlow && window.ThemeFlow.html(groups, {market: state.market, hotOf, coldOf}); if (h) return h; } catch (e) {}
+  return legacy;
+}
 function renderTheme(){
   if (state.market === "hk") return hkMarketHtml(true);   // 🇭🇰 시장 버튼 = 홍콩 따로 보기 화면(일반 목록·랭킹 밖)
   const list = visible();
@@ -6640,7 +6648,7 @@ function renderTheme(){
 
   <div class="section">
     <div class="section-h"><h2>테마 흐름</h2><span class="pill">전일 종가 기준</span><span class="sub">레버리지 1배 환산 · 상승=빨강, 하락=파랑</span></div>
-    ${secGroups.map(([lab, ss]) => `${lab ? `<div class="heat-mk">${lab}</div>` : ""}<div class="heat">
+    ${themeFlowHtml(secGroups, hotOf, coldOf, `${secGroups.map(([lab, ss]) => `${lab ? `<div class="heat-mk">${lab}</div>` : ""}<div class="heat">
       ${ss.map(x=>`<div class="heat-item ${heatClass(x.avg)}" data-themefilter="${esc(x.name)}" role="button" tabindex="0" title="${esc(x.name)} 종목 모아보기">
         <div class="hname">${esc(x.name)}</div>
         <div class="hval num ${chgCls(x.avg)}">${has(x.avg)?(x.avg>0?"+":"")+x.avg.toFixed(2)+"%":"—"}</div>
@@ -6651,7 +6659,7 @@ function renderTheme(){
       ${secGroups.map(([lab, ss]) => { const hot = hotOf(ss), cold = coldOf(ss), p = lab ? lab.split(" ")[0] + " " : "";
         return `🔥 ${p}<b>강한 테마</b> ${hot.length?hot.map(x=>`${esc(x.name)} <span class="up num">+${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}<br>
       🧊 ${p}<b>약한 테마</b> ${cold.length?cold.map(x=>`${esc(x.name)} <span class="down num">${x.avg.toFixed(1)}%</span>`).join(" · "):"없음"}`; }).join("<br>")}
-    </div>
+    </div>`)}
     ${themeForecastHtml()}
   </div>
   ${marketBar()}

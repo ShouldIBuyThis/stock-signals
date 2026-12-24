@@ -17,8 +17,8 @@
 """
 import argparse, os, re, shutil, sys
 
-PAGES = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "i18n.js", "i18n-en.js", "i18n-en2.js", "terms.html", "signals.json", ".nojekyll"]
-CODE = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js"]
+PAGES = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "themeflow.js", "i18n.js", "i18n-en.js", "i18n-en2.js", "terms.html", "signals.json", ".nojekyll"]
+CODE = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "themeflow.js"]
 OPTIONAL = {"capacity.json"}   # 배포 때 tools/capacity.py가 _site 안에 만든다(저장소에는 없음). 그 밖의 자료는 전부 있어야 한다
 JSON_RE = re.compile(r"""["'`]((?:\./)?[A-Za-z0-9_\-/]+\.json)["'`?]""")
 
