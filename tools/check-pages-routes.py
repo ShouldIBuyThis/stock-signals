@@ -12,7 +12,8 @@ listed = set((on.get("workflow_run") or {}).get("workflows") or [])
 miss = []
 # 화면이 읽지 않아 배포하지 않는 자료만 커밋하는 워크플로는 배포 경로가 필요 없다(tools/build-site.py가 이 폴더를 올리지 않는다).
 # 2026-12-18 capture-fixture.yml(캡처 판독 정답 5분봉 · 시험 전용) — 수집할 때마다 사이트를 다시 배포하지 않으려고 뺀다.
-NO_DEPLOY = ("backtest/capture-fixtures",)
+# 2026-12-24 fear-greed.yml(공포·탐욕 게이지) — 화면이 main의 새 자료를 먼저 읽고, 배포본은 update.yml이 배포할 때 함께 새로워진다. 하루 2~3번 재배포하지 않는다.
+NO_DEPLOY = ("backtest/capture-fixtures", "backtest/fear_greed.json")
 for f in sorted(W.glob("*.yml")):
     if f.name in ("update.yml", "pages-static.yml"): continue
     t = f.read_text(encoding="utf-8")
