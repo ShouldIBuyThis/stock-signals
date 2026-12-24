@@ -151,6 +151,43 @@ def gibs():
         print("   ", " | ".join(out))
 
 
+def gibsimg():
+    """시안용: 지역별 야간 조명 사진 한 장씩(화면과 같은 400x300 JPEG)과 NO2 지도 층이 GIBS에 있는지."""
+    import base64
+    import math
+    L = "VIIRS_NOAA20_GapFilled_BRDF_Corrected_DayNightBand_Radiance"
+    st, h, b = get(f"https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/{L}/default/500m/all/all.xml", 120)
+    m = re.search(r"<Domain>([^<]+)</Domain>", b.decode("utf-8", "replace")) if st == 200 else None
+    last = m.group(1).split(",")[-1].split("/")[1] if m else None
+    print(f"[gibs 관측일] {st} 마지막 {last}")
+    st, h, b = get("https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/WMTSCapabilities.xml", 300)
+    t = b.decode("utf-8", "replace") if st == 200 else ""
+    ids = re.findall(r"<ows:Identifier>([^<]+)</ows:Identifier>", t)
+    no2 = sorted({x for x in ids if re.search(r"NO2|Nitrogen", x, re.I)})
+    print(f"[gibs 층 목록] {st} {len(b):,}바이트 · 층 {len(set(ids))}개 · NO2 관련 {no2[:12]}")
+    for nm in no2[:3]:
+        s2, h2, b2 = get(f"https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/{nm}/default/2km/all/all.xml", 60)
+        print(f"   {nm} 날짜 범위 {s2} {re.findall(r'<Domain>([^<]+)</Domain>', b2.decode('utf-8', 'replace'))[:1]}")
+    if not last:
+        return
+    pick = {"bs": .25, "sip": .25, "lh": .25, "hfa": .25, "cfd": .25, "qa": .25, "nd": .25}
+    yago = f"{int(last[:4]) - 1}{last[4:]}"
+    for z in SZ.ZONES:
+        if z[0] not in pick:
+            continue
+        dy = pick[z[0]]; dx = dy * 4 / 3 / math.cos(z[3] * math.pi / 180)
+        for d in (last, yago):
+            u = (f"https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS={L}&CRS=EPSG:4326"
+                 f"&BBOX={z[3] - dy:.3f},{z[4] - dx:.3f},{z[3] + dy:.3f},{z[4] + dx:.3f}&WIDTH=400&HEIGHT=300&FORMAT=image/jpeg&TIME={d}")
+            st, h, b = get(u, 120)
+            ok = st == 200 and b[:2] == b"\xff\xd8"
+            print(f"[gibs 사진 {z[0]} {d}] {st} {len(b):,}바이트 {'JPEG' if ok else b[:80]}")
+            if ok and len(b) > 2000:
+                raw = base64.b64encode(b).decode()
+                for i in range(0, len(raw), 3000):
+                    print(f"B64 img_{z[0]}_{d} {i // 3000} {raw[i:i + 3000]}")
+
+
 def wb():
     for c in ("IPTOTSAKD", "IPTOTNSKD", "DXGSRMRCHNSCD", "DMGSRMRCHNSCD", "DXGSRMRCHSACD"):
         st, h, b = get(f"https://api.worldbank.org/v2/country/CHN/indicator/{c}?source=15&date=2019M01:2026M12&format=json&per_page=200", 120)
@@ -200,6 +237,6 @@ def temis():
 if __name__ == "__main__":
     for a in sys.argv[1:] or ["firms"]:
         try:
-            {"firms": firms, "power": power, "gibs": gibs, "wb": wb, "trade": trade, "temis": temis}[a]()
+            {"firms": firms, "power": power, "gibs": gibs, "gibsimg": gibsimg, "wb": wb, "trade": trade, "temis": temis}[a]()
         except Exception as e:
             print(f"[{a}] 실패 {type(e).__name__} {e}")

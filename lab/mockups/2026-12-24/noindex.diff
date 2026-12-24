@@ -1,0 +1,22 @@
+--- a/index.html
++++ b/index.html
+@@ -5,7 +5,7 @@
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <meta name="color-scheme" content="light">
+ <!-- 2026-11-11 사용자 지시: AI·자동 수집·학습 금지(이용약관 terms.html · LICENSE). noai = AI 학습 거부 표시, tdm-reservation = 텍스트·데이터 마이닝 권리 유보(W3C TDMRep) -->
+-<meta name="robots" content="noai, noimageai">
++<meta name="robots" content="noindex, noai, noimageai">
+ <meta name="tdm-reservation" content="1">
+ <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
+ <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
+--- a/terms.html
++++ b/terms.html
+@@ -3,7 +3,7 @@
+ <head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+-<meta name="robots" content="noai, noimageai">
++<meta name="robots" content="noindex, noai, noimageai">
+ <meta name="tdm-reservation" content="1">
+ <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
+ <title>이용약관 · AI 수집 금지 — 지금이니?</title>
