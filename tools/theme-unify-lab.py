@@ -179,10 +179,23 @@ def apply_classification(cls, repo, ED, OX, LR, allow_drift=False):
 
 
 # ───────────────────────────── 같은 자료를 여섯 실행이 나눠 쓴다 ─────────────────────────────
+ASOF = None   # --asof: 저장본과 같은 날까지만 쓰는 재현 진단(판정에는 쓰지 않는다)
+NO_EIA = False   # --no-eia: 미국 에너지정보청 5개 지표를 못 받던 때(2026-12-24 수집 수정 전)를 그대로 흉내 내는 재현 진단
+
+
 def install_cache(LQR, LR, OX, synth):
     """가격·실물경제·유동성 원자료를 한 번만 받고 나머지 실행은 같은 값을 다시 쓴다(같은 조건 비교 + 출처 부담 줄이기).
        계산은 바꾸지 않는다 — 받은 값을 그대로 돌려줄 뿐이다."""
+    if NO_EIA:   # 수집 함수가 실패하면 기존 코드가 그 지표를 빼고 계산한다(수정 전과 같은 길)
+        def _off(key):
+            raise RuntimeError("진단: 이 지표를 받지 않음")
+        LR.ED.ES.eia_series = _off
+        log("  [진단] 미국 에너지정보청 지표 5개를 받지 않는다(수집 수정 전 상태 흉내)")
     if synth:
+        if ASOF is not None:
+            fps = OX.fetch_prices
+            OX.fetch_prices = lambda tickers, start, synthetic=False, sess=None: {
+                t: v[v.index <= ASOF] for t, v in fps(tickers, start, synthetic=synthetic, sess=sess).items()}
         return
     d = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "theme-unify-cache")
     os.makedirs(d, exist_ok=True)
@@ -211,14 +224,18 @@ def install_cache(LQR, LR, OX, synth):
             with open(p, "wb") as f:
                 pickle.dump(have, f)
         log(f"  가격 캐시: 요청 {len(set(tickers))} · 새로 받음 {len(need)} · 보유 {len(have)}")
-        return {t: have[t] for t in tickers if t in have}
+        out = {t: have[t] for t in tickers if t in have}
+        if ASOF:   # 재현 진단 전용: 그날까지의 봉만 남긴다(받은 값 자체는 그대로 · 뒤 날짜만 버림)
+            out = {t: v[v.index <= ASOF] for t, v in out.items()}
+            log(f"  [진단] 기준일 고정 {ASOF} — 그 뒤 봉은 버렸다")
+        return out
     OX.fetch_prices = fetch_prices
     lp0 = LQR.liquidity_panel
     LQR.liquidity_panel = lambda repo: cached("liq", lambda: lp0(repo))
     ei0 = LR.econ_inputs
 
     def econ_inputs(repo, out_dir, today, synth_):
-        Z, lag_of, lag_rows, chk = cached("econ_" + today, lambda: ei0(repo, out_dir, today, synth_))
+        Z, lag_of, lag_rows, chk = cached("econ_" + today + ("_noeia" if NO_EIA else ""), lambda: ei0(repo, out_dir, today, synth_))
         return Z, lag_of, lag_rows, dict(chk or {}, shared=True)
     LR.econ_inputs = econ_inputs
 
@@ -444,7 +461,7 @@ def job_liq(a, tmp):
                     f"통과 {r.get('pass')} {r.get('why') or ''}")
     if "lookahead" in out:
         log("  미래 정보 시험:", json.dumps(out["lookahead"], ensure_ascii=False))
-    dump(f"liq_{a.cls}", out)
+    dump(f"liq_{a.cls}" + ("_asof" if a.asof else "") + ("_noeia" if a.no_eia else ""), out)
 
 
 def lookahead_liq(LR, cap, bm0, al0, rv0):
@@ -602,7 +619,7 @@ def job_lx(a, tmp):
                 r = W_.get(w) or {}
                 log(f"    {w:5s} 픽 {r.get('n')} · 적중 {r.get('hit_abs')}% · 기준선 {r.get('base')}% · 개선 {r.get('lift')}%p(p {r.get('lift_p')}) · "
                     f"초과수익 {r.get('exc')}% · 초과적중 {r.get('hit_exc')}% · 전/후반 {r.get('h1_abs')}/{r.get('h2_abs')} · p {r.get('p')}")
-    dump(f"lx_{a.cls}", out)
+    dump(f"lx_{a.cls}" + ("_asof" if a.asof else "") + ("_noeia" if a.no_eia else ""), out)
 
 
 # ───────────────────────────── 구성·연결표만 보기 ─────────────────────────────
@@ -633,8 +650,14 @@ def main():
     ap.add_argument("--lookahead", action="store_true")
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--allow-drift", action="store_true", help="구성 지문이 달라도 계속(사전 등록 구성과 다름을 로그에 남긴다)")
+    ap.add_argument("--no-eia", action="store_true", help="재현 진단 전용: 에너지정보청 지표 5개를 받지 않는다. 판정에는 쓰지 않는다")
+    ap.add_argument("--asof", help="재현 진단 전용: 이 날짜(YYYY-MM-DD)까지의 가격만 쓴다. 판정에는 쓰지 않는다")
     a = ap.parse_args()
     a.repo = os.path.abspath(a.repo)
+    global ASOF, NO_EIA
+    NO_EIA = bool(a.no_eia)
+    if a.asof:
+        ASOF = pd.Timestamp(a.asof)
     tmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "theme-unify-out")
     os.makedirs(tmp, exist_ok=True)
     if a.show:
