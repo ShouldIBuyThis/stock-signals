@@ -1,0 +1,53 @@
+name: 공포·탐욕 게이지 자료 (비트코인 · CNN · 나스닥)
+
+# 화면 표시 전용(원장·신호·순위와 무관). backtest/fear_greed.json 하나만 커밋한다. 2026-12-24 사용자 승인.
+# 미장(07:15 KST)·국장(16:10 KST) 갱신이 끝난 뒤 한 번씩 받는다. 3시간 안에 이미 받았으면 부르지 않는다.
+# 주말에는 갱신이 없어서 비트코인 값이 멈추므로 토·일에 한 번씩만 따로 받는다.
+# 화면은 raw.githubusercontent.com의 main 자료를 먼저 읽으므로 Pages 재배포가 필요 없다. 실패해도 갱신·배포에는 영향이 없다.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+  schedule:
+    - cron: '23 1 * * 0,6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fear-greed
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            tools
+            backtest/fear_greed.json
+          sparse-checkout-cone-mode: false
+      - name: 받기
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: python3 tools/fear-greed.py backtest/fear_greed.json
+      - name: 커밋
+        run: |
+          set -euo pipefail
+          cp backtest/fear_greed.json "$RUNNER_TEMP/fg.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git switch -qfC fg-out origin/main
+            cp "$RUNNER_TEMP/fg.json" backtest/fear_greed.json
+            git add backtest/fear_greed.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -qm "auto: 공포·탐욕 게이지 자료 [skip ci]"
+            if git push -q origin HEAD:main; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
