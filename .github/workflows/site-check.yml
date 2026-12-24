@@ -16,6 +16,7 @@ on:
       - 'backtest/peak-highlights.json'
       - 'tools/peak-combo-lab.py'
       - 'tools/test_combo_blocks.py'
+      - 'tools/test-ledger-gate.py'
       - 'tools/test-site-mobile.js'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
@@ -54,6 +55,8 @@ jobs:
         run: python tools/check-inline-js.py
       - name: 뉴스 보도량 검색어(CI 수집 = 브라우저 보완)
         run: python tools/test-gdelt-queries.py
+      - name: 원장 연속성 관문(일봉 누락 재발 방지)
+        run: python tools/test-ledger-gate.py
       - name: 화면 블록 = 연구 블록 대조
         run: python tools/test_combo_blocks.py
       - name: 기존 패턴 정의 회귀
