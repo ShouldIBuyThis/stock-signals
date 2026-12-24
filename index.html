@@ -9,7 +9,7 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=8"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=9"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=2" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
 <script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
@@ -55,7 +55,6 @@ html[data-theme="dark"] .search{background:#26303f}
 html[data-theme="dark"] .btn-admin{background:#2c384b;color:#cfd8ea}
 html[data-theme="dark"] .sresult{background:var(--surface);border-color:var(--line)}
 html[data-theme="dark"] .sresult button{border-bottom-color:var(--line)}
-html[data-theme="dark"] .thanks{background:var(--up);color:#1a0e0e}
 html[data-theme="dark"] table.cmp th{background:var(--surface2)}
 html[data-theme="dark"] .modal-box input[type=text],html[data-theme="dark"] #manualUrl{background:var(--surface2);color:var(--ink);border-color:var(--line)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -566,11 +565,19 @@ details.acc summary::before{content:"▸ ";color:var(--faint)}
 details.acc[open] summary::before{content:"▾ "}
 
 /* 방명록 */
-.guest{text-align:center;padding:20px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
-.hearts{font-size:34px;font-weight:800;color:var(--up)}
-.thanks{margin-top:12px;background:var(--up);color:#fff;border-radius:999px;padding:11px 26px;font-size:14px;font-weight:700}
+/* 2026-12-24 사용자 지시 "방명록 하트는 작게 바꾸고 세련되게" — 한 줄짜리 단정한 칸(옵션·경제 규격: 모서리 16px·글자 13/12px·단추 10px).
+   하트 그림만 작은 SVG로 바꿨다. 누르면 올라가는 효과·집계 주소·저장 방식(addHeart·loadHearts)은 그대로다. */
+.guest{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 14px;padding:14px 16px;background:var(--surface);border-radius:16px;letter-spacing:-.02em}
+.guest-t{font-size:13px;font-weight:600;line-height:1.45;word-break:keep-all}
+.guest-s{grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:12px;line-height:1.5;color:var(--muted)}
+.hearts{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.guest svg,.heartfx svg{flex:none;width:12px;height:12px;fill:var(--up);pointer-events:none}
+.thanks{grid-column:2;grid-row:1/span 2;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:10px;background:var(--neutral-soft);font-size:13px;font-weight:600;white-space:nowrap}
 .thanks:active{transform:scale(.96)}
-.heartfx{position:fixed;pointer-events:none;font-size:20px;z-index:80;animation:fly 1s ease-out forwards}
+.heartfx{position:fixed;pointer-events:none;line-height:0;z-index:80;animation:fly 1s ease-out forwards}
+.heartfx svg{width:15px;height:15px}
+/* 도움말 v2(help-ui.js)를 받는 짧은 동안 옛 화면이 번쩍 보였다 바뀌지 않게 가린다 — 1.2초 뒤에는 받든 못 받든 보인다 */
+.help-wait{visibility:hidden}
 @keyframes fly{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-56px) scale(1.5)}}
 
 footer{margin-top:26px;border-top:1px solid var(--line);padding:16px 0 30px;font-size:11.5px;color:var(--faint);line-height:1.8}
@@ -8919,10 +8926,9 @@ function renderHelp(){
   return `
   <div class="section">
     <div class="guest">
-      <div class="hearts"><span id="hcount">…</span> 💗</div>
-      <div style="margin:9px 0 4px;color:var(--muted);font-size:13px">이 사이트가 도움이 됐다면 하트를 남겨주세요</div>
-      <button class="thanks" id="btnThanks">Thank you 💗</button>
-      <div style="margin-top:11px;font-size:10.5px;color:var(--faint)">숫자는 모든 방문자와 공유돼요</div>
+      <div class="guest-t">이 사이트가 도움이 됐다면 하트를 남겨주세요</div>
+      <div class="guest-s"><span class="hearts">${HEART_SVG}<span id="hcount">…</span></span><span>숫자는 모든 방문자와 공유돼요</span></div>
+      <button class="thanks" id="btnThanks">${HEART_SVG}Thank you</button>
     </div>
   </div>
 
@@ -9141,8 +9147,32 @@ function render(){
   state._ranks = state.data ? computeRanks() : null;
   /* 2026-12-15 원호스트 허락 요청 — 4번째 탭 '옵션·경제'(econ.js). 기존 세 탭의 계산·판정은 그대로다. */
   main.innerHTML = state.tab==="theme" ? renderTheme() : state.tab==="all" ? renderAll()
-    : state.tab==="econ" ? (typeof econTabHtml === "function" ? econTabHtml() : econModuleHtml()) : renderHelp();
-  if (state.tab==="help") loadHearts();
+    : state.tab==="econ" ? (typeof econTabHtml === "function" ? econTabHtml() : econModuleHtml()) : helpHtml();
+  if (state.tab==="help"){ loadHearts(); helpModuleLoad(); }
+}
+/* 2026-12-24 사용자 지시 "도움말은 싹 다 접어놔, 필요한 걸 펼쳐 볼 수 있게" — 도움말 v2(help-ui.js).
+   · 도움말 탭을 처음 열 때만 받는다(첫 화면 요청 0). 받으면 기존 renderHelp() 결과를 접힌 줄로 다시 묶어 보여 준다.
+   · 못 받거나 그 코드에서 오류가 나면 지금 도움말(renderHelp) 그대로다. 내용·수치·순위 계산은 이 경로에서 바뀌지 않는다. */
+let HELP_MOD = "", HELP_TRY = 0, HELP_WAIT = false;   // "" 아직 · "loading" · "ok" · "err"
+function helpHtml(){
+  const base = renderHelp();
+  if (typeof window.hxHelp === "function"){ try { return window.hxHelp(base) || base; } catch(e){ return base; } }
+  return HELP_WAIT ? `<div class="help-wait">${base}</div>` : base;
+}
+function helpModuleLoad(){
+  if (HELP_MOD) return;
+  HELP_MOD = "loading"; HELP_TRY++;
+  const show = () => { HELP_WAIT = false; document.querySelectorAll(".help-wait").forEach(el => el.classList.remove("help-wait")); };
+  HELP_WAIT = true;
+  const m = document.getElementById("main"); if (m && state.tab === "help") [...m.children].forEach(c => c.classList.add("help-wait"));
+  setTimeout(show, 1200);
+  const v = (() => { const t = Date.parse(document.lastModified || ""); return isFinite(t) ? "?v=" + Math.floor(t / 1000) : ""; })();   // econModuleLoad와 같은 주소 나눔
+  const el = document.createElement("script");
+  el.src = "help-ui.js" + v; el.async = true;
+  el.onload = () => { HELP_MOD = typeof window.hxHelp === "function" ? "ok" : "err"; HELP_WAIT = false;
+    if (HELP_MOD === "ok" && state.tab === "help"){ try { render(); } catch(e){} } show(); };
+  el.onerror = () => { el.remove(); HELP_MOD = HELP_TRY < 2 ? "" : "err"; show(); };   // 한 번은 다음에 탭을 다시 그릴 때 더 받아 본다
+  document.head.appendChild(el);
 }
 
 /* ══════════ 저장 ══════════ */
@@ -9264,6 +9294,8 @@ async function boot(){
 /* ══════════ 방명록 ══════════ */
 const HEART_URL = "https://abacus.jasoncameron.dev";
 const HEART_NS = "naeui-jeongwon-stock-monitor", HEART_KEY = "thankyou";
+/* 작은 하트 그림(2026-12-24) — 숫자 옆·단추·눌렀을 때 올라가는 효과가 같이 쓴다. 색은 CSS(.guest svg)에서 준다 */
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
 async function loadHearts(){
   const el = document.getElementById("hcount"); if (!el) return;
   try{ const r = await fetch(`${HEART_URL}/get/${HEART_NS}/${HEART_KEY}`,{cache:"no-store"});
@@ -9273,7 +9305,7 @@ async function loadHearts(){
 async function addHeart(){
   const el = document.getElementById("hcount"), btn = document.getElementById("btnThanks");
   if (btn){ const rc = btn.getBoundingClientRect();
-    for (let i=0;i<5;i++){ const sp=document.createElement("span"); sp.className="heartfx"; sp.textContent="💗";
+    for (let i=0;i<5;i++){ const sp=document.createElement("span"); sp.className="heartfx"; sp.innerHTML=HEART_SVG;
       sp.style.left=(rc.left+rc.width/2+(Math.random()*54-27))+"px"; sp.style.top=(rc.top-6)+"px";
       document.body.appendChild(sp); setTimeout(()=>sp.remove(),1000); } }
   try{ const r = await fetch(`${HEART_URL}/hit/${HEART_NS}/${HEART_KEY}`,{cache:"no-store"});

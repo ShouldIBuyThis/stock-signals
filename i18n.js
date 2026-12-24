@@ -19,7 +19,7 @@
     document.head.appendChild(st);
     setTimeout(function () { de.classList.remove('i18n-wait'); }, 2500);
     var s = document.createElement('script');
-    s.src = 'i18n-en.js?v=8';
+    s.src = 'i18n-en.js?v=9';
     s.onerror = function () { de.classList.remove('i18n-wait'); };
     document.head.appendChild(s);
   }
