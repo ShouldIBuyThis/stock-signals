@@ -1885,6 +1885,118 @@ def bar_gap_postpass(results):
     return out
 
 
+# ── 2026-12-24 원장 연속성 관문 (사용자 지시: "기록 전 거래일 연속성 및 데이터 완전성 검사 추가",
+#    "누락 발견 시 잘못된 원장을 확정하지 말고 경고") ─────────────────────────────────────────────
+# 2026-12-23 미장: 야후가 전 종목의 12-22 일봉을 뺀 채 응답했다. 위 GAP_COMMON 규칙이 그날을
+# '휴장·달력 차이'로 보고 넘겨, 105종목의 12-23 행이 이틀치 등락률로 원장에 고정됐다(12-24 재확정).
+# 달력만으로는 임시 휴장과 '야후가 봉을 빠뜨린 날'을 가를 수 없다. 원장은 가를 수 있다 —
+# 그 날짜의 행을 우리가 이미 기록했다면 그날은 거래일이었고, 지금 응답이 불완전한 것이다.
+#   ① 날짜 검사: 원장에 행이 있는 거래일(새 행 직전 GATE_RECENT거래일 안)의 봉이 응답에 없다
+#   ② 값 검사: 새 행 등락률이 '새 종가 ÷ 원장의 직전 거래일 종가 − 1'과 GATE_CHANGE_TOL(%p) 넘게 다르다
+#      (원장 9,639쌍 실측: 차이 중앙값 0.003%p · 95%가 0.005%p 안. 12-23 사고 행은 105개 중 98개가 0.2%p를 넘었다)
+# 그 시장 종목의 10% 이상(최소 5개)이 ①이거나 절반 이상이 ②면 그 실행은 원장에 쓰지 않는다 — 실패로 끝나야
+# 다음 실행이 다시 받는다. 몇 종목만 ①이면 그 종목만 직전 확정 행을 유지한다(최대 GATE_RECENT거래일).
+# ②가 몇 종목뿐이면 분할·소급 수정일 수 있어 경고만 한다. 원장에 빈 거래일이 있으면 경고만 한다(채우지 않는다).
+# 산식·등급과 무관한 수집 검증이다. 검사 자체가 실패하면 갱신은 그대로 간다. BAR_GAP_GATE=off 로 끌 수 있다(비상용).
+LEDGER_GATE = os.environ.get("BAR_GAP_GATE", "on").strip().lower() not in ("off", "0", "false", "no")
+GATE_RECENT = 3           # 새 행 직전 이 거래일 수 안의 누락만 막는다(등락률·3일 신호에 직접 들어가는 봉)
+GATE_ABORT_SHARE = 0.10   # 그 시장 종목의 이 비율 이상이 ①이면 실행 전체를 멈춘다
+GATE_ABORT_MIN = 5
+GATE_CHANGE_TOL = 0.2     # %p
+GATE_CHANGE_SHARE = 0.5   # 비교할 수 있는 종목의 이 비율 이상이 ②면 실행 전체를 멈춘다(최소 10종목)
+
+
+def ledger_continuity_gate(results, prev_rows, scope=None):
+    """기록 전에 새 행을 원장과 맞춰 본다. 반환 {"abort": [사유], "carry": {티커: [빠진 날짜]}, "warn": [문장]}.
+    bar_gap_postpass()가 _bar_gaps를 지우기 전에 불러야 한다. 아무것도 고치지 않는다(판단만).
+    이번 실행이 새로 받은 시장만 본다(scope 밖 시장의 행은 직전 값을 그대로 넘긴 것이라 볼 것이 없다)."""
+    from collections import Counter
+    out = {"abort": [], "carry": {}, "warn": []}
+    if not LEDGER_GATE:
+        return out
+    scope = scope or RUN_SCOPE
+    try:
+        iD, iP = HIST_FIELDS.index("date"), HIST_FIELDS.index("price")
+        by_mk = {"us": [], "kr": []}
+        for r in results:
+            tk = str(r.get("ticker") or "")
+            if not tk or r.get("data_status") or tk.endswith(".HK"):
+                continue
+            by_mk["kr" if is_kr_ticker(tk) else "us"].append(r)
+        for mk, rows in by_mk.items():
+            if not rows or (scope == "kr" and mk == "us") or (scope == "us" and mk == "kr"):
+                continue
+            cal, name = (_KR_CAL, "국장") if mk == "kr" else (_US_CAL, "미장")
+            cache = {}
+
+            def before(day):
+                if day not in cache:
+                    try:
+                        ss = [_session_str(x) for x in cal.sessions_in_range(pd.Timestamp(day) - pd.Timedelta(days=25), pd.Timestamp(day))]
+                        cache[day] = [d for d in ss if d < day]
+                    except Exception:
+                        cache[day] = []
+                return cache[day]
+
+            miss, off, cmp_n, holes, nobar = {}, [], 0, Counter(), Counter()
+            for r in rows:
+                tk, day = r["ticker"], str(r.get("last_date") or "")
+                led = {}
+                for h in ((prev_rows.get(tk) or {}).get("hist") or []):
+                    if isinstance(h, list) and len(h) > iP and h[iD]:
+                        led[str(h[iD])] = h
+                sess = before(day) if day else []
+                if not led or not sess:
+                    continue
+                recent = set(sess[-GATE_RECENT:])
+                g = sorted(d for d in (r.get("_bar_gaps") or []) if d in led and d in recent)
+                if g:
+                    miss[tk] = g
+                older = [d for d in led if d < day]
+                if older:
+                    for d in sess:
+                        if d > max(older):
+                            holes[d] += 1
+                            if d in (r.get("_bar_gaps") or []):
+                                nobar[d] += 1
+                ph = led.get(sess[-1])
+                try:
+                    if ph and ph[iP] and r.get("price") and r.get("change_1d") is not None:
+                        cmp_n += 1
+                        exp = (float(r["price"]) / float(ph[iP]) - 1) * 100
+                        if abs(float(r["change_1d"]) - exp) > GATE_CHANGE_TOL:
+                            off.append(f"{tk} {float(r['change_1d']):+.2f}%(원장 기준 {exp:+.2f}%)")
+                except Exception:
+                    pass
+            n = len(rows)
+            if len(miss) >= max(GATE_ABORT_MIN, int(GATE_ABORT_SHARE * n + 0.999)):
+                days = Counter(d for g in miss.values() for d in g)
+                out["abort"].append(f"{name} 일봉 이력 불완전: 원장에 이미 기록된 거래일 "
+                                    + ", ".join(f"{d}({c}종목)" for d, c in sorted(days.items()))
+                                    + f"의 봉이 응답에 없음 ({len(miss)}/{n}종목)")
+            else:
+                out["carry"].update(miss)
+            if cmp_n >= 10 and len(off) >= GATE_CHANGE_SHARE * cmp_n:
+                out["abort"].append(f"{name} 등락률이 원장의 직전 거래일 종가와 맞지 않음: {len(off)}/{cmp_n}종목이 "
+                                    f"{GATE_CHANGE_TOL}%p 넘게 차이 (예: {'; '.join(off[:4])})")
+            else:
+                rest = [o for o in off if o.split(" ", 1)[0] not in out["carry"]]   # 직전 값으로 돌린 종목은 다시 알리지 않는다
+                if rest:
+                    out["warn"].append(f"{name} 등락률이 원장 기준과 {GATE_CHANGE_TOL}%p 넘게 다른 종목 {len(rest)}개"
+                                       f"(분할·소급 수정일 수 있어 기록은 진행): {'; '.join(rest[:6])}")
+            if holes:
+                out["warn"].append(f"{name} 원장에 빈 거래일: " + ", ".join(f"{d}({c}종목)" for d, c in sorted(holes.items())[-4:])
+                                   + " — 그날 기록이 없어 채우지 않음")
+            both = sorted(d for d, c in nobar.items() if c >= GAP_COMMON * n)
+            if both:   # 원장에도 없고 응답에도 없다 — 임시 휴장과 야후 누락을 가를 근거가 없다(막지 않고 알린다)
+                out["warn"].append(f"{name} {', '.join(both)}: 달력에는 거래일인데 원장에도 응답에도 봉이 없음 — 임시 휴장인지 "
+                                   "야후 누락인지 가릴 수 없음. 누락이라면 이번 등락률은 이틀치임")
+    except Exception as e:
+        print(f"::warning::원장 연속성 검사 생략(검사 오류): {e}")
+        return {"abort": [], "carry": {}, "warn": []}
+    return out
+
+
 def analyze(ticker, name, category):
     df = _fetch_daily(ticker)
     df = drop_unclosed(df, ticker)
@@ -2949,6 +3061,28 @@ def main():
                     print("SKIP→KEEP", tk, e)
                 else:
                     failed.append(f"{tk} ({nm}) — {e}"); print("SKIP", tk, e)
+    # 원장 연속성 관문(2026-12-24): 원장에 이미 기록된 거래일의 봉이 응답에 없으면 그 행을 확정하지 않는다.
+    # bar_gap_postpass()가 _bar_gaps를 지우기 전에 본다.
+    gate = ledger_continuity_gate(results, prev_rows, RUN_SCOPE)
+    incomplete_ok = set()
+    for i, r in enumerate(results):
+        tk_c = r.get("ticker")
+        if tk_c in gate["carry"] and tk_c in prev_rows:
+            kept = dict(prev_rows[tk_c])
+            kept["name"], kept["category"] = r.get("name"), r.get("category")
+            kept["data_status"] = "carried_incomplete_bars"
+            kept["data_status_message"] = (f"야후 일봉 누락({', '.join(gate['carry'][tk_c])}) — "
+                                           f"{kept.get('last_date')} 값 유지")
+            results[i] = kept; carried += 1
+            fetch_carried.append(tk_c); incomplete_ok.add(tk_c)
+            print(f"::warning::일봉 누락으로 직전 확정값 유지: {tk_c} — 원장에 있는 "
+                  f"{', '.join(gate['carry'][tk_c])} 봉이 응답에 없음")
+    for w in gate["warn"]:
+        print("::warning::" + w)
+    if gate["abort"]:
+        for a in gate["abort"]:
+            print("::error::" + a)
+        raise RuntimeError("원장에 쓰지 않음 — " + " / ".join(gate["abort"]))
     # 중간 봉 누락(감사 E2): 재수집해도 최근 봉이 빠진 종목은 값을 멈추지 않고 누락 날짜만 남긴다(위 GAP_* 설명).
     for tk_gap, gap_days in bar_gap_postpass(results):
         for r in results:
@@ -2972,7 +3106,7 @@ def main():
         # 이 셋만 늦은 경우에는 직전 날짜 그대로 두고(원장은 날짜가 같으면 덧붙지 않는다)
         # 상태 표시만 남긴 채 진행한다. 화면에 나오는 종목이 하나라도 늦으면 지금처럼 멈춘다.
         lagging_ok = [t for t in outdated if t in CONGRESS_ETFS]
-        outdated = [t for t in outdated if t not in CONGRESS_ETFS]
+        outdated = [t for t in outdated if t not in CONGRESS_ETFS and t not in incomplete_ok]
         # 다른 carry 경로(carried_stale_feed 등)와 같게 직전 signals.json 행을 통째로 쓴다
         # — 야후가 다시 계산한 어제 행이 아니라 사용자가 이미 본 고정 행이다.
         for i, r in enumerate(results):
@@ -2992,7 +3126,7 @@ def main():
         # (예전에는 OHLC 빈 행이 조용히 지워지고 '새 거래일 0행'으로 성공 처리됐다)
         expected_kr = latest_closed_kr_session()
         outdated_kr = [r["ticker"] for r in results if is_kr_ticker(r["ticker"])
-                       and str(r.get("last_date") or "") < expected_kr]
+                       and str(r.get("last_date") or "") < expected_kr and r["ticker"] not in incomplete_ok]
         if outdated_kr:
             raise RuntimeError(f"국장 종가 미갱신 ({expected_kr} 필요): {', '.join(outdated_kr)}")
         # 16:10 첫 갱신 안전장치: 그날 종가가 15:30 공식 종가로 확인될 때만 저장한다.
@@ -3059,6 +3193,8 @@ def main():
             "scope": RUN_SCOPE,
             "force_resnap": FORCE_RESNAP,
             "carried_after_fetch_error": sorted(fetch_carried),
+            "carried_incomplete_bars": sorted(incomplete_ok),
+            "ledger_warnings": [str(w)[:300] for w in gate["warn"][:6]],
         },
         "hist_fields": HIST_FIELDS,
         "note": "yfinance 무료 데이터 · 15~20분 지연 · 참고용",
