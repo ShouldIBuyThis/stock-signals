@@ -24,7 +24,7 @@ import urllib.request
 import zipfile
 
 URL = "https://www.eia.gov/opendata/bulk/NUC_STATUS.zip"
-UA = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
+UA = {"Accept": "*/*"}      # 식별자는 urllib 기본값(Python-urllib/3.x)을 그대로 보낸다
 BASE_YEARS = 5            # 평년 = 직전 5개 연도의 같은 주 평균
 D90 = 90
 NAME_RE = re.compile(r"^Nuclear generating capacity percent outage for generator (\S+) at (.+?),? daily$")
