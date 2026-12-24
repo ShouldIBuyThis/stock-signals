@@ -11,6 +11,7 @@ on:
       - 'gloss.js'
       - 'capture.js'
       - 'newsbanner.js'
+      - 'themeflow.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
