@@ -48,6 +48,8 @@ def firms():
             print("  ", b[:200]); continue
         rows = list(csv.DictReader(io.StringIO(b.decode("utf-8", "replace"))))
         print("  열:", list(rows[0].keys()) if rows else None, "· 행", len(rows))
+        if not rows:
+            print("  ", b[:120]); continue
         cn = [r for r in rows if 18 <= float(r["latitude"]) <= 54 and 73 <= float(r["longitude"]) <= 135]
         days = sorted({r["acq_date"] for r in rows})
         print(f"  날짜 {days[0]}~{days[-1]} · 중국 범위 안 {len(cn)}건 · 주야 {dict(Counter(r.get('daynight') for r in cn))}")
