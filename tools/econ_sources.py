@@ -419,7 +419,7 @@ def gpr_monthly():
     df = pd.read_excel(io.BytesIO(http("https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls")), sheet_name=0, engine="xlrd")
     idx = pd.to_datetime(df["month"], errors="coerce")
     return {k: pd.Series(pd.to_numeric(df[k], errors="coerce").values, index=idx).dropna().sort_index()
-            for k in ("GPR", "GPRT", "GPRA") if k in df}
+            for k in ["GPR", "GPRT", "GPRA"] + [c for c in df if str(c).startswith("GPRC_")] if k in df}      # GPRC_* = 나라별(그 나라를 다룬 기사 비중 %)
 
 # ───────────── IMF PortWatch — 해협·운하 일별 통과(공개 내려받기) ─────────────
 def portwatch_chokepoints(since="2022-01-01"):

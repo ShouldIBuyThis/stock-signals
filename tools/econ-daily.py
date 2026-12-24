@@ -691,6 +691,19 @@ def rz(x, win=60, minn=24):
         return (a[-1] - med) / sd if sd > 1e-9 else 0.0
     return x.rolling(win, min_periods=minn).apply(f, raw=True).clip(-3, 3)
 
+NORM5 = ("us_crude_stk", "us_ng_stor", "us_crude_prod")
+GPR_C = ("USA", "CHN", "TWN", "KOR", "JPN", "RUS", "UKR", "ISR", "SAU", "TUR", "IND", "DEU")
+def norm5(s):
+    """평년 비교(표시 전용) — 마지막 주와 같은 때(±3일)의 지난 5년 값으로 평균·최소·최대. 5년이 다 있어야 낸다."""
+    last, v = s.index[-1], []
+    for n in range(1, 6):
+        t = last - pd.DateOffset(years=n)
+        w = s[(s.index >= t - pd.Timedelta(days=3)) & (s.index <= t + pd.Timedelta(days=3))]
+        if not len(w):
+            return None
+        v.append(float(w.iloc[int(np.argmin(np.abs((w.index - t).days)))]))
+    return {"last": str(last.date()), "v": rnd(s.iloc[-1], 1), "avg": rnd(np.mean(v), 1), "min": rnd(min(v), 1), "max": rnd(max(v), 1), "y": [last.year - 5, last.year - 1]}
+
 def vintage_update(repo, out_dir, iid, s, meta, today, flags=None):
     """관측일별 [현재값, 최초 수집일, 최초값, 개정일들]. 저장소 이력 위에 덧붙이고 값이 바뀌면 개정일만 추가한다."""
     p_in = os.path.join(repo, "backtest", "economic_history", f"{iid}.json")
@@ -1016,6 +1029,8 @@ def build_indicators(raw, repo, out_dir, today, extra, synth):
                    release_next=str((lo + pd.offsets.MonthEnd(2) + pd.Timedelta(days=r["lag"])).date()),
                    spark=[[d.strftime("%Y-%m"), rnd(v, 3)] for d, v in md.tail(36).items()],
                    tspark=[[d.strftime("%Y-%m"), rnd(v, 2)] for d, v in td.tail(36).items()])
+        if iid in NORM5:
+            rec["norm5"] = norm5(s)
         if vs:
             ob = vs["obs"].get(key) or vs["obs"].get(str(s.index[-1].date()))
             rec["tracking_since"] = vs.get("tracking_since")
@@ -1450,6 +1465,16 @@ def run_geo(repo, out_dir, C, asof, reps, raw_econ, rank_hist, today, synth):
                                "threat30": rnd(gd["GPRD_THREAT"].tail(30).mean(), 1) if "GPRD_THREAT" in gd else None,
                                "spark": [[str(d.date()), rnd(v, 1)] for d, v in g.rolling(7).mean().dropna().tail(180).iloc[::3].items()]}
     if gm.get("GPR") is not None and len(gm["GPR"]):
+        # 나라별 위험(같은 파일의 GPRC_* · 표시 전용) — 비교 기준은 그 나라 자신의 직전 10년 평균과 1년 전 같은 달
+        gc = []
+        for c in GPR_C:
+            s = gm.get("GPRC_" + c)
+            if s is None or len(s) < 133 or not s.iloc[-121:-1].mean():
+                continue
+            gc.append({"c": c, "last": s.index[-1].strftime("%Y-%m"), "v": rnd(s.iloc[-1], 3), "avg10": rnd(s.iloc[-121:-1].mean(), 3), "ly": rnd(s.iloc[-13], 3),
+                       "spark": [[d.strftime("%Y-%m"), rnd(v, 3)] for d, v in s.tail(36).items()]})
+        if gc:
+            out["state"]["gpr_c"] = gc
         out["state"]["gpr_m"] = {"last": gm["GPR"].index[-1].strftime("%Y-%m"), "v": rnd(gm["GPR"].iloc[-1], 1)}
     if gs is not None and len(gs):
         out["state"]["gscpi"] = {"last": gs.index[-1].strftime("%Y-%m"), "v": rnd(gs.iloc[-1], 2), "d3": rnd(gs.iloc[-1] - gs.iloc[-4], 2) if len(gs) > 4 else None,
@@ -1463,7 +1488,7 @@ def run_geo(repo, out_dir, C, asof, reps, raw_econ, rank_hist, today, synth):
         w = d["n_total"][d.index > last - pd.Timedelta(days=7)].mean()
         ly = d["n_total"][(d.index > last - pd.Timedelta(days=372)) & (d.index <= last - pd.Timedelta(days=365))].mean()
         b23 = d["n_total"][d.index.year == 2023].mean()
-        cps.append({"name": nm, "last": str(last.date()), "n7": rnd(w, 1), "yoy": rnd((w / ly - 1) * 100, 1) if ly else None,
+        cps.append({"name": nm, "last": str(last.date()), "n7": rnd(w, 1), "ly7": rnd(ly, 1), "avg23": rnd(b23, 1), "yoy": rnd((w / ly - 1) * 100, 1) if ly else None,
                     "vs2023": rnd((w / b23 - 1) * 100, 1) if b23 else None,
                     "tanker7": rnd(d["n_tanker"].tail(7).mean(), 1) if "n_tanker" in d else None,
                     "container7": rnd(d["n_container"].tail(7).mean(), 1) if "n_container" in d else None})

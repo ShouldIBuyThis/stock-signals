@@ -23,7 +23,8 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.evaluate(() => { const e = document.querySelector('.nb-m .nb-list a'), t = x => new Touch({ identifier: 1, target: e, clientX: x, clientY: 9 }), f = (k, x) => e.dispatchEvent(new TouchEvent(k, { bubbles: true, touches: k === 'touchend' ? [] : [t(x)], changedTouches: [t(x)] })); f('touchstart', 200); f('touchend', 120); }); ok('왼쪽 밀기 = 다음', await n(p) === w(0), await n(p));
     ok('화면 오류 없음', !p.er.length, p.er.join()); })());
   J.push((async () => { const p = await open(); const vis = () => p.evaluate(() => document.getElementById('nb').offsetHeight > 0); ok('테마랭킹에서 보임', await vis());
-    for (const t of ['all', 'help', 'econ']) { await p.click(`#tabs [data-tab=${t}]`); ok(`${t} 탭에서는 숨김`, !await vis()); } await p.click('#tabs [data-tab=theme]'); ok('돌아오면 다시 보임', await vis()); })());
+    for (const t of ['all', 'help', 'econ']) { await p.click(`#tabs [data-tab=${t}]`); ok(`${t} 탭에서는 숨김`, !await vis()); } await p.click('#tabs [data-tab=theme]'); ok('돌아오면 다시 보임', await vis());
+    await p.evaluate(() => document.querySelectorAll('.nb-tabs button')[1].click()); await p.waitForTimeout(900); ok('숨긴 칸 글자가 비치지 않음', await p.evaluate(() => ![...document.querySelectorAll('.nb-pane[inert] *')].some(x => x.checkVisibility({ opacityProperty: true, visibilityProperty: true })))); })());
   J.push((async () => { const p = await open({ data: NONE }); ok('기준 넘는 뉴스가 없는 날', /평소보다 크게 늘어난 뉴스가 없어요/.test(await p.innerText('#nb')) && !await p.locator('#nb .nb-ctl').count()); })());
   J.push((async () => { const p = await open({ raw: 500, fg: null }); ok('main 자료 실패 → 배포본', /높음|보통|주의|낮음/.test(await p.innerText('#nb'))); })());
   J.push((async () => { const p = await open({ raw: 500, local: 404 }); ok('둘 다 실패 → 자리 제거, 나머지 화면 정상', !await p.locator('#nb').count() && await p.locator('.strip').first().isVisible() && !p.er.length, p.er.join()); })());
