@@ -8,6 +8,7 @@
 자료: Sentinel-5P TROPOMI 대류권 NO2(유럽우주국·코페르니쿠스 공식 L2 OFFL) — AWS 공개 저장소의 격자 자료에서
       지역 상자 통계만 뽑는다(tools/sat-zones.py · 키 없음 · 영상 원본은 저장하지 않는다).
 파일: backtest/sat/no2-daily-YYYY.jsonl 날짜당 한 줄 · 추가 전용(이미 적은 날은 다시 쓰지 않는다 → 중복·덮어쓰기 없음) · 해마다 한 파일(올해 파일만 자란다)
+      (2026-12-15까지의 줄은 중국·그 밖 두 번에 나눠 뽑아 합쳤다 — orb가 두 번의 합이다. orb는 0인지 아닌지만 쓴다. z·r·v는 한 번에 뽑은 값과 같다: CI 대조 12-06~12-12 7일 일치)
       backtest/sat/eastasia-map.json 지도 윤곽(Natural Earth · 공개 자료)
       backtest/sat/xcheck-2026-12.json 2026-12-24에 한 번 돌린 교차검증 결과(연구 기록 · 다시 계산하지 않는다)
       backtest/sat_zones.json        화면이 읽는 파일(이 도구만 쓴다)
