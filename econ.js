@@ -443,8 +443,8 @@
   /* ── A. 헤더 ── */
   function oeHead(D) {
     const m = (D && D.market) || {}, d = ((m.opt || {}).session) || ((m.regime || {}).date), pro = PRO();
-    return `<div class="oe-hd"><h2>옵션·경제</h2><span class="oe-d">${d ? `${esc(md(d))} 미국 마감 기준` : ""}</span>
-      <div class="oe-seg" role="group" aria-label="보기 방식">${btn("lqm:easy", "초보자", !pro, "쉬운 말로 핵심만")}${btn("lqm:pro", "전문가", pro, "표·산식·통계 전부")}</div></div>`;
+    return `<div class="oe-hd xq-hd"><div><h2>옵션·경제</h2><span class="oe-d">${d ? `${esc(md(d))} 미국 마감 기준` : ""}</span></div>
+      <div class="oe-seg" role="group" aria-label="보기 방식">${btn("lqm:easy", "초보자", !pro, "쉬운 말로 핵심만")}${btn("lqm:pro", "전문가", pro, "표·산식·통계 전부")}</div></div><div class="xq-tm">${termStrip()}</div>`;
   }
 
   /* ── B. 오늘의 시장 브리핑 ── */
@@ -610,9 +610,67 @@
   }
 
   /* ── G. 하단 ── */
+  /* ── 결과 교차 비교 — 핵심 예측 순위 TOP5(4개 모델 합집합) × 지금 교차 분석 진단(cross_analysis.json의 checks). 새 점수·새 판정 없음 ── */
+  const OX_SH = { "에너지저장장치(ESS)": "ESS", "금(금광주)": "금광주", "은(은광주)": "은광주" };      // 좁은 칸용 짧은 이름(전체 이름은 title)
+  const oxNm = n => OX_SH[n] || n;
+  const OX = [["lead", "경제 선행"], ["rebound", "반등 진행"], ["flow", "옵션 선행"], ["hot", "괴리 주의"]];
+  const OX_T = { lead: "leadfind", flow: "optflow" };                                                // 이미 있는 용어 풀이만 연결(없는 것은 아래 설명 줄로)
+  const OX_M = { c3: "AI", c1: "실물", c2: "초기", c4: "다중" };
+  function oxData(D, cx) {
+    const C = D.core || [], L = C.filter(c => c.adopted).concat(C.filter(c => !c.adopted)), by = {}, out = [];
+    L.forEach(c => (c.rows || []).filter(r => r.rank <= 5).forEach(r => { if (!by[r.key]) { by[r.key] = { key: r.key, name: r.name }; out.push(by[r.key]); } }));
+    out.forEach(x => { x.m = {}; L.forEach(c => { const r = (c.rows || []).find(q => q.key === x.key); if (r) x.m[c.id] = r.rank; });
+      x.r = (cx.rows || []).find(q => q.key === x.key) || {}; const k = x.r.checks || {}; x.d = OX.map((o, i) => k[o[0]] ? i : -1).filter(i => i >= 0); x.weak = !!k.weak; });
+    const pos = x => x.d.length ? x.d.reduce((a, b) => a + b, 0) / x.d.length : 9;                    // 줄이 덜 겹치게 같은 진단끼리 모은다(순위 아님)
+    return { L, rows: out.map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(a => a[0]) };
+  }
+  const oxTag = x => x.d.length || x.weak ? x.d.map(i => `<em class="d${i}">${OX[i][1]}</em>`).join("") + (x.weak ? `<em class="dn">동반 약화</em>` : "") : `<em class="dn">해당 없음</em>`;
+  function oxFlow(rows) {
+    const R = rows.filter(x => x.d.length), none = rows.filter(x => !x.d.length), ds = OX.map((_, i) => i).filter(i => !S.xw || i === 3), h = 40, g = 10;
+    if (!R.length) return `<p class="oe-t">지금 네 진단에 해당하는 후보가 없어요.</p>`;
+    const H = Math.max(R.length * (h + g) - g, ds.length * 62), step = H / R.length, y = i => step * (i + .5), Y = j => H * (j + .5) / ds.length, hi = S.xh;
+    const on = (x, i) => !hi || hi === x.key || hi === "d" + i;
+    const ln = R.map((x, a) => x.d.map(i => ds.indexOf(i) < 0 ? "" : `<path class="d${i}${on(x, i) ? "" : " off"}" d="M0 ${y(a).toFixed(1)}C50 ${y(a).toFixed(1)} 50 ${Y(ds.indexOf(i)).toFixed(1)} 100 ${Y(ds.indexOf(i)).toFixed(1)}"/>`).join("")).join("");
+    return `<div class="xq-fh"><span>미래 상승 후보</span><span>현재 시장 진단</span></div>
+      <div class="xq-flow" style="height:${H}px"><div class="xq-a">${R.map((x, a) => `<button type="button" class="xq-n${hi && !(hi === x.key || x.d.some(i => hi === "d" + i)) ? " off" : ""}" style="top:${(y(a) - h / 2).toFixed(1)}px" data-ec="xh:${esc(x.key)}" aria-pressed="${hi === x.key}" title="${esc(x.name)}">${esc(oxNm(x.name))}</button>`).join("")}</div>
+      <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" style="height:${H}px" aria-hidden="true">${ln}</svg>
+      <div class="xq-b">${ds.map((i, j) => { const n = R.filter(x => x.d.indexOf(i) >= 0).length; return `<button type="button" class="xq-n d${i}${hi && !(hi === "d" + i || R.some(x => x.key === hi && x.d.indexOf(i) >= 0)) ? " off" : ""}" style="top:${(Y(j) - 26).toFixed(1)}px" data-ec="xh:d${i}" aria-pressed="${hi === "d" + i}">${OX[i][1]}<small>${n}</small></button>`; }).join("")}</div></div>
+      ${none.length && !S.xw ? `<p class="oe-t xq-no"><span>네 진단에 해당 없음 —</span> ${none.map(x => esc(oxNm(x.name))).join(" · ")}</p>` : ""}`;
+  }
+  function oxTable(rows, L) {
+    return `<div class="oe-sc"><table class="xq-tb"><thead><tr><th scope="col" class="l">후보 테마</th>${L.map(c => `<th scope="col" title="${esc(c.title)}">${OX_M[c.id] || esc(c.title)}</th>`).join("")}<th scope="col" class="l">현재 진단</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><th scope="row" class="l" title="${esc(x.name)}">${esc(oxNm(x.name))}</th>${L.map(c => `<td class="num${x.m[c.id] <= 3 ? " t" : ""}">${x.m[c.id] ? x.m[c.id] : `<i>–</i>`}</td>`).join("")}<td class="l"><span class="xq-tg">${oxTag(x)}</span></td></tr>`).join("")}</tbody></table></div>
+      <p class="oe-t">숫자는 그 모델 안 순위예요. ${L.map(c => `${OX_M[c.id]} = ${esc(c.title)}`).join(" · ")}</p>`;
+  }
+  function oxBars(rows) {
+    const cell = (k, lab, p, v, u, cls) => `<div class="xq-bc"><span class="k">${T(k, lab)}</span>${ok(p) ? `<b class="num">${v}<small>${u}</small></b><div class="xq-tr"><i class="${cls}" style="width:${Math.max(2, Math.round(p * 100))}%"></i></div>` : `<b class="na">자료 없음</b><div class="xq-tr na"></div>`}</div>`;
+    return `<div class="xq-vs">${rows.map(x => { const r = x.r, P = r.P || {}; return `<div class="xq-v"><div class="xq-bn"><b title="${esc(x.name)}">${esc(oxNm(x.name))}</b><span class="xq-tg">${oxTag(x)}</span></div>
+      <div class="xq-b3">${cell("tech", "주가 흐름", P.t, r.tech, `/${r.tech_n}위`, "b1")}${cell("optflow", "옵션", P.o, r.opt, `/${r.opt_n}위`, "b2")}${cell("econind", "실물경제", P.e, ok(r.econ_score) ? Math.round(r.econ_score) : "—", "점", "b0")}</div></div>`; }).join("")}</div>`;
+  }
+  function oeCross(D) {
+    const cx = need("cx"), head = `<h3 class="oe-h">결과 교차 비교</h3><p class="xq-q"><span>미래 상승 후보는</span> <span>지금 어떤 상태일까요?</span></p><p class="oe-p">예측 순위와 현재 시장 진단을 함께 비교해요.</p>`;
+    if (!cx) return `<section class="oe-s xq" id="ecCross" aria-label="결과 교차 비교">${head}${wait("cx")}</section>`;
+    const X = oxData(D, cx), rows = S.xw ? X.rows.filter(x => x.d.indexOf(3) >= 0) : X.rows, v = S.xv === "tb" ? "tb" : "fl";
+    const cnt = i => X.rows.filter(x => x.d.indexOf(i) >= 0).length, mult = X.rows.some(x => x.d.length > 1);
+    return `<section class="oe-s xq" id="ecCross" aria-label="결과 교차 비교">${head}
+      <dl class="xq-c">${OX.map((o, i) => `<div><dt>${o[1]}</dt><dd class="num${i === 3 && cnt(i) ? " w" : ""}">${cnt(i)}<small>개</small></dd></div>`).join("")}</dl>
+      <div class="xq-g"><div class="xq-g1"><div class="xq-bar"><div class="xq-seg" role="group" aria-label="보기">${btn("xv:tb", "비교표", v === "tb")}${btn("xv:fl", "흐름도", v === "fl")}</div>
+        <button type="button" class="xq-w" role="checkbox" aria-checked="${!!S.xw}" data-ec="xw:1"><i></i>주의만</button></div>
+        ${v === "tb" ? oxTable(rows, X.L) : oxFlow(rows)}</div>
+        <dl class="xq-lg">${OX.map((o, i) => `<div><dt class="d${i}">${OX_T[o[0]] ? T(OX_T[o[0]], o[1]) : o[1]}</dt><dd>${esc((XE[o[0]] || ["", ""])[1].replace(/ — .*$/, ""))}</dd></div>`).join("")}</dl></div>
+      <p class="oe-t xq-ft"><span>후보는 핵심 예측 순위 4개의 TOP5를 합친 ${X.rows.length}개예요(예측 ${esc(md((D.core[0] || {}).asof))} · 진단 ${esc(md(cx.asof))} 기준 · 미국 테마).</span>${mult ? " <span>한 테마가 두 진단에 함께 들 수 있어요.</span>" : ""} <span>진단은 미리 정한 규칙으로 나눈 관찰이고 상승 확률이 아니에요.</span> <button type="button" class="ec-link" data-ec="go:a5">전체 테마 교차표와 과거 검증 ›</button></p></section>`;
+  }
+  /* 테마별 투자 시각 — 이미 있는 세 값(주가 흐름 순위·옵션 순위·실물경제 점수)을 나란히. 처음엔 접어 둔다 */
+  function oeView(D) {
+    const cx = S.data.cx; if (!cx) return "";
+    const X = oxData(D, cx), o = !!S.sub.xqv, n = (cx.rows || [])[0] || {};
+    return `<details class="xq-fold" data-ecs="xqv" id="ecView"${o ? " open" : ""}><summary><span><b>테마별 투자 시각</b><span class="s">후보 ${X.rows.length}개를 주가 흐름·옵션·실물경제로 나란히 봐요</span></span></summary>
+      ${o ? `<div class="ec-sbody xq-fb"><p class="xq-fp">막대가 길수록 앞선 자리예요.</p>${safe(() => oxBars(X.rows))}<p class="oe-t"><span>주가 흐름은 ${n.tech_n}개, 옵션은 ${n.opt_n}개 테마 가운데 순위예요.</span> <span>실물경제는 0~100점이고 50점이 자기 과거 평균이에요.</span> <span>세 값을 합친 점수는 만들지 않아요.</span></p></div>` : ""}</details>`;
+  }
+
   function oeFoot(D) {
     const U = ((D && D.market) || {}).updates || [];
-    return `<div class="oe-ft">${termStrip()}<p class="a">자료 기준일 ${U.map(u => `${esc(u.k)} ${esc(md(u.d))}`).join(" · ")}${D && D.generated_utc ? ` · 요약 생성 ${esc(String(D.generated_utc).replace("T", " ").replace("Z", " UTC"))}` : ""}</p>
+    return `<div class="oe-ft"><p class="a">자료 기준일 ${U.map(u => `${esc(u.k)} ${esc(md(u.d))}`).join(" · ")}${D && D.generated_utc ? ` · 요약 생성 ${esc(String(D.generated_utc).replace("T", " ").replace("Z", " UTC"))}` : ""}</p>
       <p>순위 변화는 지난 기록 대비(과거)이고, '앞으로 N거래일'은 그 모형이 보는 기간이에요. 모형 전체 승률과 테마별 승률은 따로 잰 값이에요. 지금 구성 종목으로 과거를 잰 값이라 생존 편향이 있어요.</p>
       <p>관찰·연구 자료(원장 아님) · 사이트 매수/매도 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다 · 미국 거래일마다 미장 마감 뒤 갱신</p></div>`;
   }
@@ -620,7 +678,7 @@
     const opt = lite("opt"), alt = lite("alt"), cx = lite("cx"), D = need("dash");   // 첫 화면 = 요약 두 개(수십 KB) — 큰 파일은 상세 칸을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     return `<section class="section ec oe" id="ecTab">${oeHead(D)}${!D ? (S.st.dash === "err" ? wait("dash") : `<div class="ec-note">시장 브리핑과 핵심 순위를 불러오는 중…</div>`)
-      : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${oeFoot(D)}</section>`;
+      : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) : ""}${oeFoot(D)}</section>`;
   }
   /* 테마별 선행·후행 연구 한눈에(2026-12-16 G) — theme-leadlag.json을 그대로 표로(새 계산 없음). 테마 이름 = 선행지표 특성 팝업.
      '일반 특성'(업종 분류 — 일반 지식)과 '검증 통계'(이 사이트 연구 통과)를 칸을 나눠 섞지 않는다. */
@@ -2053,7 +2111,6 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .oe-m>summary:has(em)::after{margin-left:0}
 .oe-det .oe-m:first-child{border-top:0}.oe-core>.oe-m{margin-top:8px}
 .oe-ft{margin-top:26px;padding-top:16px;border-top:1px solid var(--oe-divider);font-size:11px;line-height:1.6;color:var(--oe-text-tertiary)}.oe-ft p{margin-bottom:6px}.oe-ft .a{font-size:12px;color:var(--oe-text-secondary)}
-.oe-ft .ec-terms{font-size:12px;color:var(--oe-text-secondary);margin:0 0 12px;gap:0 14px}.oe-ft .ec-terms .ec-term{min-height:36px}
 /* 안쪽 기존 상자들의 테두리·그림자를 덜어 카드 속 카드를 없앤다 */
 .oe :is(.ec-brief,.ez-now,.ec-card,.ec-kvg>div,.ec-mc,.lq-hero,.ec-meta,.ec-fresh){border:0;background:var(--oe-surface);border-radius:12px;box-shadow:none}
 .oe :is(.ec-brief,.ez-now,.ec-card,.lq-hero){padding:12px}
@@ -2072,6 +2129,49 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
  .oe-ms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}.oe-m{border-top:0}.oe-core>.oe-m{border-top:1px solid var(--oe-divider)}.oe-ms>.oe-m[open]{grid-column:1/-1;border-top:1px solid var(--oe-divider)}
 }
 @media (max-width:599px){.oe{margin:0 -14px;border-radius:0}.oe-hl{font-size:clamp(21px,6.6cqi,24px)}.oe-ht td i{display:block;margin:-3px 0 0;line-height:1.1}.oe-ht .l{width:35%}}
+/* ── 결과 교차 비교·테마별 투자 시각·머리글 ── */
+.oe{--xq0:#3f78d1;--xq1:#22a06b;--xq2:#8a63d2;--xq3:#e5533d;--xq0t:#2f63b8;--xq1t:#177a50;--xq2t:#7048bd;--xq3t:#c8412c;--xq-node:#f3f5f7}
+html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:#f5907c;--xq-node:#232c3a}
+.xq-q{font-size:23px;font-weight:700;line-height:1.45;letter-spacing:-.03em;margin:4px 0 10px!important}.xq-q span{display:inline-block}
+.xq-c{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0 0;padding-bottom:22px;border-bottom:1px solid var(--oe-divider)}
+.xq-c{align-items:end}.xq-c dt{font-size:13px;color:var(--oe-text-secondary)}.xq-c dd{margin:6px 0 0;font-size:25px;font-weight:700;line-height:1.25}.xq-c dd small{display:block;font-size:12px;font-weight:400;color:var(--oe-text-secondary);letter-spacing:0}.xq-c dd.w{color:var(--xq3t)}
+.xq-g{display:grid;grid-template-columns:minmax(0,1fr)}
+.xq-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 12px}
+.xq-seg{display:flex;gap:2px}.oe .xq-seg .ec-btn{border:0;background:none;border-radius:22px;min-height:44px;padding:0 18px;font-size:14px;font-weight:500;color:var(--oe-text-secondary)}.oe .xq-seg .ec-btn.on{background:var(--xq-node);color:var(--oe-text-primary);font-weight:600}
+.xq-w{display:flex;align-items:center;gap:8px;min-height:44px;border:0;background:none;padding:0 2px;font-size:13px;color:var(--oe-text-primary)}.xq-w i{width:19px;height:19px;border-radius:50%;border:1.5px solid var(--oe-text-tertiary);display:grid;place-items:center}
+.xq-w[aria-checked=true] i{border-color:var(--xq3);background:radial-gradient(circle,var(--xq3) 0 5px,transparent 5.5px)}
+.xq-fh{display:flex;justify-content:space-between;font-size:13px;color:var(--oe-text-secondary);padding:0 4px;margin:6px 0 10px}
+.xq-flow{display:grid;grid-template-columns:minmax(0,132fr) minmax(40px,120fr) minmax(0,100fr);position:relative}
+.xq-a,.xq-b{position:relative}.xq-flow svg{width:100%;height:100%;display:block;overflow:visible}
+.xq-flow path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;opacity:.62;transition:opacity .15s}.xq-flow path.off{opacity:.1}
+.xq-flow path.d0{stroke:var(--xq0)}.xq-flow path.d1{stroke:var(--xq1)}.xq-flow path.d2{stroke:var(--xq2)}.xq-flow path.d3{stroke:var(--xq3)}
+.xq-n{position:absolute;left:0;right:0;width:100%;height:40px;border:0;border-radius:8px;background:var(--xq-node);color:var(--oe-text-primary);font-size:13.5px;font-weight:500;line-height:1.25;text-align:left;padding:0 10px;transition:opacity .15s}.xq-n::after{content:"";position:absolute;inset:-5px 0}.xq-n.off{opacity:.35}
+.xq-b .xq-n{height:52px;text-align:center;font-weight:700;padding:0 4px;font-size:14px}.xq-b small{margin-left:5px;font-size:12px;font-weight:500;opacity:.85}
+.xq-n.d0{color:var(--xq0t);background:color-mix(in srgb,var(--xq0) 13%,var(--oe-bg))}.xq-n.d1{color:var(--xq1t);background:color-mix(in srgb,var(--xq1) 13%,var(--oe-bg))}.xq-n.d2{color:var(--xq2t);background:color-mix(in srgb,var(--xq2) 13%,var(--oe-bg))}.xq-n.d3{color:var(--xq3t);background:color-mix(in srgb,var(--xq3) 13%,var(--oe-bg))}
+.oe .xq-no{margin-top:14px}
+.xq-lg{margin:18px 0 0;display:grid;gap:6px;font-size:12px;line-height:1.55}.xq-lg div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px}.xq-lg dt{font-weight:600}.xq-lg dt .ec-term,.xq-bc .k .ec-term{color:inherit;font:inherit;text-align:left}.xq-lg dd{margin:0;color:var(--oe-text-secondary)}
+:is(.xq-lg dt,.xq-tg em).d0{color:var(--xq0t)}:is(.xq-lg dt,.xq-tg em).d1{color:var(--xq1t)}:is(.xq-lg dt,.xq-tg em).d2{color:var(--xq2t)}:is(.xq-lg dt,.xq-tg em).d3{color:var(--xq3t)}
+.xq-tg{display:flex;flex-wrap:wrap;gap:0 7px}.xq-tg em{font-style:normal;font-size:11.5px;font-weight:600;line-height:1.5;white-space:nowrap}.xq-tg em.dn{font-weight:400;color:var(--oe-text-tertiary)}
+.xq-tb{width:100%;border-collapse:collapse;font-size:13px}.xq-tb th,.xq-tb td{padding:10px 3px;text-align:center;border-bottom:1px solid var(--oe-divider);font-weight:400}.xq-tb thead th{font-size:12px;color:var(--oe-text-secondary)}.xq-tb .l{text-align:left}.xq-tb thead th,.xq-tb .num{white-space:nowrap;overflow-wrap:normal;word-break:normal}.xq-tb tbody th{-webkit-hyphens:auto;hyphens:auto;font-weight:600;font-size:13.5px;line-height:1.35;padding-left:0}.xq-tb td.t{font-weight:700}.xq-tb td i{font-style:normal;color:var(--oe-text-tertiary);opacity:.6}.xq-tb td:last-child{padding-left:10px;width:76px}
+.oe-sc .xq-tb+*{margin-top:8px}.xq-g1 .oe-sc+.oe-t{margin-top:10px}
+.oe .xq-ft{margin-top:20px}
+
+.xq-fold{margin-top:22px;background:var(--oe-surface);border-radius:20px}
+.xq-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px 20px}
+.xq-fold>summary b{display:block;font-size:21px;font-weight:700;line-height:1.35;letter-spacing:-.03em}.xq-fold>summary .s{display:block;font-size:14px;line-height:1.5;color:var(--oe-text-secondary);margin-top:4px}
+.xq-fold>summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 6px 0 0;border:solid var(--oe-text-secondary);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}.oe .xq-fold[open]>summary::after{margin-top:6px}
+.oe .xq-fb{padding:0 20px 20px}.oe .xq-fp{font-size:15px;color:var(--oe-text-secondary);margin-bottom:12px}
+.xq-vs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-bottom:16px}
+.xq-v{min-width:0;background:var(--oe-bg);border-radius:16px;padding:18px 16px}
+.xq-bn{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}.xq-bn b{font-size:18px;font-weight:700;line-height:1.35;letter-spacing:-.02em}.xq-bn .xq-tg em{font-size:13px}
+.xq-b3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.xq-bc .k .ec-term{display:inline-block}.xq-bc .k .ec-term::first-letter{text-transform:uppercase}.xq-bc .k{display:block;font-size:13px;color:var(--oe-text-secondary)}.xq-bc b{display:block;font-size:20px;font-weight:700;line-height:1.4;letter-spacing:-.02em}.xq-bc b small{font-size:13px;font-weight:500;color:var(--oe-text-secondary);margin-left:1px}.xq-bc b.na{font-size:14px;font-weight:400;line-height:28px;color:var(--oe-text-tertiary);letter-spacing:0}
+.xq-tr{height:8px;border-radius:4px;background:var(--xq-node);margin-top:6px;overflow:hidden}.xq-tr i{display:block;height:8px;border-radius:4px}.xq-tr .b0{background:var(--xq0)}.xq-tr .b1{background:var(--xq1)}.xq-tr .b2{background:var(--xq2)}.xq-tr.na{opacity:.6}
+.oe-hd.xq-hd{gap:0 12px;align-items:center}.xq-hd .oe-d{display:block;margin-top:2px}.oe .xq-hd .oe-seg{grid-column:auto;padding:2px;border-radius:10px;max-width:none}
+.oe .xq-hd .oe-seg .ec-btn{position:relative;min-height:30px;padding:0 11px;border-radius:8px;font-size:12.5px}.xq-hd .oe-seg .ec-btn::after{content:"";position:absolute;inset:-9px 0}
+.xq-tm .ec-terms{font-size:12px;color:var(--oe-text-secondary);margin:12px 0 0;gap:0 12px}.xq-tm .ec-terms .ec-term{min-height:28px;padding:0}.xq-tm .ec-mut{color:var(--oe-text-tertiary)}
+@media (min-width:600px){.xq-q span{display:inline}.xq-q{font-size:25px}.xq-n{padding:0 14px}.xq-lg{grid-template-columns:1fr 1fr;gap:6px 24px}.xq-fold>summary{padding:24px 26px}.oe .xq-fb{padding:0 26px 26px}.xq-fold>summary b{font-size:23px}}
+@media (min-width:1024px){.xq-g{grid-template-columns:minmax(0,1fr) 270px;gap:0 56px}.xq-g .xq-lg{grid-template-columns:minmax(0,1fr);align-content:start;gap:22px;margin-top:104px;font-size:13.5px}.xq-g .xq-lg div{display:block}.xq-g .xq-lg dt{font-size:15px;margin-bottom:3px}.xq-tb td:last-child{width:190px}}
 @media (prefers-reduced-motion:reduce){.oe *,.oe *::after{transition:none!important}}`;
     document.head.appendChild(s);
   }
@@ -2106,6 +2206,9 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
     else if (a === "more") S.more[v] = !S.more[v];
     else if (a === "msort") S.msort = v;
     else if (a === "hs") S.hs = v;
+    else if (a === "xv") S.xv = v;
+    else if (a === "xw") { S.xw = !S.xw; S.xh = null; }
+    else if (a === "xh") S.xh = S.xh === v ? null : v;
     else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {
