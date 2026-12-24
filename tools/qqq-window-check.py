@@ -65,6 +65,13 @@ HS = (1, 3, 5, 10)
 for h in HS:
     df[f"f{h}"] = (df.c.shift(-h) / df.c - 1) * 100
 df["ma50"] = df.c.rolling(50).mean()
+# 랩(qqq-method-lab.py)과 같은 RSI(와일더 14일) — 랩이 3년·5년 모두 세 관문을 넘겼다고 낸 방법(R1·B11·N14)을 같은 잣대로 재기 위한 참고 축.
+_d = df.c.diff()
+_g = _d.clip(lower=0).ewm(alpha=1 / 14, min_periods=14).mean()
+_l = (-_d.clip(upper=0)).ewm(alpha=1 / 14, min_periods=14).mean()
+df["rsi"] = 100 - 100 / (1 + _g / _l)
+df["chg1"] = df.c.pct_change() * 100
+df["brPrev"] = df.br.shift(1)
 df["d"] = [str(x.date()) for x in df.index]
 ALL = df.dropna(subset=["ma50", "br", "f10"]).copy()
 ALL = ALL[ALL.brN >= 20].copy()
@@ -83,6 +90,10 @@ SIG = {
     "multi 강한 축 2개+": (ALL.down3.astype(int) + peak.astype(int) + bvx.astype(int)) >= 2,
     "tier1+ 등급 뜬 날 전부": ALL.down2 | peak | (ALL.br < 30),
     "tier2 강한 매수 우위 전부": ALL.down3 | peak | bvx,
+    # ↓ 지금 등급에 쓰지 않는 참고 축(랩 정의 그대로)
+    "refRsi35 (참고)RSI 35 이하": ALL.rsi <= 35,
+    "refExit (참고)바닥권 탈출 첫날": (ALL.br >= 30) & (ALL.brPrev < 30),
+    "refExitUp (참고)탈출 첫날+양봉": (ALL.br >= 30) & (ALL.brPrev < 30) & (ALL.chg1 > 0),
 }
 SIG = {k: v.fillna(False).astype(bool) for k, v in SIG.items()}
 
