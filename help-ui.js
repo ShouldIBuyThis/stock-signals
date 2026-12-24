@@ -1,7 +1,8 @@
 /* help-ui.js — 도움말 v2(2026-12-24). 도움말 탭을 처음 열 때만 index.html이 이 파일을 받는다(첫 화면 요청 0).
    못 받거나 여기서 오류가 나면 index.html의 helpHtml()이 기존 renderHelp() 화면을 그대로 보여 준다.
    · 하는 일: 기존 renderHelp()가 만든 HTML을 받아 '접힌 줄'로 다시 묶는다. 들어가면 전부 닫혀 있고, 누른 줄만 펼쳐진다.
-     순서 = 황금신호 전시 → 강한매수 반등 성공 사례 → 실물경제·섹터 적중률 → 기술적 신호·개별주 적중률 → 나스닥 → 기존 상세 도움말 → 방명록.
+     순서 = 황금신호 전시 → 개별주 성공사례(강한매수 · 강한다중 · 다중신호, 각각 접힘) → 적중률 세 줄(섹터 · 개별주 · 나스닥, 줄 오른쪽에 대표 숫자) → 기존 상세 도움말 → 방명록.
+     2026-12-24 사용자 지시: 설명 문구(머리말 · 묶음 설명 · 구역 머리글 · 덧붙임)는 뺐다. 숫자·표·사례 카드·상태 표시(보류 · 관망)는 그대로다.
    · 황금신호·성공 사례·검증 표·상세 도움말의 안쪽 HTML은 기존 것을 그대로 옮긴다(삭제·수치 변경 없음).
    · 숫자는 전부 기존 함수·자료 파일에서 읽는다 — 산식·원장·순위 계산·정렬은 하나도 건드리지 않는다.
    · 색·글자·여백은 econ.js의 .oe 규격(--oe-*, --ep-*)과 같은 이름·같은 값이다. econ.js는 옵션·경제 탭을 처음 열 때만
@@ -102,6 +103,11 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-r>summary b{font-size:15px}
 .hx-r>summary .sub{flex-basis:100%;line-height:1.5}.hx-r>summary .sub b{font-size:12px;font-weight:600;color:var(--oe-text-primary)}
 .hx-key{font-style:normal;font-size:12px;font-weight:700;line-height:1.6;border-radius:999px;padding:0 9px;background:rgba(250,204,21,.22);color:#8a6508;white-space:nowrap}
+.hx-n>summary>span{flex:1}
+.hx-rt{flex:none;font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--oe-text-primary);white-space:nowrap}
+.hx-rt.w{font-size:13px;font-weight:600;color:var(--oe-text-secondary)}
+.hx-rt:empty,.hx-r>summary .sub:empty{display:none}
+.hx-r>div>.hx-f+.hx-f{border-top:1px solid var(--oe-divider)}
 html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
 .hx-r>div>.hx-s{padding:2px 0 0;margin:0;border-top:0}
 .hx-split{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
@@ -143,8 +149,20 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   function loadDash() {
     if (DASH || DASH_ERR === 1) return;
     DASH_ERR = 1;
-    fetch("backtest/econ_dash.json").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { DASH = j; DASH_ERR = 0; const el = document.getElementById("hxA"); if (el) el.innerHTML = secAbody(); })
-      .catch(() => { DASH_ERR = 2; const el = document.getElementById("hxA"); if (el) el.innerHTML = secAbody(); });
+    fetch("backtest/econ_dash.json").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { DASH = j; DASH_ERR = 0; paintA(); })
+      .catch(() => { DASH_ERR = 2; paintA(); });
+  }
+  function paintA() {
+    const el = document.getElementById("hxA"), k = keyA(), a = document.getElementById("hxAk"), b = document.getElementById("hxAs");
+    if (el) el.innerHTML = secAbody();
+    if (a) { a.textContent = k[0]; a.className = "hx-rt num" + (k[2] ? " w" : ""); }
+    if (b) b.innerHTML = k[1];
+  }
+  /* 줄 오른쪽 한 마디 = [숫자, 덧말, 흐리게] — 통과한 모델의 적중률을 요약 자료에서 그대로 읽는다. 자료를 받기 전에는 비워 둔다 */
+  function keyA() {
+    if (!DASH) return ["", "", 0];
+    const c = (DASH.core || []).filter(c => c.adopted && c.ind && c.ind.n)[0];
+    return c ? [f1(c.ind.win) + "%", `<bdi>${E(c.title)}</bdi> · 기준선 ${f1(c.ind.base)}%`, 0] : ["보류", "통과 모델 없음", 1];
   }
   function secAbody() {
     if (DASH_ERR === 2) return `<div class="hx-no">검증 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>`;
@@ -153,34 +171,41 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const tbl = `<div class="hx-sc"><table class="hx-tb"><tr><th class="l">모델</th><th>적중률</th><th>기준선</th><th>표본</th><th>판정</th></tr>${core.map(c => { const i = c.ind || {};
       return `<tr><td class="l"><b>${E(c.title)}</b><small>${E(i.lab || "—")} · ${c.h}거래일 뒤</small></td><td class="num">${i.win == null ? "—" : f1(i.win) + "%"}</td><td class="num">${i.base == null ? "—" : f1(i.base) + "%"}</td><td class="num">${i.n || "—"}건</td><td><span class="hx-b${c.adopted ? " ok" : ""}">${c.adopted ? "통과" : "미통과"}</span></td></tr>`; }).join("")}</table></div>`;
     const more = fold("검증 방법 자세히", `핵심 모델 ${core.length}개 · 통과 ${pass.length} · 미통과 ${core.length - pass.length}`, `${pass.map(c => { const i = c.ind;
-      return `<p class="hx-t" style="margin-top:0!important"><b>${E(c.title)}</b> · 검증 구간 ${E(i.lab)}${i.ci ? ` · 95% 구간 ${f1(i.ci[0])}~${f1(i.ci[1])}%` : ""}${i.halves ? ` · 앞 절반 ${f1(i.halves[0])}% / 뒤 절반 ${f1(i.halves[1])}%` : ""}<br>${E(c.def || "")}</p>`; }).join("")}${tbl}<p class="hx-t">모델마다 검증 구간이 달라요. 같은 줄 안의 적중률과 기준선만 비교하세요.</p>`);
+      return `<p class="hx-t" style="margin-top:0!important"><b>${E(c.title)}</b> · 검증 구간 ${E(i.lab)}${i.ci ? ` · 95% 구간 ${f1(i.ci[0])}~${f1(i.ci[1])}%` : ""}${i.halves ? ` · 앞 절반 ${f1(i.halves[0])}% / 뒤 절반 ${f1(i.halves[1])}%` : ""}<br>${E(c.def || "")}</p>`; }).join("")}${tbl}`);
     if (!pass.length) return `<div class="hx-no"><b>지금은 검증을 통과한 모델이 없어요.</b> 통과 모델이 생기면 여기에 대표 성과가 나타나요.</div>${more}`;
-    return pass.map(c => { const i = c.ind, d = i.win - i.base, th = (c.rows || []).filter(r => r.th), L = [];
-      if (c.abstain) L.push(`<b>이번 주는 관망</b> — 실제로 고른 테마가 없어요. 위 숫자는 과거에 고른 주들의 기록이에요.`);
-      if (th.length) L.push(`<b>테마별 적중률은 대표로 쓰지 않아요</b> — 테마 하나의 표본은 ${Math.min.apply(null, th.map(r => r.th.n))}~${Math.max.apply(null, th.map(r => r.th.n))}건뿐이에요(상위 ${th.length}개 중 ${th.filter(r => r.th.n < 15).length}개가 15건 미만).`);
+    return pass.map(c => { const i = c.ind, d = i.win - i.base, L = [];
+      if (c.abstain) L.push(`<b>이번 주는 관망</b> — 고른 테마 없음`);
       return `<div class="hx-top">${hero({ win: f1(i.win), base: f1(i.base), d, lab: "이 모델", name: `${E(c.title)}<span class="hx-b ok">검증 통과</span>`, what: `고른 테마가 ${c.h}거래일 뒤 올라 있던 비율` })}
         <div>${meta([["검증 표본", i.n + "건", E(i.grade || grade(i.n))], ["예측 기간", c.h + "거래일", "약 " + Math.round(c.h / 21) + "개월"], ["검증 구간", E(i.lab), "기준일 " + E(c.asof), 1]])}${lim(L)}</div></div>`; }).join("") + more;
   }
   function secA() {
-    return `<section class="hx-s" aria-label="섹터별 적중률">${head("", "", "실물경제로 증명한 지금이니 섹터별 적중률", "옵션·경제 탭의 핵심 예측 순위 가운데, 사전에 정한 기준을 통과한 모델만 대표로 보여 드려요.")}
-      <div id="hxA">${secAbody()}</div>
+    return `<section class="hx-s" aria-label="섹터별 적중률"><div id="hxA">${secAbody()}</div>
       <button type="button" class="hx-more" onclick="document.querySelector('#tabs [data-tab=econ]').click()">옵션·경제에서 모델별 검증 보기</button></section>`;
   }
 
   /* ── B. 개별주(기술적 신호) — 기존 3년 백테스트 표(validationBlock)와 기존 순위표(tickerHitRanks · openHitRankAll)를 그대로 쓴다 ── */
+  /* 대표 신호 = 3년 백테스트 표에서 표본 50건 이상 · 기준선보다 5%p 이상 높은 신호(차이 큰 순). 기존 기준 그대로 — 줄 오른쪽 숫자와 펼친 화면이 같은 값을 쓴다 */
+  function bRep() {
+    try {
+      const BT = (typeof VALID_BT !== "undefined" && VALID_BT && VALID_BT.table) ? VALID_BT : null, T = BT && BT.table, H = 3;
+      if (!T) return null;
+      const base = T.baseline && T.baseline[H], rows = [["💡 강한다중", T.strict], ["🔵 다중신호", T.multi], ["🟢 강한매수", T.strongBuy]]
+        .map(([lab, o]) => ({ lab, c: o && o[H] })).filter(x => x.c && x.c.n && x.c.rate != null && base && base.rate != null)
+        .map(x => Object.assign(x, { d: x.c.rate - base.rate })).filter(x => x.c.n >= 50 && x.d >= 5).sort((a, b) => b.d - a.d);
+      return { BT, base, rows };
+    } catch (e) { return null; }
+  }
+  function keyB() { const R = bRep(); return !R ? ["", "", 0] : R.rows.length ? [R.rows[0].c.rate + "%", `<bdi>${R.rows[0].lab}</bdi> · 기준선 ${R.base.rate}%`, 0] : ["보류", "대표 신호 없음", 1]; }
   function secB(validHtml) {
     let top = "", rk = "";
     try {
-      const BT = (typeof VALID_BT !== "undefined" && VALID_BT && VALID_BT.table) ? VALID_BT : null, T = BT && BT.table, H = 3;
-      if (T) {
-        const base = T.baseline && T.baseline[H], rows = [["💡 강한다중", T.strict], ["🔵 다중신호", T.multi], ["🟢 강한매수", T.strongBuy]]
-          .map(([lab, o]) => ({ lab, c: o && o[H] })).filter(x => x.c && x.c.n && x.c.rate != null && base && base.rate != null)
-          .map(x => Object.assign(x, { d: x.c.rate - base.rate })).filter(x => x.c.n >= 50 && x.d >= 5).sort((a, b) => b.d - a.d);
+      const R = bRep(), BT = R && R.BT, H = 3;
+      if (R) {
+        const base = R.base, rows = R.rows;
         const yrs = Math.max(1, Math.round(BT.days / 245));
         top = rows.length ? (() => { const x = rows[0];
           return `<div class="hx-top">${hero({ win: x.c.rate, base: base.rate, d: x.d, lab: "이 신호", name: `${x.lab} 신호`, what: `신호가 뜬 날 종가에 사서 ${H}거래일 뒤 오른 비율` })}
             <div>${meta([["검증 표본", nf(x.c.n) + "건", grade(x.c.n)], ["예측 기간", "+" + H + "거래일", ""], ["검증 구간", yrs + "년 백테스트", E(BT.from) + " ~ " + E(BT.to), 1]])}
-            ${lim([`<b>대표 기준</b> — 표본 50건 이상이면서 기준선(전 종목 매수)보다 5%p 이상 높은 신호만 내세워요.`])}
             ${rows.length > 1 ? `<p class="hx-t">같은 기준을 넘은 다른 신호 · ${rows.slice(1).map(y => `${y.lab} ${y.c.rate}% (${nf(y.c.n)}건)`).join(" · ")}</p>` : ""}</div></div>`; })()
           : `<div class="hx-no"><b>지금은 대표로 내세울 신호가 없어요.</b> 표본 50건 이상이면서 기준선보다 5%p 이상 높은 신호만 대표로 보여 드려요.</div>`;
       } else top = `<div class="hx-no">3년 백테스트 자료를 아직 못 불러왔어요. 아래 최근 기록 표를 참고하세요.</div>`;
@@ -190,11 +215,9 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       const nm = tk => { const s = allStocks().find(x => x.ticker === tk); return s ? (s.name || tk) : tk; };
       if (list.length) rk = `<p class="hx-gh"><b>종목별 적중률 순위</b>상위 5 · 전체 ${Object.keys(m).length}종목</p>
         <ol class="hx-l">${list.map(([tk, x]) => `<li><span class="r num">${x.rank}</span><span class="n">${E(nm(tk))}<small>${E(tk)}${x.tied ? " · 공동" : ""}</small></span><span class="e num">${x.rate}%</span><span class="y">${E(x.kindLabel)} · +${x.h}일 · ${x.n}건 · ${grade(x.n)}</span></li>`).join("")}</ol>
-        ${lim([`<b>종목별 순위는 대표 성과가 아니에요</b> — 종목마다 표본이 적어 표본 등급을 함께 적었어요. 기존 순위표 그대로예요(계산·정렬 변경 없음).`])}
         <button type="button" class="hx-more" onclick="openHitRankAll()">전체 순위표 보기</button>`;
     } catch (e) { rk = ""; }
-    return `<section class="hx-s" aria-label="개별주 적중률">${head("", "", "기술적 신호로 증명한 지금이니 개별주 적중률", "매수 신호가 뜬 날 샀다면 어땠는지, 신호를 안 보고 산 경우(기준선)와 나란히 봤어요.")}
-      ${top}${rk}
+    return `<section class="hx-s" aria-label="개별주 적중률">${top}${rk}
       ${fold("신호별 검증 표 · 시장 국면별 승률", "기존 표 그대로", `<div class="hx-inner hx-raw">${validHtml}</div>`)}</section>`;
   }
 
@@ -202,17 +225,51 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   function secC() {
     let t = ""; try { t = qqqGradeRecordTable(false); } catch (e) { t = ""; }
     const win = typeof QQQ_FACTS !== "undefined" ? E(QQQ_FACTS.window) : "";
-    return `<section class="hx-s" aria-label="나스닥 적중률">${head("", "", "시장 흐름으로 증명한 지금이니 나스닥 적중률", "나스닥100 ETF 카드에 붙는 전용 등급이 과거에 얼마나 맞았는지 보여 드려요.")}
-      <div class="hx-top"><div class="hx-hero">${hold()}<div class="hx-nm"><b>대표 성과 선정 보류 · 검증 자료 부족</b><span>최근 3년·5년으로 다시 재면 기존 채택 기준(기준선 +5%p · 앞뒤 절반 모두 · 표본 15건)을 전부 넘는 등급이 없어서, 큰 숫자로 내세우지 않았어요.</span></div></div>
-      <div>${meta([["예측 대상", "나스닥100 ETF", ""], ["예측 기간", "+1·3·5·10거래일", ""], ["기록 구간", win || "—", "고정 기록", 1]])}
-      ${lim([`<b>개별 종목 표와 같은 자가 아니에요</b> — 지수는 조금이라도 오르면 승으로 세어요.`])}</div></div>
+    return `<section class="hx-s" aria-label="나스닥 적중률"><div class="hx-top"><div class="hx-hero">${hold()}<div class="hx-nm"><b>대표 성과 선정 보류 · 검증 자료 부족</b><span>채택 기준(기준선 +5%p · 앞뒤 절반 모두 · 표본 15건)을 모두 넘는 등급이 없어요</span></div></div>
+      <div>${meta([["예측 대상", "나스닥100 ETF", ""], ["예측 기간", "+1·3·5·10거래일", ""], ["승 기준", "종가가 오르면 승", ""], ["기록 구간", win || "—", "고정 기록", 1]])}</div></div>
       ${t ? fold("나스닥 전용 등급 기록", "기존 표 그대로", `<div class="hx-inner hx-sc">${t}</div>`) : ""}</section>`;
   }
 
   /* ── 묶기 — 줄 하나는 옵션·경제 접힘 줄 규격(48px + 꺾쇠). key = 화면 자료에서 읽은 짧은 한 마디 ── */
   const row = (id, t, key, sub, body, cls) => `<details class="hx-f hx-r${cls ? " " + cls : ""}" data-hx="${id}"><summary><span><b>${t}</b>${key ? `<em class="hx-key num">${key}</em>` : ""}${sub ? `<span class="sub">${sub}</span>` : ""}</span></summary><div>${body}</div></details>`;
   const own = el => el ? [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join(" ").replace(/\s+/g, " ").trim() : "";   // 요소 바로 아래 글자만(안쪽 단추 글자는 뺀다)
-  const SP_V = `<span><b>검증 적중률</b> · 신호 전체를 과거에 대입한 비율(큰 숫자)</span>`, SP_R = `<span><b>실제 수익률</b> · 카드 한 건 한 건의 실제 결과</span>`;
+  const rowN = (id, t, k, body) => `<details class="hx-f hx-r hx-n" data-hx="${id}"><summary><span><b>${t}</b><span class="sub" id="hx${id}s">${k[1]}</span></span><i class="hx-rt num${k[2] ? " w" : ""}" id="hx${id}k">${k[0]}</i></summary><div>${body}</div></details>`;
+
+  /* ── 개별주 성공사례 — 💪 강한매수(기존 블록 그대로) · 💡 강한다중 · 🔵 다중신호, 각각 접힘.
+     강한다중·다중신호 카드 = 검증 표와 같은 원장 표본(strategyValidation()._phaseRows.multi · 신호일 종가 → 3거래일 뒤 종가 · 실적 영향권 제외분은 이미 빠져 있음)에서
+     +1% 넘게 오른 것 중 수익률 순으로 국장 1 · 미장 1(강한매수 블록과 같은 고르는 법 · 황금신호 사례와 앞 묶음에서 이미 보여 준 것은 건너뜀).
+     건수·상승 비율은 기존 집계값(_strict[3] · multi[3])을 그대로 읽는다 — 다중신호는 기존 표와 같이 강한+일반 합산. 새 산식·새 숫자 없음 */
+  function caseCard(x, ic, nm) {
+    const s = allStocks().find(k => k.ticker === x.ticker) || { ticker: x.ticker, name: x.ticker }, pct = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
+    let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, ic); } catch (e) { o = null; chart = ""; }
+    const name = (typeof GOLD_KR_LABEL !== "undefined" && GOLD_KR_LABEL[x.ticker]) || s.name || x.ticker;
+    return `<article class="gold-case"><div class="gc-head"><div><b>${E(name)}</b><span>${E(x.ticker)} · ${E(idMDsafe(x.date))} <bdi>${ic} ${nm}</bdi></span></div><em class="gc-badge">실시간 기록</em></div>
+      ${chart ? `<div class="gold-chart">${chart}</div>` : ""}
+      <div class="gc-stats"><div class="gc-stat"><b class="${x.ret >= 0 ? "up" : "down"}">${pct(x.ret)}</b><span>3거래일 후</span></div>${o && o.mfe != null ? `<div class="gc-stat"><b class="gold">${pct(o.mfe)}</b><span>${o.done5 ? "5일 안 최고" : "지금까지 최고"}</span></div>` : ""}</div>
+      <p class="gc-line">신호일 종가 ${Number(x.buyPrice).toLocaleString()}에 샀다면 3거래일 뒤 ${pct(x.ret)}</p>
+      <button class="gc-go" data-rankgoto="${E(x.ticker)}" data-rank-sort="overall">${E(x.ticker)} 종목 카드 보기 →</button></article>`;
+  }
+  function casesRow(sHtml, sN) {
+    let v = null, rows = []; try { v = strategyValidation() || {}; rows = ((v._phaseRows || {}).multi || {})[3] || []; } catch (e) { v = null; }
+    const gold = new Set(), used = new Set(), isKr = x => /\.(KS|KQ)$/.test(x.ticker), wrap = h => `<div class="hx-inner hx-raw"><div class="section help-block gold-help hx-st">${h}</div></div>`;
+    try { ((GOLD_CASES && GOLD_CASES.events) || []).forEach(e => gold.add(e.ticker + "|" + e.date)); } catch (e) { }
+    const key = x => x.ticker + "|" + idMDsafe(x.date);
+    /* 강한매수 묶음에 이미 나온 종목·날짜는 뒤 묶음에서 다시 보여 주지 않는다(카드 머리글 '종목 · 월/일'에서 읽는다) */
+    if (sHtml) { const t = document.createElement("div"); t.innerHTML = sHtml; t.querySelectorAll(".gc-head span").forEach(e => { const m = e.textContent.trim().match(/^(\S+) · (\S+)/); if (m) used.add(m[1] + "|" + m[2]); }); }
+    let total = sHtml ? sN : 0, out = sHtml ? fold(`<span aria-hidden="true">💪 </span>강한매수`, sN ? `사례 ${sN}건` : "", wrap(sHtml)) : "";
+    if (v) [[x => x.tier === 1, "💡", "강한다중", (v._strict || {})[3]], [() => true, "🔵", "다중신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
+      let cards = "", n = 0;
+      try {
+        const ok = rows.filter(x => f(x) && x.ret > 1 && !gold.has(x.ticker + "|" + x.date) && !used.has(key(x))).sort((a, b) => b.ret - a.ret);
+        const pick = [ok.find(isKr), ok.find(x => !isKr(x))].filter(Boolean);
+        cards = pick.map(x => caseCard(x, ic, nm)).join(""); n = pick.length; pick.forEach(x => used.add(key(x)));
+      } catch (e) { cards = ""; n = 0; }
+      total += n;
+      const note = st && st.n ? `<p class="gh-note">원장 기록 ${st.n}건${st.rate != null ? ` 중 3일 후 상승 ${st.rate}%(±1% 보합 제외)${n ? " · 위는 그중 고른 사례예요" : ""}` : " · 아직 판단할 결과가 없어요"}</p>` : "";
+      out += fold(`<span aria-hidden="true">${ic} </span>${nm}`, n ? `사례 ${n}건` : "", wrap((n ? `<div class="gold-cases">${cards}</div>` : `<div class="hx-no">아직 결과가 나온 성공 사례가 없어요.</div>`) + note));
+    });
+    return out ? row("cases", "개별주 성공사례", total ? `사례 ${total}건` : "", "", out, "hx-gd") : "";
+  }
   /* 실물경제 줄을 펼칠 때만 요약 자료를 받는다(다시 그려져 열린 채 돌아올 때도 같은 길로 온다). toggle은 위로 안 올라와서 캡처로 듣는다 */
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "A") loadDash(); }, true);
 
@@ -223,13 +280,13 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const rest = kids.filter(k => k !== guest && k !== gold && k !== valid);
     if (!gold && !valid && !rest.length) return origHtml;   // 알아볼 구역이 없으면 손대지 않는다
     css();
-    let rows = "";
+    let rows = "", sHtml = "", sN = 0;
     if (gold) {
       /* 강한매수 반등 성공 사례 = 황금신호 블록 안의 [제목 줄 · 카드 묶음 · 설명] 세 덩어리. 글자가 아니라 구조로 찾아, 그대로 떼어 바로 다음 줄에 둔다 */
-      const ch = [...gold.children]; let at = -1, sHtml = "", sT = "", sSub = "", sN = 0;
+      const ch = [...gold.children]; let at = -1;
       for (let i = 0; i + 2 < ch.length; i++) if (ch[i].matches(".gh-cases-h") && ch[i + 1].matches(".gold-cases") && ch[i + 2].matches("p.gh-note")) at = i;
       if (at >= 0) {
-        sT = own(ch[at]); const sm = ch[at].querySelector("small"); sSub = sm ? sm.textContent.replace(/\s+/g, " ").trim() : ""; sN = ch[at + 1].querySelectorAll(".gold-case").length;
+        sN = ch[at + 1].querySelectorAll(".gold-case").length;
         const r = document.createRange(); r.setStartBefore(ch[at]); r.setEndAfter(ch[at + 2]);
         const t = document.createElement("div"); t.appendChild(r.extractContents()); sHtml = t.innerHTML;
       }
@@ -237,13 +294,14 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       const all = gold.querySelector("details.gh-all>summary"), nAll = all ? (all.textContent.match(/\d[\d,]*/) || [])[0] : "";
       const kp = [...gold.querySelectorAll(".gh-kpi")].map(k => { const b = k.querySelector("b"), sp = k.querySelector("span"), lb = sp && sp.firstChild && sp.firstChild.nodeType === 3 ? sp.firstChild.nodeValue.trim() : "";
         return b && lb ? `${E(lb)} <b class="num">${E(b.textContent.trim())}</b>` : ""; }).filter(Boolean);
-      rows += row("gold", `<span aria-hidden="true">🏆 </span>황금신호`, nAll ? `전체 ${E(nAll)}건` : "", kp.join(" · "), `<div class="hx-split">${SP_V}${SP_R}</div><div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
-      if (sHtml) rows += row("strong", E(sT || "강한매수 반등 성공 사례"), sN ? `사례 ${sN}건` : "", E(sSub), `<div class="hx-split">${SP_R}</div><div class="hx-inner hx-raw"><div class="section help-block gold-help hx-st">${sHtml}</div></div>`, "hx-gd");
+      rows += row("gold", `<span aria-hidden="true">🏆 </span>황금신호`, nAll ? `전체 ${E(nAll)}건` : "", kp.join(" · "), `<div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
     }
-    rows += `<p class="hx-g">검증 적중률<small>서로 다른 방법으로 잰 과거 기록이라 세 숫자를 서로 비교하지 않아요</small></p>`
-      + row("A", "실물경제 · 섹터별 적중률", "", "", secA()) + row("B", "기술적 신호 · 개별주 적중률", "", "", secB(valid ? valid.outerHTML : "")) + row("C", "시장 흐름 · 나스닥 적중률", "", "대표 성과 선정 보류", secC());
+    rows += casesRow(sHtml, sN);
+    rows += `<p class="hx-g">적중률</p>`
+      + rowN("A", "실물경제 · 섹터별 적중률", keyA(), secA()) + rowN("B", "기술적 신호 · 개별주 적중률", keyB(), secB(valid ? valid.outerHTML : "")) + rowN("C", "시장 흐름 · 나스닥 적중률", ["보류", "", 1], secC());
+    setTimeout(loadDash, 0);   /* 섹터 줄의 숫자를 채우려고 도움말을 열 때 요약 자료 1건을 받는다(한 번만 · 첫 화면 요청은 그대로 0) */
     /* STEP 영상 카드 자리 — 재디자인 승인 뒤 여기(적중률 세 줄과 상세 도움말 사이)에 끼운다. 지금은 싣지 않는다(help-video.js도 받지 않는다). */
     if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => row("d", E(own(k.querySelector("h3")) || "상세 설명"), "", "", `<div class="hx-inner hx-raw">${k.outerHTML}</div>`)).join("");
-    return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><span class="hx-k">도움말</span><h2 class="hx-hl">데이터로 증명하는 지금이니</h2><p class="hx-p">필요한 것만 눌러서 펼쳐 보세요. 모두 과거 기록이고, 앞으로도 같은 결과가 나온다는 보장은 없어요.</p>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
+    return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><h2 class="hx-hl">데이터로 증명하는 지금이니</h2>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
   };
 })();
