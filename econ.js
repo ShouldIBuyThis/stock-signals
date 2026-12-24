@@ -936,6 +936,112 @@
       <p class="oe-t">가동률은 100에서 정지 비율을 뺀 값이고 설비 용량으로 가중했어요. 보기만 하는 자료라서 테마 점수와 순위에는 쓰지 않아요.</p>
       ${epSrc(`미국 에너지정보청(EIA) Status of U.S. Nuclear Outages. 원자료는 원자력규제위원회(NRC) 일일 원자로 출력 보고예요. 하루 한 번 갱신, 관측일 <span class="num">${esc(M.asof)}</span>`)}</div>`;
   }
+  /* ── 위성 야간 조명 사진(2026-12-24) — NASA GIBS가 브라우저에 직접 주는 그림을 '위성 관측' 칸을 펼쳤을 때만 받는다.
+     표시 전용: 밝기 수치·변화율·생산량 추정을 만들지 않고 테마 점수·순위에도 넣지 않는다. 관측일은 GIBS가 알려 주는
+     층의 날짜 범위(작은 XML 한 번)에서 읽고, 그 범위 밖 날짜는 요청하지 않는다(범위 밖은 빈 그림이 온다).
+     그림은 서버가 저장 금지(no-store)로 주므로 한 번 받은 것을 메모리에 들고 다시 그릴 때 재요청하지 않는다. ── */
+  const SATL = "VIIRS_NOAA20_GapFilled_BRDF_Corrected_DayNightBand_Radiance", SATH = "https://gibs.earthdata.nasa.gov/";
+  const SATS = [["ulsan", "울산", "석유화학·조선·자동차", 35.49, 129.36, .25], ["pt", "평택·화성", "반도체", 37.10, 127.05, .25], ["ys", "여수·광양", "석유화학·제철", 34.88, 127.70, .25],
+    ["hc", "대만 신주", "반도체", 24.80, 121.00, .25], ["ysn", "상하이 양산항", "컨테이너 항만", 30.63, 122.06, .25], ["perm", "미국 퍼미안 분지", "셰일 유전", 31.85, -102.90, .75], ["rot", "로테르담 항만", "유럽 물류·정유", 51.93, 4.25, .25]];
+  const SAT = { dom: null, at: 0, img: {} };
+  function satGet(u, blob) {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
+    return fetch(u, ctl ? { referrerPolicy: "no-referrer", signal: ctl.signal } : { referrerPolicy: "no-referrer" }).then(r => { if (!r.ok) throw 0; return blob ? r.blob() : r.text(); }).then(v => { if (tm) clearTimeout(tm); return v; }, e => { if (tm) clearTimeout(tm); throw e; });
+  }
+  const satDone = () => { try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); } };
+  function satDom() {
+    if (SAT.dom === "err" && Date.now() - SAT.at > 30000) SAT.dom = null;
+    if (SAT.dom) return SAT.dom;
+    SAT.dom = "loading";
+    satGet(SATH + "wmts/epsg4326/best/1.0.0/" + SATL + "/default/500m/all/all.xml").then(t => {
+      const m = /<Domain>([^<]+)<\/Domain>/.exec(t || ""), D = /^\d{4}-\d\d-\d\d$/;
+      const g = m ? m[1].split(",").map(x => x.split("/")).filter(x => D.test(x[0]) && D.test(x[1]) && x[0] <= x[1]) : [];
+      if (!g.length) throw 0;
+      SAT.dom = g;
+    }).catch(() => { SAT.dom = "err"; SAT.at = Date.now(); }).then(satDone);
+    return SAT.dom;
+  }
+  function satImg(u) {
+    const c = SAT.img[u];
+    if (c) return c;
+    SAT.img[u] = { l: 1 };
+    /* 범위 안 날짜인데도 빈 그림(약 1KB)이 오면 '사진 없음'으로 본다 — 빈 그림을 관측 사진처럼 보여 주지 않는다 */
+    satGet(u, 1).then(b => { if (!b || b.size < 2000 || !/^image\//.test(b.type)) throw 0; SAT.img[u] = { u: URL.createObjectURL(b) }; }).catch(() => { SAT.img[u] = { e: 1 }; }).then(satDone);
+    return SAT.img[u];
+  }
+  function satRetry() {
+    if (SAT.dom === "err") SAT.dom = null;
+    Object.keys(SAT.img).forEach(u => { if (SAT.img[u].e) delete SAT.img[u]; });
+  }
+  const satUrl = (s, d) => {
+    const dy = s[5], dx = dy * 4 / 3 / Math.cos(s[3] * Math.PI / 180), f = v => v.toFixed(3);
+    return `${SATH}wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${SATL}&CRS=EPSG:4326&BBOX=${f(s[3] - dy)},${f(s[4] - dx)},${f(s[3] + dy)},${f(s[4] + dx)}&WIDTH=400&HEIGHT=300&FORMAT=image/jpeg&TIME=${d}`;
+  };
+  /* 평소 = 지난 3년의 같은 날(2월 29일은 28일). 층의 날짜 범위에 있는 날만 쓴다. */
+  const satPast = (g, d) => [1, 2, 3].map(n => (+d.slice(0, 4) - n) + "-" + (d.slice(5) === "02-29" ? "02-28" : d.slice(5))).filter(x => g.some(r => r[0] <= x && x <= r[1]));
+  function satMap() {
+    const T = "산업단지 야간 조명 사진", g = satDom();
+    if (!Array.isArray(g)) return `<div class="ep-sa">${epHead(T)}${g === "err"
+      ? `<div class="ec-note">NASA 지도 서버에서 관측일을 받지 못했어요. 관측일을 확인한 뒤에만 사진을 보여요. <button type="button" class="ec-link" data-ec="retry:sat">다시 불러오기</button></div>`
+      : `<div class="ec-note">불러오는 중…</div>`}</div>`;
+    const last = g[g.length - 1][1], s = SATS.find(x => x[0] === S.es) || SATS[0], v = S.ev === "norm" || S.ev === "chg" ? S.ev : "now";
+    const pd = satPast(g, last), now = v !== "norm" ? satImg(satUrl(s, last)) : null, pa = v !== "now" ? pd.map(d => [d, satImg(satUrl(s, d))]) : [];
+    const got = pa.filter(x => x[1].u), busy = (now && now.l) || pa.some(x => x[1].l), bad = (now && now.e) || (v !== "now" && !busy && !got.length);
+    const im = u => `<img src="${u}" alt="" width="400" height="300">`, avg = () => got.map((x, i) => `<img src="${x[1].u}" alt="" width="400" height="300"${i ? ` style="opacity:${(1 / (i + 1)).toFixed(4)}"` : ""}>`).join("");
+    const msg = t => `<p class="m">${t}</p>`;
+    const body = busy ? msg("사진을 불러오는 중…")
+      : bad ? msg(v !== "now" && !pd.length ? "비교할 지난해 사진이 이 자료에 없어요." : `이 사진을 받지 못했어요. <button type="button" class="ec-link" data-ec="retry:sat">다시 불러오기</button>`)
+      : v === "now" ? im(now.u) : v === "norm" ? avg() : `<div class="a">${avg()}</div><div class="b">${im(now.u)}</div>`;
+    const dts = got.map(x => x[0]).join(" · ");
+    const cap = busy || bad ? "" : v === "now" ? `<p class="ep-sac"><span>관측일</span> <b class="num">${last}</b></p>`
+      : v === "norm" ? `<p class="ep-sac"><span>같은 날 사진 ${got.length}장을 겹친 평균</span> <b class="num">${dts}</b></p>`
+      : `<p class="ep-k ep-sak"><span><i class="r"></i>지금이 더 밝은 곳</span><span><i class="c"></i>평소가 더 밝았던 곳</span><span><i class="w"></i>비슷한 곳</span></p><p class="ep-sac"><span>지금</span> <b class="num">${last}</b></p><p class="ep-sac"><span>평소</span> <b class="num">${dts}</b></p><p class="oe-t">색은 두 사진의 밝기 차이를 겹쳐 보인 것이에요. 바다나 산처럼 어두운 곳의 옅은 색은 배경 밝기 차이이고, 아주 밝은 곳은 두 사진 모두 흰색이라 차이가 보이지 않아요.</p>`;
+    return `<div class="ep-sa">${epHead(T, "밤에 위성이 찍은 불빛이에요. 지역을 고르고 현재, 평소, 변화를 눌러 비교해요.", seg([btn("ev:now", "현재", v === "now"), btn("ev:norm", "평소", v === "norm"), btn("ev:chg", "변화", v === "chg")]))}
+      ${seg(SATS.map(x => btn("es:" + x[0], x[1], x === s)))}
+      <p class="ep-sat"><b>${s[1]}</b><span>${s[2]}</span><span>사진 세로 약 ${Math.round(s[5] * 222)}km</span></p>
+      <div class="ep-sav${v === "chg" && !busy && !bad ? " chg" : ""}" role="img" aria-label="야간 조명 위성 사진">${body}</div>${cap}
+      <p class="oe-t">눈으로 비교하는 사진이고 밝기 수치나 변화율은 계산하지 않았어요. 눈이 쌓였는지, 위성이 본 각도, 구름을 메운 날짜에 따라서도 달라 보여요. 생산량이나 가동률을 추정하지 않고 테마 점수와 순위에도 쓰지 않아요.</p>
+      ${epSrc(`NASA 블랙 마블 야간 조명(NOAA-20 위성, 달빛과 구름을 보정하고 가려진 곳은 가장 최근의 맑은 날 관측으로 메운 자료) · NASA GIBS 제공 · 가장 최근 관측일 ${last}`)}</div>`;
+  }
+  /* ── 주제별 뉴스 보도량 보완(2026-12-24) — CI는 공유 IP라 GDELT 요청 한도(429)에 자주 걸려 주제가 며칠씩 묵는다.
+     전문가 '지정학' 칸을 펼쳤을 때 이틀 넘게 묵은 주제만 이 기기가 GDELT에 직접 묻는다(GDELT가 브라우저 호출을 허용: CORS *).
+     요청 제한: 한 번에 하나, 응답 뒤 6.5초 쉬고 다음(GDELT 안내는 5초에 1회), 주제당 6시간에 한 번(localStorage), 한 번이라도
+     실패하면 멈추고 30분 쉰다, 화면이 가려져 있으면 보내지 않는다. 표시 전용 — 저장 파일·점수·순위·쉬운 풀이의 문장은 그대로다.
+     검색어는 tools/econ-daily.py GDELT_Q와 같아야 한다(tools/test-gdelt-queries.py가 지킨다). 계산도 그쪽과 같다. ── */
+  const GDQ = { conflict: '(airstrike OR "missile attack" OR "military strike")', sanction: "(sanctions OR embargo)", tariff: '(tariff OR tariffs OR "trade war")', sealane: '("red sea" OR "strait of hormuz" OR "suez canal" OR "panama canal")',
+    taiwan: '"taiwan strait"', cyber: "(cyberattack OR ransomware)", drone: '("drone attack" OR "drone strike")', energy: '("oil supply" OR "gas supply" OR opec)' };
+  const GD = { c: null, run: 0 };
+  const gdC = () => { if (!GD.c) { try { GD.c = JSON.parse(localStorage.getItem("ec_gd1") || "{}") || {}; } catch (e) { GD.c = {}; } } return GD.c; };
+  const gdPut = () => { try { localStorage.setItem("ec_gd1", JSON.stringify(GD.c)); } catch (e) { /* 저장을 못 해도 화면은 그대로 */ } };
+  function gdCalc(j) {
+    const s = ((((j || {}).timeline || [])[0] || {}).data || []).map(x => [String(x.date).slice(0, 8), +x.value]).filter(x => /^\d{8}$/.test(x[0]) && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    if (s.length < 30) return null;
+    const iso = d => d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6), last = iso(s[s.length - 1][0]), avg = a => a.reduce((t, x) => t + x[1], 0) / a.length;
+    const cut = new Date(Date.parse(last) - 7 * 864e5).toISOString().slice(0, 10).replace(/-/g, ""), B = s.filter(x => x[0] <= cut).slice(-180), base = B.length ? avg(B) : 0, r7 = avg(s.slice(-7));
+    if (!(base > 0)) return null;
+    const roll = [];
+    for (let i = 6; i < s.length; i++) roll.push([iso(s[i][0]), +avg(s.slice(i - 6, i + 1)).toFixed(4)]);
+    return { last, v7: +r7.toFixed(4), base: +base.toFixed(4), ratio: +(r7 / base).toFixed(2), days: s.length, bn: B.length, spark: roll.slice(-120).filter((x, i) => i % 2 === 0) };
+  }
+  const gdOld = () => new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+  const gdMerge = L => { const c = gdC(); return L.map(x => { const f = c[x.key]; return f && f.last > (x.last || "") ? Object.assign({}, x, f, { live: 1 }) : x; }); };
+  function gdKick(L) {
+    const c = gdC(), now = Date.now(), lim = gdOld();
+    if (GD.run || typeof fetch !== "function" || (c._hold && now < c._hold)) return;
+    const q = L.filter(x => GDQ[x.key] && (x.last || "") < lim && !(c[x.key] && now - c[x.key].t < 6 * 36e5)).sort((a, b) => (a.last || "") < (b.last || "") ? -1 : 1).map(x => x.key);
+    if (!q.length) return;
+    GD.run = 1;
+    const step = () => {
+      const k = q.shift();
+      if (!k || document.visibilityState === "hidden") { GD.run = 0; satDone(); return; }
+      const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 40000) : 0;
+      fetch("https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(GDQ[k]) + "&mode=timelinevol&format=json&timespan=6m", ctl ? { referrerPolicy: "no-referrer", signal: ctl.signal } : { referrerPolicy: "no-referrer" })
+        .then(r => { if (!r.ok) throw 0; return r.json(); })
+        .then(j => { const v = gdCalc(j); if (!v) throw 0; v.t = Date.now(); c[k] = v; gdPut(); if (tm) clearTimeout(tm); satDone(); setTimeout(step, 6500); },
+          () => { if (tm) clearTimeout(tm); c._hold = Date.now() + 18e5; gdPut(); GD.run = 0; satDone(); });
+    };
+    step();
+  }
   const epStrait = { "Malacca Strait": "말라카해협", "Taiwan Strait": "대만해협", "Korea Strait": "대한해협", "Luzon Strait": "루손해협", "Cape of Good Hope": "희망봉", "Suez Canal": "수에즈운하", "Bab el-Mandeb Strait": "바브엘만데브(홍해 입구)", "Panama Canal": "파나마운하", "Strait of Hormuz": "호르무즈해협", "Bosporus Strait": "보스포루스해협" };
   const EPG = { USA: "미국", CHN: "중국", TWN: "대만", KOR: "한국", JPN: "일본", RUS: "러시아", UKR: "우크라이나", ISR: "이스라엘", SAU: "사우디아라비아", TUR: "튀르키예", IND: "인도", DEU: "독일" };
   const epBase = (c, y) => { const v = y ? c.ly7 : c.avg23, r = y ? c.yoy : c.vs2023; return ok(v) ? v : ok(r) && r > -99 ? c.n7 / (1 + r / 100) : null; };
@@ -950,8 +1056,8 @@
     },
     sat(alt) {
       const st = alt.satellite || {};
-      return `<div class="ep-no"><b>아직 보여 줄 실제 관측 자료가 없어요</b><p>자료가 들어오기 전에는 지도나 숫자를 그리지 않아요. 자료가 연결되면 지역별로 기준 기간과 현재의 밝기를 비교해 보여 드려요.</p></div>
-        ${epHead("검토한 자료와 못 쓰는 이유")}<ul class="ec-ul">${(st.methods || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      return `${safe(satMap)}
+        ${epHead("수치로는 아직 받지 못한 자료", "위 사진은 눈으로 보는 그림이에요. 밝기나 면적을 숫자로 받는 길은 아래 이유로 아직 없어요.")}<ul class="ec-ul">${(st.methods || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
         <p class="oe-t">위성으로 받은 선박 위치 신호(AIS)로 센 통과량은 ${btn("ept:ship", "항만·물류", false)}에서 이미 쓰고 있어요.</p>`;
     },
     fuel(alt) {
@@ -992,11 +1098,13 @@
     },
     geo(alt) {
       const st = (alt.geo || {}).state || {}, g = st.gpr, y = S.eg !== "1y", R = (st.gpr_c || []).map(c => { const b = y ? c.avg10 : c.ly; return { id: "gc" + c.c, name: EPG[c.c] || c.c, v: b ? c.v / b * 100 : null, d: b ? `${(c.v / b).toFixed(2)}배` : "—", s: `${y ? "10년 평균" : "작년 같은 달"} ${epN(b)}% → ${epYm(c.last)} ${epN(c.v)}%`, more: () => spark(c.spark, 340, 76) }; }).filter(r => r.v != null).sort((a, b) => b.v - a.v);
-      const gd = (st.gdelt || []).filter(x => ok(x.ratio)).map(x => ({ id: "gd" + x.key, name: esc(x.name), v: x.ratio * 100, d: `${x.ratio.toFixed(2)}배`, s: `${esc(md(x.last))}까지 7일 평균, 그 전 180일 평균과 비교`, more: () => spark(x.spark, 340, 76) })).sort((a, b) => b.v - a.v), no = (st.gdelt || []).filter(x => !ok(x.ratio));
+      const G0 = st.gdelt || [], GM = gdMerge(G0), gh = gdC()._hold > Date.now() && GM.some(x => (x.last || "") < gdOld());
+      gdKick(G0);
+      const gd = GM.filter(x => ok(x.ratio)).map(x => ({ id: "gd" + x.key, name: esc(x.name), v: x.ratio * 100, d: `${x.ratio.toFixed(2)}배`, s: x.live ? `${esc(md(x.last))}까지 7일 평균, 그 전 ${x.bn}일 평균과 비교 · 이 기기가 방금 받은 값` : `${esc(md(x.last))}까지 7일 평균, 그 전 180일 평균과 비교`, more: () => spark(x.spark, 340, 76) })).sort((a, b) => b.v - a.v), no = GM.filter(x => !ok(x.ratio));
       const N = need("bn");
       return `${g ? epHead("세계 지정학 위험", "전쟁과 테러, 군사 긴장을 다룬 신문 기사 비중으로 만든 지수예요.") + epKey("1985~2019년 평균 = 100") + epRows([["전체, 최근 7일", g.ma7], ["전체, 최근 30일", g.ma30], ["실제 행동, 최근 30일", g.act30], ["위협 발언, 최근 30일", g.threat30]].filter(r => ok(r[1])).map(([n, v]) => ({ name: n, v, d: epN(v), s: `${esc(md(g.last))}까지` })), "bk") + `<p class="oe-t">30일 평균은 최근 10년에서 ${fx(g.pctl10y, 0)}백분위예요. 하루 값은 ${fx(g.v, 0)}이에요.</p>` : ""}
         ${R.length ? epHead("나라별 위험", "그 나라의 위험을 다룬 기사 비중이에요. 기준은 그 나라 자신의 과거예요.", seg([btn("eg:10", "10년 평균과 비교", y), btn("eg:1y", "작년 같은 달과 비교", !y)])) + epKey(y ? "10년 평균 = 1배" : "작년 같은 달 = 1배") + epRows(R, "bk") : ""}${g ? epSrc("Caldara &amp; Iacoviello(2022) 지정학 위험 지수") : ""}
-        ${gd.length ? epHead("주제별 뉴스 보도량", "보도가 늘었다는 뜻이고 사건이 늘었다는 뜻은 아니에요.") + epKey("평소 = 1배") + epRows(gd, "bk") + (no.length ? `<p class="oe-t">${no.map(x => `${esc(x.name)}(${esc(x.status || "자료 없음")})`).join(", ")}</p>` : "") + epSrc("GDELT Project") : ""}
+        ${gd.length ? epHead("주제별 뉴스 보도량", "보도가 늘었다는 뜻이고 사건이 늘었다는 뜻은 아니에요.") + epKey("평소 = 1배") + epRows(gd, "bk") + (no.length ? `<p class="oe-t">${no.map(x => `${esc(x.name)}(${esc(x.status || "자료 없음")})`).join(", ")}</p>` : "") + (GD.run ? `<p class="oe-t">날짜가 오래된 주제를 이 기기가 GDELT에서 하나씩 받고 있어요. 받는 대로 바뀌어요.</p>` : gh ? `<p class="oe-t">GDELT가 지금 요청을 받지 않아요. 30분 뒤에 다시 받아 보고, 그때까지는 저장된 값을 마지막 날짜와 함께 보여요.</p>` : "") + epSrc("GDELT Project") : ""}
         ${N ? epHead("많이 늘어난 뉴스") + oeNewsTop(N) : wait("bn")}${geoBlock(alt)}`;
     },
     life(alt) {
@@ -2243,6 +2351,11 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .ep-p{position:relative;display:block;height:8px;border-radius:4px;background:var(--ep-g);margin:10px 0 8px}.ep-p i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ep-n);border:2px solid var(--oe-bg)}
 .ep-body .ec-h3,.ep-body .ec-h4{margin-top:26px}.ep-body .ec-sbody>.ec-h3:first-child,.ep-body .ec-sbody>.ec-h4:first-child{margin-top:6px}
 .ep-s{font-size:12px;color:var(--oe-text-tertiary);margin:10px 0 0}.ep-no{background:var(--oe-surface);border-radius:14px;padding:16px}.ep-no b{font-size:15px;font-weight:650}.ep-no p{font-size:13px;color:var(--oe-text-secondary);margin:4px 0 0}
+.ep-sa>.ep-h:first-child{margin-top:4px}.oe .ep-sa>.ec-seg{margin:10px 0 0}.ep-sat{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:12.5px;color:var(--oe-text-secondary);margin:12px 0 8px}.ep-sat b{font-size:14px;font-weight:650;color:var(--oe-text-primary)}
+.ep-sav{position:relative;aspect-ratio:4/3;max-width:520px;background:#000;border-radius:12px;overflow:hidden;isolation:isolate}.ep-sav img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ep-sav .a,.ep-sav .b{position:absolute;inset:0;isolation:isolate}.ep-sav.chg .a::after,.ep-sav.chg .b::after{content:"";position:absolute;inset:0;mix-blend-mode:multiply}.ep-sav.chg .a::after{background:#0ff}.ep-sav.chg .b::after{background:#f00}.ep-sav.chg .b{mix-blend-mode:screen}
+.ep-sav .m{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;margin:0;padding:16px;text-align:center;font-size:13px;color:#cbd5e1}.ep-sav .m .ec-link{color:#fff}
+.ep-sac{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12px;color:var(--oe-text-secondary);margin:8px 0 0}.ep-sac+.ep-sac{margin-top:2px}.ep-sac+.oe-t{margin-top:8px}.ep-sac b{font-weight:600;color:var(--oe-text-primary)}.ep-sak{margin:8px 0 0}.ep-sak i{border:1px solid var(--oe-divider)}.ep-sak i.r{background:#f00}.ep-sak i.c{background:#0ff}.ep-sak i.w{background:#bbb}
 .ep-nu>.ep-h:first-child{margin-top:4px}.ep-nu+.oe-t{margin-top:30px;padding-top:18px;border-top:1px solid var(--oe-divider)}
 .ep-nug{display:grid;grid-template-columns:repeat(auto-fill,minmax(18px,1fr));gap:5px 0;max-width:420px;margin:12px 0 8px}.ep-nug svg{display:block;width:14px;height:14px;margin:auto}.ep-nuk svg{flex:none;width:12px;height:12px}
 .ep-nu svg.on{fill:var(--ep-n)}.ep-nu svg.lo{fill:url(#ep-nuh);stroke:var(--ep-n);stroke-width:1}.ep-nu svg.off{fill:none;stroke:var(--oe-text-tertiary);stroke-width:1.2}
@@ -2425,7 +2538,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     const p = b.dataset.ec.split(":"), a = p[0]; let v = p[1];
     if (a === "ol") S.ol = v;
     else if (a === "el") S.el = S.elp = v;
-    else if (a === "eb" || a === "ed" || a === "eh" || a === "eg") S[a] = v;      // 전문가 터미널의 비교 기준
+    else if (a === "eb" || a === "ed" || a === "eh" || a === "eg" || a === "es" || a === "ev") S[a] = v;      // 전문가 터미널의 비교 기준
     else if (a === "gl") S.gl = v;
     else if (a === "cl") S.cl = v;
     else if (a === "vz") S.vz = v;
@@ -2452,7 +2565,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     else if (a === "xw") { S.xw = !S.xw; S.xh = null; }
     else if (a === "xh") { S.xh = S.xh === v ? null : v; S.xt = 1; }      // 한 번 눌러 봤으면 '눌러 보기' 표시는 끈다
     else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-    else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
+    else if (a === "retry") { if (v === "sat") satRetry(); else if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "ept") {                          // 개요 카드 → 관련 카테고리를 펼치고 그 자리로
       if (!S.sub["t-" + v]) S.epa = "t-" + v;
       epOne("t-" + v); S.sub["t-" + v] = true; rerender();
