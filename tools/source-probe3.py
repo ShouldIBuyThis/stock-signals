@@ -466,6 +466,79 @@ if "census2" in ONLY:
     except Exception as e:
         print(f"    │ 실패: {type(e).__name__} {str(e)[:200]}")
 
+
+if "nuc3" in ONLY:
+    print("\n━━━━━━ 2-c. EIA 원전 정지 — 화면용 요약이 얼마나 작아지는지(호기별 상태·계절 띠) ━━━━━━")
+    import datetime as _dt
+    st, hd, body, final, dt = get("https://www.eia.gov/opendata/bulk/NUC_STATUS.zip", timeout=180)
+    if st == 200:
+        z = zipfile.ZipFile(io.BytesIO(body))
+        ser = {}
+        for l in z.read(z.namelist()[0]).decode("utf-8", "replace").splitlines():
+            if l.startswith("{") and '"series_id"' in l:
+                try:
+                    o = json.loads(l); ser[o["series_id"]] = o
+                except Exception:
+                    pass
+        usp = ser["NUC_STATUS.OUT_PCT.US.D"]
+        print("    │ 미국 계열의 딸린 정보: " + json.dumps({k: usp.get(k) for k in ("source", "copyright", "f", "units", "geography", "last_updated")}, ensure_ascii=False))
+        pct = {str(a): b for a, b in usp["data"] if isinstance(b, (int, float))}
+        days = sorted(pct)
+        last = days[-1]
+        print("    │ 최근 90일 정지 비율(%): " + " ".join(f"{pct[d]:.1f}" for d in days[-90:]))
+        def D(d):
+            return _dt.date(int(d[:4]), int(d[4:6]), int(d[6:8]))
+        wk = {}
+        for d in days:
+            if "2021" <= d[:4] <= "2025":
+                wk.setdefault(D(d).isocalendar()[1], []).append(pct[d])
+        band = {w: (round(sum(v) / len(v), 1), round(min(v), 1), round(max(v), 1)) for w, v in sorted(wk.items())}
+        print("    │ 주차별 5년(2021~25) 평균/최저/최고: " + " ".join(f"{w}:{a}/{lo}/{hi}" for w, (a, lo, hi) in band.items()))
+        md = last[4:]
+        same = [pct[y + md] for y in ("2021", "2022", "2023", "2024", "2025") if y + md in pct]
+        print(f"    │ 같은 날짜({md}) 5년 값: {same} · 평균 {sum(same) / len(same):.2f}% · 오늘 {pct[last]:.2f}%")
+        sea = {"겨울(12~2월)": ("12", "01", "02"), "봄(3~5월)": ("03", "04", "05"), "여름(6~8월)": ("06", "07", "08"), "가을(9~11월)": ("09", "10", "11")}
+        for nm, ms in sea.items():
+            v = [pct[d] for d in days if "2021" <= d[:4] <= "2025" and d[4:6] in ms]
+            print(f"    │ {nm} 5년 평균 정지 {sum(v) / len(v):.1f}% → 가동 {100 - sum(v) / len(v):.1f}%")
+        yr = {}
+        for d in days:
+            yr.setdefault(d[:4], []).append(pct[d])
+        print("    │ 연도별 평균 정지 비율: " + " ".join(f"{y}:{sum(v) / len(v):.1f}" for y, v in sorted(yr.items())))
+        full = part = on = 0
+        outs, parts = [], []
+        capsum = 0
+        for sid, o in ser.items():
+            m = re.match(r"NUC_STATUS\.OUT_PCT\.(\d+-\w+)\.D$", sid)
+            if not m:
+                continue
+            dd = {str(a): b for a, b in o["data"]}
+            if last not in dd or not isinstance(dd[last], (int, float)):
+                continue
+            cap = {str(a): b for a, b in ser.get(f"NUC_STATUS.CAP.{m.group(1)}.D", {}).get("data", [])}.get(last)
+            if not isinstance(cap, (int, float)) or cap <= 0:
+                continue
+            capsum += cap
+            nm = re.sub(r"^Nuclear generating capacity percent outage for generator (\S+) at (.+), daily$", r"\2 \1", o.get("name", sid))
+            if dd[last] >= 99.9:
+                full += 1; outs.append(f"{nm}({cap:.0f}MW)")
+            elif dd[last] > 0:
+                part += 1; parts.append(f"{nm} {dd[last]:.0f}%")
+            else:
+                on += 1
+        print(f"    │ {last} 가동 중인 호기 {full + part + on}기(설비 합 {capsum:,.0f}MW): 정상 출력 {on} · 출력 낮춤 {part} · 완전 정지 {full}")
+        print("    │ 완전 정지: " + ", ".join(outs[:20]))
+        print("    │ 출력 낮춤: " + ", ".join(parts[:20]))
+        summ = {"asof": last, "updated": usp.get("last_updated"), "cap_mw": ser["NUC_STATUS.CAP.US.D"]["data"][0][1] if str(ser["NUC_STATUS.CAP.US.D"]["data"][0][0]) == last else None,
+                "out_pct_90d": [pct[d] for d in days[-90:]], "week_band_5y": [list(band[w]) for w in sorted(band)],
+                "units": {"on": on, "reduced": part, "off": full}, "off_names": outs}
+        js = json.dumps(summ, ensure_ascii=False, separators=(",", ":"))
+        import gzip
+        print(f"    │ 화면용 요약 크기: {len(js.encode()):,}바이트 (gzip {len(gzip.compress(js.encode())):,}바이트) — 원 파일 {len(body):,}바이트")
+    P = "https://eedgis.pnnl.gov/arcgis/rest/services/Hosted/Reator_Shutdown_Map/FeatureServer"
+    page("PNNL 층 0 정보(칸·갱신 시각)", P + "/0?f=pjson", js=True)
+    page("PNNL 층 0 표본 2건", P + "/0/query?where=1%3D1&outFields=*&returnGeometry=false&resultRecordCount=2&f=json", js=True)
+
 for u in [x for x in args.extra.split(",") if x]:
     page("추가 주소", u, text_pat=r"licen|terms|api|json|source|updated|free|attribut|rate|cors", link_pat=r"\.json|\.csv|/api|terms|licen")
 
