@@ -44,7 +44,7 @@
   /* 다음 발표 추정(감사 D, 2026-12-16) — 예전 release_est는 '이미 받은 달'의 발표 추정일이라 지난 날짜(10/20 등)가 '다음 발표'로 보였다.
      다음 달 = (관측 달 + 1)의 말일 + 같은 지연. 새 파일은 release_next를 직접 준다. 예정일이 지났는데 아직 없으면 지연으로 적는다. */
   const relNext = x => {
-    if (x.release_next) return x.release_next;
+    if (x.release_next && x.release_next !== x.release_est) return x.release_next;      // 2026-12-24 이전 파일은 둘이 같다(월말 계산 오류) → 아래에서 다시 센다
     if (!x.release_est || !/^\d{4}-\d{2}$/.test(String(x.obs || ""))) return null;
     const y = +x.obs.slice(0, 4), m = +x.obs.slice(5, 7);
     const lag = Math.round((Date.parse(x.release_est + "T00:00:00Z") - Date.UTC(y, m, 0)) / 864e5);
