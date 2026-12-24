@@ -502,6 +502,7 @@
       ${row("시장 수급 환경", `<b>${esc(R.ko || "—")}</b> ${esc(R.detail || "")}<br>나스닥(QQQ) 20일 ${sg(R.ret20, 1, "%")}${ok(spy.pcr_oi) ? ` · ${T("pcr", "PCR(OI)")} ${spy.pcr_oi.toFixed(2)}` : ""}<br>${T("optflow", "옵션")} 수급 ${plain((O.flow || {}).label || "—")} · ${esc(md(O.session || R.date))} 마감 · 딜러 포지션은 가정`
         + (pro && m.regime_lab && ok(m.regime_lab.cmp) ? `<br><span title="추세·변동성·시장 폭·신용·유동성·실물·옵션 7묶음 평균(표준점수). 운영 국면에는 넣지 않았어요(2026-12-16 연구).">연구용 종합 점수 ${sn(m.regime_lab.cmp, 2)} · 운영 미반영</span>` : ""))}
       ${row("VIX", `최근 1년 중 ${ok(vp) ? Math.round(vp) : "—"}백분위 · ${plain((O.vol || {}).text || "")}<br><span class="ec-mut">VIX는 S&amp;P500 옵션으로 잰 예상 흔들림이에요. 7가지 지표를 합친 CNN 공포·탐욕 지수와는 다른 값이라 서로 다르게 나올 수 있어요.</span>`)}
+      ${row("공포·탐욕", "비트코인·CNN·나스닥은 낮을수록 공포, 세계 긴장도는 높을수록 긴장이에요. 지수마다 만드는 법이 달라 숫자끼리 비교하지 않아요.")}
       ${row("지정학 위험", `${T("gpr", "GPR")} 30일 평균 ${fx(G.ma30, 0)} · 10년 중 ${fx(gp, 0)}백분위${ok(G.riskoff_share) ? `<br>${T("safe", "안전자산")} 중 S&amp;P500보다 강한 비율 ${Math.round(G.riskoff_share)}%` : ""}`)}
       ${row("순유동성", `${esc(L.word || "—")}${L.since ? ` · ${esc(md(L.since))}부터` : ""}<br><span class="oe-chs">${["1", "5", "20", "60"].map(h => `<span>${h}일 ${sUsd(ch[h])}</span>`).join("")}</span>${drv ? `<br>주요 원인 ${drv}` : ""}<br><span class="ec-mut">기준 ${esc(md(L.asof))} · 연준 총자산 − 재무부 계좌 − 역레포 · 과거 변화(예측 아님)</span>`)}
       ${row("실물경제", `${plain(E.text || "")}<br>강세 ${esc((E.strong || []).join(", ") || "—")}<br>가속 ${esc((E.accel || []).join(", ") || "—")}<br><span class="ec-mut">갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요</span>`)}</dl>`;
@@ -514,6 +515,15 @@
       ${fold("oeMk", "수치 자세히", "", more)}</section>`;
   }
 
+  /* 모델 설명 팝업 — 제목 글자를 누르면 공통 팝업(gloss.js)에 정의·쓰임을 보여 준다(문장은 자료 그대로 · 2026-12-24) */
+  const tip = (k, html) => `<button type="button" class="ec-term" data-glp="dk" data-glk="${esc(k)}" aria-haspopup="dialog">${html}</button>`;
+  (window.GLP = window.GLP || {}).dk = b => {
+    const D = S.data.dash || {}, c = (D.core || []).concat(D.sub || []).find(x => x.id === b.dataset.glk), hd = t => `<div class="gl-h"><b>${esc(t)}</b><button type="button" class="gl-x" aria-label="닫기">×</button></div>`;
+    if (!window.GL) return;
+    window.GL.open(b, c ? `${hd(c.title)}<p>${esc(c.def)}</p>${c.use ? `<p><b>이럴 때 봐요</b><br>${esc(c.use)}</p>` : ""}${c.obs ? `<p class="gl-mut">${esc(c.val_note || "예측력 미확인")}</p>` : ""}<p class="gl-mut">점수는 확률이 아니에요</p>`
+      : `${hd("탐색 단계 모델")}<p>미리 정한 기준을 넘지 못했거나 독립 시험을 하지 않았어요</p>`, "모델 설명");
+  };
+
   /* ── 핵심 예측 순위(보조 순위도 같은 틀) — 순위·픽·검증 숫자는 자료 그대로 ── */
   function dkCard(c, pro) {
     if (!c) return "";
@@ -524,22 +534,24 @@
     const ab = !obs && c.abstain ? `<span class="oe-ab" title="이 모형의 관망 규칙: 1위 점수가 문턱 아래면 그 주는 고르지 않는다">관망 — 이번 주 실제 픽 없음</span>` : !obs && c.picks ? `<span class="oe-ab on">이번 주 실제 픽 ${c.picks}개</span>` : "";
     const s = c.ind || c.wf;
     const stat = !s ? "" : `<dl class="oe-v3"><div><dt>적중</dt><dd class="num">${pctS(s.win)}</dd></div><div><dt>${T("base", "기준선")}</dt><dd class="num">${pctS(s.base)}</dd></div><div><dt>표본</dt><dd class="num" title="표본 등급(방법론 §5-1): 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가">${s.n}<small>${esc(s.grade || "")}</small></dd></div></dl>`;
-    const valid = obs ? `<div class="oe-val"><p>${esc(c.val_note || "예측력 미확인")}</p></div>`
-      : `<div class="oe-val"><p>과거 검증 <span class="ec-mut">${s ? esc(s.lab) : "자료 없음"} · 모형 전체 · 픽 기준</span></p>${stat}
+    const go = DKGO[c.id] ? `<button type="button" class="ec-link" data-ec="go:${DKGO[c.id][0]}">${esc(DKGO[c.id][1])} ›</button>` : "";
+    const ths = rows.filter(r => r.th);                                                                // 테마별 성적도 검증 결과라 같이 접어 둔다(2026-12-24 사용자 요청)
+    const valid = () => `<div class="oe-val"><p><span class="ec-mut">${s ? esc(s.lab) : "자료 없음"} · 모형 전체 · 픽 기준</span></p>${stat}
         ${pro ? `<p>${dkStat(c.ind, pro)}<br>${dkStat(c.wf, pro)}${c.ref ? `<br>${dkStat(c.ref, pro)}` : ""}</p>` : ""}
         ${!c.adopted && (c.why_not || []).length ? `<p class="ec-mut">미채택 이유: ${(c.why_not || []).slice(0, pro ? 4 : 1).map(plain).join(" · ")}</p>` : ""}
-        ${!c.adopted && !(c.why_not || []).length && !c.champion && c.src.indexOf("lead-intersect") === 0 ? `<p class="ec-mut">워크포워드는 넘었지만 독립 시험은 1등 조합만 해서 위 독립 숫자는 참고예요.</p>` : ""}</div>`;
+        ${!c.adopted && !(c.why_not || []).length && !c.champion && c.src.indexOf("lead-intersect") === 0 ? `<p class="ec-mut">워크포워드는 넘었지만 독립 시험은 1등 조합만 해서 위 독립 숫자는 참고예요.</p>` : ""}
+        ${ths.length ? `<p>테마만 따로 잰 성적</p><ul class="oe-th">${ths.map(r => `<li><span>${esc(r.name)}</span> ${th(r)}</li>`).join("")}</ul>` : ""}<p class="oe-use">점수는 확률이 아니에요${go ? " · " + go : ""}</p></div>`;
     const why = r => (r.why || []).slice(0, 1).map(plain).join("") || (r.acc ? esc(r.acc) : "");
     const th = r => r.th ? `<span title="이 테마만 따로 잰 과거 성적(테마별) — 모형 전체 숫자와 다름">테마별 ${pctS(r.th.win)}·n${r.th.n}${r.th.n < 30 ? `(${esc(r.th.grade)})` : ""}</span>` : "";
     const val = r => obs && ok(r.v) ? `<span class="num">${c.unit === "점" ? fx(r.v, c.id === "s2" ? 2 : 0) + "점" : sn(r.v, 2)}</span>` : "";
     const pick = r => r.pick ? `<span class="oe-pk" title="모형 규칙대로 이번 주 실제로 고른 테마">★ 픽</span>` : "";
     const list = !rows.length ? `<div class="ec-note">${c.status && c.status !== "ok" ? esc(c.status) : "지금 조건을 만족하는 테마가 없어요 — 그래서 순위도 없어요."}</div>`
       : `<ol class="oe-l">${rows.slice(0, n).map(r => `<li><b class="r num">${r.rank}</b><div class="n"><span class="nm">${esc(r.name)}</span>${tlI(r)}${pick(r)}</div>${chg(r.prev, r.rank, w)}
-          <div class="y">${(r.reps || []).length ? `<span class="tk">${reps(r.reps).replace(/^<span class="ec-rep">|<\/span>$/g, "")}</span>` : ""}${[why(r), pro && !obs ? (r.risk || []).map(x => "<i>위험</i> " + plain(x)).join("") : "", th(r), val(r)].filter(Boolean).map(x => `<span>${x}</span>`).join(" · ")}</div></li>`).join("")}</ol>`;
-    return `<article class="oe-card${c.adopted ? " ok" : ""}" id="${esc(id)}"><div class="oe-ct"><h4>${esc(c.title)}</h4>${st}</div>
-      <p class="oe-def">${esc(c.def)}</p><p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${ab ? ` · ${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
+          <div class="y">${(r.reps || []).length ? `<span class="tk">${reps(r.reps).replace(/^<span class="ec-rep">|<\/span>$/g, "")}</span>` : ""}${[why(r), pro && !obs ? (r.risk || []).map(x => "<i>위험</i> " + plain(x)).join("") : "", val(r)].filter(Boolean).map(x => `<span>${x}</span>`).join(" · ")}</div></li>`).join("")}</ol>`;
+    return `<article class="oe-card${c.adopted ? " ok" : ""}" id="${esc(id)}"><div class="oe-ct"><h4>${tip(c.id, esc(c.title))}</h4>${st}</div>
+      <p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${ab ? ` · ${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
       ${list}${all > 5 ? `<button type="button" class="oe-more" data-ec="more:${esc(id)}">${S.more[id] ? "TOP5만 보기" : `TOP${all} 모두 보기`}</button>` : ""}
-      ${valid}<p class="oe-use">${esc(c.use || "")} · 점수는 확률이 아니에요${DKGO[c.id] ? ` · <button type="button" class="ec-link" data-ec="go:${DKGO[c.id][0]}">${esc(DKGO[c.id][1])} ›</button>` : ""}</p></article>`;
+      ${obs ? (go ? `<p class="oe-use">${go}</p>` : "") : fold("dkv-" + c.id, "과거 검증 결과", "", valid)}</article>`;
   }
   function oeCore(D) {
     const pro = PRO(), C = D.core || [];
@@ -547,9 +559,12 @@
     const cards = L => `<div class="oe-cards${L.length === 3 ? " tri" : ""}">${L.map(c => safe(() => dkCard(c, pro))).join("")}</div>`;
     const A = C.filter(c => c.adopted), B = C.filter(c => !c.adopted);
     const body = (A.length ? `<p class="oe-gh"><b>검증을 통과한 모델 ${A.length}개</b></p>${cards(A)}` : "")
-      + (B.length ? `<p class="oe-gh"><b>탐색 단계 모델 ${B.length}개</b> 미리 정한 기준을 넘지 못했거나 독립 시험을 하지 않았어요</p>${cards(B)}` : "");
-    return `<section class="oe-s oe-core" id="ecDash" aria-label="핵심 예측 순위"><h3 class="oe-h">핵심 예측 순위<small>연구 모델 ${C.length}개 · 순위 변화는 지난주 대비</small></h3>${body}
-      ${menu("aM", "", "연구 모델 전체 성적 비교", S.data.mdl ? `연구 모델 ${(S.data.mdl.models || []).length}개 · 승률·초과·표본으로 정렬` : "독립 검증 먼저 · 모델마다 기간과 기준이 달라요", () => need("mdl") ? modelTable(S.data.mdl) : wait("mdl"))}</section>`;
+      + (B.length ? `<p class="oe-gh"><b>${tip("grp", `탐색 단계 모델 ${B.length}개`)}</b></p>${cards(B)}` : "");
+    return `<section class="oe-s oe-core" id="ecDash" aria-label="핵심 예측 순위"><h3 class="oe-h">핵심 예측 순위<small>연구 모델 ${C.length}개 · 순위 변화는 지난주 대비</small></h3>${body}</section>`;
+  }
+  /* 연구 모델 전체 성적 비교 — 맨 아래에 작게(2026-12-24 사용자 요청) */
+  function oeModels() {
+    return `<div class="oe-mini">${menu("aM", "", "연구 모델 전체 성적 비교", S.data.mdl ? `연구 모델 ${(S.data.mdl.models || []).length}개 · 승률·초과·표본으로 정렬` : "독립 검증 먼저 · 모델마다 기간과 기준이 달라요", () => need("mdl") ? modelTable(S.data.mdl) : wait("mdl"))}</div>`;
   }
 
   /* ── E. 테마 종합 순위(히트맵) — 순위·정렬 기준은 그대로, 색만 순위 구간으로 ── */
@@ -632,10 +647,10 @@
     const H = Math.max(R.length * (h + g) - g, ds.length * 62), step = H / R.length, y = i => step * (i + .5), Y = j => H * (j + .5) / ds.length, hi = S.xh;
     const on = (x, i) => !hi || hi === x.key || hi === "d" + i;
     const ln = R.map((x, a) => x.d.map(i => ds.indexOf(i) < 0 ? "" : `<path class="d${i}${on(x, i) ? "" : " off"}" d="M0 ${y(a).toFixed(1)}C50 ${y(a).toFixed(1)} 50 ${Y(ds.indexOf(i)).toFixed(1)} 100 ${Y(ds.indexOf(i)).toFixed(1)}"/>`).join("")).join("");
-    return `<div class="xq-fh"><span>미래 상승 후보</span><span>현재 시장 진단</span></div>
-      <div class="xq-flow" style="height:${H}px"><div class="xq-a">${R.map((x, a) => `<button type="button" class="xq-n${hi && !(hi === x.key || x.d.some(i => hi === "d" + i)) ? " off" : ""}" style="top:${(y(a) - h / 2).toFixed(1)}px" data-ec="xh:${esc(x.key)}" aria-pressed="${hi === x.key}" title="${esc(x.name)}">${esc(oxNm(x.name))}</button>`).join("")}</div>
+    return `<div class="xq-fh"><span>미래 상승 후보</span><span>현재 시장 진단${S.xt ? "" : ` <em>눌러 보기</em>`}</span></div>
+      <div class="xq-flow${S.xt ? "" : " tap"}" style="height:${H}px"><div class="xq-a">${R.map((x, a) => `<button type="button" class="xq-n${hi && !(hi === x.key || x.d.some(i => hi === "d" + i)) ? " off" : ""}" style="top:${(y(a) - h / 2).toFixed(1)}px" data-ec="xh:${esc(x.key)}" aria-pressed="${hi === x.key}" title="${esc(x.name)}">${esc(oxNm(x.name))}</button>`).join("")}</div>
       <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" style="height:${H}px" aria-hidden="true">${ln}</svg>
-      <div class="xq-b">${ds.map((i, j) => { const n = R.filter(x => x.d.indexOf(i) >= 0).length; return `<button type="button" class="xq-n d${i}${hi && !(hi === "d" + i || R.some(x => x.key === hi && x.d.indexOf(i) >= 0)) ? " off" : ""}" style="top:${(Y(j) - 26).toFixed(1)}px" data-ec="xh:d${i}" aria-pressed="${hi === "d" + i}">${OX[i][1]}<small>${n}</small></button>`; }).join("")}</div></div>
+      <div class="xq-b">${ds.map((i, j) => { const n = R.filter(x => x.d.indexOf(i) >= 0).length; return `<button type="button" class="xq-n d${i}${hi && !(hi === "d" + i || R.some(x => x.key === hi && x.d.indexOf(i) >= 0)) ? " off" : ""}" style="top:${(Y(j) - 26).toFixed(1)}px;--i:${j}" data-ec="xh:d${i}" aria-pressed="${hi === "d" + i}">${OX[i][1]}<small>${n}</small></button>`; }).join("")}</div></div>
       ${none.length && !S.xw ? `<p class="oe-t xq-no"><span>네 진단에 해당 없음 —</span> ${none.map(x => esc(oxNm(x.name))).join(" · ")}</p>` : ""}`;
   }
   function oxTable(rows, L) {
@@ -679,7 +694,7 @@
     const opt = lite("opt"), alt = lite("alt"), cx = lite("cx"), D = need("dash");   // 첫 화면 = 요약 두 개(수십 KB) — 큰 파일은 상세 칸을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     return `<section class="section ec oe" id="ecTab">${oeHead(D)}${!D ? (S.st.dash === "err" ? wait("dash") : `<div class="ec-note">시장 브리핑과 핵심 순위를 불러오는 중…</div>`)
-      : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) : ""}${oeFoot(D)}</section>`;
+      : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) + safe(() => oeModels()) : ""}${oeFoot(D)}</section>`;
   }
   /* 테마별 선행·후행 연구 한눈에(2026-12-16 G) — theme-leadlag.json을 그대로 표로(새 계산 없음). 테마 이름 = 선행지표 특성 팝업.
      '일반 특성'(업종 분류 — 일반 지식)과 '검증 통계'(이 사이트 연구 통과)를 칸을 나눠 섞지 않는다. */
@@ -2077,7 +2092,9 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .oe-card{min-width:0;padding:20px 0;border-top:1px solid var(--oe-divider);display:flex;flex-direction:column}.oe-cards>.oe-card:first-child{border-top:0;padding-top:2px}
 .oe-ct{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.oe .ec-link{text-align:left}.oe-ct h4{font-size:16px;font-weight:650;margin:0;line-height:1.4}
 .oe-b{flex:none;font-size:12px;color:var(--oe-text-secondary);border:1px dashed var(--oe-text-tertiary);border-radius:6px;padding:1px 7px;white-space:nowrap}.oe-b.ok{border:1px solid transparent;background:var(--oe-rank-top);color:var(--oe-rank-text);font-weight:600}
-.oe .oe-def{font-size:13px;color:var(--oe-text-secondary);margin-top:4px}.oe .oe-meta{font-size:12px;color:var(--oe-text-secondary);margin:4px 0 6px}.oe-ab{color:var(--oe-text-primary)}.oe-ab.on{color:var(--oe-positive);font-weight:600}
+.oe-ct .ec-term,.oe-gh .ec-term{position:relative;font-weight:inherit;text-align:left;text-underline-offset:4px}.oe-ct .ec-term::after,.oe-gh .ec-term::after{content:"";position:absolute;inset:-11px -6px}
+.oe-card>.ec-sub{margin-top:6px}.oe .oe-card>.ec-sub>summary{min-height:44px;padding:6px 0;font-size:13px;color:var(--oe-text-secondary)}.oe .oe-card>.ec-sub>summary b{font-weight:500}.oe-th{list-style:none;margin:0 0 6px;padding:0;color:var(--oe-text-secondary)}.oe-th li{display:flex;justify-content:space-between;gap:10px}
+.oe-mini{margin-top:26px}.oe-mini>.oe-m,.oe-ms+.oe-mini>.oe-m{border-top:1px solid var(--oe-divider)}.oe-mini>.oe-m>summary{min-height:44px;padding:6px 0}.oe-mini>.oe-m>summary svg,.oe-mini>.oe-m>summary small{display:none}.oe-mini>.oe-m>summary b{font-size:12.5px;font-weight:500;color:var(--oe-text-secondary)}.oe .oe-meta{font-size:12px;color:var(--oe-text-secondary);margin:4px 0 6px}.oe-ab{color:var(--oe-text-primary)}.oe-ab.on{color:var(--oe-positive);font-weight:600}
 .oe-l{list-style:none;margin:0;padding:0}
 .oe-l li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 4px;align-items:baseline;padding:8px 0}
 .oe-l .r{font-size:14px;font-weight:600;color:var(--oe-text-secondary)}.oe-l .n{font-size:14px}.oe-l .nm{font-weight:600}
@@ -2149,6 +2166,9 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
 .xq-n{position:absolute;left:0;right:0;width:100%;height:40px;border:0;border-radius:8px;background:var(--xq-node);color:var(--oe-text-primary);font-size:13.5px;font-weight:500;line-height:1.25;text-align:left;padding:0 10px;transition:opacity .15s}.xq-n::after{content:"";position:absolute;inset:-5px 0}.xq-n.off{opacity:.35}
 .xq-b .xq-n{height:52px;text-align:center;font-weight:700;padding:0 4px;font-size:14px}.xq-b small{margin-left:5px;font-size:12px;font-weight:500;opacity:.85}
 .xq-n.d0{color:var(--xq0t);background:color-mix(in srgb,var(--xq0) 13%,var(--oe-bg))}.xq-n.d1{color:var(--xq1t);background:color-mix(in srgb,var(--xq1) 13%,var(--oe-bg))}.xq-n.d2{color:var(--xq2t);background:color-mix(in srgb,var(--xq2) 13%,var(--oe-bg))}.xq-n.d3{color:var(--xq3t);background:color-mix(in srgb,var(--xq3) 13%,var(--oe-bg))}
+.xq-fh em{font-style:normal;font-size:11.5px;color:var(--oe-text-tertiary);margin-left:3px}
+.xq-flow.tap .xq-b .xq-n::before{content:"";position:absolute;inset:0;border-radius:8px;border:1.5px solid currentColor;opacity:0;pointer-events:none;animation:xqtap 4s ease-out calc(var(--i)*.4s) infinite}
+@keyframes xqtap{0%{opacity:0;transform:none}8%{opacity:.5}38%,100%{opacity:0;transform:scale(1.07,1.2)}}
 .oe .xq-no{margin-top:14px}
 .xq-lg{margin:18px 0 0;display:grid;gap:6px;font-size:12px;line-height:1.55}.xq-lg div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px}.xq-lg dt{font-weight:600}.xq-lg dt .ec-term,.xq-bc .k .ec-term{color:inherit;font:inherit;text-align:left}.xq-lg dd{margin:0;color:var(--oe-text-secondary)}
 :is(.xq-lg dt,.xq-tg em).d0{color:var(--xq0t)}:is(.xq-lg dt,.xq-tg em).d1{color:var(--xq1t)}:is(.xq-lg dt,.xq-tg em).d2{color:var(--xq2t)}:is(.xq-lg dt,.xq-tg em).d3{color:var(--xq3t)}
@@ -2173,7 +2193,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
 .xq-tm .ec-terms{font-size:12px;color:var(--oe-text-secondary);margin:12px 0 0;gap:0 12px}.xq-tm .ec-terms .ec-term{min-height:28px;padding:0}.xq-tm .ec-mut{color:var(--oe-text-tertiary)}
 @media (min-width:600px){.xq-q span{display:inline}.xq-q{font-size:25px}.xq-n{padding:0 14px}.xq-lg{grid-template-columns:1fr 1fr;gap:6px 24px}.xq-fold>summary{padding:24px 26px}.oe .xq-fb{padding:0 26px 26px}.xq-fold>summary b{font-size:23px}}
 @media (min-width:1024px){.xq-g{grid-template-columns:minmax(0,1fr) 270px;gap:0 56px}.xq-g .xq-lg{grid-template-columns:minmax(0,1fr);align-content:start;gap:22px;margin-top:104px;font-size:13.5px}.xq-g .xq-lg div{display:block}.xq-g .xq-lg dt{font-size:15px;margin-bottom:3px}.xq-tb td:last-child{width:190px}}
-@media (prefers-reduced-motion:reduce){.oe *,.oe *::after{transition:none!important}}`;
+@media (prefers-reduced-motion:reduce){.oe *,.oe *::after{transition:none!important}.xq-flow.tap .xq-b .xq-n::before{animation:none}}`;
     document.head.appendChild(s);
   }
 
@@ -2209,7 +2229,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     else if (a === "hs") S.hs = v;
     else if (a === "xv") S.xv = v;
     else if (a === "xw") { S.xw = !S.xw; S.xh = null; }
-    else if (a === "xh") S.xh = S.xh === v ? null : v;
+    else if (a === "xh") { S.xh = S.xh === v ? null : v; S.xt = 1; }      // 한 번 눌러 봤으면 '눌러 보기' 표시는 끈다
     else if (a === "dk") { const el = document.getElementById("dk-" + v); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     else if (a === "retry") { if (S.st[v] !== "loading") { delete S.st[v]; load(v); } }
     else if (a === "go") {
