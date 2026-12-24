@@ -533,6 +533,8 @@ SRC = {
     "gdelt": dict(org="GDELT Project", name="공개 뉴스 보도량(제재·분쟁·공급 차질 키워드)", url="https://www.gdeltproject.org/", terms="공개 자료 — 출처 표기, 기사 본문은 저장하지 않음"),
     "customs": dict(org="관세청 수출입무역통계(공공데이터포털)", name="한국 품목별(HS) 월간 수출입 금액·중량", url="https://www.data.go.kr/data/15100475/openapi.do",
                     terms="공공데이터 — 출처 표기. 무료 서비스 키 필요(GitHub 비밀값 DATA_GO_KR_KEY로만 사용)"),
+    "eurostat": dict(org="유럽통계청(Eurostat Comext)", name="EU가 한국에서 사 간 품목별(HS) 월간 금액 — 표시 전용", url="https://ec.europa.eu/eurostat/web/international-trade-in-goods/database",
+                     terms="출처(Eurostat)와 가공 사실을 적으면 무료로 재사용 가능 — EU가 집계한 값만 사용"),
     "nrc": dict(org="미국 원자력규제위원회(NRC)", name="원전 일별 출력(최근 365일)", url="https://www.nrc.gov/reading-rm/doc-collections/event-status/reactor-status/",
                 terms="미국 연방정부 공공 자료"),
     "jobs": dict(org="기업 공개 채용 게시판(Greenhouse·Lever 공개 API)", name="상장사 채용 공고 수(직무별)", url="https://developers.greenhouse.io/job-board.html", terms="공개 게시판 API — 공고 수만 집계, 본문 저장 안 함"),
@@ -543,7 +545,7 @@ BLOCKED = [  # 시도했지만 키 없이·약관 안에서 못 받는 것 — �
     dict(name="FRED(세인트루이스 연은)", why="GitHub 실행 서버에서 응답 없음(시간 초과) — 무료 키를 써도 같은 서버라 보류", alt="인구조사국·연준 원 파일로 대체"),
     dict(name="인구조사국 API(EITS)", why="키 요구(Missing Key)", alt="인구조사국 공개 엑셀 파일로 대체(주택·건설·소매)"),
     dict(name="UN Comtrade", why="라이선스가 자동 내려받기·재배포·공표를 제한(comtradeplus.un.org/LicenseAgreement) — 공개 사이트 게시 보류", alt="관세청 API(무료 키) 경로로 대체"),
-    dict(name="관세청 수출입무역통계(data.go.kr)", why="무료 서비스 키 필요(SERVICE_KEY_IS_NULL) — 키가 GitHub 비밀값에 들어오면 자동으로 수집 시작", alt="키 등록 전까지 한국 수출 지표는 '키 필요·준비 중'"),
+    dict(name="관세청 수출입무역통계(data.go.kr)", why="무료 서비스 키 필요(SERVICE_KEY_IS_NULL) — 키가 GitHub 비밀값에 들어오면 자동으로 수집 시작", alt="키 등록 전까지 한국 수출 지표는 '키 필요·준비 중' · 그동안은 EU가 한국에서 사 간 금액(유럽통계청)만 따로 표시"),
     dict(name="NRC 원전 출력 일일 보고", src="nrc", why="옛 주소는 2026 개편으로 이동, 새 주소도 GitHub 실행 서버에 자주 403(접근 거부) — 우회하지 않고 하루 한 번만 시도", alt="연준 G.17 원자력·전력 생산지수로 대체"),
     dict(name="Redfin 데이터 센터", why="접근 거부(403)", alt="Realtor.com 매물 자료"),
     dict(name="펜타곤 피자 지수(PizzINT·Pentagon Pizza Alert·pentagon.pizza)", why="문서화된 공개 API·재사용 허락 없음 + 원자료가 구글 지도 혼잡도(구글 약관이 추출·재배포 금지) — 주문량 자료도 아님",
@@ -904,6 +906,7 @@ def collect_econ(repo, out_dir, today, synth=False):
         r = run("eia", lambda k=k: ES.eia_series(k), iid)
         if r is not None and len(r):
             raw[iid] = r
+    extra["eu_kr"] = eu_kr(run)
     r = run("fed", lambda: ES.fed_g17(sorted(set(G17.values()))), "G.17")
     if r:
         ser, names = r
@@ -923,6 +926,29 @@ def collect_econ(repo, out_dir, today, synth=False):
             if sid in ser:
                 raw[iid] = ser[sid]
     return raw, st, extra
+
+def eu_kr(run):
+    """유럽통계청이 공개하는 'EU ↔ 한국' 품목별 금액 — 표시 전용. 한국 전체 수출이 아니라 EU 몫이라 점수·순위에는 넣지 않는다."""
+    rows, upd = [], None
+    for flow, L in ((1, KR_HS), (2, KR_IMP)):
+        r = run("eurostat", lambda: ES.comext_kr([h for h, _, _ in L], flow), "EU의 한국산 수입" if flow == 1 else "EU의 한국행 수출")
+        if not r:
+            continue
+        ser, upd = r
+        for hs, nm, _ in L:
+            s = ser.get(hs)
+            if s is None:
+                continue
+            m = s.asfreq("MS")
+            lo, y = m.index[-1], pd.DateOffset(months=12)
+            b = m.get(lo - y)
+            q, qb = m.iloc[-3:], m.reindex(m.index[-3:] - y)
+            full = len(q) == 3 and q.notna().all() and qb.notna().all() and qb.sum() > 0
+            rows.append({"hs": hs, "name": nm.split(" 수입(")[0], "flow": flow, "obs": lo.strftime("%Y-%m"), "value": rnd(m.iloc[-1], 0),
+                         "yoy": rnd((m.iloc[-1] / b - 1) * 100, 1) if b and b > 0 else None,
+                         "yoy3": rnd((q.sum() / qb.sum() - 1) * 100, 1) if full else None,
+                         "spark": [[d.strftime("%Y-%m"), rnd(v, 0)] for d, v in m.tail(36).items()]})
+    return {"updated": upd, "rows": rows} if rows else None
 
 def native_daily(s):
     return len(s) > 3 and s.index.to_series().diff().median() <= pd.Timedelta(days=8)
@@ -1355,7 +1381,7 @@ def collect_geo_daily(repo, out_dir, today, synth):
                 continue
             try:
                 if i:
-                    time.sleep(8)                      # GDELT 안내: 5초에 1회 이하(공유 IP라 여유를 둔다)
+                    time.sleep(20)                     # GDELT 안내: 5초에 1회 이하(공유 IP라 429가 잦아 더 넉넉히 둔다)
                 ser = ES.gdelt_volume(q, "6m")
                 d = st["gdelt"].setdefault(k, {})
                 for x, v in ser.items():
@@ -2021,7 +2047,7 @@ def run_econ(repo, out_dir, today, reps, rank_hist, kr_groups, synth):
            "sources": srcs, "indicators": IND,
            "blocked": [b for b in BLOCKED if not (b.get("src") and srcs.get(b["src"], {}).get("status") == "정상")],   # 간헐 차단 출처는 받은 날엔 빼고 보여 준다
            "us": {"lists": us_lists, "detail": us_detail}, "kr": {"lists": kr_lists, "detail": kr_detail},
-           "jobs": jobs_out,
+           "jobs": jobs_out, "eu_kr": extra.get("eu_kr"),
            "method": {"transform": TFNAME, "kind": KIND,
                       "formula": ["각 지표를 월 단위로 맞춘 뒤(일·주 자료는 월평균, 진행 중인 달은 뺌) 전년 대비·3개월 평균 전년 대비·5년 같은 달 평균 대비 등으로 바꾼다(계절성·기저효과 완화).",
                                   "그 값을 지난 60개월(최소 24개월) 중앙값·중앙절대편차로 표준화한다(로버스트 z, ±3에서 자름 — 이상치 완화).",
