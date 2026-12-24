@@ -172,6 +172,7 @@ const CSS = `
 .nb-stat .nb-at{margin-left:auto;font-size:11px}
 .nb-main:has(.g4-mini){grid-template-columns:78px minmax(0,1fr)!important;column-gap:9px!important}.nb-stat .g4-src{font-size:11.5px}
 @container (max-width:419px){.nb-g .nb-sub p span{display:none}}
+@container (min-width:332px) and (max-width:419px){.nb-g .nb-sub{gap:4px}.nb-g .nb-ctl span{margin-right:2px}}
 @container (max-width:339px){.nb-tabs{gap:11px}.nb-tabs button{font-size:12.5px}.nb-list a{font-size:13.5px;gap:6px}.nb-stat{column-gap:9px}}
 @container (max-width:331px){
 .nb-m .nb-sub p span{display:none}.nb-view{--h:38px}.nb-list span{white-space:normal;line-height:1.32;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
