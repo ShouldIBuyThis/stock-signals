@@ -883,7 +883,7 @@
         ${cps.slice(0, S.more.cp ? 40 : 10).map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(md(c.last))}</td><td>${fx(c.n7, 1)}</td><td>${sg(c.yoy, 1, "%")}</td><td>${sg(c.vs2023, 1, "%")}</td><td>${fx(c.tanker7, 1)}</td><td>${fx(c.container7, 1)}</td></tr>`).join("")}
         </tbody></table></div>${moreBtn("cp", cps.length, 10)}` : NA("PortWatch 수집 실패")}
       <div class="ec-h4">공급망 압력지수(GSCPI) ${TAG.ob}</div>
-      ${gs ? `<div class="ec-kv"><span>${esc(gs.last)}</span><b class="num">${fx(gs.v, 2)}</b> <span class="ec-mut">표준편차 단위(0 = 평균, 높을수록 압력) · 3개월 변화 ${sn(gs.d3, 2)}</span> ${spark(gs.spark, 120, 26)}</div>${ez(`선이 0보다 위면 공급망이 평소보다 빡빡하다는 뜻이에요. 지금 ${fx(gs.v, 2)}로 평소보다 ${gs.v > 0 ? "빡빡한" : "여유 있는"} 편이고, 3개월 전보다 ${gs.d3 > 0 ? "더 빡빡해졌어요" : gs.d3 < 0 ? "풀렸어요" : "비슷해요"}.`)}` : NA("GSCPI 수집 실패")}
+      ${gs ? `<div class="ec-kv"><span>${esc(gs.last)}</span> <b class="num">${fx(gs.v, 2)}</b> <span class="ec-mut">표준편차 단위(0 = 평균, 높을수록 압력) · 3개월 변화 ${sn(gs.d3, 2)}</span> ${spark(gs.spark, 120, 26)}</div>${ez(`선이 0보다 위면 공급망이 평소보다 빡빡하다는 뜻이에요. 지금 ${fx(gs.v, 2)}로 평소보다 ${gs.v > 0 ? "빡빡한" : "여유 있는"} 편이고, 3개월 전보다 ${gs.d3 > 0 ? "더 빡빡해졌어요" : gs.d3 < 0 ? "풀렸어요" : "비슷해요"}.`)}` : NA("GSCPI 수집 실패")}
       <div class="ec-h4">운임</div>${px.BDRY ? `<div class="ec-kv">건화물 운임 ETF(BDRY) 20일 ${sg(px.BDRY.d20, 1, "%")} · 60일 ${sg(px.BDRY.d60, 1, "%")} <span class="ec-mut">(${esc(md(px.BDRY.last))})</span></div>` : NA("—")}
       <div class="ec-mut ec-unit">출처: IMF PortWatch(portwatch.imf.org, 통계 자료 — IMF 출처 표기) · © ${new Date().getFullYear()} Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org. 항만별 원자료(약 680MB)는 받지 않아요.</div>`;
   }
@@ -945,12 +945,12 @@
   }
   function sources(alt) {
     const S2 = alt.sources || {};
-    return `<div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>출처</th><th>자료</th><th>상태</th><th>이용 조건</th></tr></thead><tbody>
+    return `<div class="ec-scroll"><table class="ec-tbl ec-src"><thead><tr><th>출처</th><th>자료</th><th>상태</th><th>이용 조건</th></tr></thead><tbody>
       ${Object.entries(S2).map(([k, s]) => `<tr><td><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(s.org)}</b></a></td><td>${esc(s.name)}</td>
         <td><span class="ec-q ${s.status === "정상" ? "hi" : s.status === "일부 실패" ? "mid" : "lo"}">${esc(s.status)}</span>${(s.fail || []).length ? `<div class="ec-flag">${s.fail.slice(0, 4).map(esc).join("<br>")}</div>` : ""}</td>
         <td class="ec-mut">${esc(s.terms)}</td></tr>`).join("")}</tbody></table></div>
       <div class="ec-h4">받지 못하는 자료(이유·대안)</div>
-      <div class="ec-scroll"><table class="ec-tbl"><thead><tr><th>자료</th><th>이유</th><th>대안</th></tr></thead><tbody>
+      <div class="ec-scroll"><table class="ec-tbl ec-src"><thead><tr><th>자료</th><th>이유</th><th>대안</th></tr></thead><tbody>
       ${(alt.blocked || []).map(b => `<tr><td><b>${esc(b.name)}</b></td><td class="ec-mut">${esc(b.why)}</td><td class="ec-mut">${esc(b.alt)}</td></tr>`).join("")}</tbody></table></div>
       <div class="ec-mut ec-unit">출처 표기: U.S. Census Bureau · Board of Governors of the Federal Reserve System(G.17) · U.S. Energy Information Administration · U.S. Bureau of Labor Statistics ·
         Freddie Mac Primary Mortgage Market Survey® · Realtor.com® Economic Research · U.S. Nuclear Regulatory Commission · Transportation Security Administration ·
@@ -1917,7 +1917,7 @@
 /* 표 칸은 낱말 단위로만 꺾는다 — 탭 전체의 overflow-wrap:anywhere를 물려받으면 좁은 화면에서 칸이 한 글자 폭으로 눌린다(2026-12-24). 넘치면 표만 옆으로 민다 */
 .oe .ec-tbl th,.oe .ec-tbl td{overflow-wrap:break-word;word-break:keep-all}
 .oe .ec-tbl td>b:first-child:not(.num){white-space:nowrap}
-.oe .ec-tbl td.ec-mut{min-width:88px}.oe .ec-tbl .ec-flag{min-width:190px}.oe .ec-tbl td.ec-tx{min-width:200px}
+.oe .ec-tbl td.ec-mut{min-width:88px}.oe .ec-tbl .ec-flag{min-width:190px}.oe .ec-tbl td.ec-tx{min-width:200px}.oe .ec-src td{min-width:120px}.oe .ec-src td:nth-child(2){min-width:170px}
 .oe .ec-ind td:first-child,.oe .ec-eu td:first-child{min-width:150px}.oe .ec-ind td:nth-child(4){min-width:104px}.oe .ec-ind td:nth-child(9){min-width:132px}
 .ec-tbl.ec-tight{min-width:0}.ec-tbl.ec-tight td{padding:3px 5px}
 .ec-tbl.ec-heat{min-width:300px;max-width:520px}
