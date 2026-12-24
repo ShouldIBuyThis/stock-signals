@@ -52,6 +52,8 @@ jobs:
         run: python tools/build-site.py --check
       - name: 브라우저 스크립트 문법(node --check)
         run: python tools/check-inline-js.py
+      - name: 뉴스 보도량 검색어(CI 수집 = 브라우저 보완)
+        run: python tools/test-gdelt-queries.py
       - name: 화면 블록 = 연구 블록 대조
         run: python tools/test_combo_blocks.py
       - name: 기존 패턴 정의 회귀
