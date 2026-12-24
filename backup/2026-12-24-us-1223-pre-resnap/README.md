@@ -7,6 +7,7 @@
 |---|---|
 | `history-us-2026-12-23.json` | 재확정 전 `history/us/2026-12-23.json` 원본(바이트 그대로) |
 | `signals-us-2026-12-23.json` | 재확정 전 `signals.json`에서 미국 105종목의 12-23 hist 행과 그날 카드 값 |
+| `econ-rank-log-2026-12-23-pre-supplement.json` | 실물경제 보완 실행 전 히트맵 순위 기록(`backtest/econ_rank_log.json`)의 12-23 칸 — 뒤따라 도는 요약 작업이 같은 거래일 칸을 다시 써서 보관(main 커밋 `f080736` 시점) |
 
 - 기준 커밋(main): `1ac56c78f13709e67d3cd91f0d9738d8695a5018` — `git show <커밋>:history/us/2026-12-23.json`으로도 같은 원본을 꺼낼 수 있다.
 - 이 폴더는 보관용이다. 화면·검증 도구·배포는 읽지 않는다. 원장과 섞어 쓰지 않는다.
