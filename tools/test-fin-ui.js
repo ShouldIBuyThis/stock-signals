@@ -42,7 +42,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     p = await open({ data: mk(f) }); await go(p); const t = await br(p); ok(n, want.test(t) && !no.test(t) && !p.er.length, t); await p.context().close(); }
   p = await open({ data: null }); await go(p); ok('자료를 못 받으면 숫자를 만들지 않음', !(await p.$('.fi-br')) && !p.er.length, p.er); await p.context().close();
 
-  for (const w of [344, 390]) { p = await open({ en: 1, w }); await go(p); let ko = [], c = []; for (const k of T) { await p.click(`[data-ec="epf:${k}"]`); await p.waitForTimeout(250); ko = ko.concat((await p.innerText('#ec-t-fin')).split('\n').filter(x => /[가-힣]/.test(x))); c = c.concat(await cut(p)); }
-    ok(`영어 ${w}: 한글 없음 · 잘림 없음`, !ko.length && !c.length && !p.er.length, [ko.slice(0, 4), c.slice(0, 4), p.er]); await p.context().close(); }
+  for (const w of [344, 390]) { p = await open({ en: 1, w }); await go(p); let ko = [], c = [], dd = []; for (const k of T) { await p.click(`[data-ec="epf:${k}"]`); await p.waitForTimeout(250); ko = ko.concat((await p.innerText('#ec-t-fin')).split('\n').filter(x => /[가-힣]/.test(x))); c = c.concat(await cut(p)); dd = dd.concat((await p.innerText('#ec-t-fin')).match(/.{0,20}(?:,\s*,|\.\.).{0,20}/g) || []); }
+    ok(`영어 ${w}: 한글 없음 · 잘림 없음 · 문장부호 겹침 없음`, !ko.length && !c.length && !dd.length && !p.er.length, [ko.slice(0, 4), c.slice(0, 4), dd.slice(0, 3), p.er]); await p.context().close(); }
   await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
