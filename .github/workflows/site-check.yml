@@ -16,6 +16,8 @@ on:
       - 'help-ui.js'
       - 'main-ui.js'
       - 'cart-ui.js'
+      - 'ai-ui.js'
+      - 'cloudflare/ai-worker.mjs'
       - 'head-ui.js'
       - 'i18n*.js'
       - 'hv-*.js'
@@ -28,6 +30,8 @@ on:
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
       - 'tools/test-cart-ui.js'
+      - 'tools/test-ai-ui.js'
+      - 'tools/ai-worker-test.mjs'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
   workflow_dispatch:
@@ -89,6 +93,13 @@ jobs:
         run: |
           node tools/test-cart-ui.js
           BROWSER=webkit node tools/test-cart-ui.js
+      - name: AI 비서(말풍선 · 답변 · 영어 · Gemini 동의·숫자 대조·자동 전환 · 중계 서버 한도 — 실제 구글은 부르지 않음)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/ai-worker-test.mjs
+          node tools/test-ai-ui.js
+          BROWSER=webkit node tools/test-ai-ui.js ans
+          BROWSER=webkit node tools/test-ai-ui.js gem
       - name: 모바일·PC 표시
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |

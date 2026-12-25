@@ -324,7 +324,7 @@
     },
     id(s, x) {
       const I = M.intraday(s), er = CU.idErr.get(s.ticker);
-      if (!I) { if (er && er !== "…") return un(K("장중 자료를 받지 못했어요 — ", "Could not load intraday data — ") + E(er)) + `<button type="button" class="mu-btn" data-cu-id>${T("다시 조회", "Try again")}</button>`; idLoad(s); return un(K("장중 자료를 불러오는 중이에요", "Loading intraday data…")); }
+      if (!I) { if (er && er !== "…") return un(K("장중 자료를 받지 못했어요 — " + E(er), "Could not load intraday data — please try again later")) + `<button type="button" class="mu-btn" data-cu-id>${T("다시 조회", "Try again")}</button>`; idLoad(s); return un(K("장중 자료를 불러오는 중이에요", "Loading intraday data…")); }
       const old = I.day < s.last_date, g = I.sig;
       return `<div class="mu-kv" data-noi18n><div><span>${K("마지막 장중 신호", "Last signal")}</span>${g ? `<b>${(+g.hit).toFixed(1)}%</b><small>${N(g.nm)}${g.n ? ` · ${g.n}${K("건", " cases")}` : ""} · ${E(g.at || "")}</small>` : `<b class="un">${I.scanned ? K("55% 이상 없음", "none ≥55%") : K("확인 전", "pending")}</b>`}</div><div><span>${K("신호가", "Signal price")}</span>${I.px != null ? `<b>${E(M.px(s, I.px))}</b>` : `<b class="un">–</b>`}</div><div><span>${K("현재가", "Price")}</span>${I.last ? `<b>${E(M.px(s, I.last.c))}</b><small>${M.vwS(I)}</small>` : `<b class="un">–</b>`}</div></div>
         ${x && M.idMain(x, I) ? `<p class="cu-p">${dot("b")}${T("최근 3거래일 신호 · 오늘 상승 신호 · 장중 적중률 55% 이상이 모두 맞았어요.", "Signal within 3 days, today's up signal and an intraday hit rate of 55%+ all line up.")}</p>` : ""}
@@ -356,7 +356,7 @@
   function ecoLoad() {
     if (CU.ecoTry) return; CU.ecoTry = 1;
     const get = n => [LV + "backtest/" + n, "backtest/" + n].reduce((q, u) => q.catch(() => fetch(u, { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); })), Promise.reject());
-    Promise.all([M.MU.eco ? Promise.resolve(M.MU.eco) : get("econ_dash.json"), get("cross_analysis.json")]).then(a => { CU.eco = a[0]; CU.cross = a[1]; }).catch(() => { CU.ecoTry = "fail"; }).then(() => { repaintBody("eco"); repaintEnd(); });
+    Promise.all([M.MU.eco ? Promise.resolve(M.MU.eco) : get("econ_dash.json"), get("cross_analysis.json")]).then(a => { CU.eco = a[0]; CU.cross = a[1]; }).catch(() => { CU.ecoTry = "fail"; }).then(() => { repaintBody("eco"); repaintEnd(); document.dispatchEvent(new Event("cu-eco")); });
   }
   /* 종목 → 테마: ① 그 테마의 대표 종목으로 적힌 경우 ② 사이트 분류가 그 테마에 연결된 경우. 둘 다 아니면 잇지 않는다 */
   function links(s) {
@@ -413,11 +413,12 @@
       g += `<text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="12" fill="var(--mu-t2)">${h}${K("거래일", "d")}${e === h ? K(" · 지금", " · now") : ""}</text><text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="11.5" fill="var(--mu-t3)">${ok ? q.n + K("건", " cases") : ""}</text>`; });
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${E(K("거래일별 오른 비율", "Share that rose by day"))}" data-noi18n>${g}</svg>`;
   }
+  const sOf = a => (a ? mine().find(q => q.ticker === a.dataset.t) || allStocks().find(q => q.ticker === a.dataset.t) : null);
   function draw(root) {
-    [].forEach.call(root.querySelectorAll(".cu-g"), b => { const a = b.closest(".cu-s"), s = a && mine().find(q => q.ticker === a.dataset.t); if (!s || !b.clientWidth) return;
+    [].forEach.call(root.querySelectorAll(".cu-g"), b => { const s = sOf(b.closest(".cu-s")); if (!s || !b.clientWidth) return;
       if (b.dataset.g === "rec") b.innerHTML = recSvg(s, b.dataset.k, b); else if (b.dataset.g === "lv") b.innerHTML = priceSvg(s, b, lvLines(s));
       else { const c = calc(s), me = (v, ko, en, k, da) => (v ? [{ v: v, n: K(ko, en), c: k, da: da, me: 1 }] : []), at = same(c.e, s.price), my = [].concat(me(c.t, "내 목표 익절", "My target", "r"), me(c.e, at ? "내 진입가 · 현재가" : "내 진입가", at ? "My entry · price" : "My entry", "b"), me(c.x, "내 손절", "My stop", "x", "5 4")); b.innerHTML = priceSvg(s, b, lvLines(s).filter(l => !my.some(m => same(m.v, l.v)) && (l.c === "c" || !my.length || my.length < 3)).map(l => (l.c === "c" ? l : Object.assign(l, { da: "2 3" }))).concat(my)); } });
-    [].forEach.call(root.querySelectorAll(".cu-idc"), b => { const a = b.closest(".cu-s"), s = a && mine().find(q => q.ticker === a.dataset.t), I = s && M.intraday(s), D = I && I.tf && I.tf[b.dataset.tf]; if (!D || !D.length || !b.clientWidth) return; b.innerHTML = ""; try { idDraw(b, D, s.ticker, null, b.dataset.tf === "5" && I.sig ? [I.sig.ts] : null, null, null); } catch (e) {} });
+    [].forEach.call(root.querySelectorAll(".cu-idc"), b => { const s = sOf(b.closest(".cu-s")), I = s && M.intraday(s), D = I && I.tf && I.tf[b.dataset.tf]; if (!D || !D.length || !b.clientWidth) return; b.innerHTML = ""; try { idDraw(b, D, s.ticker, null, b.dataset.tf === "5" && I.sig ? [I.sig.ts] : null, null, null); } catch (e) {} });
     M.drawCharts(root); if (root.querySelector(".cart-id")) try { cartIdFill(); } catch (e) {}
   }
 
@@ -588,4 +589,6 @@
   /* 다른 화면으로 가면 장바구니는 접는다 */
   document.addEventListener("click", e => { if (!CU.open || !e.target.closest) return; if (e.target.closest("#tabs [data-tab], #sheetTabs [data-tab], #btnHold, .sresult [data-goto], [data-rankgoto]") && !e.target.closest("#btnCart")) show(false); }, true);
   let rz = 0; window.addEventListener("resize", () => { if (CU.open) { clearTimeout(rz); rz = setTimeout(() => draw(page), 150); } });
+  /* AI 비서(ai-ui.js)가 같은 화면 조각을 다시 쓰도록 내보낸다 — 읽기 전용 */
+  window.__cuKit = { CU, BD, MN, row, draw, lv, md, un, en, shape, shTx, ckHtml, quick, xl, sigLine, risks, topKey, recKey, krN, links, ecoLoad, ecoTheme, calc, outHtml, mine, idLoad };
 })();
