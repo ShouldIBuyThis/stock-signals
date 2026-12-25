@@ -26,7 +26,7 @@ let bad = 0, n = 0;
   const ask = async (p, t, off) => {
     if (n++) await nap(13000); const k = p.got.length, t0 = Date.now(); await p.fill('.ai-f input', t); await p.press('.ai-f input', 'Enter');
     await p.waitForFunction(() => !document.querySelector('.ai-l .ai-wt'), null, { timeout: 45000 }).catch(() => {}); await p.waitForTimeout(500);
-    const g = p.got[k], v = await p.evaluate(() => { const l = document.querySelectorAll('.ai-l .ai-o'), o = l[l.length - 1]; return o ? o.innerText.replace(/\s+/g, ' ') : ''; }), used = /Gemini가 사이트 자료를 정리|Written by Gemini/.test(v), good = !!(g && g.s === 200 && g.j && g.j.lead && used && (!off || g.j.answerable === false)), said = g && g.j && g.j.lead ? JSON.stringify([g.j.lead, g.j.points, g.j.table]) : '', odd = said.match(/더하기|빼기|퍼센트|알에스아이|에이치엠엠|[가-힣]니다[."]/g); if (!good || odd) bad++; if (odd) console.log('  말투 확인 필요:', [...new Set(odd)].join(' '));
+    const g = p.got[k], v = await p.evaluate(() => { const l = document.querySelectorAll('.ai-l .ai-o'), o = l[l.length - 1]; return o ? o.innerText.replace(/\s+/g, ' ') : ''; }), used = /Gemini가 사이트 자료를 정리|Written by Gemini/.test(v), good = !!(g && g.s === 200 && g.j && g.j.lead && used && (!off || g.j.answerable === false)), odd = v.match(/더하기|빼기|퍼센트|알에스아이|에이치엠엠|[가-힣]니다\./g); if (!good || odd) bad++; if (odd) console.log('  말투 확인 필요:', [...new Set(odd)].join(' '));
     console.log(`\n${good ? '통과' : '실패'} [${t}] ${((Date.now() - t0) / 1000).toFixed(1)}초 · 응답 ${g ? g.s : '없음'} · ${g && g.j && (g.j.model || g.j.error) || ''} · 보낸 자료 ${g ? g.f.length : 0}자\n  받은 답: ${JSON.stringify(g && g.j)}\n  화면: ${v.slice(0, 700)}`);
   };
   /* 한 줄 요약 시험. want: 보낸 자료에 있어야 할 종목 · no: AI를 부르지 않아야 함 */
