@@ -5,12 +5,12 @@
   // t = 재생 시간(장면 파일의 단계 길이 합과 같아야 한다 — check.js가 대조). 아직 안 만든 편은 t 없이 '준비 중'.
   var STEPS = [
     { n: 1, k: "buy", ti: "매수 신호 읽기", de: "신호 읽는 순서", t: 48, ic: I('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>') },
-    { n: 2, k: "sell", ti: "익절·고점 신호", de: "과열·고점 구분하기", ic: I('<path d="M4 18l5-9 4 5 3-6 4 10"/><path d="M4 21h16"/>') },
+    { n: 2, k: "sell", ti: "익절·고점 신호", de: "과열·고점 구분하기", t: 59, ic: I('<path d="M4 18l5-9 4 5 3-6 4 10"/><path d="M4 21h16"/>') },
     { n: 3, k: "ai", ti: "AI 비서", de: "말로 물어보기", ic: I('<path d="M5 6h14v10H10l-4 3v-3H5z"/><path d="M9.500 11h.01M12 11h.01M14.500 11h.01"/>') },
-    { n: 4, k: "econ", ti: "옵션·경제", de: "시장 분위기·테마", ic: I('<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>') },
+    { n: 4, k: "econ", ti: "옵션·경제", de: "시장 분위기·테마", t: 57, ic: I('<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>') },
     { n: 5, k: "pro", ti: "전문가 모드·위성", de: "실물경제 원자료", ic: I('<circle cx="12" cy="12" r="3"/><path d="M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8"/>') },
-    { n: 6, k: "opex", ti: "네 마녀의 날", de: "만기 주간 흐름", ic: I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>') },
-    { n: 7, k: "fav", ti: "관심종목·알림", de: "내 종목 신호 받기", ic: I('<path d="M12 4l2.400 5 5.400.700-4 3.800 1 5.400L12 16.300 7.200 18.900l1-5.400-4-3.800 5.400-.700z"/>') }
+    { n: 6, k: "opex", ti: "네 마녀의 날", de: "만기 주간 흐름", t: 58, ic: I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>') },
+    { n: 7, k: "fav", ti: "관심종목·알림", de: "내 종목 신호 받기", t: 58, ic: I('<path d="M12 4l2.400 5 5.400.700-4 3.800 1 5.400L12 16.300 7.200 18.900l1-5.400-4-3.800 5.400-.700z"/>') }
   ];
   var CSS = ".hvl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}" +
     "@media(min-width:720px){.hvl{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}@media(min-width:1080px){.hvl{grid-template-columns:repeat(4,minmax(0,1fr))}}" +

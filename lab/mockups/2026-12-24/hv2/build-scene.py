@@ -31,14 +31,18 @@ JS = r'''/* STEP 01 매수 신호 읽기 — 장면 파일(시안 v2). 화면 �
 })();
 '''
 open(D + '/hv-s01.js', 'w', encoding='utf-8').write(JS.replace('@@HTML@@', json.dumps(html, ensure_ascii=False)))
-css = open(SP + '/site.css', encoding='utf-8').read()
-open(D + '/site.css', 'w', encoding='utf-8').write('/* 시안 전용 — 실제 사이트 index.html에서 이 화면 조각이 쓰는 규칙만 자동으로 뽑은 사본(실제 반영 때는 필요 없다) */\n' + css)
+# site.css는 이제 재생되는 다섯 편(01·02·04·06·07)이 쓰는 규칙을 함께 담는다. 여기서 STEP 01 규칙만으로 덮어쓰면 다른 편이 깨지므로 --site-css를 줬을 때만 쓴다.
+if '--site-css' in sys.argv:
+    css = open(SP + '/site.css', encoding='utf-8').read()
+    open(D + '/site.css', 'w', encoding='utf-8').write('/* 시안 전용 — 실제 사이트 index.html에서 이 화면 조각이 쓰는 규칙만 자동으로 뽑은 사본(실제 반영 때는 필요 없다) */\n' + css)
+else:
+    print('site.css는 그대로 뒀어요(다섯 편 공용). STEP 01 규칙만으로 다시 쓰려면 --site-css')
 PAGE = r'''<!DOCTYPE html>
 <html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>도움말 STEP 영상 시안 v2 — 목록 + STEP 01</title>
+<title>도움말 STEP 영상 시안 v2 — 목록 + STEP 01·02·04·06·07</title>
 <meta name="claude:search" content="주식 신호 사이트 도움말에 넣을 STEP 영상 시안 v2. 일곱 개의 카드 목록에서 STEP 01 카드를 누르면 실제 화면 조각 위에서 흰 장갑 커서가 누를 곳을 짚고 자막이 단계별로 설명하는 재생 화면이 열린다. 밝은·다크 모드 전환 단추가 있고, 튜토리얼·가이드 영상 프로토타입이라고도 부를 수 있다.">
 <link rel="stylesheet" href="site.css">
 <style>
@@ -54,7 +58,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-web
 <main class="mk">
   <div class="mk-h"><div><h1>STEP BY STEP 영상</h1><p>카드를 누르면 재생돼요 · 한 편에 1분 안쪽</p></div><button type="button" class="mk-th" id="th">다크 모드</button></div>
   <div id="hv"></div>
-  <p class="mk-n">시안 v2 — STEP 01만 재생돼요. 나머지 편은 디자인 승인 뒤 같은 방식으로 만들어요. 화면 속 수치는 2026-12-24 실제 화면값이에요.</p>
+  <p class="mk-n">시안 v2 — STEP 01·02·04·06·07이 재생돼요. 03(AI 비서)·05(전문가 모드·위성)는 준비 중이에요. 화면 속 수치는 2026-12-24 실제 화면값이에요.</p>
 </main>
 <script src="hv-list.js"></script>
 <script>

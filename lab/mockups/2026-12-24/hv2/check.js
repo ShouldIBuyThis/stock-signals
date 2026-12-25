@@ -31,7 +31,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let g6 = null, endTxt = '', next = '';
     if (!dark) { await p.click('.hvp-sg[data-go="5"]'); await sleep(5000); g6 = await geo(); await p.waitForSelector('.hvp-end:not([hidden])', { timeout: 9000 }); endTxt = await p.textContent('.hvp-ec');
       if (name === 'phone') await p.screenshot({ path: `${OUT}/end-${tag}.png` });
-      await p.click('[data-a=nx]'); await sleep(500); next = await p.textContent('.hvp-ix') + ' | ' + (await p.textContent('.hvp-ec b')); await p.keyboard.press('Escape'); await sleep(200); }
+      await p.click('[data-a=nx]'); await sleep(500); next = await p.textContent('.hvp-ix') + ' | ' + (await p.evaluate(() => { var b = document.querySelector('.hvp-ec b'); return b ? b.textContent : '재생 시작(장면 있음)'; })); /* 다음 편(STEP 02)에 장면이 생겨서 '준비 중' 카드 대신 바로 재생된다 */ await p.keyboard.press('Escape'); await sleep(200); }
     else await p.click('[data-a=x]');
     const closed = await p.evaluate(() => !document.querySelector('.hvp') && document.documentElement.style.overflow !== 'hidden');
     rows.push({ tag, L, lazy: !/hv-player|hv-s01/.test(before) && /hv-player\.js/.test(reqs.join(',')) && /hv-s01\.js/.test(reqs.join(',')), g1, paused, g3a, g3, g4, g6, endTxt, next, closed, errs });

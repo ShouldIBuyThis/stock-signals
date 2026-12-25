@@ -1,5 +1,5 @@
 /* 도움말 STEP 영상 재생 엔진(시안 v2) — 장면 파일이 올린 window.hvScenes[n]을 재생한다.
-   장면 = { html(실제 화면 조각), tag, end, set(page,i,after), steps:[{t,cap,d,f,hl,tap,z,f2,hl2,z2}] }
+   장면 = { html(실제 화면 조각), css(선택 · 그 조각 전용 스타일), tag, end, set(page,i,after), steps:[{t,cap,d,f,hl,tap,z,f2,hl2,z2}] }
    엔진은 화면 내용을 모른다 → 기능 UI가 바뀌면 장면 파일만 갈아 끼운다. MP4·GIF 없음 · 소리는 브라우저 읽어 주기. */
 (function () {
   "use strict";
@@ -46,6 +46,8 @@
     close();
     if (!document.getElementById("hvp-css")) { var c = document.createElement("style"); c.id = "hvp-css"; c.textContent = CSS; document.head.appendChild(c); }
     var meta = list[n - 1], sc = (window.hvScenes || {})[n], steps = sc ? sc.steps : [], starts = [], total = 0;
+    // 장면이 제 스타일(css)을 들고 오면 한 번만 넣는다 — 그 화면의 모듈(econ.js 등)이 아직 안 올라온 곳에서도 같은 모양으로 보이게. 규칙은 전부 .hvp-page 안으로 한정돼 있다.
+    if (sc && sc.css && !document.getElementById("hvp-css-" + n)) { var sx = document.createElement("style"); sx.id = "hvp-css-" + n; sx.textContent = sc.css; document.head.appendChild(sx); }
     steps.forEach(function (s) { starts.push(total); total += s.d; });
     var el = document.createElement("div"); el.className = "hvp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "STEP " + pad(n) + " " + meta.ti);
     el.innerHTML = '<div class="hvp-top"><div class="hvp-h"><span class="hvp-no">STEP ' + pad(n) + '</span><b class="hvp-ti">' + meta.ti + '</b></div><span class="hvp-ix"></span><button type="button" class="hvp-i" data-a="x" aria-label="닫기">' + ic("x") + "</button></div>" +
