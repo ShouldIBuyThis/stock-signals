@@ -21,7 +21,7 @@ def ratios(rows):
         nim, non, ni = g(k, "NIMQ"), g(k, "NONIIQ"), g(k, "NETINCQ")
         out.append([k[:4] + "Q" + str(int(k[4:6]) // 3), D[k]["count"], div(ni, avg(k, "EQTOT"), 400), div(ni, avg(k, "ASSET"), 400), div(nim, avg(k, "ERNAST"), 400),
                     div(g(k, "NONIXQ"), None if nim is None or non is None else nim + non, 100), div(g(k, "NCLNLS"), g(k, "LNLSGR"), 100), div(g(k, "NTLNLSQ"), avg(k, "LNLSGR"), 400),
-                    div(g(k, "RBCT1C") or None, g(k, "RWAJT"), 100), div(g(k, "NTCRCDQ"), avg(k, "LNCRCD"), 400), div(g(k, "IGLTRDQ"), 1e6, 1), div(g(k, "LNCRCD"), 1e6, 1)])
+                    div(D[k].get("c1"), D[k].get("rw"), 100), div(g(k, "NTCRCDQ"), avg(k, "LNCRCD"), 400), div(g(k, "IGLTRDQ"), 1e6, 1), div(g(k, "LNCRCD"), 1e6, 1)])
     return out
 
 

@@ -36,6 +36,10 @@ def fdic(P, out):
             r = P.get(api, params={"filters": flt + "REPDTE:[19921231 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": ",".join(want[i:i + 9]), "agg_limit": "400", "limit": "0"})
             if r is None or r.status_code != 200: print("  FDIC 합계 실패", tag, r is not None and r.text[:200]); continue
             for d in r.json().get("data", []): d = d.get("data", d); rows.setdefault(str(d.get("REPDTE")), {}).update(d)
+        # 간편 자본규제(CBLR)를 고른 소형 은행은 위험가중자산을 신고하지 않는다. 분자만 섞이지 않게 분모를 신고한 은행만 따로 합한다.
+        r = P.get(api, params={"filters": flt + "RWAJT:[1 TO *] AND REPDTE:[20150331 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": "RBCT1C,RWAJT", "agg_limit": "400", "limit": "0"})
+        for d in (r.json().get("data", []) if r is not None and r.ok else []):
+            d = d.get("data", d); rows[str(d["REPDTE"])].update(c1=d["sum_RBCT1C"], rw=d["sum_RWAJT"], c1n=d["count"])
         ks = sorted(rows); print("  FDIC", tag, len(ks), ks[:1], ks[-1:])
         json.dump([rows[k] for k in ks], open(os.path.join(out, f"fdic_{tag}.json"), "w"))
 
