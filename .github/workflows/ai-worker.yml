@@ -1,0 +1,55 @@
+name: AI 비서 중계 서버 올리기 (수동)
+
+# cloudflare/ai-worker.mjs를 Cloudflare Workers 무료 요금제에 올린다. 사이트 배포·원장·자료 갱신과는 관계가 없다.
+# 필요한 Secrets: GEMINI_API_KEY(결제를 연결하지 않은 프로젝트의 키) · CLOUDFLARE_API_TOKEN('Edit Cloudflare Workers' 권한)
+# 키는 저장소·화면·로그에 나오지 않는다. 올린 뒤 /status가 준비됐다고 하면 사이트의 AI 설명이 스스로 켜진다(사이트를 다시 배포할 필요 없음).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 중계 서버 시험(구글을 부르지 않음)
+        run: node tools/ai-worker-test.mjs
+      - name: 키 두 개가 들어 있는지
+        env:
+          G: ${{ secrets.GEMINI_API_KEY }}
+          C: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          ok=1
+          [ -n "$G" ] && echo "GEMINI_API_KEY 있음" || { echo "::error::GEMINI_API_KEY가 없습니다"; ok=0; }
+          [ -n "$C" ] && echo "CLOUDFLARE_API_TOKEN 있음" || { echo "::error::CLOUDFLARE_API_TOKEN이 없습니다"; ok=0; }
+          [ $ok = 1 ]
+      - name: 올리기
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          umask 077
+          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ GEMINI_API_KEY: process.env.GEMINI_API_KEY.trim() }))' "$RUNNER_TEMP/s.json"
+          set -o pipefail
+          npx --yes wrangler@4.177.0 deploy -c cloudflare/ai-wrangler.toml --secrets-file "$RUNNER_TEMP/s.json" 2>&1 | tee "$RUNNER_TEMP/out.txt"
+          rm -f "$RUNNER_TEMP/s.json"
+      - name: 준비됐는지 확인
+        run: |
+          u=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/out.txt" | head -1)
+          [ -n "$u" ] || { echo "::error::주소를 찾지 못했습니다"; exit 1; }
+          want=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' ai-ui.js | head -1)
+          [ "$u" = "$want" ] || echo "::warning::사이트가 부르는 주소($want)와 다릅니다: $u"
+          for i in $(seq 1 12); do r=$(curl -s -m 15 "$u/status" || true); echo "$r"; echo "$r" | grep -q '"ready":true' && exit 0; sleep 5; done
+          echo "::error::아직 준비되지 않았습니다"; exit 1
