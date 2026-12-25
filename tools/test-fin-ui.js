@@ -26,6 +26,8 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
   ok('은행 8개 지표의 값이 자료와 같음', L.length === 8 && ['roe', 'roa', 'nim', 'eff', 'npl', 'nco', 'cet1', 'bis'].every((k, i) => L[i].includes(last(D, k).toFixed(2) + '%')), L);
   ok('한 줄 브리핑의 자기자본이익률', (await br(p)).includes(last(D, 'roe').toFixed(2) + '%'), await br(p));
   for (const k of T) { await p.click(`[data-ec="epf:${k}"]`); await p.waitForTimeout(80); ok('글자 잘림 없음 ' + k, !(await cut(p)).length && (await br(p)).length > 20, await cut(p)); }
+  await p.addStyleTag({ content: '#ec-t-fin .fi-l{letter-spacing:.9px}' });   // 글씨가 더 넓은 기기(아이폰 등) 흉내 — 숫자가 칸을 넘지 않아야 한다
+  for (const k of T) { await p.click(`[data-ec="epf:${k}"]`); await p.waitForTimeout(80); ok('글씨가 넓은 기기에서도 잘림 없음 ' + k, !(await cut(p)).length, (await cut(p)).slice(0, 3)); }
   ok('업종을 바꿔도 자료를 다시 받지 않음', p.fin === 1, p.fin);
   await p.click('[data-ec="epf:bank"]'); await p.click('#ec-t-fin [data-glk="roe"]'); await p.waitForTimeout(250); const g = await p.innerText('#glTip'); ok('ⓘ 설명과 작년·지난 분기', g.includes('주주 돈') && g.includes(ly(D, 'roe').toFixed(2)), g); await p.keyboard.press('Escape');
   await p.click('#ec-t-life>summary'); await p.waitForTimeout(400); ok('한 번에 하나만 펼침', await p.evaluate(() => !document.querySelector('#ec-t-fin').open)); ok('오류 없음', !p.er.length, p.er); await p.context().close();
