@@ -1,0 +1,1 @@
+{"made":"2026-12-24","run":"51612298903","crit":"다중 비교 보정 뒤 q<0.10","tests":716,"passed":0,"bundles":[{"name":"1차 규칙","tests":96,"testable":41,"p05":0,"passed":0},{"name":"연구 후보","tests":576,"testable":364,"p05":9,"passed":0},{"name":"업황 예측","tests":44,"testable":43,"p05":2,"passed":0}],"window":{"from":"2024-12-20","to":"2026-12-11","weeks":104}}
