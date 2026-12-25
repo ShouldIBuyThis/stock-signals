@@ -39,11 +39,9 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
 .hx-ring circle{fill:none;stroke-width:11;stroke:var(--oe-positive)}
 .hx-ring .t{opacity:.18}.hx-ring .v{stroke-linecap:round}
-.hx-ring .z{stroke:var(--ep-g);opacity:.5}
 .hx-ring line{stroke:var(--oe-bg);stroke-width:6}.hx-ring line+line{stroke:var(--oe-text-primary);stroke-width:2.5}
 .hx-rc{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;line-height:1.15;text-align:center}
 .hx-rc b{font-size:33px;font-weight:700;letter-spacing:-.04em}.hx-rc b small{font-size:15px;font-weight:650;margin-left:1px;letter-spacing:0}
-.hx-rc b.w{font-size:21px;letter-spacing:-.03em}
 .hx-rc span{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--oe-text-secondary);margin-top:3px;white-space:nowrap}
 .hx-rc i{width:2.5px;height:9px;border-radius:1px;background:var(--oe-text-primary)}
 .hx-nm{min-width:0}
@@ -121,6 +119,18 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
 .hx-split span b{font-weight:600;color:var(--oe-text-primary)}
 .hx-st>.gh-cases-h:first-child{margin-top:0}
 .hx-wrap>.section{margin:12px 0 0}
+.hq-now{border-radius:14px;padding:14px 16px;background:var(--oe-surface)}.hq-now span,.hq-now small{display:block;font-size:12.5px;color:var(--oe-text-secondary)}.hq-now b{display:block;font-size:20px;font-weight:700;letter-spacing:-.03em;line-height:1.4}
+.hq-now.on{background:var(--oe-rank-top)}.hq-now.on b{color:var(--oe-rank-text)}
+.hq-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:18px 0 0;padding:3px;border-radius:12px;background:var(--oe-surface)}
+.hq-seg button{min-height:40px;border:0;border-radius:9px;background:none;color:var(--oe-text-secondary);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.hq-seg button[aria-pressed="true"]{background:var(--oe-bg);color:var(--oe-text-primary);box-shadow:0 1px 3px rgba(0,0,0,.12)}html[data-theme="dark"] .hq-seg button[aria-pressed="true"]{background:#3a4658}
+.hx-sh .hq-cap,.hx-sh .hq-key{margin:10px 0 0;font-size:12.5px;line-height:1.55;color:var(--oe-text-secondary)}.hq-cap b{font-weight:600;color:var(--oe-text-primary)}.hx-sh .hq-key{font-size:12px}.hq-key b{font-weight:600;color:var(--oe-text-primary)}
+.hq-g{display:grid;gap:18px;margin:18px 0 0;max-width:620px}.hq-r .t{display:flex;align-items:baseline;gap:7px}.hq-r .t b{font-size:14px;font-weight:600}.hq-r .t em{font-style:normal;font-size:11.5px;font-weight:650;border-radius:6px;padding:0 7px;line-height:1.75;background:var(--oe-rank-top);color:var(--oe-rank-text)}
+.hq-r .v{margin-left:auto;font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.3}
+.hq-r .k{position:relative;height:12px;margin:6px 0 5px;border-radius:6px;background:var(--oe-surface)}.hq-r .k i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--oe-positive);opacity:.55;transition:left .35s cubic-bezier(.2,.7,.2,1),width .35s cubic-bezier(.2,.7,.2,1)}.hq-r[data-k="base"] .k i{background:var(--ep-g);opacity:1}.hq-r.on .k i{opacity:1}
+.hq-r.on[data-k="base"] .k i{background:var(--oe-text-tertiary)}.hq-r .k u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--oe-text-primary);transition:left .35s cubic-bezier(.2,.7,.2,1)}.hq-r small{display:block;font-size:12px;color:var(--oe-text-secondary)}
+.hx-sh .hq-t{width:100%;border-collapse:collapse;margin:20px 0 0;font-size:13px;max-width:620px}.hq-t th,.hq-t td{padding:9px 0 9px 8px;text-align:right;border:0;border-bottom:1px solid var(--oe-divider);background:none;font-weight:400;vertical-align:baseline}.hq-t th{font-size:12px;color:var(--oe-text-secondary);white-space:nowrap}.hq-t :is(th,td):first-child{text-align:left;padding-left:0}.hq-t .num{white-space:nowrap;font-weight:600}.hq-t .num small{display:block;font-size:11.5px;font-weight:400;color:var(--oe-text-secondary)}.hq-t .num.p{color:var(--oe-positive)}.hq-t tr.on td:first-child{font-weight:650}.hq-t tr:last-child td{border-bottom:0}.hx-sh .hq-w{margin-top:4px}
+@media (prefers-reduced-motion:reduce){.hq *{transition:none!important}}
 @media (max-width:599px){.hx-sh{margin:12px -14px 0;border-radius:0}.hx-raw{margin-inline:-6px}}
 @media (max-width:359px){.hx-hero{grid-template-columns:108px minmax(0,1fr);gap:14px}.hx-ring{width:108px;height:108px}.hx-rc b{font-size:29px}.hx-hl{font-size:22px}}
 @media (min-width:600px){.hx-sh{padding:28px 28px 24px}.hx-v{grid-template-columns:1fr 1fr 1.7fr}.hx-v .wd{grid-column:auto}
@@ -138,7 +148,6 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     return `<div class="hx-ring" role="img" aria-label="적중률 ${win}% · 기준선 ${base}%"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${cl(win)} 100"/><line ${tk}/><line ${tk}/></svg>
       <div class="hx-rc"><b>${win}<small>%</small></b><span><i></i>기준선 ${base}%</span></div></div>`;
   }
-  const hold = () => `<div class="hx-ring" role="img" aria-label="대표 성과 선정 보류"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="z" cx="60" cy="60" r="52"/></svg><div class="hx-rc"><b class="w">보류</b><span>대표 숫자 없음</span></div></div>`;
   function bars(lab, win, base) {
     return `<div class="hx-bars" role="img" aria-label="${E(lab)} ${win}% · 기준선 ${base}% · 차이 ${sg(win - base)}%p">
       <div class="on"><span class="l">${E(lab)}</span><span class="k"><i style="width:${cl(win)}%"></i><u style="left:${cl(base)}%"></u></span><span class="v num">${win}%</span></div>
@@ -227,14 +236,59 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       ${fold("신호별 검증 표 · 시장 국면별 승률", "기존 표 그대로", `<div class="hx-inner hx-raw">${validHtml}</div>`)}</section>`;
   }
 
-  /* ── C. 나스닥(시장 흐름) — 기존 나스닥 전용 등급 표(qqqGradeRecordTable)를 그대로 쓴다. 새 숫자는 만들지 않는다 ── */
+  /* ── C. 나스닥(시장 흐름) — 숫자는 기존 QQQ_FACTS·qqqGrade()에서만 읽는다. 게이지는 과거에 실제로 오른 비율이고 예측 확률이 아니다.
+     강한 매수 우위의 범위 = 조건 3개(기존 표의 세 줄) 가운데 가장 낮은 값 ~ 가장 높은 값. 신뢰구간이 아니다 ── */
+  const EN = () => window.__LANG === "en", K = (ko, en) => (EN() ? en : ko), HZ = [1, 3, 5, 10];
+  /* 기간별 재검증(2026-12-24 연구 · 같은 산식 · tools/qqq-window-check.py 출력 그대로). [표본, +1, +3, +5, +10] */
+  const QW = [
+    { ko: "3년", en: "3 years", w: "2023-12-26 ~ 2026-12-09", b: [742, 56.1, 57.8, 57.3, 60.4], down3: [57, 63.2, 59.6, 61.4, 71.9], vxn: [33, 66.7, 66.7, 57.6, 69.7], bottomVxn: [96, 56.2, 53.1, 54.2, 58.3], multi: [27, 70.4, 66.7, 66.7, 74.1], down2: [143, 60.1, 62.9, 61.5, 66.4], bottom: [197, 51.8, 54.3, 55.8, 58.9] },
+    { ko: "5년", en: "5 years", w: "2021-12-23 ~ 2026-12-09", b: [1245, 53.7, 55.0, 56.2, 57.4], down3: [114, 63.2, 54.4, 60.5, 61.4], vxn: [136, 53.7, 50.7, 50.0, 52.2], bottomVxn: [194, 54.6, 52.1, 56.2, 57.7], multi: [89, 60.7, 56.2, 57.3, 53.9], down2: [270, 57.8, 58.5, 59.6, 58.1], bottom: [391, 52.2, 53.2, 58.6, 58.8] }];
+  const CD = { down3: ["3일 이상 연속 하락", "3+ straight down days"], vxn: ["VXN 28 이상에서 꺾임", "VXN 28+ turning down"], bottomVxn: ["바닥권 + VXN 꺾임", "Washed-out breadth + VXN down"], multi: ["강한 조건 2개 이상 겹침", "2+ strong conditions at once"], down2: ["2일 연속 하락", "2 straight down days"], bottom: ["바닥권(20일선 위 종목 30% 미만)", "Washed-out breadth (<30% above 20-day)"] };
+  const GR = { multi: ["강한다중", "Strong Multi"], s2: ["강한 매수 우위", "Strong Buy edge"], s1: ["매수 우위", "Buy edge"], base: ["평소 상승률", "Any day"] };
+  let QH = 3;
+  function cData(h) {
+    if (typeof QQQ_FACTS === "undefined") return null;
+    const F = QQQ_FACTS, g = (() => { try { return qqqGrade(); } catch (e) { return null; } })(), cur = !g ? null : g.tier === 2 ? (g.bulb ? "multi" : "s2") : g.tier === 1 ? "s1" : "base", b = F.base[h];
+    const rng = ks => { const v = ks.map(k => F[k].r[h]); return [Math.min(...v), Math.max(...v)]; };
+    const rows = [{ k: "base", r: [b, b], n: [F.baseN] }].concat(cur === "s1" ? [{ k: "s1", r: rng(["down2", "bottom"]), n: [F.bottom.n, F.down2.n] }] : [], [{ k: "s2", r: rng(["down3", "vxn", "bottomVxn"]), n: [F.vxn.n, F.down3.n] }, { k: "multi", r: rng(["multi"]), n: [F.multi.n] }]);
+    return { F, g, cur, b, rows, on: g ? [g.streak >= 3 && "down3", g.peak && "vxn", g.bottomPeak && "bottomVxn", g.bulb && "multi", g.tier === 1 && g.streak === 2 && "down2", g.tier === 1 && g.bottom && "bottom"].filter(Boolean) : [] };
+  }
+  const cRows = d => (d.cur === "s1" ? ["down2", "bottom"] : []).concat(["down3", "vxn", "bottomVxn", "multi"]);
   function secC() {
     let t = ""; try { t = qqqGradeRecordTable(false); } catch (e) { t = ""; }
-    const win = typeof QQQ_FACTS !== "undefined" ? E(QQQ_FACTS.window) : "";
-    return `<section class="hx-s" aria-label="나스닥 적중률"><div class="hx-top"><div class="hx-hero">${hold()}<div class="hx-nm"><b>대표 성과 선정 보류 · 검증 자료 부족</b><span>채택 기준(기준선 +5%p · 앞뒤 절반 모두 · 표본 15건)을 모두 넘는 등급이 없어요</span></div></div>
-      <div>${meta([["예측 대상", "나스닥100 ETF", ""], ["예측 기간", "+1·3·5·10거래일", ""], ["승 기준", "종가가 오르면 승", ""], ["기록 구간", win || "—", "고정 기록", 1]])}</div></div>
-      ${t ? fold("나스닥 전용 등급 기록", "기존 표 그대로", `<div class="hx-inner hx-sc">${t}</div>`) : ""}</section>`;
+    const d = cData(QH); if (!d) return `<section class="hx-s">${t}</section>`;
+    const q = (() => { try { return qqqBenchmarkStock(); } catch (e) { return null; } })(), day = q && q.last_date ? idMDsafe(q.last_date) : "", c = d.cur;
+    const now = c ? `<div class="hq-now${c === "base" ? "" : " on"}"><span>${K("지금 나스닥 등급", "Nasdaq grade now")}${day ? ` · ${day} ${K("종가", "close")}` : ""}</span><b>${c === "base" ? K("중립", "Neutral") : K(GR[c][0], GR[c][1])}</b><small>${c === "base" ? K("켜진 매수 조건이 없어 평소 상승률과 같은 자리예요", "No buy condition is on, so the any-day rate applies") : d.on.map(k => K(CD[k][0], CD[k][1])).join(" · ")}</small></div>` : "";
+    return `<section class="hx-s hq" aria-label="${K("나스닥 적중률", "Nasdaq hit rates")}" data-noi18n>${now}
+      <div class="hq-seg" role="group" aria-label="${K("며칠 뒤", "Days later")}">${HZ.map(h => `<button type="button" data-hq="${h}" aria-pressed="${h === QH}">${h}${K("일", "d")}</button>`).join("")}</div>
+      <p class="hq-cap">${K("나스닥100 ETF가 <b class=\"hq-h\">" + QH + "거래일</b> 뒤 올라 있던 비율이에요. 지난 기록이고 앞으로 오를 확률이 아니에요.", "Share of times the Nasdaq-100 ETF was higher <b class=\"hq-h\">" + QH + " trading days</b> later. Past record, not a forecast.")}</p>
+      <div class="hq-g">${d.rows.map(r => `<div class="hq-r${r.k === c ? " on" : ""}" data-k="${r.k}"><div class="t"><b>${K(GR[r.k][0], GR[r.k][1])}</b>${r.k === c ? `<em>${K("지금 여기", "now")}</em>` : ""}<span class="v num"></span></div><div class="k" role="img"><i></i>${r.k === "base" ? "" : "<u></u>"}</div><small></small></div>`).join("")}</div>
+      <p class="hq-key">${K("세로선은 평소 상승률이에요. 강한 매수 우위의 막대는 조건 3개 중 가장 낮은 값부터 가장 높은 값까지예요. 신뢰구간이 아니에요.", "The tick is the any-day rate. The Strong Buy edge bar runs from the lowest to the highest of its three conditions; it is not a confidence interval.")}</p>
+      <table class="hq-t"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("오른 비율", "Rose")}</th><th>${K("평소 대비", "vs any day")}</th><th>${K("표본", "Cases")}</th></tr></thead><tbody>${cRows(d).map(k => `<tr data-c="${k}"${d.on.includes(k) ? ' class="on"' : ""}><td>${k === "multi" ? K("강한다중: ", "Strong Multi: ") : ""}${K(CD[k][0], CD[k][1])}</td><td class="num"></td><td class="num"></td><td class="num">${d.F[k].n}${K("건", "")}${d.F[k].n < 30 ? `<small>${K("부족", "few")}</small>` : d.F[k].n < 50 ? `<small>${K("방향만", "direction")}</small>` : ""}</td></tr>`).join("")}</tbody></table>
+      <p class="hq-key">${K("과거 기록은 있지만, 대표 성과 기준(평소보다 5%p 이상 · 앞뒤 절반 모두 통과 · 표본 15건 이상)을 함께 넘은 등급이 없어 대표로 뽑지는 않았어요. ", "The past record exists, but no grade met all headline rules (5+ points over any day, both halves, 15+ cases), so none is used as a headline. ")}${E(d.F.window).replace("거래일", K("거래일", " trading days"))}</p>
+      ${fold(K("검증 기간별로 비교", "Compare test periods"), K("기존 기록 · 3년 · 5년", "original · 3 years · 5 years"), `<div class="hx-sc"><table class="hq-t hq-w"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("기존 기록", "Original")}</th>${QW.map(w => `<th>${K(w.ko, w.en)}</th>`).join("")}</tr></thead><tbody>${["b"].concat(cRows(d), cRows(d).includes("down2") ? [] : ["down2"]).map(k => `<tr data-w="${k}"><td>${k === "b" ? K("평소 상승률", "Any day") : (k === "multi" ? K("강한다중: ", "Strong Multi: ") : "") + K(CD[k][0], CD[k][1])}</td><td class="num"></td>${QW.map(() => `<td class="num"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <p class="hq-key">${K(`같은 산식을 최신 자료로 다시 센 값이에요. 3년은 ${QW[0].w}, 5년은 ${QW[1].w}. 바닥권 조건은 지금 관심종목으로 다시 세어 기존 기록과 건수가 달라요.`, `The same rules recounted on newer data. 3 years: ${QW[0].w}; 5 years: ${QW[1].w}. Breadth conditions were recounted on the current watchlist, so counts differ from the original.`)}</p>
+        <p class="hq-key"><b>${K("5년으로 늘리면 평소와의 차이가 크게 줄어요.", "Over five years the edge shrinks a lot.")}</b> ${K("3거래일 뒤 기준으로 대표 성과 기준을 5년에서도 넘은 조건은 없었어요. 다음 날 기록은 3일 이상 연속 하락(63%)과 강한다중(61%)이 평소(54%)보다 높았어요.", "At 3 days, no condition met the headline rules over five years. The next-day rate was higher after 3+ straight down days (63%) and Strong Multi (61%) than on any day (54%).")}</p>`)}
+      ${t ? fold(K("기존 상세 검증표", "Original detailed table"), K("원래 표 그대로", "unchanged"), `<div class="hx-inner hx-sc">${t}</div>`) : ""}</section>`;
   }
+  /* 숫자와 막대를 부드럽게 바꾼다. 움직임을 줄인 기기에서는 바로 바꾼다 */
+  function cPaint(root, from) {
+    const d = cData(QH), z = root.querySelector(".hq"); if (!d || !z) return; const slow = from != null && !matchMedia("(prefers-reduced-motion:reduce)").matches, d0 = slow ? cData(from) : null;
+    z.querySelectorAll("[data-hq]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.hq === QH))); const hh = z.querySelector(".hq-h"); if (hh) hh.textContent = K(QH + "거래일", QH + " trading days");
+    const put = (el, a, b, w) => { const id = (el._q = (el._q || 0) + 1); if (!a) { el.textContent = w(b); return; } const t0 = performance.now(), f = t => { if (el._q !== id) return; const p = Math.min(1, (t - t0) / 320), e = 1 - Math.pow(1 - p, 3); el.textContent = w(b.map((v, i) => Math.round(a[i] + (v - a[i]) * e))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const rg = v => (v[0] === v[1] ? v[0] + "%" : `${v[0]}~${v[1]}%`), pp = v => (v[0] === v[1] ? sg(v[0]) : `${sg(v[0])}~${sg(v[1])}`) + "%p";
+    d.rows.forEach((r, i) => { const el = z.querySelector(`.hq-r[data-k="${r.k}"]`); if (!el) return; const one = r.r[0] === r.r[1], k = el.querySelector(".k"), bar = k.querySelector("i"), u = k.querySelector("u"), lo = r.k === "s2" || r.k === "s1" ? r.r[0] : 0;
+      bar.style.left = lo + "%"; bar.style.width = Math.max(1, r.r[1] - lo) + "%"; if (u) u.style.left = d.b + "%"; put(el.querySelector(".v"), d0 && d0.rows[i].r, r.r, rg); const n = r.n[0] === r.n[r.n.length - 1] ? nf(r.n[0]) : `${r.n[0]}~${r.n[1]}`;
+      k.setAttribute("aria-label", K(`${QH}거래일 뒤 ${rg(r.r)}`, `${rg(r.r)} after ${QH} days`));
+      el.querySelector("small").textContent = r.k === "base" ? K(`아무 날에나 샀을 때 · ${nf(r.n[0])}일`, `buying on any day · ${nf(r.n[0])} days`) : K(`평소보다 ${pp(r.r.map(v => v - d.b))} · ${one ? "" : (r.k === "s2" ? "조건 3개, " : "조건 2개, ")}표본 ${n}건`, `${pp(r.r.map(v => v - d.b))} vs any day · ${one ? "" : (r.k === "s2" ? "3 conditions, " : "2 conditions, ")}${n} cases`) + (r.n[0] < 30 ? K(" · 표본 부족", " · few cases") : ""); });
+    cRows(d).forEach(k => { const c = z.querySelector(`tr[data-c="${k}"]`); if (!c) return; const v = d.F[k].r[QH]; put(c.children[1], d0 && [d.F[k].r[from]], [v], a => a[0] + "%"); c.children[2].textContent = sg(v - d.b) + "%p"; c.children[2].className = "num" + (v > d.b ? " p" : ""); });
+    const ix = HZ.indexOf(QH) + 1, cell = (v, b, n) => `${f1(v)}%${b == null ? "" : `<small>${sg(v - b)}%p · ${nf(n)}${K("건", "")}</small>`}`;
+    z.querySelectorAll("tr[data-w]").forEach(tr => { const k = tr.dataset.w; tr.children[1].innerHTML = k === "b" ? cell(d.b) : cell(d.F[k].r[QH], d.b, d.F[k].n); QW.forEach((w, i) => { tr.children[i + 2].innerHTML = k === "b" ? cell(w.b[ix]) : cell(w[k][ix], w.b[ix], w[k][0]); }); });
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hq]"); if (!b) return; const h = +b.dataset.hq; if (h === QH) return; const o = QH; QH = h; cPaint(b.closest(".hx-sh"), o); });
+  document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "C") cPaint(d.closest(".hx-sh")); }, true);
+  /* 줄 오른쪽 한 마디 — 3거래일 뒤 기록. 대표 성과가 아니라 '과거 기록'임을 함께 적는다 */
+  const keyC = () => { const d = cData(3); if (!d) return ["", "", 0]; const s = d.rows.find(r => r.k === "s2").r; return [`${s[0]}~${s[1]}%`, `<span data-noi18n>${K(`강한 매수 우위 · 3거래일 · 평소 ${d.b}%`, `Strong Buy edge · 3 days · any day ${d.b}%`)}</span>`, 0]; };
 
   /* ── 묶기 — 줄 하나는 옵션·경제 접힘 줄 규격(48px + 꺾쇠). key = 화면 자료에서 읽은 짧은 한 마디 ── */
   const row = (id, t, key, sub, body, cls) => `<details class="hx-f hx-r${cls ? " " + cls : ""}" data-hx="${id}"><summary><span><b>${t}</b>${key ? `<em class="hx-key num">${key}</em>` : ""}${sub ? `<span class="sub">${sub}</span>` : ""}</span></summary><div>${body}</div></details>`;
@@ -327,7 +381,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     }
     rows += casesRow(sHtml, sN);
     rows += `<p class="hx-g">적중률</p>`
-      + rowN("A", "실물경제 · 섹터별 적중률", keyA(), secA()) + rowN("B", "기술적 신호 · 개별주 적중률", keyB(), secB(valid ? valid.outerHTML : "")) + rowN("C", "시장 흐름 · 나스닥 적중률", ["보류", "", 1], secC());
+      + rowN("A", "실물경제 · 섹터별 적중률", keyA(), secA()) + rowN("B", "기술적 신호 · 개별주 적중률", keyB(), secB(valid ? valid.outerHTML : "")) + rowN("C", "시장 흐름 · 나스닥 적중률", keyC(), secC());
     setTimeout(loadDash, 0);   /* 섹터 줄의 숫자를 채우려고 도움말을 열 때 요약 자료 1건을 받는다(한 번만 · 첫 화면 요청은 그대로 0) */
     /* STEP 영상 — 기본 접힘. 펼치기 전에는 아무 파일도 받지 않는다(hv-list.js → 재생 때 hv-player.js + 그 편 hv-s0N.js). 자막·화면이 한국어뿐이라 영어 화면에는 넣지 않는다. */
     if (window.__LANG !== "en") rows += `<p class="hx-g">영상으로 배우기</p>` + row("hv", `<span aria-hidden="true">▶ </span>STEP 영상`, "", "따라 하며 배우기", `<div class="hx-inner"><div id="hxHv"></div></div>`);
