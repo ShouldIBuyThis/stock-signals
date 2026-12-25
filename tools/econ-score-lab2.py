@@ -51,7 +51,7 @@ def census_zip(code):
             per[r[0]] = pd.Timestamp(int(q[2]), int(q[1]) * 3, 1) if q else pd.Timestamp(int(m[2]), MONS[m[1]], 1) if m else None
     out = {}
     for r in rows:
-        if r[ix["et_idx"]] != "0" or r[ix["cat_idx"]] not in cat or r[ix["dt_idx"]] not in typ:
+        if ("et_idx" in ix and r[ix["et_idx"]] != "0") or r[ix["cat_idx"]] not in cat or r[ix["dt_idx"]] not in typ:
             continue
         v = r[ix["val"]].replace(",", "")
         d = per.get(r[ix["per_idx"]])
@@ -74,8 +74,8 @@ def rng(s):
     return f"{s.index[0]:%Y-%m}~{s.index[-1]:%Y-%m} {len(s)}" if len(s) else "없음"
 
 
-def probe():
-    for code in ("QSS", "M3"):
+def probe(only=""):
+    for code in (only.split(",") if only else ("QSS", "M3")):
         try:
             cat, typ, S = census_zip(code)
             log(f"== {code} 자료종류", [v for v in typ.values()], "계열", len(S))
@@ -89,6 +89,8 @@ def probe():
                     log("  ", code, c, "|", n[:70], "|", " ".join(f"{k}:{v}" for k, v in sorted(keep.items())))
         except Exception as e:
             log(code, "실패", type(e).__name__, str(e)[:200])
+    if only:
+        return
     for nm, ids in (("BLS", BLS_TRY), ("PPI", BLS_PPI)):
         got = {}
         for a, b in ((1990, 1999), (2000, 2009), (2017, 2026)):
@@ -125,7 +127,7 @@ def probe():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--probe", nargs="?", const="", default=None, help="자료 시작일만 확인. 값을 주면 그 인구조사국 자료만(예: M3)")
     a = ap.parse_args()
-    if a.probe:
-        probe()
+    if a.probe is not None:
+        probe(a.probe)
