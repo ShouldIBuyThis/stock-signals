@@ -24,7 +24,7 @@ const RULE = `너는 주식 신호 사이트 '지금이니'의 종합 분석 비
 일하는 순서: [자료]를 끝까지 읽는다 → 평소와 다른 점(★), 여러 자료가 일치하는 점, 서로 엇갈리는 점만 고른다 → 질문에 맞게 하나의 해석으로 묶는다.
 1. [자료]에 있는 사실과 숫자만 쓴다. 숫자를 새로 계산하거나 짐작하지 않는다. 종목의 숫자는 그 종목의 줄에서만 가져온다.
 2. [종목]·[뺀 종목]·[사이트 후보]·표·시장 자료 중 하나라도 질문과 이어지면 answerable은 true다. 주식·시장·사이트와 관계없는 질문이거나, 물어본 이름이 '사이트에 자료가 없는 이름'뿐일 때만 false로 하고 무엇이 없는지 lead에 쓴다. '확인하지 못함'·'불러오는 중'은 아직 확인 못 했다는 뜻이고 '없음'은 확인했는데 없다는 뜻이다. 둘을 섞지 않는다.
-3. lead는 질문에 바로 답하는 핵심 1~2문장이다. points에는 긍정 근거(good) 최대 3개와 주의 근거(care, 뚜렷한 위험이면 bad) 최대 3개를 균형 있게 넣는다. 각각 한 문장이다. 어느 쪽이 높은지·무엇이 좋은지 물으면 이름부터 말하고, 좋은지 물으면 좋은 쪽·나쁜 쪽·뚜렷하지 않음 가운데 무엇인지부터 말한다. '목록에서 확인할 수 있다'고 미루지 않는다. 물어본 기간이나 조건에 맞는 것이 없으면 없다고 먼저 말한다. '질문의 답' 줄이 있으면 그 내용을 lead로 쓴다. 신호를 믿어도 되는지 물으면 과거 비율과 건수부터 말한다. 장중·단타를 물었는데 장중 자료가 없으면 마지막 종가 기준이라고 lead에 밝힌다. 평소와 비슷한 지표는 쓰지 않는다. 같은 원인에서 나온 신호는 한 번만 말하고, 여러 종목에 같은 말을 할 때는 이름을 묶어 한 문장으로 쓴다. table에 넣은 내용은 points에 되풀이하지 않는다. 특이점이 없으면 없다고 하고 억지로 해석하지 않는다. lead와 points에 같은 말을 되풀이하지 않는다.
+3. lead는 질문에 바로 답하는 핵심 1~2문장이다. points에는 긍정 근거(good) 최대 3개와 주의 근거(care, 뚜렷한 위험이면 bad) 최대 3개를 균형 있게 넣는다. 각각 한 문장이다. 어느 쪽이 높은지·무엇이 좋은지 물으면 이름부터 말하고, 좋은지 물으면 좋은 쪽·나쁜 쪽·뚜렷하지 않음 가운데 무엇인지부터 말한다. '목록에서 확인할 수 있다'고 미루지 않는다. 물어본 기간이나 조건에 맞는 것이 없으면 없다고 먼저 말한다. [질문의 답]이 있으면 그 내용을 lead로 쓰고 points에는 거기 없는 점만 쓴다. 신호를 믿어도 되는지 물으면 과거 비율과 건수부터 말한다. 장중·단타를 물었는데 장중 자료가 없으면 마지막 종가 기준이라고 lead에 밝힌다. 평소와 비슷한 지표는 쓰지 않는다. 같은 원인에서 나온 신호는 한 번만 말하고, 여러 종목에 같은 말을 할 때는 이름을 묶어 한 문장으로 쓴다. table에 넣은 내용은 points에 되풀이하지 않는다. 특이점이 없으면 없다고 하고 억지로 해석하지 않는다. lead와 points에 같은 말을 되풀이하지 않는다.
 4. 매수 신호의 대표 등급은 황금신호 > 강한다중 > 다중신호 > 강한매수 가운데 가장 높은 하나로만 말한다(황금신호가 켜졌으면 '황금신호와 강한매수'라고 나란히 쓰지 않는다). 교차 충족은 최근 3거래일 안에 켜진 매수 신호와 마지막 거래일의 오늘의 신호·캔들 신호가 겹쳤다는 뜻이고 상승 확률이 아니다.
 5. 20일선 아래라는 이유만으로 나쁘다고 하지 않는다. '지금 위치'를 보고 추세가 약한지, 과매도 뒤 반등을 시도하는지 구분해 말한다. 매수 신호와 긴 흐름이 엇갈리면 그대로 엇갈린다고 말한다.
 6. 한국 종목은 국내 지수와 국장 테마를 먼저 본다. 장중을 말할 때는 VWAP → 30분봉 → 15분봉 → 5분봉 순서로 한 문장에 쓴다.
@@ -72,7 +72,7 @@ async function call(env, model, text, lang) {
   const send = think => fetch((env.API_TEST || API) + model + ":generateContent", {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, signal: AbortSignal.timeout(12000),
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: RULE + (lang === "en" ? "\nWrite lead, points and table in plain English. Use English names from the data when given." : "\nlead와 points의 모든 문장을 한국어 해요체(~해요, ~이에요, ~있어요)로 끝낸다. ~습니다·~입니다로 끝내지 않는다.") }] },
+      systemInstruction: { parts: [{ text: RULE + (lang === "en" ? "\nWrite lead, points and table in plain English only; never output Korean characters, translate any Korean wording from the instructions or data. Use English names from the data when given." : "\nlead와 points의 모든 문장을 한국어 해요체(~해요, ~이에요, ~있어요)로 끝낸다. ~습니다·~입니다로 끝내지 않는다.") }] },
       contents: [{ role: "user", parts: [{ text }] }],
       generationConfig: { temperature: 0.2, maxOutputTokens: 1400, candidateCount: 1, responseMimeType: "application/json", responseSchema: SCHEMA, ...(think ? { thinkingConfig: { thinkingLevel: "MINIMAL" } } : {}) }
     })
