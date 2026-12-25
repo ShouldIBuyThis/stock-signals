@@ -195,6 +195,22 @@
 - 교차 충족: 최근 3거래일 안에 켜진 매수 신호 + 마지막 거래일에 뜬 오늘의 신호 또는 캔들 신호가 하나라도 겹친 것. 상승 확률이 아님
 - 적중률·오른 비율: 과거에 신호가 뜬 뒤 정해진 거래일 뒤 오른 비율(±1% 보합 제외). 앞으로의 확률이 아님
 - 메뉴: 시그널 브리핑, 테마 흐름, 전체순위, 옵션·경제, 장바구니(최대 5종목), 고점판독기, 도움말`;
+  /* '○○이 무슨 뜻이야' — AI를 못 쓸 때 사이트가 바로 답하는 용어 풀이. 신호 뜻은 위 용어와 같다 */
+  const TERM = [
+    [/교차\s*(?:충족|신호)?|겹친\s*신호|overlaps?(?:ping signals)?/i, "교차 충족은 최근 3거래일 안에 켜진 매수 신호와 마지막 거래일에 뜬 오늘의 신호·캔들 신호가 하나라도 겹쳤다는 뜻이에요. 상승 확률은 아니에요.", "An overlap means a buy signal from the last 3 trading days coincides with one of today's signals or a candle signal. It is not a probability of rising."],
+    [/황금\s*신호|golden signal/i, "황금신호는 강한매수·다중신호·강한다중 중 하나와 그날 상승 신호가 겹친 자리예요. 미장은 장중 5분봉 재돌파까지 확인해야 켜져요.", "A Golden signal is a Strong Buy, Multi or Strong Multi signal that coincides with a same-day rise signal. For US stocks a 5-minute intraday re-break is also required."],
+    [/강한\s*다중(?:\s*신호)?|strong multi(?: signal)?/i, "강한다중은 나스닥 변동성지수(VXN)가 25 이상으로 불안할 때, 많이 오르지 않은 강한매수에 켜져요. 평온한 시장에서는 나오지 않아요.", "Strong Multi is a Strong Buy on a stock that has not risen much while the Nasdaq volatility index (VXN) is 25 or higher. It does not appear in calm markets."],
+    [/다중\s*신호|multi signal/i, "다중신호는 강한매수 중에서 볼린저밴드 위치가 68 이하이고 RSI가 60 이하라 과열이 적은 자리예요.", "A Multi signal is a Strong Buy that is not overheated: Bollinger position 68 or below and RSI 60 or below."],
+    [/강한\s*매수(?:\s*신호)?|strong buy/i, "강한매수는 상승 중 눌림목과 하락 뒤 반등을 따로 채점해, 하나라도 가장 높은 5등급이면 켜져요.", "Strong Buy scores a pullback in an uptrend and a rebound after a drop separately, and turns on when either reaches the top grade of 5."],
+    [/적중률|승률|오른\s*비율|hit rate|win rate/i, "적중률은 과거에 신호가 켜진 뒤 정해진 거래일이 지났을 때 오른 비율이에요. ±1% 안으로 움직인 사례는 빼고, 앞으로의 확률은 아니에요.", "The hit rate is how often the price was higher a set number of trading days after past signals. Moves within ±1% are left out. It is not a forecast."],
+    [/rsi/i, "RSI는 최근 오른 힘과 내린 힘을 0~100으로 나타낸 값이에요. 이 사이트는 30 이하를 과매도, 70 이상을 과열로 봐요.", "RSI shows recent buying versus selling strength from 0 to 100. This site treats 30 or below as oversold and 70 or above as overbought."],
+    [/볼린저\s*밴드|볼밴|bollinger(?: bands?)?/i, "볼린저밴드는 20일 평균 위아래로 주가가 평소 움직이는 폭을 그린 띠예요. 위치 0은 띠 아래쪽, 100은 위쪽이에요.", "Bollinger Bands draw the usual range around the 20-day average. Position 0 is the lower band and 100 is the upper band."],
+    [/macd|맥디/i, "MACD는 짧은 평균과 긴 평균의 차이로 추세가 바뀌는지 보는 지표예요. 시그널선을 위로 넘으면 골든크로스라고 해요.", "MACD compares a short and a long average to show turns in the trend. Crossing above its signal line is called a golden cross."],
+    [/vwap|브이왑/i, "VWAP은 그날 거래량을 반영한 평균 가격이에요. 주가가 그 위에 있으면 그날 산 사람들이 평균적으로 이익이에요.", "VWAP is the day's average price weighted by volume. Above it, the day's buyers are ahead on average."],
+    [/지지선?|support/i, "지지는 내려오던 주가가 멈췄던 가격대예요. 이 사이트는 최근 20일 저점을 써요.", "Support is a price area where declines have stopped. This site uses the 20-day low."],
+    [/저항선?|resistance/i, "저항은 오르던 주가가 막혔던 가격대예요. 이 사이트는 최근 20일 고점을 써요.", "Resistance is a price area where rises have stalled. This site uses the 20-day high."]
+  ];
+  function term(q) { const v = String(q || ""); if (/종목|후보|테마|순위|추천|stocks?\b|which/i.test(v)) return null; const z = TERM.find(z => new RegExp(`(?:${z[0].source})\\s*(?:이란|이라는|이라|란|라는|은|는|이|가|의)?\\s*(?:게|건|말은?)?\\s*(?:무슨\\s*|어떤\\s*)?(?:뜻|의미|뭐|무엇|뭔|기준|조건|설명)|(?:what(?:'s| is| are| does)|meaning of|explain|define)\\s+(?:an?\\s+|the\\s+)?(?:${z[0].source})`, "i").test(v)); return z ? K(z[1], z[2]) : null; }
   const ye = n => B.jo(n, "이에요", "예요").slice(n.length);   /* 괄호 앞 이름에 맞춘 끝말 */
   /* 자료에서 답이 하나로 정해지는 질문은 사이트가 먼저 한 문장(과 표)으로 답해 둔다. ok = AI 답이 이 내용을 담았는지 */
   function said(P) {
@@ -234,5 +250,5 @@
     if (wantE && P.mode !== "market" && P.mode !== "theme") o.push(econ()); if (P.mode !== "free" && /뜻|의미|뭐야|무엇|조건|기준|차이|mean|what is|explain/i.test(q)) o.push(GLO);
     (more || []).forEach(z => o.push(z)); const f = o.filter(Boolean).join("\n\n"); return f.length > 39000 ? f.slice(0, 39000) + "\n(뒤쪽 자료는 길이 때문에 뺌)" : f;
   }
-  window.__aiData = { find, plan, prep, pack, dossier, oldDossier, table, line, HEAD, themes, econ, env, cands, screen, said, get, every, hidden, old, RX, index, jamo, dist, OLD: oldL };
+  window.__aiData = { find, plan, prep, pack, dossier, oldDossier, table, line, HEAD, themes, econ, env, cands, screen, said, term, get, every, hidden, old, RX, index, jamo, dist, OLD: oldL };
 })();
