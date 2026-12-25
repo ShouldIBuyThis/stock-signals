@@ -1,0 +1,17 @@
+# AI 비서 중계 서버(ai-worker.mjs) 설정 — 올리기는 .github/workflows/ai-worker.yml 이 한다. 무료 요금제에서 동작한다(SQLite 저장 객체).
+name = "stock-ai"
+main = "ai-worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false   # 질문·주소를 기록하지 않는다
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gate"]
