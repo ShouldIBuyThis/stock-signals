@@ -15,7 +15,7 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
 
   const open = async (w, en, dark) => {
     const c = await b.newContext({ viewport: { width: w, height: 844 }, colorScheme: dark ? 'dark' : 'light' }), p = await c.newPage();
-    p.er = []; p.ask = 0; p.on('pageerror', e => p.er.push(e.message));
+    p.er = []; p.ask = 0; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 사파리의 무해한 크기 알림 */
     await p.route('**/*', async r => {
       const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/);
       if (/intraday|workers\.dev/.test(u)) p.ask++;
