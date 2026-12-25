@@ -1,4 +1,4 @@
-/* 금융산업·수익성 칸(econ.js) 회귀 시험 — 사용: (저장소 루트에서) node tools/test-fin-ui.js   외부 주소는 전부 끊는다.
+/* 금융산업·수익성 칸과 지정학·뉴스 칸의 국방부 지출 창(econ.js) 회귀 시험 — 사용: (저장소 루트에서) node tools/test-fin-ui.js   외부 주소는 전부 끊는다.
    초보자 화면에는 없는지 · 펼칠 때만 자료를 받는지 · 문장이 숫자와 맞는지 · 자료가 없으면 만들지 않는지 · 글자 잘림 · 영어 */
 const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, F = 'backtest/fin_industry.json', D = JSON.parse(fs.readFileSync(path.join(ROOT, F), 'utf8'));
@@ -44,5 +44,16 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
 
   for (const w of [344, 390]) { p = await open({ en: 1, w }); await go(p); let ko = [], c = [], dd = []; for (const k of T) { await p.click(`[data-ec="epf:${k}"]`); await p.waitForTimeout(250); ko = ko.concat((await p.innerText('#ec-t-fin')).split('\n').filter(x => /[가-힣]/.test(x))); c = c.concat(await cut(p)); dd = dd.concat((await p.innerText('#ec-t-fin')).match(/.{0,20}(?:,\s*,|\.\.).{0,20}/g) || []); }
     ok(`영어 ${w}: 한글 없음 · 잘림 없음 · 문장부호 겹침 없음`, !ko.length && !c.length && !dd.length && !p.er.length, [ko.slice(0, 4), c.slice(0, 4), dd.slice(0, 3), p.er]); await p.context().close(); }
+  /* 지정학·뉴스 칸의 '미국 국방부 현금지출'(관측용 · nb-detail.js): 전문가 한국어 화면에만 · 접힌 채로 · 펼칠 때만 자료 · 다시 그려도 고른 날짜 유지 */
+  const DOD = '#ec-t-geo [data-ecs="ep-dod"]', watch = async o => { const q = await open(o); q.dod = 0; q.on('request', x => { if (/nb-detail\.js|dod_react/.test(x.url())) q.dod++; }); return q; };
+  p = await open({ mode: 'beginner' }); ok('초보자 화면에는 국방부 지출 창 없음', !(await p.$('[data-ecs="ep-dod"]')) && !p.er.length, p.er); await p.context().close();
+  for (const w of [344, 390, 884, 1280]) { p = await watch({ w }); await p.click('#ec-t-geo>summary'); await p.waitForSelector(DOD); await p.waitForTimeout(500);
+    ok(`국방부 지출 ${w}: 접힌 채로 시작 · 자료를 미리 받지 않음`, p.dod === 0 && await p.evaluate(s => !document.querySelector(s).open, DOD), p.dod);
+    await p.click(DOD + '>summary'); await p.waitForSelector(DOD + ' .nbd-ch svg', { timeout: 15000 }); await p.waitForTimeout(200);
+    const see = () => p.evaluate(s => { const e = document.querySelector(s), t = e.innerText, R = e.getBoundingClientRect().right; return { t: ['관측용 지표', '전문가 전용', '쓰지 않아요', '억 달러', '급증 뒤 시장은 어땠나'].filter(x => !t.includes(x)), n: e.querySelectorAll('.nbd').length, day: (e.querySelector('.nbd-chips [aria-pressed=true]') || {}).textContent || '', rows: e.querySelectorAll('.nbd-rows li').length, over: document.documentElement.scrollWidth - innerWidth, out: [...e.querySelectorAll('.nbd *')].filter(x => !x.closest('.nbd-chips,svg') && x.getBoundingClientRect().right > R + 1).length, x: e.querySelectorAll('.nbd-x').length }; }, DOD), a = await see();
+    ok(`국방부 지출 ${w}: 펼치면 관측용 표시와 그래프 · 넘침 없음`, !a.t.length && a.n === 1 && a.over <= 0 && !a.out && !a.x && p.dod === 2, [a, p.dod]);
+    await p.click(DOD + ' .nbd-chips button'); const c = await see(); await p.click('[data-ec="eg:1y"]'); await p.waitForTimeout(300); const d = await see();
+    ok(`국방부 지출 ${w}: 날짜를 누르면 기록 · 다시 그려도 유지`, c.day && c.rows > 3 && d.day === c.day && d.n === 1 && !d.out && p.dod === 2 && !p.er.length, [c, d, p.dod, p.er]); await p.context().close(); }
+  p = await open({ en: 1 }); await p.click('#ec-t-geo>summary'); await p.waitForTimeout(900); ok('영어 화면에는 한국어로만 된 국방부 지출 창 없음', !(await p.$(DOD)) && !p.er.length, p.er); await p.context().close();
   await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
