@@ -11,7 +11,7 @@ for i, b in enumerate(blocks):
     if r.returncode: bad += 1; print(f"::error::index.html <script> #{i + 1} 문법 오류\n{r.stderr[-800:]}")
 # 지연 로딩하는 화면 파일도 같이 본다(옵션·경제 탭·용어 팝업 — 2026-12-16, 캡처 분석 — 2026-12-17)
 root = Path(__file__).resolve().parent.parent
-NAMES = ("econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "themeflow.js", "help-ui.js")
+NAMES = ("econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "themeflow.js", "help-ui.js", "hv-list.js", "hv-player.js", "hv-s01.js", "hv-s02.js", "hv-s04.js", "hv-s06.js", "hv-s07.js")
 for name in NAMES:
     if not (root / name).exists(): continue
     r = subprocess.run(["node", "--check", str(root / name)], capture_output=True, text=True)
