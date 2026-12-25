@@ -11,6 +11,7 @@ on:
       - 'gloss.js'
       - 'capture.js'
       - 'newsbanner.js'
+      - 'nb-detail.js'
       - 'themeflow.js'
       - 'help-ui.js'
       - 'hv-*.js'

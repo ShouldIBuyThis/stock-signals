@@ -170,6 +170,7 @@ const CSS = `
 .nb-stat>*{white-space:nowrap}
 .nb-stat a{color:inherit;text-underline-offset:2px}
 .nb-stat .nb-at{margin-left:auto;font-size:11px}
+.nb-more{display:flex;align-items:center;gap:6px;width:100%;min-height:26px;padding:0 8px;border:0;border-radius:8px;background:var(--bg);font:inherit;font-size:11.5px;color:var(--muted);text-align:left;cursor:pointer}.nb-more i{flex:none;font-style:normal;font-size:10px;font-weight:700;line-height:1.5;padding:0 5px;border:1px solid var(--line);border-radius:5px}.nb-more span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-more b{font-weight:700;color:var(--ink);white-space:nowrap}.nb-more svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.nb-more[aria-expanded=true] svg{transform:rotate(180deg)}.nb-dt{border-top:1px solid var(--line);margin-top:9px;padding:11px 0 3px}.nb-dw{margin:0;padding:16px 0;text-align:center}
 .nb-main:has(.g4-mini){grid-template-columns:78px minmax(0,1fr)!important;column-gap:9px!important}.nb-stat .g4-src{font-size:11.5px}
 @container (max-width:419px){.nb-g .nb-sub p span{display:none}}
 @container (max-width:339px){.nb-tabs{gap:11px}.nb-tabs button{font-size:12.5px}.nb-list a{font-size:13.5px;gap:6px}.nb-stat{column-gap:9px}}
@@ -197,7 +198,7 @@ function newsBanner(box, D) {
   box.innerHTML = `<div class="nb-top"><div class="nb-tabs" role="tablist"><button type="button" role="tab" data-t="g">🌐 ${T.g}</button><button type="button" role="tab" data-t="m">📈 ${T.m}</button></div><div class="nb-as">${md(D.news.date)} · ${T.top}</div></div><div class="nb-body">${
     pane('g', face, `${two ? FG.src(L) : ''}<span>${T.d20}</span>${D.px.rows.map(([n, v, d]) => `<span>${E(en ? T.px[n] || n : n)}${d && d !== D.px.date ? `(${md(d)})` : ''} <b>${sg(v)}</b></span>`).join('')}<span class="nb-at">${two ? '' : `<span class="nb-gd">${T.gd} ${md(D.gpr.date)} · </span>`}${T.pd} ${md(D.px.date)} · ${src}</span>`)}${
     pane('m', '', `<span>${T.su} <b>${S.sectors_up}/11</b></span><span>${T.up} <b>${Math.round(S.up)}%</b></span><span>${T.beat} <b>${Math.round(S.beat)}%</b></span><span>${T.best} <b>${E(S.best[en ? 2 : 0] || S.best[0])} ${sg(S.best[1])}</b></span><span class="nb-at">${T.pd} ${md(S.date)} · ${src}</span>`)}</div>`;
-  const pos = { g: 0, m: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches; let tab = 'g', stopped = still, hold = false, seen = true, timer = 0;
+  const pos = { g: 0, m: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches; let tab = 'g', stopped = still, hold = false, seen = true, timer = 0, dt = false, g4 = null, was = false;
   const P = k => box.querySelector(`.nb-pane.nb-${k}`), len = k => D.news[k].length;
   const text = k => {
     const n = len(k), r = D.news[k][pos[k] % (n || 1)], q = P(k);
@@ -213,9 +214,41 @@ function newsBanner(box, D) {
     if (d < 0 && pos[tab] % n === 0) { pos[tab] = n; place(tab, 1); }
     pos[tab] += d; place(tab); text(tab); run();
   };
-  const run = () => { clearTimeout(timer); if (!stopped && !hold && seen && !document.hidden && len(tab) > 1) timer = setTimeout(() => go(1), 5000); };
-  const show = k => { tab = k; for (const b of box.querySelectorAll('[role=tab]')) { b.setAttribute('aria-selected', b.dataset.t === k); b.tabIndex = b.dataset.t === k ? 0 : -1; } for (const x of ['g', 'm']) P(x).inert = x !== k; text(k); run(); };
+  const run = () => { clearTimeout(timer); if (!stopped && !dt && !hold && seen && !document.hidden && len(tab) > 1) timer = setTimeout(() => go(1), 5000); };
+  const show = k => { if (k !== 'g' && dt) setDt(false); tab = k; for (const b of box.querySelectorAll('[role=tab]')) { b.setAttribute('aria-selected', b.dataset.t === k); b.tabIndex = b.dataset.t === k ? 0 : -1; } for (const x of ['g', 'm']) P(x).inert = x !== k; text(k); run(); };
+  /* 관측용 창(국방부 현금지출 · 과거 시장 반응) — 전문가 모드(localStorage id_mode = pro)에서만 줄과 창을 만든다.
+     초보자 모드에서는 아무것도 덧붙이지 않는다(화면 높이·요청 그대로). 모드를 바꾸면 그 자리에서 생기거나 사라진다.
+     기본 접힘. 펼칠 때만 상세 모듈과 자료를 받고, 펼친 동안은 뉴스 줄·게이지 자동 넘김을 멈췄다가 접으면 원래대로 돌린다.
+     예측 검증을 통과하지 못한 관측 자료다 — 매수·익절·AI 종합 분석·핵심 예측 순위 계산과 이어져 있지 않다. */
+  const isPro = () => { if (en) return false; try { return localStorage.getItem('id_mode') === 'pro'; } catch (e) { return false; } };
+  let DT = null, MB = null;
+  const setDt = v => {
+    if (!MB) return;
+    dt = v; MB.setAttribute('aria-expanded', v); MB.querySelector('b').textContent = v ? '접기' : '자세히 보기'; DT.hidden = !v;
+    if (v) {
+      was = FG.paused; FG.pause(true); if (g4) g4.to('gpr');
+      if (!DT.dataset.on) {
+        DT.dataset.on = '1'; DT.innerHTML = '<p class="nb-dw" role="status">불러오는 중…</p>';
+        const D0 = DT, fail = () => { delete D0.dataset.on; D0.innerHTML = '<p class="nb-dw">자료를 불러오지 못했어요. 접었다가 다시 펼쳐 주세요.</p>'; }, go = () => window.nbDetail(D0).catch(fail);
+        if (window.nbDetail) go(); else { const sc = document.createElement('script'); sc.src = 'nb-detail.js?v=1'; sc.onload = go; sc.onerror = fail; document.head.append(sc); }
+      }
+    } else FG.pause(was);
+    run();
+  };
+  const proSync = () => {
+    const on = isPro(); if (on === !!MB) return;
+    if (on) {
+      P('g').insertAdjacentHTML('beforeend', '<button type="button" class="nb-more" aria-expanded="false" aria-controls="nbDt"><i>전문가</i><span>관측용 · 국방부 현금지출</span><b>자세히 보기</b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>');
+      box.insertAdjacentHTML('beforeend', '<div class="nb-dt" id="nbDt" hidden></div>');
+      DT = box.querySelector('.nb-dt'); MB = box.querySelector('.nb-more');
+    } else { if (dt) setDt(false); MB.remove(); DT.remove(); MB = DT = null; }
+  };
+  proSync();
+  const proEv = e => { if (!box.isConnected) return document.removeEventListener('click', proEv, true); const t = e.target; if (t && t.closest && t.closest('[data-mode],[data-ec^="lqm:"]')) setTimeout(proSync); };
+  document.addEventListener('click', proEv, true);
+  addEventListener('storage', e => { if (e.key === 'id_mode' && box.isConnected) proSync(); });
   box.onclick = e => {
+    if (e.target.closest('.nb-more')) return setDt(!dt);
     const t = e.target.closest('[data-t]'), a = e.target.closest('[data-a]');
     if (t) show(t.dataset.t);
     if (a) { if (a.dataset.a === 'stop') { stopped = !stopped; FG.pause(stopped); text('g'); text('m'); run(); } else go(a.dataset.a === 'next' ? 1 : -1); }
@@ -229,11 +262,11 @@ function newsBanner(box, D) {
   body.addEventListener('touchcancel', () => { x0 = null; hold = false; run(); }, { passive: true });
   box.onpointerenter = e => { if (e.pointerType === 'mouse') { hold = true; run(); } }; box.onpointerleave = e => { if (e.pointerType === 'mouse') { hold = false; run(); } };
   const vis = () => box.isConnected ? run() : document.removeEventListener('visibilitychange', vis); document.addEventListener('visibilitychange', vis);
-  if (window.IntersectionObserver) { const io = new IntersectionObserver(v => { seen = v[0].isIntersecting; run(); }); io.observe(box); }
-  if (two) FG.live(P('g'), L);
+  if (window.IntersectionObserver) { const io = new IntersectionObserver(v => { seen = v[0].isIntersecting; if (seen) proSync(); run(); }); io.observe(box); }
+  if (two) g4 = FG.live(P('g'), L);
   else {      // 통신이 느려 배너가 먼저 그려졌으면, 자료가 온 뒤 게이지만 바꿔 끼운다(자리는 미리 잡아 둬서 아래 화면이 안 밀린다)
     box.style.minHeight = getComputedStyle(box).minHeight;
-    FG.ready.then(() => { box.style.minHeight = ''; const N = FG.list(D.gpr), q = P('g'); if (N.length < 2 || !box.isConnected) return; q.querySelector('.nb-gauge').outerHTML = FG.mini(N); q.querySelector('.nb-gd').remove(); q.querySelector('.nb-stat').insertAdjacentHTML('afterbegin', FG.src(N)); FG.live(q, N); });
+    FG.ready.then(() => { box.style.minHeight = ''; const N = FG.list(D.gpr), q = P('g'); if (N.length < 2 || !box.isConnected) return; q.querySelector('.nb-gauge').outerHTML = FG.mini(N); q.querySelector('.nb-gd').remove(); q.querySelector('.nb-stat').insertAdjacentHTML('afterbegin', FG.src(N)); g4 = FG.live(q, N); });
   }
   show('g');
 }
