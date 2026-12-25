@@ -11,6 +11,11 @@ on:
         type: choice
         options: [all, server, check, live]
         default: all
+      set:
+        description: 'quick = 질문 6개 · talk = 자연어 질문 30개 · all = 관심종목 전체를 5개씩 비교'
+        type: choice
+        options: [quick, talk, all]
+        default: quick
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       WRANGLER_SEND_METRICS: 'false'
     steps:
@@ -72,10 +77,11 @@ jobs:
           a=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://example.org' -H 'Content-Type: application/json' -d '{"q":"a","facts":"b"}' "$u/"); echo "다른 사이트 $a"
           b=$(curl -s -m 15 -D - -o /dev/null -X OPTIONS -H 'Origin: https://shouldibuythis.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$u/" | grep -i '^access-control-allow-origin' | tr -d '\r'); echo "$b"
           [ "$a" = 403 ] && echo "$b" | grep -q 'https://shouldibuythis.github.io$'
-      - name: 사이트 화면에서 실제로 물어보기(Gemini 답 6개)
+      - name: 사이트 화면에서 실제로 물어보기(진짜 Gemini 답)
         if: inputs.do != 'server'
         env:
           LIVE: ${{ inputs.do == 'live' && '1' || '0' }}
+          SET: ${{ inputs.set }}
         run: |
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save --no-audit --no-fund playwright-core@1.56.1 >/dev/null
           node tools/ai-live-check.js

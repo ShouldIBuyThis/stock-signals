@@ -2,8 +2,9 @@
    · 답은 모두 사이트에 이미 있는 계산과 그래프(main-ui.js의 __muKit, cart-ui.js의 __cuKit, 기존 비서 함수)를 그대로 꺼내 쓴다.
      점수·승률·가격을 새로 만들지 않고, 산식·순위·원장·보유종목·장바구니를 바꾸지 않는다.
    · 말풍선 문구는 미리 정해 둔 것이라 어떤 요청도 보내지 않는다.
+   · 질문에서 종목 찾기·질문 구분·자료 묶기는 ai-data.js, 종합 판단은 brief-ui.js(장바구니 총평과 같은 함수)가 한다.
    · Gemini 설명은 사용자가 켜고 직접 물었을 때만 부른다. 키는 중계 서버(cloudflare/ai-worker.mjs)에만 있고 여기에는 없다.
-     보내는 것은 질문과 화면에 이미 보이는 종목·시장 자료뿐이고 보유종목·평단·수량·장바구니는 보내지 않는다.
+     보내는 것은 질문(이어서 한 질문 포함)과 사이트의 종목·시장 자료뿐이고 보유종목·평단·수량·장바구니는 보내지 않는다.
      답의 숫자는 보낸 자료와 하나씩 대조해 없는 숫자가 있으면 버린다. 서버가 없거나 한도를 넘으면 사이트 답변으로 바뀐다.
    · 이 파일을 부르는 줄을 빼면 기존 비서 창으로 돌아간다. */
 (function () {
@@ -61,6 +62,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 .ai-u{list-style:none;margin:0 0 4px;padding:0}.ai-u li{position:relative;padding:0 0 0 16px;margin:0 0 8px;word-break:keep-all}.ai-u li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--ai-t3)}.ai-u li.good::before{background:#12a150}.ai-u li.bad::before{background:#e5484d}.ai-u li.care::before{background:#e8a100}
 .ai-u small{color:var(--ai-t2);font-size:13px;margin-left:6px}.ai-tb{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:14px}.ai-tb th{font-weight:500;color:var(--ai-t2);font-size:13px;text-align:right;padding:6px 0}.ai-tb td{border-top:1px solid var(--ai-dv);padding:9px 0;text-align:right}.ai-tb th:first-child,.ai-tb td:first-child{text-align:left}.ai-tb td+td,.ai-tb th+th{padding-left:10px}
 .ai-x{border-top:1px solid var(--ai-dv);margin:14px 0 0;padding:12px 0 0}.ai-x>h4{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--ai-t2)}.ai-no{margin:0 0 10px;color:var(--ai-t2);font-size:13.5px;word-break:keep-all}.ai-few{margin:8px 0 0;color:var(--ai-t2);font-size:13px;line-height:1.55;word-break:keep-all}.ai-wt{color:var(--ai-t2)}.ai-wt::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border-radius:50%;border:2px solid var(--ai-dv);border-top-color:var(--ai-bl);animation:aiSpin .8s linear infinite}@keyframes aiSpin{to{transform:rotate(1turn)}}
+.ai-h4{margin:14px 0 2px;font-size:14px;font-weight:600}.ai-pl{margin:0;font-size:14px;color:var(--ai-t2);line-height:1.7}.ai-tb.w{font-size:13px}.ai-tb.w :is(th,td){padding-left:6px;word-break:keep-all}.ai-tb.w :is(th,td):first-child{padding-left:0}.ai-tb.w :is(th,td):not(:last-child){text-align:left}
 .ai-ok{background:var(--ai-sf);border-radius:16px;padding:16px;margin:0 0 8px}.ai-ok b{font-size:15.5px}.ai-ok p{margin:6px 0 0;color:var(--ai-t2);font-size:13.5px;word-break:keep-all}.ai-ok .ai-w{margin:12px 0 0}.ai-ok .ai-w button{background:var(--ai-bg)}.ai-ok .ai-w button.on{background:var(--ai-bl);color:#fff}
 .ai-f{flex:none;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--ai-dv)}.ai-f input{flex:1;min-width:0;border:0;border-radius:14px;background:var(--ai-sf);color:var(--ai-t1);font:inherit;font-size:16px;padding:12px 15px}.ai-f button{flex:none;width:48px;border:0;border-radius:14px;background:#24406e;color:#fff;display:grid;place-items:center}html[data-theme="dark"] .ai-f button{background:#2f5597}.ai-f svg{width:20px;height:20px}
 .ai-p .ai-h h2:focus-visible{outline:none}.ai-p :focus-visible,.ai-tip :focus-visible{outline:2px solid var(--ai-bl,#3182f6);outline-offset:2px}
@@ -155,12 +157,12 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   document.body.appendChild(P);
   const $ = s => P.querySelector(s), logEl = $(".ai-l"), pk = $(".ai-k");
   function bar() {
-    const s = st(stockNow()), m = MENU[AI.menu] || MENU.sig, b = (k, a, v) => `<button type="button" data-ai-pick="${k}" aria-expanded="${AI.pick === k}">${a}<b>${v}</b></button>`;
+    const s = st(stockNow()) || window.__aiData.get(stockNow()), m = MENU[AI.menu] || MENU.sig, b = (k, a, v) => `<button type="button" data-ai-pick="${k}" aria-expanded="${AI.pick === k}">${a}<b>${v}</b></button>`;
     $(".ai-c").innerHTML = b("m", K("메뉴", "Menu"), K(m[0], m[1])) + b("s", K("종목", "Stock"), s ? E(nm(s)) : K("선택 안 함", "none"));
   }
   function picker() {
     pk.hidden = !AI.pick && !AI.set; if (pk.hidden) { pk.innerHTML = ""; return; }
-    if (AI.set) { const on = tipOn(); pk.innerHTML = `<button type="button" class="ai-sw" role="switch" aria-checked="${on}" data-ai-tip data-noi18n><span>${K("예상 질문 자동추천", "Suggested questions")}<small>${K("메뉴를 바꾸면 버튼 위에 질문을 하나 보여줘요", "Shows one question above the button when you change menus")}</small></span><i></i></button>${GM.st || GM.off() ? `<button type="button" class="ai-sw" role="switch" aria-checked="${GM.agreed()}" data-ai-gm data-noi18n><span>${K("AI 설명(Gemini)", "AI answers (Gemini)")}<small>${K("직접 물었을 때만 질문과 종목·시장 자료를 구글로 보내요. 보유 정보는 보내지 않아요", "Sends your question and market data to Google only when you ask. Holdings are never sent")}</small></span><i></i></button>` : ""}<button type="button" class="ai-sw" data-ai-old data-noi18n><span>${K("예전 입력 화면으로 보기", "Open the older form view")}<small>${K("평단 평가·매매 시점을 칸에 넣어 확인해요", "Fill in a form for average price and timing")}</small></span></button>`; return; }
+    if (AI.set) { const on = tipOn(); pk.innerHTML = `<button type="button" class="ai-sw" role="switch" aria-checked="${on}" data-ai-tip data-noi18n><span>${K("예상 질문 자동추천", "Suggested questions")}<small>${K("메뉴를 바꾸면 버튼 위에 질문을 하나 보여줘요", "Shows one question above the button when you change menus")}</small></span><i></i></button>${GM.st || GM.off() ? `<button type="button" class="ai-sw" role="switch" aria-checked="${GM.agreed()}" data-ai-gm data-noi18n><span>${K("AI 설명(Gemini)", "AI answers (Gemini)")}<small>${K("직접 물었을 때만 질문과 사이트의 종목·시장 자료를 구글로 보내요. 보유 정보는 보내지 않아요", "Sends your question and market data to Google only when you ask. Holdings are never sent")}</small></span><i></i></button>` : ""}<button type="button" class="ai-sw" data-ai-old data-noi18n><span>${K("예전 입력 화면으로 보기", "Open the older form view")}<small>${K("평단 평가·매매 시점을 칸에 넣어 확인해요", "Fill in a form for average price and timing")}</small></span></button>`; return; }
     if (AI.pick === "m") { pk.innerHTML = `<div class="ai-w" data-noi18n>${Object.keys(MENU).map(k => `<button type="button" class="${k === AI.menu ? "on" : ""}" data-ai-menu="${k}">${K(MENU[k][0], MENU[k][1])}</button>`).join("")}</div>`; return; }
     pk.innerHTML = `<input type="search" autocomplete="off" placeholder="${E(K("종목 이름이나 코드", "Name or ticker"))}" aria-label="${E(K("종목 찾기", "Find a stock"))}"><div class="ai-w"></div>`; found("");
   }
@@ -194,6 +196,12 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const body = (s, k, h) => `<div class="mu cu"><div class="cu-s on" data-t="${E(s.ticker)}"><div class="cu-i on" data-k="${k}"><div class="cu-b">${h == null ? C.BD[k](s, C.row(s)) : h}</div></div></div></div>`;
   const asof = s => K(`${md(s.last_date)} 종가 기준`, `As of ${md(s.last_date)} close`), goCard = s => ["card:" + s.ticker, K("전체순위 카드 보기", "Open its ranking card")];
   const need = k => () => block({ s: T("어느 종목이 궁금하세요?", "Which stock?"), v: `<div class="ai-w">${tickerSearchMatches("").slice(0, 6).map(s => `<button type="button" data-ai-tk="${E(s.ticker)}" data-q="${k}"><span>${E(s.name || s.ticker)}</span></button>`).join("")}<button type="button" data-ai-pick="s" data-q="${k}" data-noi18n>${K("직접 찾기", "Search")}</button></div>` });
+
+  const D = window.__aiData, B = window.__brKit, tx = v => `<span data-noi18n>${E(v)}</span>`, lines = v => E(String(v).split("\n").slice(1).join("\n")).replace(/\n/g, "<br>"), goName = s => ["card:" + s.ticker, E(nm(s)) + K(" 카드 보기", " card")];
+  const who = q => (q.n && typeof q.n === "string" ? `<b data-noi18n>${E(q.n)}</b> ` : ""), gb = (g, b) => `<ul class="ai-u">${g.slice(0, 3).map(q => `<li class="good">${who(q)}${tx(q.t)}<small data-noi18n>${K("좋은 점", "Positive")}</small></li>`).join("")}${b.slice(0, 3).map(q => `<li class="care">${who(q)}${tx(q.t)}<small data-noi18n>${K("주의", "Caution")}</small></li>`).join("")}</ul>`;
+  const NOST = { none: ["자료 없음", "no data"], wait: ["확인 전", "not checked yet"], fail: ["불러오지 못했어요", "could not load"] };
+  const gone = b => { const a = b.miss.filter(q => q.st !== "wait" && !(q.k === "er" && M.isKr(b.s))).map(q => q.l + (q.st === "fail" ? K("(불러오지 못함)", " (failed to load)") : K("(사이트에 없음)", " (not on this site)"))); return a.length ? " · " + E(a.join(", ")) : ""; };
+  const basis = b => `<ul class="ai-r">${b.basis.map(q => `<li><div class="t"><b data-noi18n>${E(q.l)}</b>${q.n ? `<span data-noi18n>${K("특이점", "notable")}</span>` : ""}</div><p data-noi18n>${E(q.st === "ok" ? q.t : NOST[q.st] ? K(...NOST[q.st]) : q.t)}</p></li>`).join("")}</ul>`;
 
   const ANS = {
     cross() {
@@ -271,6 +279,26 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
       const F = [["peak", "고점판독기", "Peak reader", "너무 오른 자리인지 지표로 확인해요", "Checks whether the price looks stretched"], ["rank", "전체 적중률 순위", "Hit-rate ranking", "신호가 잘 맞았던 종목을 줄 세워요", "Ranks stocks by past signal results"], ["cart", "장바구니", "Cart", "최대 5종목을 한 화면에서 점검해요", "Reviews up to five stocks together"], ["q:id", "장중 신호·VWAP", "Intraday signal·VWAP", "30·15·5분봉과 장중 신호를 봐요", "30/15/5-minute bars and signals"], ["tab:econ", "옵션·경제", "Options·Macro", "테마별 옵션·실물경제 순위를 비교해요", "Compares theme rankings"]];
       return block({ n: [F.length + K("가지", ""), K("자주 놓치는 기능", "features often missed")], s: T("이름을 누르면 바로 열려요.", "Tap a name to open it."), v: `<ul class="ai-r">${F.map(q => `<li><div class="t"><button type="button" ${q[0].slice(0, 2) === "q:" ? `data-ai-q="${q[0].slice(2)}"` : `data-ai-go="${q[0]}"`} data-noi18n>${K(q[1], q[2])}</button></div><p data-noi18n>${K(q[3], q[4])}</p></li>`).join("")}</ul>`, nx: ["cross", "market"] });
     },
+    /* ── 종합 답변: 장바구니 총평과 같은 판단(__brKit)을 그대로 보여 준다 ── */
+    stock(s) {
+      let b = null; try { b = B.brief(s); } catch (e) {} const V = C.lv(s);
+      if (!b) return block({ n: [V.f(s.price), pc(s.change_1d) || ""], s: T("시세 참고용이라 매수 신호와 총평은 만들지 않아요.", "Price reference only; no signals are made for it."), d: `<p data-noi18n>${lines(D.dossier(s))}</p>`, f: asof(s) });
+      return block({ s: tx(b.lead.join(" ")), v: gb(b.good, b.bad), dt: K("전체 분석 근거", "All the evidence"), d: basis(b), f: asof(s) + gone(b), go: [goCard(s)], nx: ["rec", "lv"] });
+    },
+    comp(P1) {
+      const A = P1.S.filter(s => !/\.HK$/.test(s.ticker) && !s._benchmark), b = A.length > 1 ? B.compare(A) : null; if (!b) return P1.S.map(s => ANS.stock(s)).join("") + P1.old.map(ANS.old).join("");
+      return block({ s: tx(b.lead.join(" ")), v: gb(b.good, b.bad) + `<table class="ai-tb" data-noi18n><tr><th>${K("종목", "Stock")}</th><th>${K("신호", "Signal")}</th><th>${K("위치", "Position")}</th></tr>${b.A.map(z => `<tr><td>${E(z.name)}</td><td>${z.key ? L(z.key) : K("없음", "none")}</td><td>${E(z.zone.t)}</td></tr>`).join("")}</table>`, dt: K("종목별 근거", "Evidence by stock"), d: b.A.map(z => `<h4 class="ai-h4" data-noi18n>${E(z.name)}</h4>${basis(z)}`).join(""), f: K("종가 기준 · 순위나 점수가 아니에요.", "Based on closes. Not a ranking or a score."), go: A.slice(0, 5).map(goName) }) + P1.old.map(ANS.old).join("");
+    },
+    pick(P1) {
+      const R = D.cands(P1, 5), c = z => z.hn ? K(`${z.rl} 뒤 5거래일 오른 비율 ${Math.round(z.hn.rate)}% (${z.hn.n}건)`, `Rose ${Math.round(z.hn.rate)}% of the time 5 days after ${z.rl} (${z.hn.n} cases)`) : K("과거 기록 없음", "No past record");
+      return block({ n: [R.go.length + K("종목", ""), K("먼저 볼 후보", "candidates to look at first")], s: R.top.length ? tx(K("매수 신호가 켜져 있고 위험 신호가 없는 종목이에요.", "Buy signal on and no risk signal.")) : tx(K("지금은 조건에 맞는 종목이 없어요.", "Nothing fits right now.")), v: `<ul class="ai-r">${R.top.map(z => `<li><div class="t"><button type="button" data-ai-go="card:${E(z.s.ticker)}" data-noi18n>${E(z.name)}</button><span data-noi18n>${L(z.key)}</span></div><p data-noi18n>${E((z.good[0] || {}).t || z.lead[0])}</p>${z.bad[0] ? `<p data-noi18n>${K("주의", "Caution")} · ${E(z.bad[0].t)}</p>` : ""}<p data-noi18n>${E(c(z))}</p></li>`).join("")}</ul>`, f: K("신호 단계 → 교차 → 과거 비율 순서로 세웠어요. 매수 권유나 오를 확률이 아니에요.", "Ordered by signal level, cross, then past rate. Not advice or a probability."), nx: ["cross", "market"] });
+    },
+    scr(R) { return block({ s: tx(R.say || R.t), v: `<table class="ai-tb" data-noi18n>${R.l.map(z => `<tr><td>${E(nm(z.s))}</td><td>${E(z.v)}</td></tr>`).join("")}</table>`, f: K("관심종목 전체를 종가 기준으로 줄 세웠어요.", "Every stock on the list, by close."), go: R.l.slice(0, 3).map(z => goName(z.s)), nx: ["cross"] }); },
+    old(s) { return block({ s: tx(K(`${jo(s.name, "은", "는")} 지금 관심종목이 아니에요. ${s.date} 마지막 기록이에요.`, `${s.name} is no longer on the list. This is the last record, ${s.date}.`)), v: `<p class="ai-pl" data-noi18n>${lines(D.oldDossier(s))}</p>` }); },
+    th(P1) {
+      const a = P1.th.map(c => { const X = B.themes(), q = X.kr.concat(X.us).find(z => z.name === c); return q ? `<li><div class="t"><b>${N(c)}</b><span data-noi18n>${B.sg(q.avg)} · ${K(`${q.n}개 중 ${q.r}위`, `#${q.r} of ${q.n}`)}</span></div></li>` : ""; }).join(""), on = D.every().filter(s => P1.th.includes(s.category)).map(s => [s, C.topKey(C.row(s) || { on: {} })]).filter(q => q[1]);
+      return block({ s: tx(on.length ? K(`이 테마에서 매수 신호가 켜진 종목은 ${on.length}개예요.`, `${on.length} stock(s) in this theme have a buy signal on.`) : K("이 테마에는 지금 켜진 매수 신호가 없어요.", "No buy signal is on in this theme.")), v: `<ul class="ai-r">${a}${on.map(q => `<li><div class="t"><button type="button" data-ai-go="card:${E(q[0].ticker)}" data-noi18n>${E(nm(q[0]))}</button><span data-noi18n>${L(q[1])}</span></div></li>`).join("")}</ul>`, f: K("테마 등락은 종목 등락의 하루 평균이에요.", "Theme moves are the average of its stocks."), nx: ["flow", "econ"] });
+    },
     market() {
       /* 숫자는 기존 시장 기록(QQQ·20일선 위 비율·예정 이벤트)과 테마 흐름의 하루 평균(sectorStats) 그대로 */
       const mk = (state.data && state.data.market) || {}, q = qqqBenchmarkStock(), b = breadthNow(), LV = { strong: ["강세", "Strong"], neutral: ["중립", "Neutral"], caution: ["주의", "Caution"], weak: ["약세", "Weak"] }[mk.level], up = k => q && has(q.price) && has(q[k]) ? q.price > q[k] : null, a = up("ma20"), c = up("ma60"), day = (q && q.last_date) || "", seenE = new Set();
@@ -287,7 +315,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     rule(k, s, q);
   }
   /* 사이트 답변. AI 설명이 켜져 있으면 끝에 'AI 설명 보기'를 붙인다 */
-  function rule(k, s, q, note) { const f = a => { const h = Qs[k][2] ? ANS[k](s, a) : ANS[k](a), i = h.lastIndexOf('<div class="ai-ch">') + 19, b = k !== "help" && k !== "plan" && GM.ready() && !note ? `<button type="button" class="go" data-ai-more data-noi18n>${K("AI 설명 보기", "Ask AI")}</button>` : ""; return (note ? `<p class="ai-no" data-noi18n>${note}</p>` : "") + h.slice(0, i) + b + h.slice(i); }; const a = push(q, f); a._q = q; a._k = k; a._s = s; return a; }
+  function rule(k, s, q, note) { const f = a => { const h = Qs[k][2] ? ANS[k](s, a) : ANS[k](a), i = h.lastIndexOf('<div class="ai-ch">') + 19, b = k !== "help" && k !== "plan" && GM.ready() && !note ? `<button type="button" class="go" data-ai-more data-noi18n>${K("AI 설명 보기", "Ask AI")}</button>` : ""; return (note ? `<p class="ai-no" data-noi18n>${note}</p>` : "") + h.slice(0, i) + b + h.slice(i); }; const a = push(q, f); a._q = q; a._k = k; a._s = s; keep(s ? { S: [s], old: [] } : null, q, (a.querySelector(".ai-t") || a).textContent); return a; }
 
   /* ── 직접 적은 질문: 낱말로 고른다. 모르는 질문에는 지어내지 않고 확인되지 않았다고 답한다 ── */
   const WORD = [
@@ -295,27 +323,46 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     ["ern", /실적|매출|영업이익|eps|earning|revenue/i], ["id", /장중|분봉|vwap|intraday/i], ["day", /캔들|양봉|음봉|볼밴|볼린저|차트|candle|bollinger|chart/i], ["cross", /겹친|교차|overlap/i], ["econ", /엇갈|diverg/i],
     ["flow", /테마.*(흐름|변화)|theme flow/i], ["peak", /과열|고점|overheat|peak/i], ["tech", /위험|주의|risk|caution/i], ["eco", /실물|옵션|경제|테마|macro|economy|option|theme/i], ["help", /기능|도움|feature|help/i], ["market", /시장|국면|추천|나스닥|market/i], ["why", /왜|이유|강한매수|다중|신호|어때|why|signal|strong/i]
   ];
-  const COMMON = new Set("now on it all are be so an or a i do go can has any see you net run key well fast open low cost real play path arm app main big time has how is me my by for at we to up out one two new old good best bid ask buy sell hold day am pm us eu ai pe eps ma".split(" "));
-  function namesIn(t) {   /* 이름은 그대로, 티커는 낱말 단위로 찾는다. NOW·ON처럼 흔한 낱말과 같은 티커는 대문자로 적었을 때만 */
-    const v = t.toLowerCase(), pos = s => { const n = (s.name || "").toLowerCase(), i = n.length > 1 ? v.indexOf(n) : -1; if (i >= 0) return i; const k = s.ticker.toLowerCase(), m = v.match(new RegExp("(^|[^a-z0-9])(" + k.replace(/[.^$*+?()[\]{}|\\]/g, "\\$&") + ")($|[^a-z0-9])")); if (!m) return -1; const at = m.index + m[1].length; return COMMON.has(k) && t.substr(at, k.length) !== s.ticker ? -1 : at; };
-    const L1 = allStocks().filter(s => !s._benchmark).map(s => [s, pos(s)]).filter(q => q[1] >= 0).sort((a, b) => a[1] - b[1] || (b[0].name || "").length - (a[0].name || "").length), out = []; let end = -1;
-    L1.forEach(q => { if (q[1] < end) return; out.push(q[0]); end = q[1] + Math.max(v.startsWith((q[0].name || "\u0000").toLowerCase(), q[1]) ? q[0].name.length : 0, q[0].ticker.length * (v.startsWith(q[0].ticker.toLowerCase(), q[1]) ? 1 : 0)); }); return out;
+  const namesIn = t => D.find(t).S, ctx = () => AI.ctx || (AI.ctx = { S: [], talk: [] });
+  /* 직전 대화 기억 — 이 창 안에서만, 새 대화를 누르면 지운다. 내 투자 정보가 든 질문은 담지 않는다 */
+  function keep(P1, q, a, more) { const c = ctx(), l = P1 ? P1.S.concat(P1.old).map(s => s.ticker) : []; if (l.length) c.S = l; else if (more && more.length) c.S = more.slice(0, 5); if (q && a && !MINE.test(q)) { c.talk.push({ q, a: String(a).replace(/\s+/g, " ").slice(0, 300) }); c.talk = c.talk.slice(-3); } }
+  /* 사이트 답변 고르기 — AI를 못 쓰거나 AI가 답하지 못했을 때도 같은 판단으로 답한다 */
+  function site(P1, k) {
+    const s = P1.S[0], m = P1.mode, own = k && Qs[k] && ANS[k];
+    if (m === "none") return () => block({ s: tx(K(`${jo(P1.F.no.join(", "), "은", "는")} 이 사이트 관심종목이 아니라 자료가 없어요.`, `${P1.F.no.join(", ")}: not on this site's list, so there is no data.`)), v: `<div class="ai-ch">${["cross", "market"].map(q => qBtn(q)).join("")}</div>` });
+    if (m === "amb") return () => block({ s: tx(K(`‘${P1.F.amb[0].w}’은(는) 어느 종목인가요?`, `Which stock is “${P1.F.amb[0].w}”?`)), v: `<div class="ai-w">${P1.F.amb[0].l.map(z => `<button type="button" data-ai-re="${E(z.t)}" data-noi18n>${E(z.n)}</button>`).join("")}</div>` });
+    if (m === "cmp") return () => ANS.comp(P1);
+    if (m === "one") return !s ? () => ANS.old(P1.old[0]) : own && Qs[k][2] && !["why", "plan"].includes(k) && !s._benchmark && !/\.HK$/.test(s.ticker) ? a => ANS[k](s, a) : () => ANS.stock(s);
+    if (m === "theme") return P1.th.length ? () => ANS.th(P1) : a => ANS[k === "econ" ? "econ" : "flow"](a);
+    if (m === "market") return a => ANS.market(a); if (m === "pick") return () => ANS.pick(P1);
+    if (m === "all") { const R = D.screen(P1); return R && R.l.length ? () => ANS.scr(R) : own && !Qs[k][2] ? a => ANS[k](a) : () => ANS.pick(P1); }
+    return own && !Qs[k][2] ? a => ANS[k](a) : null;
   }
-  const nameIn = t => namesIn(t)[0] || null;
+  const ro = n => { const m = String(n).match(/[가-힣](?=[^가-힣]*$)/), z = m ? (m[0].charCodeAt(0) - 44032) % 28 : 0; return n + (z && z !== 8 ? "으로" : "로"); };
+  function heard(P1) { const o = []; P1.F.fix.forEach(z => o.push(K(`‘${z[0]}’ → ${ro(z[1])} 찾았어요`, `Read “${z[0]}” as ${B.tr(z[1])}`))); if (P1.F.no.length && P1.mode !== "none") o.push(K(`${jo(P1.F.no.join(", "), "은", "는")} 사이트에 자료가 없어요`, `No data here for ${P1.F.no.join(", ")}`)); P1.old.forEach(s => { if (P1.mode !== "one") o.push(K(`${jo(s.name, "은", "는")} 관심종목에서 빠져 ${s.date} 기록으로 봤어요`, `${s.name}: last record ${s.date}`)); }); return o.length ? `<p class="ai-no" data-noi18n>${E(o.join(" · "))}</p>` : ""; }
+  function answer(P1, k, t, note) {
+    const fn = site(P1, k); if (!fn) return dunno(t, note);
+    const a = push(t, a1 => (note ? `<p class="ai-no" data-noi18n>${note}</p>` : "") + heard(P1) + fn(a1)); a._q = t; a._P = P1; a._k = k;
+    keep(P1, t, (a.querySelector(".ai-t") || a).textContent, P1.mode === "pick" ? D.cands(P1, 5).top.map(z => z.s.ticker) : null); return a;
+  }
   function free(t) {
-    const s = nameIn(t); if (s) AI.tk = s.ticker; let k = (WORD.find(q => q[1].test(t)) || [])[0] || (s ? "why" : null);
-    if (k === "avg" || k === "timing") { _advTk = s ? s.ticker : ""; legacy(() => (s ? chatPickSame(k) : chatPick(k))); return; }
-    if (k === "peak" && s) k = "tech"; if (k === "eco" && !s && !stockNow()) k = "econ";
+    let k = (WORD.find(q => q[1].test(t)) || [])[0] || null; const P1 = D.plan(t, AI.ctx, st(stockNow())), s = P1.S[0] || null, mine = MINE.test(t); if (s && P1.from !== "head") AI.tk = s.ticker;
+    if (k === "avg" || (k === "timing" && (mine || !s || !GM.on()))) { _advTk = s ? s.ticker : ""; legacy(() => (s ? chatPickSame(k) : chatPick(k))); return; }
     if (s && document.body.classList.contains("cu-on")) C.CU.tk === s.ticker || (AI.force = s.ticker);
-    if (k === "plan" || k === "help" || MINE.test(t)) { if (k) question(k, t); else dunno(t); return; }   /* 내 투자 정보가 들어갈 수 있는 질문은 밖으로 보내지 않는다 */
-    if (GM.on()) { AI.pick = null; AI.set = false; bar(); picker(); GM.check().then(r => (r ? ask(t, k, s) : k ? question(k, t) : dunno(t))); return; }
-    if (k) question(k, t); else dunno(t);
+    if (k === "peak" && s) k = "tech"; if (k === "eco" && !s) k = "econ"; if (k === "timing") k = null;
+    AI.pick = null; AI.set = false; bar(); picker();
+    if (mine) { if (s) answer(P1, k, t); else if (k && k !== "avg") question(k, t); else dunno(t); return; }   /* 내 투자 정보가 들어갈 수 있는 질문은 밖으로 보내지 않는다 */
+    if (k === "plan" && (s || stockNow())) { question(k, t); return; } if (k === "help" && P1.mode === "free") { question(k, t); return; }
+    if (P1.mode === "none" || P1.mode === "amb") { const a = answer(P1, k, t); a._q = t; return; }
+    if (P1.mode === "free" && k && Qs[k][2] && !/뭐|뜻|의미|무엇|무슨|what|mean/i.test(t)) { question(k, t); return; }
+    const own = () => D.prep(P1, 6500).then(() => answer(P1, k, t));
+    if (GM.on()) { GM.check().then(r => (r ? ask(t, k, P1) : own())); return; } own();
   }
   const dunno = (t, note) => push(t, () => (note ? `<p class="ai-no" data-noi18n>${note}</p>` : "") + block({ s: T("이 질문은 사이트 자료로 확인되지 않아요.", "This site's data cannot answer that."), v: `<div class="ai-ch">${ASK[AI.menu].slice(0, 3).map(q => qBtn(q)).join("")}</div>` }));
 
   /* ══ Gemini 설명 — 중계 서버로 '질문 + 화면에 보이는 자료'만 보내고, 답은 글자로만 받아 사이트 그래프와 함께 보여 준다 ══ */
   const MINE = /평단|평균 ?단가|매수가|(산|샀|매수한) (가격|금액)|\d+ ?주(?![일간차년])|투자금|계좌|잔고|보유 ?(수량|금액)|내 (보유|주식|계좌|수익)|average price|my (shares|holdings|account|position|cost)|\d+ shares/i;
-  const ADV = /(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
+  const ADV = /(접근|진입|매수|매도|투자|보유|사|파|담)(?:하)?(?:는|시는) ?(?:것|게|편)[이을]? ?(?:더 |가장 )?(?:좋|유리|낫|나아|바람직|안전|추천|권)|(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률(?!이? ?아니|은 ?아니)|(사|팔|매수하|매도하|들어가|담으)면 (좋|돼|되|괜찮|유리)|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
   const GM = {
     url: window.__AI_API || "https://stock-ai.zzz797911.workers.dev/", st: null, at: 0, p: null, memo: new Map(),
     agreed: () => get("ss-ai-ok", "") === "1", off: () => get("ss-ai-ok", "") === "0",
@@ -334,49 +381,82 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   function text(h) { const d = document.createElement("div"); d.innerHTML = String(h || "").replace(/<(\/?)(li|p|tr|div|ul|table|h3|h4|br)\b/g, "\n<$1$2").replace(/<(\/?)(span|b|td|th|em|i|button)\b/g, " <$1$2"); [].forEach.call(d.querySelectorAll("svg,.ai-ch,summary,style,.cu-g,.mu-chart,[data-mu-pop],[data-mu-sig],.mu-chev"), n => n.remove()); return d.textContent.split("\n").map(v => v.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"); }
   const bareAns = (k, s, a) => { AI.bare = 1; try { return Qs[k][2] ? ANS[k](s, a) : ANS[k](a); } finally { AI.bare = 0; } };
   const pc = (v, d) => (has(v) ? (v > 0 ? "+" : "") + Number(v).toFixed(d == null ? 1 : d) + "%" : null);
-  function factStock(s) {
-    const x = C.row(s), V = C.lv(s), g = s.sig || {}, q = C.shape(s), R = M.recOf(s), o = [], put1 = (n, v) => { if (v != null && v !== "") o.push(`- ${n}: ${v}`); }, gp = v => (v == null ? null : `${V.f(v)} (현재가 대비 ${V.gap(v) >= 0 ? "+" : ""}${V.gap(v)}%)`);
-    put1("테마", s.category); put1("현재가(종가)", V.f(s.price)); put1("하루 등락", pc(s.change_1d)); put1("RSI", has(s.rsi) ? Math.round(s.rsi) : null); put1("볼린저밴드 위치(0 하단~100 상단)", has(s.bb_pos) ? Math.round(s.bb_pos) : null);
-    put1("20일선", V.ma20 == null ? null : `${V.f(V.ma20)} · 현재가가 ${s.price >= V.ma20 ? "위" : "아래"}`); put1("지지 20일 저점", gp(V.sup1)); put1("지지 60일 저점", gp(V.sup2)); put1("저항 20일 고점", V.res1 == null ? "없음(20일 고점 위)" : gp(V.res1)); put1("저항 60일 고점", gp(V.res2));
-    put1("현재 등급", s.earnings_hold ? "실적 발표 영향으로 보류" : (GRADES || {})[g.grade]); put1("등급 근거", plain(String(g.line || "").replace(/^\[[^\]]*\]\s*/, "")).slice(0, 400));
-    if (x) { const on = ["gold", "strict", "multi", "strong"].filter(k => x.on[k]).map(k => L(k)); put1("지금 켜진 매수 신호", on.length ? on.join(", ") : "없음"); const t = M.xLab(x.S); put1("교차 여부", `${t[1]}${t[2] ? " — " + t[2] : ""}`); put1("신호 요약", text(C.sigLine(s, x))); }
-    if (q) put1("캔들 모양", `${plain(q.l)} (${K(q.v[1], q.v[2])})${q.d ? " — " + plain(q.d) : ""}`);
-    const r = C.risks(s, x); put1("켜진 주의 표시", r.length ? r.map(z => text(z[1])).join(", ") : "없음");
-    let n = 0; ["strong", "strict", "multi"].forEach(k => { const z = R && R[k]; if (!z || !z.signals) return; const c = [1, 5, 20].map(h => [h, z[h] || z[String(h)]]).filter(y => y[1] && y[1].n && has(y[1].rate)).map(y => `${y[0]}거래일 뒤 ${Math.round(y[1].rate)}%(${y[1].n}건)`); if (c.length) { n++; put1(`이 종목의 ${L(k)} 뒤 오른 비율(과거 기록 · 비율은 ±1% 보합 제외, 건수는 보합 포함)`, c.join(", ")); } }); if (!n) put1("이 종목의 신호 뒤 오른 비율", "기록 없음");
-    const I = M.intraday(s); if (I) put1("장중 신호(5분봉)", I.sig ? `있음 · 검증 적중률 ${(+I.sig.hit).toFixed(1)}%` : "없음");
-    if (C.CU.eco && C.CU.cross) { const l = C.links(s)[0], h = l && (((C.CU.eco.heat[l.mk] || {}).rows) || []).find(z => z.key === l.key); if (h) { const c = h.cells, rk = v => (v && v.r ? `${v.r}위/${v.n}` : "자료 없음"); put1(`연결된 테마(${l.name}) 순위`, `실물경제 ${rk(c.econ)}, 주가 흐름 ${rk(c.tech)}, 옵션 ${rk(c.opt)}`); } }
-    return `[종목] ${s.name || s.ticker} (${s.ticker}) · ${s.last_date} 종가 기준\n${o.join("\n")}`;
-  }
-  function facts(t, k, s) {
-    const need1 = new Set(["market"]), names = namesIn(t).slice(0, 3), S = names.length ? names : s ? [s] : [];
-    if (!S.length || /신호|교차|겹|오늘|추천|종목|signal|stock/i.test(t) || k === "cross") need1.add("cross"); if (/테마|업종|섹터|흐름|theme|sector/i.test(t) || k === "flow" || !S.length) need1.add("flow"); if (/실물|경제|옵션|엇갈|macro|econom|option/i.test(t) || k === "econ" || k === "eco") need1.add("econ"); if (/과열|고점|비싸|overheat|peak/i.test(t) || k === "peak") need1.add("peak");
-    const h = { market: "시장 상황(나스닥·미국)", cross: "오늘 겹친 신호", flow: "최근 5거래일 방향이 바뀐 테마", econ: "실물경제와 주가가 엇갈린 테마(미장)", peak: "과열 종목" }, out = S.map(factStock), dm = document.createElement("div");
-    need1.forEach(n => { if (n === "econ" && !C.CU.eco) return; out.push(`[${h[n]}]\n${text(bareAns(n, null, dm))}`); });
-    /* 하루 테마 등락(테마 흐름과 같은 계산) · 켜진 신호 목록 */
-    const V = visible().filter(z => !z._benchmark && !/\.HK$/.test(z.ticker));
-    if (need1.has("flow")) [["미장", V.filter(z => !M.isKr(z))], ["국장", V.filter(z => M.isKr(z))]].forEach(g => { const L1 = sectorStats(g[1]).filter(z => has(z.avg) && z.cnt >= 2); if (!L1.length) return; const one = z => `${z.name} ${pc(z.avg)}`; out.push(`[${g[0]} 테마 하루 평균 등락 · ${g[1][0].last_date}]\n오른 테마: ${L1.filter(z => z.avg > 0).slice(0, 7).map(one).join(", ") || "없음"}\n내린 테마: ${L1.filter(z => z.avg < 0).slice(-5).reverse().map(one).join(", ") || "없음"}`); });
-    if (need1.has("cross")) { const w = {}; allStocks().filter(z => !z._benchmark && !/\.HK$/.test(z.ticker)).forEach(z => { const k1 = C.topKey(C.row(z)); if (k1) (w[k1] = w[k1] || []).push(z); }); const ln = ["gold", "strict", "multi", "strong"].filter(z => w[z]).map(z => `${L(z)} ${w[z].length}종목: ${w[z].slice(0, 12).map(y => `${y.name || y.ticker}(${y.ticker})`).join(", ")}`); if (ln.length) out.push(`[켜져 있는 매수 신호 — 종목마다 가장 높은 단계 하나로만 셈]\n${ln.join("\n")}`); }
-    if (need1.has("econ") && !C.CU.eco) out.push("[실물경제·옵션 순위]\n지금 불러오지 못함");
-    return { f: out.join("\n\n").slice(0, 15500), S, q: names.length };
+  /* 보내는 자료: 종목·전체 표·테마·시장은 ai-data.js가 묶고, 화면에만 있는 조각(엇갈린 테마·예정된 발표)은 여기서 덧붙인다 */
+  function facts(t, k, P1) {
+    const dm = document.createElement("div"), h = { market: "나스닥 국면·예정된 발표", econ: "실물경제와 주가가 엇갈린 테마(미장)", flow: "최근 5거래일 방향이 바뀐 테마" }, w = P1.S.length || P1.old.length ? [] : [...new Set([P1.mode === "market" || P1.mode === "pick" ? "market" : null, /실물|경제|엇갈|macro|econom/i.test(t) || k === "econ" ? "econ" : null, k === "flow" || (P1.mode === "theme" && !P1.th.length) ? "flow" : null])].filter(Boolean);
+    return D.pack(P1, AI.ctx && (["talk", "both"].includes(P1.from) || P1.ex.length || P1.mode === "free") ? AI.ctx.talk : null, w.filter(n => n !== "econ" || C.CU.eco).map(n => { try { return `[${h[n]}]\n${text(bareAns(n, null, dm))}`; } catch (e) { return ""; } }));
   }
   /* 숫자 대조: 자료에 없는 숫자가 있으면 그 문장은 버린다(반올림은 허용) */
   const nums = v => (String(v).match(/\d[\d,]*(?:\.\d+)?/g) || []).map(n => n.replace(/,/g, "").replace(/\.$/, ""));
-  function checker(src) { const A = new Set(nums(src)), B = [...A].map(Number); return v => nums(v).every(n => { if (A.has(n) || A.has(String(Number(n)))) return true; const d = (n.split(".")[1] || "").length, w = Number(n); return B.some(b => b.toFixed(d) === w.toFixed(d)); }); }
-  function vet(r, f, t) { const ok = checker(f + "\n" + t), fine = v => ok(v.replace(/(?:15|30)\s*건(?:보다|\s*미만)|(?:fewer|less) than (?:15|30)\b/gi, "")) && !ADV.test(v); if (!r || !r.lead || !fine(r.lead)) return null; const T1 = r.table && r.table.rows.filter(z => z.length === r.table.head.length && z.every(fine)); return Object.assign({}, r, { points: r.points.filter(z => fine(z.text)), table: T1 && T1.length && r.table.head.every(fine) ? { head: r.table.head, rows: T1 } : null }); }
-  const WHY = { limit: ["오늘 쓸 수 있는 AI 횟수를 다 써서 사이트 답변으로 보여드려요.", "Today's AI quota is used up, so here is the site's answer."], mine: ["오늘 AI 질문은 40번까지예요. 사이트 답변으로 보여드려요.", "The daily AI limit is 40 questions. Here is the site's answer."], busy: ["질문이 몰려 사이트 답변으로 보여드려요. 1분 뒤 다시 물어보세요.", "AI is busy, so here is the site's answer. Try again in a minute."], region: ["이 지역에서는 AI 설명을 쓸 수 없어 사이트 답변으로 보여드려요.", "AI answers are not offered in your region. Here is the site's answer."], private: ["개인정보로 보이는 내용이 있어 AI로 보내지 않았어요.", "The question looked personal, so it was not sent to AI."], num: ["AI 답의 숫자가 사이트 자료와 달라 버렸어요. 사이트 답변으로 보여드려요.", "The AI answer had numbers not found in the site's data, so it was dropped."], "": ["AI가 답하지 못해 사이트 답변으로 보여드려요.", "AI could not answer, so here is the site's answer."] };
-  function ask(t, k, s) {
-    if (!GM.agreed()) { AI.wait = [t, k, s]; push(t, () => `<div class="ai-ok" data-noi18n><b>${K("AI 설명을 켤까요?", "Turn on AI answers?")}</b><p>${K("질문과 화면에 보이는 종목·시장 자료를 구글 Gemini로 보내요. 보유종목·평단·수량은 보내지 않아요.", "Your question and the stock and market data on screen are sent to Google Gemini. Your holdings, average price and quantities are never sent.")}</p><p>${K("구글이 서비스 개선에 쓰고 사람이 볼 수 있으니 개인정보는 적지 마세요. 만 18세 이상만 쓸 수 있어요.", "Google may use it to improve its services and people may review it, so do not enter personal information. For ages 18 and over.")}</p><div class="ai-w"><button type="button" class="on" data-ai-yes="1">${K("켜기", "Turn on")}</button><button type="button" data-ai-yes="0">${K("사이트 답변만 보기", "Site answers only")}</button></div></div>`); return; }
-    const a = push(t, () => `<p class="ai-wt" role="status" data-noi18n>${K("사이트 자료를 확인하고 있어요", "Checking the site's data")}</p>`), back = w => { const m = a.previousElementSibling; if (!a.isConnected) return; const top = logEl.scrollTop, n = K(...(WHY[w] || WHY[""])), z = k ? (Qs[k][2] && !s && !stockNow() ? (push(t, need(k)), logEl.lastChild) : rule(k, s || st(stockNow()), t, n)) : dunno(t, n); if (m) m.remove(); a.remove(); logEl.scrollTop = Math.min(top, z.previousElementSibling.offsetTop); };
-    const cur = s || (k && Qs[k][2] ? st(stockNow()) : null), eco = /실물|경제|옵션|테마|엇갈|macro|econom|option|theme/i.test(t) && !C.CU.eco && C.CU.ecoTry !== "fail" ? new Promise(r => { const q = () => { document.removeEventListener("cu-eco", q); r(); }; document.addEventListener("cu-eco", q); setTimeout(q, 4000); C.ecoLoad(); }) : Promise.resolve();
-    return eco.then(() => { const F = facts(t, k, cur), key = [K(0, 1), t.toLowerCase(), F.f].join("|"), hit = GM.memo.get(key); return (hit ? Promise.resolve(hit) : send("", { q: t, facts: F.f, lang: K("ko", "en") }, 20000)).then(r => { const v = vet(r, F.f, t); if (!v) { back("num"); return; } GM.memo.set(key, r); if (!a.isConnected) return; a._fn = again(a, () => reply(v, F, k, a)); a._fn(); const m = a.previousElementSibling; if (m) logEl.scrollTop = m.offsetTop - logEl.offsetTop - 8; }); }).catch(e => { if (e && ["limit", "region", "key"].includes(e.code)) { GM.st = false; GM.at = Date.now(); } back(e && e.code); });
+  function checker(src) { const A = new Set(nums(src)), B1 = [...A].map(Number); return v => nums(v).every(n => { if (A.has(n) || A.has(String(Number(n)))) return true; const d = (n.split(".")[1] || "").length, w = Number(n); return B1.some(b => b.toFixed(d) === w.toFixed(d)); }); }
+  /* 자료를 종목별로 나눠, 어떤 종목을 말한 문장의 숫자는 그 종목 자료(와 공통 자료)에서만 찾는다 → 다른 종목 숫자를 갖다 붙인 문장을 버린다 */
+  function shelf(f) {
+    const own = new Map(), all = [], add = (n, v) => own.set(n, (own.get(n) || "") + "\n" + v); let cur = null;
+    f.split("\n").forEach(l => { let m = l.match(/^\[(?:종목|뺀 종목)\] (.+?) \(([^)]+)\)/); if (m) { cur = m[1]; add(cur, l); return; } if (/^\[/.test(l)) cur = null; if ((m = l.match(/^([^|]+)\|([A-Z0-9.\-]+)\|/)) || (m = l.match(/^\d+\. (.+?)\(([A-Z0-9.\-]+)\) — /)) || (m = l.match(/^\d+위 (.+?)\(([A-Z0-9.\-]+)\) /))) add(m[1], l); else if (cur && l.startsWith("-") | l.startsWith("★")) add(cur, l); else all.push(l); });
+    const ns = [...own.keys()].sort((a, b) => b.length - a.length); return { ns, own, all: all.join("\n") };
   }
-  const HEAD = { cross: ["겹친 신호", "Overlapping signals"], why: ["판정 근거", "Why this grade"], rec: ["신호 뒤 오른 비율", "Results after signals"], lv: ["지지·저항", "Support and resistance"], day: ["캔들·볼린저밴드", "Candles and bands"], tech: ["위험 신호", "Risk signals"], eco: ["테마의 옵션·경제 순위", "Theme ranks"], econ: ["실물경제와 주가가 엇갈린 테마", "Economy vs price"], flow: ["테마 흐름 변화", "Theme flow changes"], peak: ["과열 종목", "Overheated stocks"], market: ["시장 상황", "Market"] };
-  function reply(r, F, k, a) {
-    const s1 = F.S[0] || null, ko = v => `<span data-noi18n>${E(v)}</span>`, W = { good: K("좋은 점", "Positive"), bad: K("나쁜 점", "Negative"), care: K("주의", "Caution") }, show = r.answerable ? r.show.filter(z => ANS[z] && (!Qs[z][2] || s1)).slice(0, 2) : [], ds = [...new Set(F.S.map(z => z.last_date).concat(F.S.length ? [] : allStocks().slice(0, 1).map(z => z.last_date)))].filter(Boolean).map(md).join("·");
-    const all = [r.lead, ...r.points.map(z => z.text), ...(r.table ? r.table.rows.map(q => q.join(" ")) : [])].join("\n"), few = /%|퍼센트/.test(all) && (all.match(/\d+(?=\s*(?:건|cases?\b))/g) || []).some(n => +n < 15) && !/믿기 어|unreliable|not reliable/i.test(all);      // 사례 15건 미만인데 모델이 말하지 않았으면 사이트가 덧붙인다
-    const part = (z, i) => { const t1 = (Qs[z][2] && s1 ? nm(s1) + " · " : "") + K(HEAD[z][0], HEAD[z][1]), h = bareAns(z, s1, a); return i ? `<details class="ai-d"><summary data-noi18n>${E(t1)}</summary><div>${h}</div></details>` : `<div class="ai-x"><h4 data-noi18n>${E(t1)}</h4>${h}</div>`; };
-    return block({ s: ko(r.lead), v: `${r.points.length ? `<ul class="ai-u">${r.points.map(z => `<li class="${W[z.tone] ? z.tone : ""}">${ko(z.text)}${W[z.tone] ? `<small data-noi18n>${W[z.tone]}</small>` : ""}</li>`).join("")}</ul>` : ""}${r.table ? `<table class="ai-tb" data-noi18n><tr>${r.table.head.map(z => `<th>${E(z)}</th>`).join("")}</tr>${r.table.rows.map(q => `<tr>${q.map(z => `<td>${E(z)}</td>`).join("")}</tr>`).join("")}</table>` : ""}${few ? `<p class="ai-few" data-noi18n>${K("사례가 15건보다 적은 비율은 믿기 어려워요. 오르내림이 ±1% 안이었던 사례는 비율에서 뺐어요.", "Rates from fewer than 15 cases are not reliable. Cases that moved within ±1% are left out of the rate.")}</p>` : ""}${show.map(part).join("")}`,
-      f: K(`Gemini가 사이트 자료를 정리한 설명이에요. 숫자는 사이트 자료와 대조했어요.${ds ? ` ${ds} 종가 기준.` : ""}`, `Written by Gemini from this site's data; numbers were checked against it.${ds ? ` As of ${ds} close.` : ""}`), go: (F.q ? F.S.map(z => z.ticker) : [...new Set((r.table ? r.table.rows : []).map(q => (allStocks().find(z => z.name === q[0] || z.ticker === q[0] || nm(z) === q[0]) || {}).ticker).concat(r.tickers))]).map(st).filter(Boolean).slice(0, 3).map(z => ["card:" + z.ticker, E(nm(z)) + K(" 카드 보기", " card")]), nx: (k && ANS[k] ? [k] : ASK[AI.menu].slice(0, 1)).filter(z => !show.includes(z)) });
+  const NO_ = /없|아니|않|\bno\b|\bnot\b|n't|without/i, LAB = [["황금신호", /황금\s?신호|golden signal/i], ["강한다중", /강한\s?다중|strong multi/i], ["다중신호", /다중\s?신호|(^|[^g]\s)multi signal/i]];
+  /* 소리 나는 대로 풀어 쓴 단위를 자료의 표기로 되돌린다(값은 그대로) */
+  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/에이치엠엠/g, "HMM").replace(/브이왑/g, "VWAP").replace(/브이아이엑스/g, "VIX").replace(/(오늘의 신호 ['‘"]?)?(?:상승 )?(?:반등|추세) 강한\s?매수/g, (z, k) => (k ? z : `오늘의 신호 '${z}'`)).replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
+  /* '확인한 뒤 접근하는 것이 좋아요' 같은 권유는 확인할 조건만 남긴다 */
+  const cond = v => v.replace(/(?:을|를)?\s*확인한 (?:뒤|후)(?:에)?\s*(?:접근|진입|매수|투자)(?:하는|하시는)\s*(?:것|게|편)[이을]?\s*(?:좋아요|좋습니다|유리해요|안전해요)/g, z => (/^[을를]/.test(z) ? z[0] : "") + " 먼저 확인해 보세요");
+  const tidy = r1 => Object.assign({}, r1, { lead: cond(unit(r1.lead)), points: r1.points.map(z => Object.assign({}, z, { text: cond(unit(z.text)) })), table: r1.table && { head: r1.table.head.map(unit), rows: r1.table.rows.map(q => q.map(unit)) } });
+  const FLOW = /(자금|돈)[이은도을]?\s*[^.]{0,16}(흐르|흘러|몰리|몰려|쏠|집중|모이|모여|옮겨|들어오|들어가|유입|빠져)/;   /* 테마 등락은 자금 흐름이 아니다 */
+  /* 한 종목의 등급을 나란히 말하면('다중신호와 강한매수가 켜졌') 대표 등급 하나만 남긴다. 하위 신호를 직접 물었을 때는 그대로 둔다 */
+  const TWO = /(황금신호|강한다중|다중신호)(?:\s*신호)?\s*(?:와|과|,|및)\s*(?:(?:강한다중|다중신호|강한매수)(?:\s*신호)?\s*(?:와|과|,|및)?\s*)+(?:이|가)\s*(?:(?:모두|동시에|함께|같이)\s*)?(?=켜|떴|떠|발생|나[와왔])/g, top1 = v => v.replace(TWO, (z, k) => (k === "강한다중" ? "강한다중이 " : k + "가 "));
+  /* 'R%(N건)'은 그 종목 기록의 같은 신호·같은 기간 값이어야 한다. 표 칸이 어긋나면 기록 값으로 바로잡고, 문장이면 버린다 */
+  const PAIR = /(\d+(?:\.\d+)?)%\s*\(\s*(\d+)\s*(?:건|cases?)\)/g, SIG = [["strict", /강한\s?다중|strong multi/gi], ["multi", /(?<!강한\s?)다중\s?신호|(?<!strong )multi signal/gi], ["strong", /강한\s?매수|strong buy/gi]];
+  const same = n => D.every().filter(z => nm(z) === n || z.name === n);   /* SK하이닉스처럼 미국·한국에 같은 이름이 있으면 둘 다 본다 */
+  const recs = n => { const o = []; same(n).forEach(s => { const R = !s._benchmark && M.recOf(s); if (R) ["strong", "strict", "multi"].forEach(k => M.HZ.forEach(h => { const v = R[k] && (R[k][h] || R[k][String(h)]); if (v && v.n && has(v.rate)) o.push({ k, h, r: Math.round(v.rate), n: v.n }); })); }); return o; };
+  const claim = v => { const w = v.replace(/최근\s*\d+\s*거래일/g, " "), h = [...w.matchAll(/(\d+)\s*(?:거래일|일(?!선|부터|봉)|-?\s?(?:trading )?days?\b|d\b)/gi)].pop(), g = SIG.map(q => [q[0], Math.max(-1, ...[...w.matchAll(q[1])].map(z => z.index))]).sort((a, b) => b[1] - a[1])[0]; return { h: h ? +h[1] : 0, k: g[1] >= 0 ? g[0] : "" }; };
+  const pairOk = (v, n) => { const R = recs(n); return !R.length || [...v.matchAll(PAIR)].every(z => { const l = R.filter(q => q.r === Math.round(+z[1]) && q.n === +z[2]), c = claim(v.slice(0, z.index)); return !l.length ? !c.h || !c.k : l.some(q => (!c.h || q.h === c.h) && (!c.h || !c.k || q.k === c.k)); }); };
+  const fixRow = (H, r, n) => { const R = recs(n); return r.map((v, i) => { const m = i && [...v.matchAll(PAIR)]; if (!m || m.length !== 1 || !R.length) return v; const c = claim(H[i] + " " + v.slice(0, m[0].index)), h = c.h || 5, ok1 = R.some(q => q.r === Math.round(+m[0][1]) && q.n === +m[0][2] && q.h === h && (!c.k || !c.h || q.k === c.k)); if (ok1) return v; const g = c.k && c.h && same(n).length === 1 ? R.find(q => q.k === c.k && q.h === h) : null; return g ? K(`${g.r}%(${g.n}건)`, `${g.r}% (${g.n} cases)`) : "–"; }); };
+  const RATE = /^(과거\s*)?(오른\s*)?(비율|적중률|승률)$|^(past |historical )?(rise |hit |win )?(rates?|ratios?)$/i;
+  /* RSI 값과 '과매도·과열' 판정이 그 종목 자료·사이트 기준(30·70)과 맞는지 */
+  const rsiOk = (v, l) => { const m = [...v.matchAll(/RSI(?:는|가|은|이)?\s*(\d+(?:\.\d+)?)(?!\d|\.\d|\s*(?:이하|이상|미만|아래|위|보다|근처|부근|or below|or above))/gi)]; if (m.some(z => (+z[1] > 30 && /^[^.]{0,8}(과매도|oversold)/i.test(v.slice(z.index + z[0].length)) && !/않|아니|보다 높|not/i.test(v)) || (+z[1] < 70 && /^[^.]{0,8}(과열|과매수|overbought)/i.test(v.slice(z.index + z[0].length)) && !/않|아니|보다 낮|not/i.test(v)))) return false; if (l.length !== 1 || m.length !== 1) return true; const w = same(l[0]).filter(s => has(s.rsi)); return !w.length || w.some(s => Math.abs(+m[0][1] - s.rsi) < 1); };
+  function vet(r1, f, t) {
+    if (!r1 || typeof r1.lead !== "string") return null; r1 = tidy(r1); const H = shelf(f), every = checker(f + "\n" + t), memo = new Map(), cnt = new Set([r1.tickers.length, r1.points.length, r1.table ? r1.table.rows.length : 0]);
+    const solo = (f.match(/^\[종목\]/gm) || []).length === 1, who = v => { let w = v; const o = []; H.ns.forEach(n => { if (w.includes(n)) { o.push(n); w = w.split(n).join(" "); } }); return o; };
+    const fine = v => {
+      if (ADV.test(v) || (FLOW.test(v) && !NO_.test(v)) || (K(0, 1) && /[가-힣]/.test(v))) return false; const o = who(v), o1 = o.length ? o : solo ? [(f.match(/^\[종목\] (.+?) \(/m) || [])[1]] : []; if (!rsiOk(v, o1) || (o1.length === 1 && !pairOk(v, o1[0]))) return false; const w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
+      if (o.length) { const key = o.join(), src = o.map(n => H.own.get(n)).join("\n"); if (!memo.has(key)) memo.set(key, checker(src + "\n" + H.all + "\n" + t)); if (!memo.get(key)(w)) return false; if (!NO_.test(v) && LAB.some(q => q[1].test(v) && !src.includes(q[0]) && !src.includes({ 황금신호: "Golden", 강한다중: "Strong Multi", 다중신호: "Multi" }[q[0]]))) return false; return true; }
+      return every(w);
+    };
+    const fine2 = v => !(K(0, 1) && /[가-힣]/.test(v)) && (who(v).length ? who(v).every(n => checker(H.own.get(n) + "\n" + H.all + "\n" + t + "\n" + recs(n).map(q => q.r + " " + q.n).join(" "))(v.replace(/^\s*\d+위/, ""))) : every(v));
+    /* 문장마다 본다: 틀린 문장만 버리고 나머지는 살린다 */
+    const say = v => String(v).replace(/([.!?。])\s+/g, "$1\u0001").split("\u0001").map(z => (!/강한\s*매수|하위/.test(t) && (who(z).length || (solo ? 1 : 2)) === 1 ? top1(z) : z)).filter(z => z.trim() && fine(z)).join(" "),  pts = r1.points.map(z => Object.assign({}, z, { text: say(z.text) })).filter(z => z.text), T1 = r1.table && r1.table.rows.filter(z => z.length === r1.table.head.length).map(z => { const n = who(z[0]); return n.length === 1 ? fixRow(r1.table.head, z, n[0]) : z; }).filter(z => fine2(z.join(" ")));
+    let lead = say(r1.lead), lost = !lead; if (!lead && !pts.length) return null;
+    /* 핵심 문장과 같은 말을 되풀이한 근거는 뺀다 */
+    const sq = v => v.replace(/[\s.,·]/g, ""), L9 = sq(lead); if (lead) for (let i = pts.length - 1; i >= 0; i--) if (L9.includes(sq(pts[i].text))) pts.splice(i, 1);
+    return Object.assign({}, r1, { lead, lost, points: pts, table: T1 && T1.length && every(r1.table.head.join(" ")) ? { head: r1.table.head.map(z => (RATE.test(z.trim()) && T1.some(q => /%\s*\(\s*\d/.test(q.join(" "))) ? K("5일 뒤 오른 비율", "Rise rate after 5 days") : z)), rows: T1 } : null });
+  }
+  const WHY = { limit: ["오늘 쓸 수 있는 AI 횟수를 다 써서 사이트 답변으로 보여드려요.", "Today's AI quota is used up, so here is the site's answer."], mine: ["오늘 AI 질문은 40번까지예요. 사이트 답변으로 보여드려요.", "The daily AI limit is 40 questions. Here is the site's answer."], busy: ["질문이 몰려 사이트 답변으로 보여드려요. 1분 뒤 다시 물어보세요.", "AI is busy, so here is the site's answer. Try again in a minute."], region: ["이 지역에서는 AI 설명을 쓸 수 없어 사이트 답변으로 보여드려요.", "AI answers are not offered in your region. Here is the site's answer."], private: ["개인정보로 보이는 내용이 있어 AI로 보내지 않았어요.", "The question looked personal, so it was not sent to AI."], num: ["AI 답의 숫자가 사이트 자료와 달라 버렸어요. 사이트 답변으로 보여드려요.", "The AI answer had numbers not found in the site's data, so it was dropped."], miss: ["자료는 전달했지만 AI가 답을 만들지 못했어요. 사이트 분석으로 보여드려요.", "The data was sent, but AI could not answer. Here is the site's analysis."], net: ["AI 서버에 자료를 전달하지 못했어요. 사이트 분석으로 보여드려요.", "The data could not be sent to AI. Here is the site's analysis."], "": ["AI가 답하지 못해 사이트 답변으로 보여드려요.", "AI could not answer, so here is the site's answer."] };
+  function ask(t, k, P1) {
+    if (!GM.agreed()) { AI.wait = [t, k, P1]; push(t, () => `<div class="ai-ok" data-noi18n><b>${K("AI 설명을 켤까요?", "Turn on AI answers?")}</b><p>${K("질문과 이어서 한 질문, 사이트의 종목·시장 자료를 구글 Gemini로 보내요. 보유종목·평단·수량은 보내지 않아요.", "Your question, earlier questions in this chat and the site's stock and market data are sent to Google Gemini. Your holdings, average price and quantities are never sent.")}</p><p>${K("구글이 서비스 개선에 쓰고 사람이 볼 수 있으니 개인정보는 적지 마세요. 만 18세 이상만 쓸 수 있어요.", "Google may use it to improve its services and people may review it, so do not enter personal information. For ages 18 and over.")}</p><div class="ai-w"><button type="button" class="on" data-ai-yes="1">${K("켜기", "Turn on")}</button><button type="button" data-ai-yes="0">${K("사이트 답변만 보기", "Site answers only")}</button></div></div>`); return; }
+    const a = push(t, () => `<p class="ai-wt" role="status" data-noi18n>${P1.S.length === 1 ? K(`${E(nm(P1.S[0]))} 자료를 모으고 있어요`, `Collecting data on ${E(nm(P1.S[0]))}`) : P1.S.length || P1.th.length || P1.mode === "market" ? K("사이트 자료를 모으고 있어요", "Collecting the site's data") : K("관심종목 전체 자료를 살펴보고 있어요", "Going through every stock on the list")}</p>`);
+    const back = w => { const m = a.previousElementSibling; if (!a.isConnected) return; const top = logEl.scrollTop, z = answer(P1, k, t, K(...(WHY[w] || WHY[""]))); if (m) m.remove(); a.remove(); logEl.scrollTop = Math.min(top, z.previousElementSibling.offsetTop); };
+    return D.prep(P1).then(() => {
+      const f = facts(t, k, P1), key = [K(0, 1), t.toLowerCase(), f].join("|"), hit = GM.memo.get(key);
+      return (hit ? Promise.resolve(hit) : send("", { q: t, facts: f, lang: K("ko", "en") }, 27000)).then(r1 => {
+        if (r1.answerable === false && P1.mode !== "free") { back("miss"); return; } const v = vet(r1, f, t); if (!v) { back("num"); return; } GM.memo.set(key, r1); if (!a.isConnected) return;
+        /* 핵심 문장이 대조에서 빠졌으면 사이트의 핵심 문장을 대신 쓴다 */
+        if (v.lost) { let b = null; try { b = P1.S.length === 1 ? B.brief(P1.S[0]).lead.join(" ") : P1.S.length > 1 ? B.compare(P1.S).lead.join(" ") : null; } catch (e) {} if (b) v.lead = b; else if (P1.say) v.lead = P1.say.t; else { v.lead = v.points[0].text; v.points = v.points.slice(1); } }
+        /* 자료에서 답이 하나로 정해지는 질문은 사이트가 계산한 문장·표를 쓴다 */
+        if (P1.say) { if (P1.say.fix || (P1.say.ok && !P1.say.ok(v.lead))) v.lead = P1.say.t; if (P1.say.table) v.table = P1.say.table; }
+        const T2 = r1.tickers.filter(z => D.get(z)); keep(P1, t, [v.lead].concat(v.points.map(z => z.text)).join(" "), T2);
+        a._q = t; a._k = k; a._P = P1; a._fn = again(a, () => reply(v, P1, k, a)); a._fn(); const m = a.previousElementSibling; if (m) logEl.scrollTop = m.offsetTop - logEl.offsetTop - 8;
+      });
+    }).catch(e => { if (e && ["limit", "region", "key"].includes(e.code)) { GM.st = false; GM.at = Date.now(); } if (e && !e.code && window.console) console.warn("ai", e.name); back(e && e.code ? e.code : "net"); });
+  }
+  const HEAD = { id: ["장중 신호", "Intraday signals"], cross: ["겹친 신호", "Overlapping signals"], why: ["판정 근거", "Why this grade"], rec: ["신호 뒤 오른 비율", "Results after signals"], lv: ["지지·저항", "Support and resistance"], day: ["캔들·볼린저밴드", "Candles and bands"], tech: ["위험 신호", "Risk signals"], eco: ["테마의 옵션·경제 순위", "Theme ranks"], econ: ["실물경제와 주가가 엇갈린 테마", "Economy vs price"], flow: ["테마 흐름 변화", "Theme flow changes"], peak: ["과열 종목", "Overheated stocks"], market: ["시장 상황", "Market"] };
+  function reply(r, P1, k, a) {
+    const s0 = P1.S[0] || null, s1 = s0 && !s0._benchmark && !/\.HK$/.test(s0.ticker) && P1.S.length === 1 ? s0 : null, W = { good: K("좋은 점", "Positive"), bad: K("주의", "Caution"), care: K("주의", "Caution") }, show = r.show.filter(z => ANS[z] && Qs[z] && HEAD[z] && (!Qs[z][2] || s1)).slice(0, 2), ds = [...new Set((P1.S.length ? P1.S : [allStocks().find(z => !z._benchmark && M.isKr(z)), allStocks().find(z => !z._benchmark && !M.isKr(z))]).filter(Boolean).map(z => z.last_date))].filter(Boolean).map(md).join("·");
+    const all = [r.lead, ...r.points.map(z => z.text), ...(r.table ? r.table.rows.map(q => q.join(" ")) : [])].join("\n"), few = /%|퍼센트/.test(all) && (all.match(/\d+(?=\s*(?:건|cases?\b))/g) || []).some(n => +n < 15) && !/믿기 어|unreliable|not reliable|참고만/i.test(all);      // 사례 15건 미만인데 모델이 말하지 않았으면 사이트가 덧붙인다
+    const part = z => { let h = ""; try { h = part1(z); } catch (e) { if (window.console) console.warn("ai-ui", z, e.message); } return h; }, part1 = z => { const t1 = (Qs[z][2] && s1 ? nm(s1) + " · " : "") + K(HEAD[z][0], HEAD[z][1]), h = bareAns(z, s1, a); return z === k ? `<div class="ai-x"><h4 data-noi18n>${E(t1)}</h4>${h}</div>` : `<details class="ai-d"><summary data-noi18n>${E(t1)}</summary><div>${h}</div></details>`; };   /* 물어본 화면만 펼치고 나머지는 접는다 */
+    const G = r.points.filter(z => z.tone === "good").slice(0, 3), D1 = r.points.filter(z => z.tone === "bad" || z.tone === "care").slice(0, 3), I1 = r.points.filter(z => !W[z.tone]).slice(0, 3); let ev = ""; if (s1) try { ev = `<details class="ai-d"><summary data-noi18n>${K("전체 분석 근거", "All the evidence")}</summary><div>${basis(B.brief(s1))}</div></details>`; } catch (e) {}
+    const byName = v => (D.every().find(z => z.name === v || z.ticker === v || nm(z) === v) || {}).ticker, L1 = P1.S.length ? P1.S.map(z => z.ticker) : [...new Set((r.table ? r.table.rows : []).map(q => byName(q[0])).concat(r.tickers))];
+    return heard(P1) + block({ s: tx(r.lead), v: `${r.points.length ? `<ul class="ai-u">${G.concat(D1, I1).map(z => `<li class="${W[z.tone] ? z.tone : ""}">${tx(z.text)}${W[z.tone] ? `<small data-noi18n>${W[z.tone]}</small>` : ""}</li>`).join("")}</ul>` : ""}${r.table ? `<table class="ai-tb${r.table.head.length > 3 ? " w" : ""}" data-noi18n><tr>${r.table.head.map(z => `<th>${E(z)}</th>`).join("")}</tr>${r.table.rows.map(q => `<tr>${q.map(z => `<td>${E(z)}</td>`).join("")}</tr>`).join("")}</table>` : ""}${few ? `<p class="ai-few" data-noi18n>${K("사례가 15건보다 적은 비율은 믿기 어려워요. 오르내림이 ±1% 안이었던 사례는 비율에서 뺐어요.", "Rates from fewer than 15 cases are not reliable. Cases that moved within ±1% are left out of the rate.")}</p>` : ""}${P1.note ? `<p class="ai-few" data-noi18n>${E(P1.note)}</p>` : ""}${show.map(part).join("")}${ev}`,
+      f: K(`Gemini가 사이트 자료를 정리한 설명이에요. 숫자는 사이트 자료와 대조했어요.${ds ? ` ${ds} 종가 기준.` : ""}`, `Written by Gemini from this site's data; numbers were checked against it.${ds ? ` As of ${ds} close.` : ""}`), go: L1.map(st).filter(Boolean).slice(0, 5).map(goName), nx: (k && ANS[k] && Qs[k] ? [k] : ASK[AI.menu].slice(0, 1)).filter(z => !show.includes(z) && (!Qs[z][2] || s1)) });
   }
 
   /* ── 기존 비서 기능(평단 평가·매매 시점·키워드 질문)은 함수 그대로 쓰고 그리는 자리만 이 화면으로 바꾼다 ── */
@@ -402,12 +482,13 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   }
   P.addEventListener("click", e => {
     const q = v => e.target.closest("[" + v + "]"); let b;
-    if (q("data-ai-x")) { close(); return; } if (q("data-ai-new")) { _chatLog = []; from = 0; AI.menu = menuNow(); AI.pick = null; AI.set = false; bar(); picker(); start(); return; }
+    if (q("data-ai-x")) { close(); return; } if (q("data-ai-new")) { _chatLog = []; from = 0; AI.menu = menuNow(); AI.pick = null; AI.set = false; AI.ctx = null; bar(); picker(); start(); return; }
     if ((b = q("data-ai-set"))) { AI.set = !AI.set; AI.pick = null; b.setAttribute("aria-expanded", AI.set); bar(); picker(); return; }
     if ((b = q("data-ai-tip"))) { put(TIP, tipOn() ? "0" : "1"); picker(); $("[data-ai-tip]").focus(); return; }
     if (q("data-ai-gm")) { put("ss-ai-ok", GM.agreed() ? "0" : "1"); GM.st = GM.st === null ? null : GM.st; GM.check().then(() => { if (AI.set) picker(); }); picker(); const z = $("[data-ai-gm]"); if (z) z.focus(); return; }
-    if ((b = q("data-ai-yes"))) { const y = b.dataset.aiYes === "1", w = AI.wait, o = b.closest(".ai-o"); put("ss-ai-ok", y ? "1" : "0"); if (o) { if (o.previousElementSibling) o.previousElementSibling.remove(); o.remove(); } AI.wait = null; if (w) { if (y) ask(w[0], w[1], w[2]); else if (w[1]) question(w[1], w[0]); else dunno(w[0]); } return; }
-    if ((b = q("data-ai-more"))) { const o = b.closest(".ai-o"); if (o && o._q) ask(o._q, o._k, o._s); return; }
+    if ((b = q("data-ai-yes"))) { const y = b.dataset.aiYes === "1", w = AI.wait, o = b.closest(".ai-o"); put("ss-ai-ok", y ? "1" : "0"); if (o) { if (o.previousElementSibling) o.previousElementSibling.remove(); o.remove(); } AI.wait = null; if (w) { if (y) ask(w[0], w[1], w[2]); else D.prep(w[2]).then(() => answer(w[2], w[1], w[0])); } return; }
+    if ((b = q("data-ai-re"))) { const o = b.closest(".ai-o"), P1 = o && o._P, s = P1 && D.get(b.dataset.aiRe); if (!s) return; P1.S = [s]; P1.F.amb = []; P1.mode = "one"; P1.from = "name"; AI.tk = s.ticker; bar(); if (GM.ready()) ask(o._q, o._k, P1); else answer(P1, o._k, o._q); return; }
+    if ((b = q("data-ai-more"))) { const o = b.closest(".ai-o"); if (o && o._q) { const s = o._s, P1 = D.plan(o._q, null, s); if (s) { P1.S = [s]; P1.mode = "one"; } else if (P1.mode === "free") P1.mode = { cross: "all", market: "market", peak: "all", flow: "theme", econ: "theme" }[o._k] || "free"; ask(o._q, o._k, P1); } return; }
     if (q("data-ai-old")) { _advMode = "classic"; put("adv-mode", "classic"); close(); open0(); return; }
     if ((b = q("data-ai-pick"))) { const k = b.dataset.aiPick; AI.ask = b.dataset.q || AI.ask; AI.pick = AI.pick === k ? null : k; AI.set = false; bar(); picker(); const i = pk.querySelector("input"); if (i) i.focus(); return; }
     if ((b = q("data-ai-menu"))) { AI.menu = b.dataset.aiMenu; AI.pick = null; bar(); picker(); start(); return; }
@@ -439,7 +520,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 
   fab.innerHTML = `${IC.ai}<span data-noi18n>${K("AI 비서", "AI")}</span>`; 
   fab.onclick = () => (AI.open ? close() : window.openAdvisor());
-  window.__aiKit = { AI, GM, facts, vet, namesIn, open, close, question, free, hint, tipShow, menuNow, Qs, ASK, tipOn };
+  window.__aiKit = { AI, GM, facts, vet, namesIn, plan: D.plan, answer, ANS, HEAD, open, close, question, free, hint, tipShow, menuNow, Qs, ASK, tipOn };
   /* 첫 방문: 자료가 그려진 뒤 한 번 */
   let n0 = 0; const t0 = setInterval(() => { if (state.data && document.querySelector("#tabs")) { clearInterval(t0); hint(menuNow); } else if (++n0 > 60) clearInterval(t0); }, 500);
 })();
