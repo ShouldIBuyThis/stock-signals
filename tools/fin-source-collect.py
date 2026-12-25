@@ -29,6 +29,10 @@ def fdic(P, out):
     # 손익은 그해 누계다. 누계끼리 빼면 그 사이 합병된 은행의 이익이 사라지므로 FDIC의 분기 전용 항목(…Q)을 쓴다.
     want = ["ASSET", "EQTOT", "ERNAST", "NCLNLS", "LNLSGR", "LNCRCD", "RBCT1C", "RWAJT", "NETINCQ", "NIMQ", "NONIIQ", "NONIXQ", "ELNATQ", "NTLNLSQ", "NTCRCDQ", "IGLTRDQ"]
     print("  분기 항목 없음:", [w for w in want if w not in names]); want = [w for w in want if w in names]
+    tot = next((w for w in ("RBC", "RBCT", "RBCTOT") if w in names), None)      # 총자본(BIS 총자본비율의 분자)
+    r = P.get(api, params={"filters": "REPDTE:20260930", "fields": "NAME,ASSET,RBCRWAJ,RWAJT" + ("," + tot if tot else ""), "sort_by": "ASSET", "sort_order": "DESC", "limit": "3"})
+    for d in (r.json().get("data", []) if r is not None and r.ok else []):
+        d = d["data"]; print("  총자본 대조", tot, d.get("NAME"), "신고", d.get("RBCRWAJ"), "계산", round(d[tot] / d["RWAJT"] * 100, 3) if tot and d.get(tot) else None)
     # SPECGRP 3 = FDIC가 '카드 전문'으로 분류한 은행
     for tag, flt in (("all", ""), ("card", "SPECGRP:3 AND ")):
         rows = {}
@@ -37,9 +41,9 @@ def fdic(P, out):
             if r is None or r.status_code != 200: print("  FDIC 합계 실패", tag, r is not None and r.text[:200]); continue
             for d in r.json().get("data", []): d = d.get("data", d); rows.setdefault(str(d.get("REPDTE")), {}).update(d)
         # 간편 자본규제(CBLR)를 고른 소형 은행은 위험가중자산을 신고하지 않는다. 분자만 섞이지 않게 분모를 신고한 은행만 따로 합한다.
-        r = P.get(api, params={"filters": flt + "RWAJT:[1 TO *] AND REPDTE:[20150331 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": "RBCT1C,RWAJT", "agg_limit": "400", "limit": "0"})
+        r = P.get(api, params={"filters": flt + "RWAJT:[1 TO *] AND REPDTE:[20150331 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": "RBCT1C,RWAJT" + ("," + tot if tot else ""), "agg_limit": "400", "limit": "0"})
         for d in (r.json().get("data", []) if r is not None and r.ok else []):
-            d = d.get("data", d); rows[str(d["REPDTE"])].update(c1=d["sum_RBCT1C"], rw=d["sum_RWAJT"], c1n=d["count"])
+            d = d.get("data", d); rows[str(d["REPDTE"])].update(c1=d["sum_RBCT1C"], rw=d["sum_RWAJT"], c1n=d["count"], tc=d.get("sum_" + tot) if tot else None)
         ks = sorted(rows); print("  FDIC", tag, len(ks), ks[:1], ks[-1:])
         json.dump([rows[k] for k in ks], open(os.path.join(out, f"fdic_{tag}.json"), "w"))
 
