@@ -30,6 +30,7 @@ const URL = process.argv[2] || 'http://localhost:8765/index.html';
       s.peak_reader.blk = { days: { [D[5]]: h.combo }, na: [] }; const now = prHlMatch(s).length; s.peak_reader = keep;
       return old === 0 && now > 0 ? 'ok' : `최근 3거래일 판정 오류(old ${old} · now ${now})`; });
     await pg.click('#btnCart'); await pg.waitForTimeout(200); const rv = await pg.$('[data-review]'); if (rv) { await rv.click(); await pg.waitForTimeout(400); }
+    else { await pg.click('.cu-all>summary'); await pg.click('[data-cu-old]'); await pg.waitForTimeout(400); }   // 새 장바구니(cart-ui.js): 같은 점검표가 '담은 종목 전체 점검' 안에 있다
     r.cart = await pg.evaluate(() => !!(document.getElementById('modalBox') && document.getElementById('modalBox').innerText.length > 50));
     r.sw = await pg.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     r.errs = errs;
