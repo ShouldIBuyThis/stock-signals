@@ -362,7 +362,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 
   /* ══ Gemini 설명 — 중계 서버로 '질문 + 화면에 보이는 자료'만 보내고, 답은 글자로만 받아 사이트 그래프와 함께 보여 준다 ══ */
   const MINE = /평단|평균 ?단가|매수가|(산|샀|매수한) (가격|금액)|\d+ ?주(?![일간차년])|투자금|계좌|잔고|보유 ?(수량|금액)|내 (보유|주식|계좌|수익)|average price|my (shares|holdings|account|position|cost)|\d+ shares/i;
-  const ADV = /(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
+  const ADV = /(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률(?!이? ?아니|은 ?아니)|(사|팔|매수하|매도하|들어가|담으)면 (좋|돼|되|괜찮|유리)|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
   const GM = {
     url: window.__AI_API || "https://stock-ai.zzz797911.workers.dev/", st: null, at: 0, p: null, memo: new Map(),
     agreed: () => get("ss-ai-ok", "") === "1", off: () => get("ss-ai-ok", "") === "0",
@@ -396,11 +396,15 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     const ns = [...own.keys()].sort((a, b) => b.length - a.length); return { ns, own, all: all.join("\n") };
   }
   const NO_ = /없|아니|않|\bno\b|\bnot\b|n't|without/i, LAB = [["황금신호", /황금\s?신호|golden signal/i], ["강한다중", /강한\s?다중|strong multi/i], ["다중신호", /다중\s?신호|(^|[^g]\s)multi signal/i]];
+  /* 소리 나는 대로 풀어 쓴 단위를 자료의 표기로 되돌린다(값은 그대로) */
+  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/브이왑/g, "VWAP").replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
+  const tidy = r1 => Object.assign({}, r1, { lead: unit(r1.lead), points: r1.points.map(z => Object.assign({}, z, { text: unit(z.text) })), table: r1.table && { head: r1.table.head.map(unit), rows: r1.table.rows.map(q => q.map(unit)) } });
+  const FLOW = /(자금|돈)[이은도을]?\s*[^.]{0,16}(흐르|흘러|몰리|몰려|쏠|들어오|들어가|유입|빠져)/;   /* 테마 등락은 자금 흐름이 아니다 */
   function vet(r1, f, t) {
-    if (!r1 || typeof r1.lead !== "string") return null; const H = shelf(f), every = checker(f + "\n" + t), memo = new Map(), cnt = new Set([r1.tickers.length, r1.points.length, r1.table ? r1.table.rows.length : 0]);
+    if (!r1 || typeof r1.lead !== "string") return null; r1 = tidy(r1); const H = shelf(f), every = checker(f + "\n" + t), memo = new Map(), cnt = new Set([r1.tickers.length, r1.points.length, r1.table ? r1.table.rows.length : 0]);
     const who = v => { let w = v; const o = []; H.ns.forEach(n => { if (w.includes(n)) { o.push(n); w = w.split(n).join(" "); } }); return o; };
     const fine = v => {
-      if (ADV.test(v)) return false; const o = who(v), w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
+      if (ADV.test(v) || (FLOW.test(v) && !NO_.test(v))) return false; const o = who(v), w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
       if (o.length) { const key = o.join(), src = o.map(n => H.own.get(n)).join("\n"); if (!memo.has(key)) memo.set(key, checker(src + "\n" + H.all + "\n" + t)); if (!memo.get(key)(w)) return false; if (!NO_.test(v) && LAB.some(q => q[1].test(v) && !src.includes(q[0]) && !src.includes({ 황금신호: "Golden", 강한다중: "Strong Multi", 다중신호: "Multi" }[q[0]]))) return false; return true; }
       return every(w);
     };
