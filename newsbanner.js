@@ -173,6 +173,7 @@ const CSS = `
 .nb-more{display:flex;align-items:center;gap:6px;width:100%;min-height:26px;padding:0 8px;border:0;border-radius:8px;background:var(--bg);font:inherit;font-size:11.5px;color:var(--muted);text-align:left;cursor:pointer}.nb-more i{flex:none;font-style:normal;font-size:10px;font-weight:700;line-height:1.5;padding:0 5px;border:1px solid var(--line);border-radius:5px}.nb-more span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-more b{font-weight:700;color:var(--ink);white-space:nowrap}.nb-more svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.nb-more[aria-expanded=true] svg{transform:rotate(180deg)}.nb-dt{border-top:1px solid var(--line);margin-top:9px;padding:11px 0 3px}.nb-dw{margin:0;padding:16px 0;text-align:center}
 .nb-main:has(.g4-mini){grid-template-columns:78px minmax(0,1fr)!important;column-gap:9px!important}.nb-stat .g4-src{font-size:11.5px}
 @container (max-width:419px){.nb-g .nb-sub p span{display:none}}
+@container (min-width:332px) and (max-width:419px){.nb-g .nb-sub{gap:4px}.nb-g .nb-ctl span{margin-right:2px}}
 @container (max-width:339px){.nb-tabs{gap:11px}.nb-tabs button{font-size:12.5px}.nb-list a{font-size:13.5px;gap:6px}.nb-stat{column-gap:9px}}
 @container (max-width:331px){
 .nb-m .nb-sub p span{display:none}.nb-view{--h:38px}.nb-list span{white-space:normal;line-height:1.32;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
