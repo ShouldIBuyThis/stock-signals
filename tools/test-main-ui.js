@@ -44,13 +44,26 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('[data-mu-mode=brief]'); await p.waitForTimeout(500); ok('클래식 → 브리핑 전환', await p.evaluate(() => document.querySelectorAll('.mu-sig').length === 1 && !document.querySelector('.mu-cbar')) && !p.er.length); await p.context().close();
   };
   /* 종목 이름 → 전체순위 카드 · 교차 규칙(같은 강한매수는 한 번만 센다) */
+  /* 대표 등급 하나 — 황금 > 강한다중 > 다중 > 강한매수. 네 칸의 합 = 종목 수, 날짜마다 신호 하나, 아래 등급은 자료에 그대로 남는다 */
+  const rep = async () => {
+    const p = await open(390, {}), T = ['gold', 'strict', 'multi', 'strong'], out = [];
+    for (let i = 0; i < 3; i++) {
+      out.push(await p.evaluate(T => { const z = document.querySelector('.mu-st'), t = [...z.children].map(d => +d.querySelector('b').textContent), M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), mk = document.querySelector('[data-mu-mkt]').dataset.muMkt;
+        const L = allStocks().filter(s => !s._benchmark && (mk === 'all' || (mk === 'kr') === /\.K[SQ]$/.test(s.ticker))).map(s => M.rowOf(s, mm)).filter(x => x && T.some(k => x.on[k])), top = x => T.find(k => x.on[k]), want = ['strong', 'strict', 'multi', 'gold'].map(k => L.filter(x => top(x) === k).length);
+        return { mk, t, want, n: L.length, sum: t.reduce((a, b) => a + b, 0), under: L.filter(x => T.filter(k => x.on[k]).length > 1).length, dup: [...document.querySelectorAll('.mu-tl li')].filter(l => l.querySelectorAll('button').length > 1).length }; }, T));
+      await p.click('[data-mu-mkt]'); await p.waitForTimeout(300);
+    }
+    ok(`대표 등급 네 칸의 합 = 신호가 있는 종목 수(전체·미장·국장)`, new Set(out.map(o => o.mk)).size === 3 && out.every(o => o.sum === o.n && o.t.join() === o.want.join()), JSON.stringify(out.map(o => [o.mk, o.t, o.n])));
+    ok('타임라인은 날짜마다 신호 하나 · 아래 등급 기록은 남아 있음', out.every(o => !o.dup) && !p.er.length, JSON.stringify(out.map(o => [o.dup, o.under])));
+    await p.context().close();
+  };
   const jump = async en => {
     const p = await open(390, { en }), t = `390px${en ? ' EN' : ''}`;
     const r = await p.evaluate(() => { const M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), bad = []; let n = 0;
       allStocks().filter(s => !s._benchmark).forEach(s => { const x = M.rowOf(s, mm), S = x && x.S; if (!S) return; const k = M.xState(S), a = M.xParts(S), R = M.xRows(S); n++;
-        if (['ok', 'sig'].includes(k) !== (a.length > 1 && k !== 'clash')) bad.push(s.ticker + ' 개수'); if (k === 'same' && !(R.up.length && R.up.every(q => q.site))) bad.push(s.ticker + ' 같은 신호'); if (new Set(a).size !== a.length) bad.push(s.ticker + ' 중복'); });
+        if (['ok', 'sig'].includes(k) !== (a.length > 1 && k !== 'clash')) bad.push(s.ticker + ' 개수'); const bear = S.cRisk || S.risk.some(g => ['orange', 'red'].includes(g[0].kind)), hit = !S.tUn && !S.cUn && !bear && !!(S.buy || R.up.some(q => q.site)) && (R.up.length > 0 || S.cBull); if (hit !== ['ok', 'sig'].includes(k)) bad.push(s.ticker + ' 규칙'); if (new Set(a).size !== a.length) bad.push(s.ticker + ' 중복'); });
       return { n, bad }; });
-    ok(`${t} 교차 = 서로 다른 상승 조건 2개 이상(전 종목 ${r.n})`, r.n > 100 && !r.bad.length, r.bad.slice(0, 5).join());
+    ok(`${t} 교차 = 최근 3거래일 매수 신호 + 오늘의 신호·캔들 신호(전 종목 ${r.n})`, r.n > 100 && !r.bad.length, r.bad.slice(0, 5).join());
     const b = await p.$('.mu-stk .nm'); if (!b) { ok(`${t} 이름을 누르면 전체순위 카드로 이동(오늘 카드 없음 — 건너뜀)`, true); await p.context().close(); return; }
     const k = await b.getAttribute('data-rankgoto'); await b.click(); await p.waitForTimeout(1500);
     const g = await p.evaluate(k => { const f = [...document.querySelectorAll('.focus, .card')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return { tab: state.tab, open: state.expanded.includes(k), seen: !!f }; }, k);
@@ -66,5 +79,5 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('[data-hx-reco]'); await p.waitForTimeout(300); ok(`${t} 누르면 기존 안내 창`, await p.evaluate(() => { const m = document.querySelector('.reco-guide'); return !!m && m.getClientRects().length > 0 && m.querySelectorAll('.guide-block').length === 4; }));
     ok(`${t} 추천기능 화면 오류 없음`, !p.er.length, p.er.join());
   };
-  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

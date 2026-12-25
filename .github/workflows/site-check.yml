@@ -17,6 +17,8 @@ on:
       - 'main-ui.js'
       - 'cart-ui.js'
       - 'ai-ui.js'
+      - 'ai-data.js'
+      - 'brief-ui.js'
       - 'cloudflare/ai-worker.mjs'
       - 'head-ui.js'
       - 'i18n*.js'
