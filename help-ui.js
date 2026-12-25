@@ -8,7 +8,7 @@
    · 색·글자·여백은 econ.js의 .oe 규격(--oe-*, --ep-*)과 같은 이름·같은 값이다. econ.js는 옵션·경제 탭을 처음 열 때만
      받기 때문에(지연 로딩) 그 CSS가 없는 화면에서도 똑같이 보이도록 토큰을 .hx-sh 안에만 따로 둔다.
    · .hx-inner = 기존 블록을 담는 칸. 글자 크기·줄 높이·자간을 페이지 기본값(body 14px, 640px 이하 13.5px)으로 되돌려 지금 사이트와 같은 모양으로 보이게 한다.
-   · STEP 영상 카드는 재디자인 승인 전이라 싣지 않는다(끼울 자리는 아래 hxHelp 안에 주석으로 표시). */
+   · STEP 영상 줄(2026-12-25 승인)은 접힌 채 싣는다. 펼치면 목록(hv-list.js)만, 카드를 눌러 재생할 때 엔진(hv-player.js)과 그 편(hv-s0N.js)만 받는다. */
 (function () {
   if (window.__hxOn) return; window.__hxOn = 1;
   const E = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -272,6 +272,24 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   }
   /* 실물경제 줄을 펼칠 때만 요약 자료를 받는다(다시 그려져 열린 채 돌아올 때도 같은 길로 온다). toggle은 위로 안 올라와서 캡처로 듣는다 */
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "A") loadDash(); }, true);
+  /* 2026-12-25 사용자 지시 "모든 도움말 기본 접힘, 한 번에 한 항목만 펼치기, 영상은 펼친 후 재생할 때만 로딩".
+     한 번에 한 항목만 펼친다 — 같은 단계에서 다른 줄을 열면 먼저 열려 있던 줄은 닫는다. 닫힐 때는 안쪽에 열어 둔 것도 같이 닫아, 다시 열면 접힌 상태로 시작한다.
+     위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
+  let hvP = null;
+  const hvMount = () => {
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=1"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
+  };
+  document.addEventListener("toggle", e => {
+    const d = e.target; if (!d || !d.matches || !d.matches("details")) return;
+    const root = d.closest(".hx-sh"); if (!root) return;
+    if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }
+    const up = d.parentElement.closest("details"), top0 = d.getBoundingClientRect().top;
+    root.querySelectorAll("details[open]").forEach(o => { if (o !== d && !o.contains(d) && o.parentElement.closest("details") === up) o.open = false; });
+    const keep = () => { const dy = d.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); };
+    keep(); requestAnimationFrame(keep);
+    if (d.getAttribute("data-hx") === "hv") hvMount();   /* 목록만 받는다. 재생 엔진·장면은 카드를 눌러 재생할 때 hv-list.js가 그 편만 받는다 */
+  }, true);
 
   window.hxHelp = function (origHtml) {
     const box = document.createElement("div"); box.innerHTML = origHtml;
@@ -300,7 +318,8 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     rows += `<p class="hx-g">적중률</p>`
       + rowN("A", "실물경제 · 섹터별 적중률", keyA(), secA()) + rowN("B", "기술적 신호 · 개별주 적중률", keyB(), secB(valid ? valid.outerHTML : "")) + rowN("C", "시장 흐름 · 나스닥 적중률", ["보류", "", 1], secC());
     setTimeout(loadDash, 0);   /* 섹터 줄의 숫자를 채우려고 도움말을 열 때 요약 자료 1건을 받는다(한 번만 · 첫 화면 요청은 그대로 0) */
-    /* STEP 영상 카드 자리 — 재디자인 승인 뒤 여기(적중률 세 줄과 상세 도움말 사이)에 끼운다. 지금은 싣지 않는다(help-video.js도 받지 않는다). */
+    /* STEP 영상 — 기본 접힘. 펼치기 전에는 아무 파일도 받지 않는다(hv-list.js → 재생 때 hv-player.js + 그 편 hv-s0N.js). 자막·화면이 한국어뿐이라 영어 화면에는 넣지 않는다. */
+    if (window.__LANG !== "en") rows += `<p class="hx-g">영상으로 배우기</p>` + row("hv", `<span aria-hidden="true">▶ </span>STEP 영상`, "", "따라 하며 배우기", `<div class="hx-inner"><div id="hxHv"></div></div>`);
     if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => row("d", E(own(k.querySelector("h3")) || "상세 설명"), "", "", `<div class="hx-inner hx-raw">${k.outerHTML}</div>`)).join("");
     return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><h2 class="hx-hl">데이터로 증명하는 지금이니</h2>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
   };

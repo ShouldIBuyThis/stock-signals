@@ -13,6 +13,7 @@ on:
       - 'newsbanner.js'
       - 'themeflow.js'
       - 'help-ui.js'
+      - 'hv-*.js'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
