@@ -31,6 +31,8 @@ on:
       - 'tools/test-main-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-ai-ui.js'
+      - 'tools/test-fin-ui.js'
+      - 'tools/fin-industry.py'
       - 'tools/ai-worker-test.mjs'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
@@ -100,6 +102,12 @@ jobs:
           node tools/test-ai-ui.js
           BROWSER=webkit node tools/test-ai-ui.js ans
           BROWSER=webkit node tools/test-ai-ui.js gem
+      - name: 금융산업·수익성(전문가 전용 · 펼칠 때만 받기 · 숫자와 문장 일치 · 빈 자료 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/fin-industry.py --selftest
+          node tools/test-fin-ui.js
+          BROWSER=webkit node tools/test-fin-ui.js
       - name: 모바일·PC 표시
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |
