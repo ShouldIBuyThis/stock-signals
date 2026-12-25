@@ -74,7 +74,7 @@
     ".mu-sub{font-size:16px;font-weight:650;letter-spacing:-.03em;margin:28px 0 2px!important}",
     "@media(min-width:760px){.mu-list{display:grid;grid-template-columns:1fr 1fr;column-gap:48px;align-items:start}}",
     ".mu-stk{border-top:1px solid var(--mu-dv);padding:20px 0 14px;min-width:0}.mu-list>.mu-stk:first-child{border-top:0}@media(min-width:760px){.mu-list>.mu-stk:nth-child(2){border-top:0}}",
-    ".mu-sh{display:flex;align-items:flex-start;gap:12px}.mu-sh .nm{flex:1;min-width:0}",
+    ".mu-sh{display:flex;align-items:flex-start;gap:12px}.mu-sh .nm{flex:1;min-width:0;border:0;background:none;padding:0;margin:0;font:inherit;text-align:left;color:inherit;cursor:pointer}.mu-sh .nm .mu-chev.go{transform:rotate(-45deg);width:6px;height:6px;margin:1px 0 0 1px;flex:none}",
     ".mu-sh .nm b{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:650;line-height:1.4;letter-spacing:-.03em;min-width:0}.mu-sh .nm b>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-sh .nm b .mu-sp{color:var(--mu-gold)}",
     ".mu-sh small{display:block;font-size:12.5px;line-height:1.5;color:var(--mu-t3)}",
     ".mu-sh .pr{flex:none;text-align:right}.mu-sh .pr b{display:block;font-size:16px;font-weight:600;line-height:1.6}.mu-sh .pr .up{color:var(--up,#e5484d)}.mu-sh .pr .down{color:var(--down,#3b82f6)}",
@@ -110,6 +110,7 @@
     ".mu-chd{margin-top:12px}.mu-chd>summary{display:inline-block;list-style:none}.mu-chd>summary::-webkit-details-marker{display:none}",
     ".mu-chart{margin-top:12px;border-radius:14px;background:var(--mu-sf);padding:12px 8px 6px}.mu-chart p{font-size:12.5px;color:var(--mu-t3);padding:0 6px 6px;word-break:keep-all}.mu-idc svg{overflow:visible}",
     ".mu-tfb{display:inline-flex;gap:2px;margin:0 6px 8px;padding:2px;border-radius:9px;background:var(--mu-bg)}.mu-tfb button{font-size:12.5px;border:0;border-radius:7px;padding:4px 12px;background:none;color:var(--mu-t2);cursor:pointer}.mu-tfb button.on{background:var(--mu-sf);color:var(--mu-t1);font-weight:600}",
+    ".mu .mu-daily{--text:var(--mu-t1)}.mu .mu-daily svg path[fill='#111']{fill:var(--mu-t1)}",   /* 다크에서 '마지막 봉' 글자가 묻히지 않게 */
     ".mu-daily .sb-sec2{margin:0}.mu-daily .sb-sec2>summary{display:none}",
     ".mu-acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}.mu-btn{font-size:13.5px;font-weight:500;color:var(--mu-t1);background:var(--mu-sf);border:0;border-radius:11px;padding:10px 15px;cursor:pointer}",
     ".mu-more-btn{display:block;width:100%;margin-top:6px;min-height:46px;font-size:14px;font-weight:500;color:var(--mu-t2);background:var(--mu-sf);border:0;border-radius:13px;cursor:pointer}",
@@ -261,7 +262,7 @@
       const cand = H.gold.slice(0, 3).indexOf("cand");
       if (!on.strong && !on.gold) return;
       const t0 = H.lab[0], g0 = H.gold[0];
-      const C = crossOf(s), S = stOf(C);
+      const C = crossOf(s), S = Object.assign(stOf(C), { buy: buyNow(on) });
 
       const both = S.both;
       const rank = g0 === "on" ? 0 : both ? 1 : t0 === "strict" ? 2 : t0 === "multi" ? 3 : t0 === "strong" ? 4 : 5 + (on.strong ? on.strong.last : 3);
@@ -364,11 +365,24 @@
   function xState(S) {
     if (S.tUn || S.cUn) return "un";
     const bear = S.cRisk || S.risk.some(g => g[0].kind === "orange" || g[0].kind === "red"), bull = S.bull.length > 0 || S.cBull;
-    return bull && bear ? "clash" : S.both ? "ok" : S.cBull && S.bull.length ? "dup" : S.bull.length ? "today" : S.cBull ? "candle" : "none";
+    if (bull && bear) return "clash";
+    if (xParts(S).length > 1) return S.both ? "ok" : "sig";
+    return S.cBull && S.bull.length ? "dup" : S.bull.length ? (S.bull.every(g => g.every(x => x.site)) ? "same" : "today") : S.cBull ? "candle" : "none";
   }
-  const XT = { ok: ["g", "교차 충족", "Both met", ""], today: ["n", "교차 미충족", "Not met", " off", "오늘의 신호만", "today's signal only"], candle: ["n", "교차 미충족", "Not met", " off", "캔들 신호만", "candle signal only"],
+  /* 2026-12-25 사용자 지적 "강한매수 + 오늘의 신호면 교차 1개" — 매수 신호(강한매수·다중신호·강한다중) · 오늘의 신호 · 캔들 신호 가운데 '서로 다른' 상승 조건을 센다.
+     오늘의 신호판의 '반등·추세 강한매수'(x.site)는 강한매수와 같은 판정이라 한 번만 센다. 같은 코드의 캔들 신호도 한 번만. */
+  function xParts(S) {
+    const R = xRows(S), site = S.bull.some(g => g.some(x => x.site)), up = R.up.filter(x => !x.site), nm = v => E(EN() ? TRX(clean(v)) : clean(v)), a = [];
+    if (S.buy || site) a.push(L(S.buy || "strong"));
+    if (up.length) a.push(nm(up[0].name) + (up.length > 1 ? K(` 외 ${up.length - 1}개`, ` +${up.length - 1}`) : ""));
+    if (S.cBull && !R.dupC) a.push(nm(pwName(S.pw)));
+    return a;
+  }
+  /* 교차 한 줄에 쓸 값 [점 색, 이름, 덧붙임, 칸 모양] */
+  function xLab(S) { const st = xState(S), t = XT[st]; if (st === "ok" || st === "sig") { const a = xParts(S), n = a.length - 1; return ["g", K(`교차 ${n}개 충족`, `${n} overlap${n > 1 ? "s" : ""}`), a.join(" × "), ""]; } return [t[0], K(t[1], t[2]), t[4] ? K(t[4], t[5]) : "", t[3]]; }
+  const XT = { ok: ["g", "교차 충족", "Overlap", ""], sig: ["g", "교차 충족", "Overlap", ""], same: ["n", "교차 미충족", "Not met", " off", "오늘의 신호도 같은 강한매수예요", "today's signal is the same Strong Buy"], today: ["n", "교차 미충족", "Not met", " off", "오늘의 신호만", "today's signal only"], candle: ["n", "교차 미충족", "Not met", " off", "캔들 신호만", "candle signal only"],
     dup: ["n", "중복 조건", "Same condition", " off", "교차 미충족", "not met"], none: ["n", "교차 없음", "Neither", " off"], clash: ["r", "방향 불일치", "Signals conflict", " no"], un: ["y", "확인 불가", "Cannot confirm", " un"] };
-  const xLine = (st, chev) => { const t = XT[st]; return `<p class="xs${t[3]}" data-noi18n>${dot(t[0])}${K(t[1], t[2])}${t[4] ? `<span>${K(t[4], t[5])}</span>` : ""}${chev ? '<i class="mu-chev" aria-hidden="true"></i>' : ""}</p>`; };
+  const xLine = (S, chev) => { const t = xLab(S); return `<p class="xs${t[3]}" data-noi18n>${dot(t[0])}${t[1]}${t[2] ? `<span>${t[2]}</span>` : ""}${chev ? '<i class="mu-chev" aria-hidden="true"></i>' : ""}</p>`; };
   /* 신호가 무엇을 보고 켜졌는지 한 줄(정의는 pattern_flags.py 그대로 · 종류: ma 이동평균선 / shape 캔들 모양 / ind 지표). 전체 조건·원문은 신호 이름을 누르면 나온다 */
   const SH = {
     SITE_rev: ["하락 뒤 반등 조건", "Rebound after a fall", "ind"], SITE_pull: ["상승 중 눌림목 조건", "Dip in an uptrend", "ma"],
@@ -426,9 +440,9 @@
       const c = pw && !R.dupC ? thumb(s, pw.code) + nameBtn(s, "c", pw.code, pwName(pw)) + `<p class="w">${dot(S.cBull ? "g" : "r")}${q ? T(q[0], q[1]) : N(pw.why || pw.label)}</p>` + vfS(bestPw(s, pw), sv) : cn;
       return `<div class="mu-xg"><div>${kT}${a}</div><div>${kC}${c}</div></div>`;
     };
-    if (st === "ok") return `<div class="mu-x ok">${xLine(st)}${full()}${risk}</div>`;
+    if (st === "ok") return `<div class="mu-x ok">${xLine(S)}${full()}${risk}</div>`;
     const open = MU.b1.has(s.ticker);
-    return `<details class="mu-x mu-b1" data-t="${E(s.ticker)}"${open ? " open" : ""}><summary>${xLine(st, true)}<div class="mu-xg mu-xn"><div>${kT}${tn}</div><div>${kC}${cn}</div></div></summary>${open ? full() : ""}</details>${risk}`;
+    return `<details class="mu-x mu-b1" data-t="${E(s.ticker)}"${open ? " open" : ""}><summary>${xLine(S, true)}<div class="mu-xg mu-xn"><div>${kT}${tn}</div><div>${kC}${cn}</div></div></summary>${open ? full() : ""}</details>${risk}`;
   }
   /* 접힌 근거는 펼칠 때 만든다 */
   function xFill(d) { if (d.querySelector(":scope>.mu-xg")) return; const x = sigRows().find(r => r.s.ticker === d.dataset.t); if (!x) return; const t = mk("div", "", xBlk(x, x.S)), g = t.querySelector("details>.mu-xg:not(.mu-xn)"); if (g) d.appendChild(g); }
@@ -476,7 +490,7 @@
     const s = x.s, H = x.H, S = x.S, I = intraday(s), open = MU.det.has(s.ticker), gIdx = H.gold.slice(0, 3).indexOf("on"), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length);
     let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
     return `<article class="mu-stk" data-t="${E(s.ticker)}">
-      <div class="mu-sh"><div class="nm"><b><span>${E(s.name || s.ticker)}</span>${gIdx >= 0 ? SPK(15) : ""}</b><small data-noi18n>${E(s.ticker)}</small></div><div class="pr" data-noi18n>${price}</div></div>
+      <div class="mu-sh"><button type="button" class="nm" data-rankgoto="${E(s.ticker)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || s.ticker)}</span>${gIdx >= 0 ? SPK(15) : ""}<i class="mu-chev go" aria-hidden="true"></i></b><small data-noi18n>${E(s.ticker)}</small></button><div class="pr" data-noi18n>${price}</div></div>
       ${tlHtml(x)}${xBlk(x, S)}${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}
       <details class="mu-det" data-t="${E(s.ticker)}"${open ? " open" : ""}><summary><span data-noi18n>${K("자세히", "Details")}</span><span class="mu-chev"></span></summary>${open ? detHtml(x, x.C, I, auto) : ""}</details>
     </article>`;
@@ -527,7 +541,7 @@
     const cnt = k => rows.filter(x => x.on[k]).length, now = k => rows.filter(x => x.on[k] && x.on[k].now === true).length, fresh = k => rows.filter(x => x.on[k] && x.on[k].known && x.on[k].from === 0).length;
     const dates = {}; list.forEach(s => { const k = isKr(s) ? K("국장", "KR") : isHk(s) ? K("홍콩", "HK") : K("미장", "US"); if (!dates[k] || s.last_date > dates[k]) dates[k] = s.last_date; });
     const basis = Object.keys(dates).map(k => k + " " + md(dates[k])).join(" · ");
-    const nA = rows.filter(x => xState(x.S) === "ok").length, nUn = rows.filter(x => !x.on.gold && x.cand >= 0).length;
+    const nA = rows.filter(x => ["ok", "sig"].includes(xState(x.S))).length, nUn = rows.filter(x => !x.on.gold && x.cand >= 0).length;
     const lead = !list.length ? K("표시할 종목이 없어요", "No stocks to show") : rows.length ? K(`${mz === "all" ? "" : mn + " "}${rows.length}종목에서 매수 신호가 켜졌어요`, `Buy signals turned on for ${rows.length} ${mz === "all" ? "" : mn + " "}stocks`) : mz === "all" ? K("켜진 매수 신호가 없어요", "No buy signal is on") : K(`${mn}에는 켜진 매수 신호가 없어요`, `No buy signal is on for ${mn} stocks`);
     /* 신호 이름을 누르면 짧은 설명 팝업(상세보기에서 기존 설명 창으로 이어진다) */
     const tile = (k, cls) => `<div class="${cls || ""}"><button type="button" class="tn${EN() ? " en" : ""}" data-mu-pop="${k}" aria-haspopup="dialog" aria-expanded="false" title="${E(K("신호 설명 보기", "What this signal means"))}">${L(k)}</button><b>${cnt(k)}</b><small>${K("오늘 ", "today ")}${now(k)}</small></div>`;
@@ -536,7 +550,7 @@
     return `<p class="mu-big" data-noi18n>${lead}</p>
       <p class="mu-bs" data-noi18n>${K("최근 3거래일 · ", "Last 3 trading days · ")}${E(basis)} ${K("종가 기준", "close")}</p>
       <div class="mu-st" data-noi18n>${tile("strong")}${tile("strict")}${tile("multi")}${tile("gold", "g")}</div>
-      ${rows.length ? `<p class="mu-new" data-noi18n>${K("오늘의 신호·캔들 신호 교차 충족 ", "Both signals met ")}<em>${nA}</em>${K("종목", "")}${fr ? K(" · 오늘 새로 켜짐 ", " · new today ") + fr : ""}</p>` : ""}
+      ${rows.length ? `<p class="mu-new" data-noi18n>${K("교차 충족 ", "Overlap met on ")}<em>${nA}</em>${K("종목", "")}${fr ? K(" · 오늘 새로 켜짐 ", " · new today ") + fr : ""}</p>` : ""}
       ${rows.length ? `<p class="mu-sub" data-noi18n>${K("종목별로 보기", "By stock")}</p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rows.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rows.length - NV()}종목 더 보기`, `Show ${rows.length - NV()} more`)}</button>` : ""}` : ""}
       <details class="mu-how" data-h="sig"${MU.how.has("sig") ? " open" : ""}><summary><span data-noi18n>${K("숫자 읽는 법", "How to read the numbers")}</span><span class="mu-chev"></span></summary><ul data-noi18n>
         <li>${K("큰 숫자는 최근 3거래일 안에 켜진 종목 수예요. 강한매수에 강한다중과 다중신호가 들어 있어 더하지 않아요.", "Big numbers count stocks whose signal was on within 3 trading days. Strong Buy already includes Strong Multi and Multi signal.")}</li>
@@ -544,7 +558,7 @@
         <li>${K("‘이 종목’ 비율은 그 종목만의 과거 기록, 신호 이름 아래 적중률은 같은 신호가 뜬 모든 종목의 기록이에요. 검증한 기간 중 가장 높았던 기간의 값이라 신호 이름을 누르면 다른 기간도 볼 수 있어요.", "“This stock” is that stock's own record; the hit rate under a signal name covers every stock with that signal, for its best validated period. Tap the name for other periods.")}</li>
         <li>${K("‘이 종목’의 오른 비율은 ±1% 안의 보합을 빼고 계산하지만 건수에는 보합도 들어 있어요. 15건보다 적으면 흐리게 적어요.", "For “This stock”, flat moves within ±1% are excluded from the share but included in the case count. Fewer than 15 cases are shown in a lighter tone.")}</li>
         <li>${K("장중 신호의 55%는 표시 기준이에요. 상승을 보장하지 않고, VWAP 위·아래는 위치만 알려 줘요.", "55% is only the display threshold for intraday signals. Above/below VWAP only tells position.")}</li>
-        <li>${K("교차 충족은 서로 다른 상승 조건이 같은 날 함께 나왔다는 뜻이에요. 오를 확률을 뜻하지 않아요.", "“Both met” means two different bullish conditions appeared on the same day. It is not a probability of rising.")}</li>
+        <li>${K("교차는 매수 신호·오늘의 신호·캔들 신호 가운데 서로 다른 상승 조건이 같은 날 함께 나온 수예요. ‘반등 강한매수’처럼 강한매수와 같은 신호는 한 번만 세요. 오를 확률을 뜻하지 않아요.", "An overlap counts different bullish conditions on the same day among buy signals, today's signals and candle signals. “Rebound Strong Buy” is the same signal as Strong Buy, so it counts once. It is not a probability of rising.")}</li>
         <li>${K("신호마다 따로 검증한 값이라 서로 더하거나 곱하지 않아요.", "Each signal is validated on its own; rates are never combined.")}</li>
         <li>${K("하루 한 번, 장이 끝난 뒤 종가로 갱신해요(미국장 05:40~06:40 · 한국장 16:40). 몇십 분 늦을 수 있고 프리장·장중 값은 쓰지 않아요.", "Updated once a day from closing prices (US 05:40–06:40, Korea 16:40 KST). It can be some tens of minutes late; pre-market and intraday prices are not used.")}${state.data && state.data.generated_at ? K(" 마지막 갱신 ", " Last update ") + E(state.data.generated_at) : ""}</li></ul></details>
       <p class="mu-note" data-noi18n>${K("참고용 정보예요. 매수·매도 추천이 아니에요.", "For reference only — not a recommendation to buy or sell.")}</p>`;
@@ -795,8 +809,9 @@
   const idp = document.getElementById("idPanel");
   if (idp) new MutationObserver(() => { clearTimeout(MU.idT); MU.idT = setTimeout(() => { if (document.body.classList.contains("mu-on")) paintSig(); }, 400); }).observe(idp, { childList: true, subtree: true });
   /* 장바구니 화면(cart-ui.js)이 같은 표시 부품을 쓰게 여는 연결부 — 읽기 전용, 화면에는 아무 영향이 없다 */
-  const rowOf = (s, mm) => { const H = histOf(s, mm), C = crossOf(s); return { s: s, H: H, on: { strong: onset(H.lab, ON.strong), strict: onset(H.lab, ON.strict), multi: onset(H.lab, ON.multi), gold: onset(H.gold, ON.gold) }, C: C, S: stOf(C) }; };
-  window.__muKit = { MU, K, E, T, N, md, L, SPK, mk, isKr, dot, clean, nf, px, pwName, HZ, XT, onStr, xState, xRows, xBlk, tlHtml, recOf, recGrid, intraday, vwS, chartBox, idMain, drawCharts, popKind, popSig, rowOf };
+  function buyNow(on) { return ["strict", "multi", "strong"].find(k => on[k] && on[k].now === true) || null; }   /* 오늘 켜져 있는 매수 신호 */
+  const rowOf = (s, mm) => { const H = histOf(s, mm), C = crossOf(s), on = { strong: onset(H.lab, ON.strong), strict: onset(H.lab, ON.strict), multi: onset(H.lab, ON.multi), gold: onset(H.gold, ON.gold) }; return { s: s, H: H, on: on, C: C, S: Object.assign(stOf(C), { buy: buyNow(on) }) }; };
+  window.__muKit = { MU, K, E, T, N, md, L, SPK, mk, isKr, dot, clean, nf, px, pwName, HZ, XT, onStr, xState, xParts, xLab, xRows, xBlk, tlHtml, recOf, recGrid, intraday, vwS, chartBox, idMain, drawCharts, popKind, popSig, rowOf };
   apply();
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-mu-mode]"); if (!b) return;
