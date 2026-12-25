@@ -1,13 +1,13 @@
 /* 첫 화면(main-ui.js · head-ui.js) 회귀 시험 — 표시만 본다. 사용: (저장소 루트에서) node tools/test-main-ui.js
    신호가 하나도 없는 날도 통과해야 한다. 외부 주소는 전부 끊고 저장소 파일만 쓴다. */
-const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '..');
+const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' };
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패', n, x); };
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
-  await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await chromium.launch();
+  await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
   const open = async (w, opt = {}) => {
-    const c = await b.newContext({ viewport: { width: w, height: 844 } }), p = await c.newPage(); p.er = []; p.on('pageerror', e => p.er.push(e.message));
+    const c = await b.newContext({ viewport: { width: w, height: 844 } }), p = await c.newPage(); p.er = []; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 화면 폭을 바꿀 때 사파리가 내는 무해한 알림 — 오류가 아니다 */
     await p.route('**/*', async r => { const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (m && fs.existsSync(path.join(ROOT, m[1]))) return r.fulfill({ path: path.join(ROOT, m[1]), headers: { 'access-control-allow-origin': '*' } }); return /^http:\/\/localhost/.test(u) ? r.continue() : r.abort(); });
     if (opt.classic) await p.addInitScript(() => localStorage.setItem('ss-main-view', 'classic'));
     await p.goto(base + (opt.en ? '?lang=en' : '')); await p.waitForFunction(() => typeof state !== 'undefined' && state.data && allStocks().length > 0 && document.querySelector('.mu-seg'), null, { timeout: 60000 }); await p.waitForTimeout(opt.en ? 4000 : 600); return p;
@@ -18,7 +18,12 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok(`${t} 브리핑 한 개 · 집계 4칸 · 카드마다 교차 여부`, a.sig === 1 && a.tiles === 4 && a.stk.every(Boolean), `카드 ${a.stk.length}`);
     ok(`${t} 처음에는 설명 버튼·TOP 5 접힘 · 테마별 종목 있음`, !a.gx && !a.t5 && a.sec > 0);
     const mk = []; for (let i = 0; i < 4; i++) { if (i) { await p.click('[data-mu-mkt]'); await p.waitForTimeout(150); } mk.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig .mu-h').getBoundingClientRect(); return { m: document.querySelector('[data-mu-mkt]').dataset.muMkt, n: [...document.querySelectorAll('.mu-st b')].map(x => +x.textContent), h: h.height, g: state.market }; })); }
-    ok(`${t} 시장 전환: 전체 → 미장 → 국장 → 전체 · 미장+국장 = 전체 · 기존 시장 필터 그대로`, mk.map(x => x.m).join() === 'all,us,kr,all' && mk[0].n.every((v, i) => v === mk[1].n[i] + mk[2].n[i] && v === mk[3].n[i]) && mk.every(x => x.h < 40 && x.g === 'all'), mk.map(x => x.n.join('/')).join(' · '));
+    ok(`${t} 시장 전환: 전체 → 미장 → 국장 → 전체 · 미장+국장 = 전체 · 기존 시장 필터 그대로`, mk.map(x => x.m).join() === 'all,us,kr,all' && mk[0].n.every((v, i) => v === mk[1].n[i] + mk[2].n[i] && v === mk[3].n[i]) && mk.every(x => x.h < 40 && x.g === 'all'), mk.map(x => x.n.join('/')).join(' · ') + ' · 줄 높이 ' + mk.map(x => Math.round(x.h)).join('/'));
+    if (w === 390) {   /* 제목 줄은 좁은 폰에서도 한 줄 — 글꼴 폭이 달라도 버티게 남는 폭까지 본다 */
+      const row = []; for (const v of [360, 375, 384, 390, 402, 412]) { await p.setViewportSize({ width: v, height: 844 }); await p.waitForTimeout(80); row.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig>.mu-h'), H = h.getBoundingClientRect(), k = [...h.children].map(x => x.getBoundingClientRect().width); return { h: Math.round(H.height), s: Math.round(H.width - k[0] - k[1] - parseFloat(getComputedStyle(h).columnGap)) }; })); }
+      await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(80);
+      ok(`${t} 제목 줄이 360~412px에서 한 줄`, row.every(r => r.h < 40 && r.s >= 0), `남는 폭 ${row.map(r => r.s).join('·')}px`);
+    }
     await p.click('[data-mu-info]'); const pops = [];
     for (const k of ['strong', 'multi', 'strict', 'gold', 'today', 'candle']) { await p.evaluate(k => document.querySelector(`.mu-gx [data-mu-pop=${k}]`).click(), k); await p.waitForTimeout(220); pops.push(await p.evaluate(() => { const q = document.querySelectorAll('.mu-pop'), r = q[0] && q[0].getBoundingClientRect(); return q.length === 1 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && q[0].querySelector('.ph').textContent.length > 4; })); }
     ok(`${t} 신호 설명 6종 — 한 번에 하나 · 화면 안`, pops.every(Boolean), pops.join());
@@ -26,6 +31,11 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await p.waitForFunction(() => document.querySelector('.mu-m3'), null, { timeout: 15000 }).catch(() => {});
     const m = await p.evaluate(async () => { const e = await (await fetch('backtest/econ_dash.json')).json(), c = e.core.find(x => /^AI 종합/.test(x.title || '')), n = document.querySelector('.mu-mkt'); return { three: n.querySelectorAll('.mu-m3>div').length, table: n.querySelectorAll('table, details').length, win: !c || c.ind.win == null || n.innerText.includes(c.ind.win + '%') }; });
     ok(`${t} 마켓 브리핑 세 칸 · 표 없음 · 적중률은 자료 값 그대로`, m.three === 3 && !m.table && m.win);
+    /* 글자만 있으면 통과하던 빈틈(2026-12-25: 시장 버튼과 스타일 이름이 겹쳐 상자가 24px로 눌림) — 실제 자리를 잰다 */
+    const g = await p.evaluate(() => { const n = document.querySelector('.mu-mkt'), R = e => e.getBoundingClientRect(), s = R(n), x = R(n.querySelector('.mu-mk')), L = [...n.querySelectorAll('.mu-h,.mu-mid,.mu-m3,.mu-ml,.mu-go')].map(R), nx = n.nextElementSibling; return { box: x.width > s.width * .8 && x.height > 150, order: L.every((q, i) => !i || q.top >= L[i - 1].bottom - 2 || q.left >= L[i - 1].right - 2), inn: L.every(q => q.left >= s.left - 1 && q.right <= s.right + 1 && q.bottom <= s.bottom + 1), nx: !nx || R(nx).top >= s.bottom - 1, h: Math.round(x.height) }; });
+    ok(`${t} 마켓 브리핑 칸이 겹치거나 상자 밖으로 나가지 않음`, g.box && g.order && g.inn && g.nx, JSON.stringify(g));
+    const f = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), hid = () => { const c = getComputedStyle(document.getElementById('fabAi')); return +c.opacity < .05 && c.pointerEvents === 'none'; }, o = []; scrollTo(0, 0); await w(350); o.push(!hid()); for (const y of [200, 500, 900]) { scrollTo(0, y); await w(60); } await w(350); o.push(innerWidth > 1099 ? true : hid()); scrollTo(0, 700); await w(350); o.push(!hid()); return o; });
+    ok(`${t} AI 비서 버튼: 맨 위 보임 → 내려 읽으면 비켜남 → 올리면 다시 보임`, f.every(Boolean), f.join());
     if (en) { const ko = await p.evaluate(() => (document.querySelector('.mu-sig').innerText + document.querySelector('.mu-mkt').innerText).split('\n').filter(l => /[가-힣]/.test(l))); ok(`${t} 영어 화면에 한글 없음`, !ko.length, ko.slice(0, 4).join(' / ')); }
     ok(`${t} 가로 넘침·오류 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };

@@ -81,10 +81,16 @@ jobs:
           python tools/test_sp500_spread.py
           node tools/test-newsbanner.js
       - name: 첫 화면 브리핑(교차 여부 · 신호 설명 · 마켓 브리핑 · 클래식 전환 · 영어)
-        run: node tools/test-main-ui.js
+        run: |
+          node tools/test-main-ui.js
+          BROWSER=webkit node tools/test-main-ui.js
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
-        run: node tools/test-cart-ui.js
+        if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
+        run: |
+          node tools/test-cart-ui.js
+          BROWSER=webkit node tools/test-cart-ui.js
       - name: 모바일·PC 표시
+        if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |
           python -m http.server 8765 >/dev/null 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:8765/index.html >/dev/null && break; sleep 1; done

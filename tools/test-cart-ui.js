@@ -1,6 +1,6 @@
 /* 장바구니(cart-ui.js) 회귀 시험 — 표시만 본다. 사용: (저장소 루트에서) node tools/test-cart-ui.js
    외부 주소는 전부 끊고 저장소 파일만 쓴다. 담는 종목은 그날 자료에서 고르므로 종목이 빠져도 시험이 깨지지 않는다. */
-const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '..');
+const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' };
 let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패', n, x); };
@@ -11,11 +11,11 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
     fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); });
   });
   await new Promise(r => srv.listen(0, r));
-  const base = `http://localhost:${srv.address().port}/index.html`, b = await chromium.launch();
+  const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
 
   const open = async (w, en, dark) => {
     const c = await b.newContext({ viewport: { width: w, height: 844 }, colorScheme: dark ? 'dark' : 'light' }), p = await c.newPage();
-    p.er = []; p.ask = 0; p.on('pageerror', e => p.er.push(e.message));
+    p.er = []; p.ask = 0; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 사파리의 무해한 크기 알림 */
     await p.route('**/*', async r => {
       const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/);
       if (/intraday|workers\.dev/.test(u)) p.ask++;
