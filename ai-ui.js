@@ -328,7 +328,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   function keep(P1, q, a, more) { const c = ctx(), l = P1 ? P1.S.concat(P1.old).map(s => s.ticker) : []; if (l.length) c.S = l; else if (more && more.length) c.S = more.slice(0, 5); if (q && a && !MINE.test(q)) { c.talk.push({ q, a: String(a).replace(/\s+/g, " ").slice(0, 300) }); c.talk = c.talk.slice(-3); } }
   /* 사이트 답변 고르기 — AI를 못 쓰거나 AI가 답하지 못했을 때도 같은 판단으로 답한다 */
   function site(P1, k) {
-    const s = P1.S[0], m = P1.mode, own = k && Qs[k] && ANS[k];
+    const s = P1.S[0], m = P1.mode, own = k && Qs[k] && ANS[k], tm = D.term(P1.q); if (tm) return () => block({ s: tx(tm) });   /* '무슨 뜻이야'에는 뜻을 답한다 */
     if (m === "none") return () => block({ s: tx(K(`${jo(P1.F.no.join(", "), "은", "는")} 이 사이트 관심종목이 아니라 자료가 없어요.`, `${P1.F.no.join(", ")}: not on this site's list, so there is no data.`)), v: `<div class="ai-ch">${["cross", "market"].map(q => qBtn(q)).join("")}</div>` });
     if (m === "amb") return () => block({ s: tx(K(`‘${P1.F.amb[0].w}’은(는) 어느 종목인가요?`, `Which stock is “${P1.F.amb[0].w}”?`)), v: `<div class="ai-w">${P1.F.amb[0].l.map(z => `<button type="button" data-ai-re="${E(z.t)}" data-noi18n>${E(z.n)}</button>`).join("")}</div>` });
     if (m === "cmp") return () => ANS.comp(P1);
@@ -362,7 +362,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 
   /* ══ Gemini 설명 — 중계 서버로 '질문 + 화면에 보이는 자료'만 보내고, 답은 글자로만 받아 사이트 그래프와 함께 보여 준다 ══ */
   const MINE = /평단|평균 ?단가|매수가|(산|샀|매수한) (가격|금액)|\d+ ?주(?![일간차년])|투자금|계좌|잔고|보유 ?(수량|금액)|내 (보유|주식|계좌|수익)|average price|my (shares|holdings|account|position|cost)|\d+ shares/i;
-  const ADV = /(접근|진입|매수|매도|투자|보유|사|파|담)(?:하)?(?:는|시는) ?(?:것|게|편)[이을]? ?(?:더 |가장 )?(?:좋|유리|낫|나아|바람직|안전|추천|권)|(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률(?!이? ?아니|은 ?아니)|(사|팔|매수하|매도하|들어가|담으)면 (좋|돼|되|괜찮|유리)|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
+  const ADV = /(접근|진입|매수|매도|투자|보유|사|파|담)(?:하)?(?:는|시는) ?(?:것|게|편)[이을]? ?(?:더 |가장 )?(?:좋|유리|낫|나아|바람직|안전|추천|권)|(사|팔|매수하|매도하|담으|정리하)(세요|시는|는 게 좋|는 것을 추천)|목표 ?(가|주가)|(오를|내릴|상승할|하락할) 확률(?!이? ?아니|은 ?아니)|(사|팔|매수하|매도하|들어가|담으)면 (좋|돼|되|괜찮|유리)|\d%\s*(?:의\s*)?확률(?!이? ?아니|은 ?아니)|\d%\s*(?:chance|probability)|무조건|반드시 (오|상승)|you should (buy|sell)|target price|will (rise|fall)/i;
   const GM = {
     url: window.__AI_API || "https://stock-ai.zzz797911.workers.dev/", st: null, at: 0, p: null, memo: new Map(),
     agreed: () => get("ss-ai-ok", "") === "1", off: () => get("ss-ai-ok", "") === "0",
@@ -397,7 +397,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   }
   const NO_ = /없|아니|않|\bno\b|\bnot\b|n't|without/i, LAB = [["황금신호", /황금\s?신호|golden signal/i], ["강한다중", /강한\s?다중|strong multi/i], ["다중신호", /다중\s?신호|(^|[^g]\s)multi signal/i]];
   /* 소리 나는 대로 풀어 쓴 단위를 자료의 표기로 되돌린다(값은 그대로) */
-  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/에이치엠엠/g, "HMM").replace(/브이왑/g, "VWAP").replace(/브이아이엑스/g, "VIX").replace(/(오늘의 신호 ['‘"]?)?(?:상승 )?(?:반등|추세) 강한\s?매수/g, (z, k) => (k ? z : `오늘의 신호 '${z}'`)).replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
+  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/에이치엠엠/g, "HMM").replace(/브이왑/g, "VWAP").replace(/브이아이엑스/g, "VIX").replace(/맥디(?=[은는이가의도]|\s|$)|엠에이씨디/g, "MACD").replace(/(\d%)\s*(?:의\s*)?확률로\s*(?=올랐|오른|상승했)/g, "$1가 ").replace(/(오늘의 신호 ['‘"]?)?(?:상승 )?(?:반등|추세) 강한\s?매수/g, (z, k) => (k ? z : `오늘의 신호 '${z}'`)).replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
   /* '확인한 뒤 접근하는 것이 좋아요' 같은 권유는 확인할 조건만 남긴다 */
   const cond = v => v.replace(/(?:을|를)?\s*확인한 (?:뒤|후)(?:에)?\s*(?:접근|진입|매수|투자)(?:하는|하시는)\s*(?:것|게|편)[이을]?\s*(?:좋아요|좋습니다|유리해요|안전해요)/g, z => (/^[을를]/.test(z) ? z[0] : "") + " 먼저 확인해 보세요");
   const tidy = r1 => Object.assign({}, r1, { lead: cond(unit(r1.lead)), points: r1.points.map(z => Object.assign({}, z, { text: cond(unit(z.text)) })), table: r1.table && { head: r1.table.head.map(unit), rows: r1.table.rows.map(q => q.map(unit)) } });
@@ -414,11 +414,13 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const RATE = /^(과거\s*)?(오른\s*)?(비율|적중률|승률)$|^(past |historical )?(rise |hit |win )?(rates?|ratios?)$/i;
   /* RSI 값과 '과매도·과열' 판정이 그 종목 자료·사이트 기준(30·70)과 맞는지 */
   const rsiOk = (v, l) => { const m = [...v.matchAll(/RSI(?:는|가|은|이)?\s*(\d+(?:\.\d+)?)(?!\d|\.\d|\s*(?:이하|이상|미만|아래|위|보다|근처|부근|or below|or above))/gi)]; if (m.some(z => (+z[1] > 30 && /^[^.]{0,8}(과매도|oversold)/i.test(v.slice(z.index + z[0].length)) && !/않|아니|보다 높|not/i.test(v)) || (+z[1] < 70 && /^[^.]{0,8}(과열|과매수|overbought)/i.test(v.slice(z.index + z[0].length)) && !/않|아니|보다 낮|not/i.test(v)))) return false; if (l.length !== 1 || m.length !== 1) return true; const w = same(l[0]).filter(s => has(s.rsi)); return !w.length || w.some(s => Math.abs(+m[0][1] - s.rsi) < 1); };
+  /* '모든 후보가 15건 미만'처럼 묶어 말한 건수는 실제 기록과 맞아야 한다 */
+  const allOk = (v, o, H, f) => { const m = /모든|모두|전부|전체|\ball\b|\beach\b|\bevery\b/i.test(v) && v.match(/(\d+)\s*건(?:보다 적|\s*미만|\s*이하|도 안)|(?:fewer|less) than (\d+)/i); if (!m) return true; const l = o.length > 1 ? o : [...f.matchAll(/^\d+\. (.+?)\([A-Z0-9.\-]+\) — /gm)].map(z => z[1]), l1 = l.length ? l : [...f.matchAll(/^\[종목\] (.+?) \(/gm)].map(z => z[1]); return l1.every(n => { const c = (H.own.get(n) || "").match(/%\s*\((\d+)건\)/); return !c || +c[1] < +(m[1] || m[2]); }); };
   function vet(r1, f, t) {
     if (!r1 || typeof r1.lead !== "string") return null; r1 = tidy(r1); const H = shelf(f), every = checker(f + "\n" + t), memo = new Map(), cnt = new Set([r1.tickers.length, r1.points.length, r1.table ? r1.table.rows.length : 0]);
     const solo = (f.match(/^\[종목\]/gm) || []).length === 1, who = v => { let w = v; const o = []; H.ns.forEach(n => { if (w.includes(n)) { o.push(n); w = w.split(n).join(" "); } }); return o; };
     const fine = v => {
-      if (ADV.test(v) || (FLOW.test(v) && !NO_.test(v)) || (K(0, 1) && /[가-힣]/.test(v))) return false; const o = who(v), o1 = o.length ? o : solo ? [(f.match(/^\[종목\] (.+?) \(/m) || [])[1]] : []; if (!rsiOk(v, o1) || (o1.length === 1 && !pairOk(v, o1[0]))) return false; const w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
+      if (ADV.test(v) || (FLOW.test(v) && !NO_.test(v)) || (K(0, 1) && /[가-힣]/.test(v))) return false; const o = who(v), o1 = o.length ? o : solo ? [(f.match(/^\[종목\] (.+?) \(/m) || [])[1]] : []; if (!allOk(v, o, H, f) || !rsiOk(v, o1) || (o1.length === 1 && !pairOk(v, o1[0]))) return false; const w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
       if (o.length) { const key = o.join(), src = o.map(n => H.own.get(n)).join("\n"); if (!memo.has(key)) memo.set(key, checker(src + "\n" + H.all + "\n" + t)); if (!memo.get(key)(w)) return false; if (!NO_.test(v) && LAB.some(q => q[1].test(v) && !src.includes(q[0]) && !src.includes({ 황금신호: "Golden", 강한다중: "Strong Multi", 다중신호: "Multi" }[q[0]]))) return false; return true; }
       return every(w);
     };
