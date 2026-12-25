@@ -18,7 +18,12 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok(`${t} 브리핑 한 개 · 집계 4칸 · 카드마다 교차 여부`, a.sig === 1 && a.tiles === 4 && a.stk.every(Boolean), `카드 ${a.stk.length}`);
     ok(`${t} 처음에는 설명 버튼·TOP 5 접힘 · 테마별 종목 있음`, !a.gx && !a.t5 && a.sec > 0);
     const mk = []; for (let i = 0; i < 4; i++) { if (i) { await p.click('[data-mu-mkt]'); await p.waitForTimeout(150); } mk.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig .mu-h').getBoundingClientRect(); return { m: document.querySelector('[data-mu-mkt]').dataset.muMkt, n: [...document.querySelectorAll('.mu-st b')].map(x => +x.textContent), h: h.height, g: state.market }; })); }
-    ok(`${t} 시장 전환: 전체 → 미장 → 국장 → 전체 · 미장+국장 = 전체 · 기존 시장 필터 그대로`, mk.map(x => x.m).join() === 'all,us,kr,all' && mk[0].n.every((v, i) => v === mk[1].n[i] + mk[2].n[i] && v === mk[3].n[i]) && mk.every(x => x.h < 40 && x.g === 'all'), mk.map(x => x.n.join('/')).join(' · '));
+    ok(`${t} 시장 전환: 전체 → 미장 → 국장 → 전체 · 미장+국장 = 전체 · 기존 시장 필터 그대로`, mk.map(x => x.m).join() === 'all,us,kr,all' && mk[0].n.every((v, i) => v === mk[1].n[i] + mk[2].n[i] && v === mk[3].n[i]) && mk.every(x => x.h < 40 && x.g === 'all'), mk.map(x => x.n.join('/')).join(' · ') + ' · 줄 높이 ' + mk.map(x => Math.round(x.h)).join('/'));
+    if (w === 390) {   /* 제목 줄은 좁은 폰에서도 한 줄 — 글꼴 폭이 달라도 버티게 남는 폭까지 본다 */
+      const row = []; for (const v of [360, 375, 384, 390, 402, 412]) { await p.setViewportSize({ width: v, height: 844 }); await p.waitForTimeout(80); row.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig>.mu-h'), H = h.getBoundingClientRect(), k = [...h.children].map(x => x.getBoundingClientRect().width); return { h: Math.round(H.height), s: Math.round(H.width - k[0] - k[1] - parseFloat(getComputedStyle(h).columnGap)) }; })); }
+      await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(80);
+      ok(`${t} 제목 줄이 360~412px에서 한 줄`, row.every(r => r.h < 40 && r.s >= 0), `남는 폭 ${row.map(r => r.s).join('·')}px`);
+    }
     await p.click('[data-mu-info]'); const pops = [];
     for (const k of ['strong', 'multi', 'strict', 'gold', 'today', 'candle']) { await p.evaluate(k => document.querySelector(`.mu-gx [data-mu-pop=${k}]`).click(), k); await p.waitForTimeout(220); pops.push(await p.evaluate(() => { const q = document.querySelectorAll('.mu-pop'), r = q[0] && q[0].getBoundingClientRect(); return q.length === 1 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && q[0].querySelector('.ph').textContent.length > 4; })); }
     ok(`${t} 신호 설명 6종 — 한 번에 하나 · 화면 안`, pops.every(Boolean), pops.join());
