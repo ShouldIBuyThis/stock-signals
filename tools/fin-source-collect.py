@@ -25,19 +25,19 @@ def _probe():
 
 def fdic(P, out):
     api = "https://api.fdic.gov/banks/financials"
-    # 분기 말 잔액과 연초 누계. 분기 값은 누계의 차이로 계산한다(같은 해 앞 분기를 뺀다).
-    want = ["ASSET", "EQTOT", "NETINC", "NIM", "NONII", "NONIX", "ELNATR", "NTLNLS", "NCLNLS", "LNLSGR", "ERNAST", "LNCRCD", "NTCRCD", "P9CRCD", "NACRCD", "IGLTRAD", "RBCT1C", "RWAJT"]
-    rows = {}
-    for i in range(0, len(want), 9):
-        part = want[i:i + 9]
-        r = P.get(api, params={"filters": "REPDTE:[19921231 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": ",".join(part), "agg_limit": "400", "limit": "0"})
-        if r is None or r.status_code != 200:
-            print("  FDIC 합계 실패", part, r is not None and r.text[:200]); continue
-        for d in r.json().get("data", []):
-            d = d.get("data", d); rows.setdefault(str(d.get("REPDTE")), {}).update(d)
-    ks = sorted(rows); print("  FDIC 분기", len(ks), ks[:1], ks[-1:]);
-    if ks: print("  마지막 행", json.dumps(rows[ks[-1]])[:700])
-    json.dump([rows[k] for k in ks], open(os.path.join(out, "fdic_agg.json"), "w"))
+    y = P.get("https://api.fdic.gov/banks/docs/risview_properties.yaml"); names = set(re.findall(r"^\s+([A-Z][A-Z0-9]+):\s*$", y.text, re.M)) if y is not None and y.ok else set()
+    # 손익은 그해 누계다. 누계끼리 빼면 그 사이 합병된 은행의 이익이 사라지므로 FDIC의 분기 전용 항목(…Q)을 쓴다.
+    want = ["ASSET", "EQTOT", "ERNAST", "NCLNLS", "LNLSGR", "LNCRCD", "RBCT1C", "RWAJT", "NETINCQ", "NIMQ", "NONIIQ", "NONIXQ", "ELNATQ", "NTLNLSQ", "NTCRCDQ", "IGLTRDQ"]
+    print("  분기 항목 없음:", [w for w in want if w not in names]); want = [w for w in want if w in names]
+    # SPECGRP 3 = FDIC가 '카드 전문'으로 분류한 은행
+    for tag, flt in (("all", ""), ("card", "SPECGRP:3 AND ")):
+        rows = {}
+        for i in range(0, len(want), 9):
+            r = P.get(api, params={"filters": flt + "REPDTE:[19921231 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": ",".join(want[i:i + 9]), "agg_limit": "400", "limit": "0"})
+            if r is None or r.status_code != 200: print("  FDIC 합계 실패", tag, r is not None and r.text[:200]); continue
+            for d in r.json().get("data", []): d = d.get("data", d); rows.setdefault(str(d.get("REPDTE")), {}).update(d)
+        ks = sorted(rows); print("  FDIC", tag, len(ks), ks[:1], ks[-1:])
+        json.dump([rows[k] for k in ks], open(os.path.join(out, f"fdic_{tag}.json"), "w"))
 
 
 def census(P, out):

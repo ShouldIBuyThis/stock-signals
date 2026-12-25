@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
 """금융 펀더멘털 공식 자료 → 분기 지표 요약(연구·시안용 · 읽기 전용). tools/fin-source-collect.py가 받은 폴더를 읽어 로그로만 찍는다.
 
-FDIC 손익은 그해 누계라서 앞 분기를 빼 분기 값으로 바꾼 뒤 연율(×4)로 만든다. 분모는 앞뒤 분기 말 평균.
+FDIC의 분기 전용 손익(…Q)을 연율(×4)로 만들고, 분모는 앞뒤 분기 말 평균을 쓴다.
 값이 없으면 null로 두고 채우지 않는다.
 사용: python tools/fin-source-summary.py /tmp/lab-data
 """
-import csv, importlib.util, json, os, sys
-
-PREV = {"0630": "0331", "0930": "0630", "1231": "0930"}
+import csv, json, os, sys
 
 
 def ratios(rows):
     D = {d["REPDTE"]: d for d in rows}; ks = sorted(D)
-    g = lambda k, f: D[k].get("sum_" + f) if k in D else None
-
-    def q(k, f):
-        v = g(k, f)
-        if v is None or k[4:] == "0331": return v
-        p = g(k[:4] + PREV[k[4:]], f); return None if p is None else v - p
+    g = lambda k, f: D[k].get("sum_" + f)
 
     def avg(k, f):
         i = ks.index(k); a, b = g(k, f), g(ks[i - 1], f) if i else None
@@ -25,21 +18,11 @@ def ratios(rows):
     div = lambda a, b, m: None if a is None or not b else round(a / b * m, 3)
     out = []
     for k in ks:
-        nim, non = q(k, "NIM"), q(k, "NONII")
-        out.append([k[:4] + "Q" + str(int(k[4:6]) // 3), D[k]["count"], div(q(k, "NETINC"), avg(k, "EQTOT"), 400), div(q(k, "NETINC"), avg(k, "ASSET"), 400), div(nim, avg(k, "ERNAST"), 400),
-                    div(q(k, "NONIX"), None if nim is None or non is None else nim + non, 100), div(g(k, "NCLNLS"), g(k, "LNLSGR"), 100), div(q(k, "NTLNLS"), avg(k, "LNLSGR"), 400),
-                    div(g(k, "RBCT1C"), g(k, "RWAJT"), 100), div(q(k, "NTCRCD"), avg(k, "LNCRCD"), 400), div(q(k, "IGLTRAD"), 1e6, 1), div(g(k, "LNCRCD"), 1e6, 1)])
+        nim, non, ni = g(k, "NIMQ"), g(k, "NONIIQ"), g(k, "NETINCQ")
+        out.append([k[:4] + "Q" + str(int(k[4:6]) // 3), D[k]["count"], div(ni, avg(k, "EQTOT"), 400), div(ni, avg(k, "ASSET"), 400), div(nim, avg(k, "ERNAST"), 400),
+                    div(g(k, "NONIXQ"), None if nim is None or non is None else nim + non, 100), div(g(k, "NCLNLS"), g(k, "LNLSGR"), 100), div(g(k, "NTLNLSQ"), avg(k, "LNLSGR"), 400),
+                    div(g(k, "RBCT1C") or None, g(k, "RWAJT"), 100), div(g(k, "NTCRCDQ"), avg(k, "LNCRCD"), 400), div(g(k, "IGLTRDQ"), 1e6, 1), div(g(k, "LNCRCD"), 1e6, 1)])
     return out
-
-
-def card_banks(here):
-    # FDIC가 '카드 전문'으로 분류한 은행(SPECGRP 3)만의 합계
-    s = importlib.util.spec_from_file_location("probe", os.path.join(here, "fin-source-probe.py")); P = importlib.util.module_from_spec(s); s.loader.exec_module(P); rows = {}
-    for part in (["ASSET", "EQTOT", "NETINC", "NIM", "NONII", "NONIX", "ERNAST", "LNLSGR", "NTLNLS"], ["NCLNLS", "RBCT1C", "RWAJT", "LNCRCD", "NTCRCD", "IGLTRAD"]):
-        r = P.get("https://api.fdic.gov/banks/financials", params={"filters": "SPECGRP:3 AND REPDTE:[19921231 TO 20261231]", "agg_by": "REPDTE", "agg_sum_fields": ",".join(part), "agg_limit": "400", "limit": "0"})
-        if r is None or r.status_code != 200: print("카드 전문은행 실패"); return []
-        for d in r.json().get("data", []): d = d.get("data", d); rows.setdefault(str(d["REPDTE"]), {}).update(d)
-    return ratios([rows[k] for k in sorted(rows)])
 
 
 def qss(d):
@@ -58,8 +41,8 @@ def qss(d):
 
 def main():
     d = sys.argv[1]; print("열 분기·은행수·ROE·ROA·NIM·비용수익·부실채권·대손율·CET1·카드대손율·트레이딩($B)·카드대출($B)")
-    for r in ratios(json.load(open(os.path.join(d, "fdic_agg.json")))): print("ALL", json.dumps(r))
-    for r in card_banks(os.path.dirname(os.path.abspath(__file__))): print("CARD", json.dumps(r))
+    for t in ("all", "card"):
+        for r in ratios(json.load(open(os.path.join(d, f"fdic_{t}.json")))): print(t.upper(), json.dumps(r))
     qss(d)
 
 
