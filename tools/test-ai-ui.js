@@ -59,6 +59,7 @@ const only = process.argv[2];
     const few = (t, rows) => ({ answerable: true, lead: t, points: [], table: rows ? { head: ['종목', '상태'], rows } : null, show: [], tickers: [] }), N5 = [...Array(14).keys()].map(i => i + 1).find(i => String(price).includes(String(i))) || 1;
     p.gem.ans = [few(`오른 비율은 ${N5}%(${N5}건)이에요.`)]; await ask(p, `${s.n} 오른 비율`); ok('사례가 적은데 답이 말하지 않으면 사이트가 덧붙임', /15건보다 적은 비율은 믿기 어려워요/.test(await last(p)), await last(p));
     p.gem.ans = [few(`오른 비율은 ${N5}%(${N5}건)이라 믿기 어려워요.`)]; await ask(p, `${s.n} 과거 비율`); ok('답이 이미 말했으면 되풀이하지 않음', !/15건보다 적은 비율은/.test(await last(p)), await last(p));
+    p.gem.ans = [Object.assign(few('기록이에요.'), { points: [{ text: `오른 비율은 ${N5}%(${N5}건)인데 30건보다 적어 참고만 하세요.`, tone: 'info' }, { text: '오른 비율은 30%예요 98765.', tone: 'info' }] })]; await ask(p, `${s.n} 비율 설명`); ok('기준 건수를 말한 문장은 남고 자료에 없는 숫자는 여전히 버림', /30건보다 적어/.test(await last(p)) && !/98765/.test(await last(p)), await last(p));
     p.gem.ans = [few('테마를 견줬어요.')]; await ask(p, '실물경제가 앞선 테마는?'); ok('종목을 다루지 않은 답에는 카드 단추 없음', !/카드 보기/.test(await last(p)), await last(p));
     p.gem.ans = [Object.assign({}, good, { lead: '적중률은 98765%예요.' })]; await ask(p, `${s.n} 신호 알려줘`); ok('핵심 문장의 숫자가 다르면 사이트 답변으로', /숫자가 사이트 자료와 달라/.test(await last(p)), await last(p));
     const n = p.sent.length; await ask(p, `${s.n} 평단 100인데 어때`); await ask(p, '내 보유종목 괜찮아?'); await ask(p, '10주 샀는데 어떻게 해?'); ok('내 투자 정보가 든 질문은 보내지 않음', p.sent.length === n, p.sent.slice(n)); await p.evaluate(() => { _chatLog = []; document.querySelector('[data-ai-new]').click(); });
