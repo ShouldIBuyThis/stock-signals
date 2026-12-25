@@ -530,7 +530,8 @@
         <li>${K("‘이 종목’의 오른 비율은 ±1% 안의 보합을 빼고 계산하지만 건수에는 보합도 들어 있어요. 15건보다 적으면 흐리게 적어요.", "For “This stock”, flat moves within ±1% are excluded from the share but included in the case count. Fewer than 15 cases are shown in a lighter tone.")}</li>
         <li>${K("장중 신호의 55%는 표시 기준이에요. 상승을 보장하지 않고, VWAP 위·아래는 위치만 알려 줘요.", "55% is only the display threshold for intraday signals. Above/below VWAP only tells position.")}</li>
         <li>${K("교차 충족은 서로 다른 상승 조건이 같은 날 함께 나왔다는 뜻이에요. 오를 확률을 뜻하지 않아요.", "“Both met” means two different bullish conditions appeared on the same day. It is not a probability of rising.")}</li>
-        <li>${K("신호마다 따로 검증한 값이라 서로 더하거나 곱하지 않아요.", "Each signal is validated on its own; rates are never combined.")}</li></ul></details>
+        <li>${K("신호마다 따로 검증한 값이라 서로 더하거나 곱하지 않아요.", "Each signal is validated on its own; rates are never combined.")}</li>
+        <li>${K("하루 한 번, 장이 끝난 뒤 종가로 갱신해요(미국장 05:40~06:40 · 한국장 16:40). 몇십 분 늦을 수 있고 프리장·장중 값은 쓰지 않아요.", "Updated once a day from closing prices (US 05:40–06:40, Korea 16:40 KST). It can be some tens of minutes late; pre-market and intraday prices are not used.")}${state.data && state.data.generated_at ? K(" 마지막 갱신 ", " Last update ") + E(state.data.generated_at) : ""}</li></ul></details>
       <p class="mu-note" data-noi18n>${K("참고용 정보예요. 매수·매도 추천이 아니에요.", "For reference only — not a recommendation to buy or sell.")}</p>`;
   }
   /* ══ 신호 설명 ══ 제목 옆 ⓘ → 버튼 6개 → 설명 팝업 하나. 전부 누를 때 만들고 닫으면 지운다. 자료를 새로 받지 않는다.
