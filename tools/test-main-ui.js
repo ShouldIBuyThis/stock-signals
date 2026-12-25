@@ -56,5 +56,15 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     const g = await p.evaluate(k => { const f = [...document.querySelectorAll('.focus, .card')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return { tab: state.tab, open: state.expanded.includes(k), seen: !!f }; }, k);
     ok(`${t} 이름을 누르면 전체순위의 그 종목 카드로 이동해 펼침`, g.tab === 'all' && g.open && g.seen && !p.er.length, JSON.stringify(g) + p.er.join().slice(0, 120)); await p.context().close();
   };
-  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([classic(), jump(), jump(true)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  /* 추천기능: 도움말 목록 첫 줄에만 있고, 누르면 기존 안내 창이 열린다. 머리글·떠 있는 버튼은 없다 */
+  const reco = async (w, en) => {
+    const p = await open(w, { en }), t = `${w}px${en ? ' EN' : ''}`, seen = [];
+    for (const k of ['theme', 'all', 'econ', 'help']) { if (!await p.$(`#tabs [data-tab=${k}]`)) continue; await p.click(`#tabs [data-tab=${k}]`); await p.waitForTimeout(k === 'help' ? 1500 : 400); seen.push(await p.evaluate(k => { const v = e => !!e && e.getClientRects().length > 0; return [k, v(document.getElementById('recoGuideBtn')), document.querySelectorAll('.reco-fab').length, [...document.querySelectorAll('[data-hx-reco]')].filter(v).length]; }, k)); }
+    ok(`${t} 추천기능: 도움말에만 한 줄 · 머리글과 떠 있는 버튼 없음`, seen.length === 4 && seen.every(([k, h, f, r]) => !h && !f && r === (k === 'help' ? 1 : 0)), JSON.stringify(seen));
+    const L = await p.evaluate(() => { const s = document.querySelector('.hx-sh'), r = s.querySelector('[data-hx-reco]'), q = r.getBoundingClientRect(); return { first: s.querySelector('button,summary') === r, svg: !!r.querySelector('svg'), h: q.height, over: document.documentElement.scrollWidth - innerWidth, ko: /[가-힣]/.test(r.textContent), rows: s.querySelectorAll(':scope>details').length, hv: !!s.querySelector('[data-hx=hv]') }; });
+    ok(`${t} 추천기능 줄이 맨 위 · 기존 목록 그대로`, L.first && L.svg && L.h >= 44 && L.over <= 0 && L.ko === !en && L.rows >= 6 && L.hv === !en, JSON.stringify(L));
+    await p.click('[data-hx-reco]'); await p.waitForTimeout(300); ok(`${t} 누르면 기존 안내 창`, await p.evaluate(() => { const m = document.querySelector('.reco-guide'); return !!m && m.getClientRects().length > 0 && m.querySelectorAll('.guide-block').length === 4; }));
+    ok(`${t} 추천기능 화면 오류 없음`, !p.er.length, p.er.join());
+  };
+  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
