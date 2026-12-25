@@ -14,6 +14,9 @@ on:
       - 'nb-detail.js'
       - 'themeflow.js'
       - 'help-ui.js'
+      - 'main-ui.js'
+      - 'head-ui.js'
+      - 'i18n*.js'
       - 'hv-*.js'
       - 'pattern_flags.py'
       - 'main.py'
@@ -22,6 +25,7 @@ on:
       - 'tools/test_combo_blocks.py'
       - 'tools/test-ledger-gate.py'
       - 'tools/test-site-mobile.js'
+      - 'tools/test-main-ui.js'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
   workflow_dispatch:
@@ -74,6 +78,8 @@ jobs:
           python tools/test_market_banner.py
           python tools/test_sp500_spread.py
           node tools/test-newsbanner.js
+      - name: 첫 화면 브리핑(교차 여부 · 신호 설명 · 마켓 브리핑 · 클래식 전환 · 영어)
+        run: node tools/test-main-ui.js
       - name: 모바일·PC 표시
         run: |
           python -m http.server 8765 >/dev/null 2>&1 &

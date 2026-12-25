@@ -142,7 +142,7 @@
     /* 머리말·탭·공통 버튼 */
     '지금이니?': 'Is It Now?',
     '지금이니? — 매수/매도 기술적 신호 모니터링': 'Is It Now? — Buy/Sell Technical Signal Monitor',
-    '오늘의 주식매매 신호 모니터링': "Today's stock trading signal monitor",
+    '오늘의 주식매매 신호 모니터링': "Daily stock signals",
     '참고용': 'For reference', '✨ 추천기능': '✨ Picks', '기술적 신호 모니터링 안내': 'About technical signal monitoring',
     '기술적 신호 모니터링이란?': 'What is technical signal monitoring?',
     '실적·뉴스 등 시장 이벤트를 반영하지 않고, 차트 분석 후 기술적 신호만 조합한 분석입니다.': 'An analysis that combines technical signals from chart analysis only — it does not reflect market events such as earnings or news.',
@@ -224,6 +224,7 @@
     '모양은 나왔지만 과거 10년 성적이 평소와 비슷했어요 (평소 46%보다 1%p 낮음). 이것만으로 팔기에는 근거가 약해요.': 'The shape appeared, but its {0}-year record was about the same as usual ({2}%p below the usual {1}%). Not enough reason to sell on this alone.',
     '과거 같은 신호 뒤 10일 안에 오른 경우가 100%였어요 (평소 54%보다 46%p 높음).': 'After the same signal, the price rose within {0}d {1}% of the time ({3}%p above the usual {2}%).',
     '사이트 산식이 고른 강한매수예요. 최근 실제 기록에서 5일 뒤 적중 58%(평소 40%)로 평소보다 나았어요.': "A Strong Buy picked by the site's formula. In the recent live record it hit {1}% after {0} days (usual {2}%), better than usual.",
+    '사이트 강한매수지만 최근 실제 기록이 평소(42%)와 크게 다르지 않아요.': "A site Strong Buy, but its recent live record is not much different from usual ({0}%).",
     '과거에 과열 뒤 위험 신호가 이어지면 10일 뒤 하락 53%, 이어지지 않으면 45%였어요. 지금 이 종목은': 'In the past, when risk signals followed overheating, the price was down {}d later {}% of the time, versus {}% when they did not. This stock right now has',
     '과거에 과열 뒤 위험 신호가 이어지면 10일 뒤 하락 53%, 이어지지 않으면 45%였어요. 지금 이 종목은 위험 신호는 아직 없어요.': 'In the past, when risk signals followed overheating, the price was down {}d later {}% of the time, versus {}% when they did not. This stock has no risk signal yet.',
     '위험 신호도 함께': 'risk signals as well', '떠 있어요.': 'showing.',

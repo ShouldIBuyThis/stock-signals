@@ -19,7 +19,7 @@
     document.head.appendChild(st);
     setTimeout(function () { de.classList.remove('i18n-wait'); }, 2500);
     var s = document.createElement('script');
-    s.src = 'i18n-en.js?v=11';
+    s.src = 'i18n-en.js?v=12';
     s.onerror = function () { de.classList.remove('i18n-wait'); };
     document.head.appendChild(s);
   }
@@ -33,22 +33,22 @@
     } catch (e) { location.reload(); }
   }
 
-  /* 버튼 자리: 머리글 첫 줄(참고용·✨ 추천기능 옆). 탭 줄에 넣으면 좁은 휴대폰(390~430px)에서
+  /* 버튼 자리: 머리글 첫 줄, '참고용' 바로 오른쪽. 탭 줄에 넣으면 좁은 휴대폰(390~430px)에서
      🌙·🛒 버튼이 화면 밖으로 밀려서(실측: 버튼 없을 때 389px로 딱 맞음) 탭 줄은 건드리지 않는다. */
   function addButton() {
     if (document.getElementById('langBtn')) return;
-    var anchor = document.getElementById('recoGuideBtn');
+    var anchor = document.querySelector('header .brand .tag');
     if (!anchor || !anchor.parentNode) return;
     var b = document.createElement('button');
     b.type = 'button';
     b.id = 'langBtn';
     b.className = 'lang-btn';
     b.setAttribute('data-noi18n', '');
-    b.textContent = lang === 'en' ? '🌐 한국어' : '🌐 English';
+    b.textContent = lang === 'en' ? 'KR' : 'EN';
     b.title = lang === 'en' ? '한국어로 보기' : 'View in English';
     b.setAttribute('aria-label', b.title);
-    b.style.cssText = 'margin-left:6px;font-size:11px;font-weight:800;line-height:1.4;color:#fff;background:#37456a;'
-      + 'border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;vertical-align:middle';
+    b.style.cssText = 'font:inherit;font-size:11.5px;font-weight:600;line-height:22px;height:22px;letter-spacing:.03em;color:#aeb9d2;background:none;'
+      + 'border:0;padding:0 5px;margin-left:-4px;cursor:pointer;white-space:nowrap';
     b.addEventListener('click', function () { setLang(lang === 'en' ? 'ko' : 'en'); });
     anchor.parentNode.insertBefore(b, anchor.nextSibling);
   }
