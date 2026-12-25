@@ -11,7 +11,7 @@
       (2026-12-15까지의 줄은 중국·그 밖 두 번에 나눠 뽑아 합쳤다 — orb가 두 번의 합이다. orb는 0인지 아닌지만 쓴다. z·r·v는 한 번에 뽑은 값과 같다: CI 대조 12-06~12-12 7일 일치)
       backtest/sat/eastasia-map.json 지도 윤곽(Natural Earth · 공개 자료)
       backtest/sat/xcheck-2026-12.json 2026-12-24에 한 번 돌린 교차검증 결과(연구 기록 · 다시 계산하지 않는다)
-      backtest/sat_zones.json        화면이 읽는 파일(이 도구만 쓴다)
+      backtest/sat_zones.json        화면이 읽는 파일(이 도구만 쓴다) · meta.run = 새 자료를 받으러 간 마지막 날 · meta.chk = 과거 이탈 빈도(drift)
 
 판정 규칙(2026-12-24 · 결과를 보기 전에 정했다 — 느슨하게 바꾸지 말 것):
   · 유효일 = 지역 상자에서 품질값 75 이상 화소가 상자의 30% 이상·5개 이상이고, 권역 창도 50화소 이상인 날
@@ -215,6 +215,25 @@ def compute(D, zones, regname):
                 themes=themes, zones=Z, control=ctrl)
 
 
+WATCH = ("steel", "chem", "port", "oil")   # 조기경보판이 보는 4개 산업 — econ.js의 SWV와 같아야 한다
+CHK_FROM = date(2025, 1, 7)                 # 과거 이탈 빈도를 세기 시작하는 날(지난 해 3개가 모인 뒤 첫 화요일)
+
+
+def drift(D, zones, regname, keys=None, start=CHK_FROM):
+    """과거 이탈 빈도 — start부터 주마다 '그날까지의 자료만으로' 다시 판정해, 판정한 건수와 범위 밖(up·dn) 건수를 센다.
+    화면의 '과거에 얼마나 자주 벗어났나' 한 줄에만 쓴다(판정 규칙·문턱은 건드리지 않는다)."""
+    end, d, judged, out, weeks = max(D), start, 0, 0, 0
+    while d.isoformat() <= end:
+        doc = compute({t: v for t, v in D.items() if t <= d.isoformat()}, zones, regname)
+        U = keys or sorted({z for t in doc["themes"] if t["key"] in WATCH for z in t["zones"]})
+        st = [doc["zones"][k]["st"] for k in U if k in doc["zones"]]
+        judged += sum(1 for x in st if x != "na")
+        out += sum(1 for x in st if x in ("up", "dn"))
+        weeks += 1
+        d += timedelta(days=7)
+    return {"from": start.isoformat(), "judged": judged, "out": out, "weeks": weeks} if judged else None
+
+
 def xcheck():
     """2026-12-24에 한 번 돌린 교차검증(월별 전년비 상관) 요약 — 연구 기록을 그대로 옮긴다."""
     x = json.load(open(XCF, encoding="utf-8"))
@@ -251,13 +270,21 @@ def build(with_fire):
     SZ = _sz()
     zones = [dict(zip(("key", "name", "region", "lat", "lon", "grade", "industry", "theme"), z)) for z in SZ.ZONES]
     regname = {k: v[0] for k, v in SZ.REGIONS.items()}
-    doc = compute(read_daily(), zones, regname)
+    D = read_daily()
+    doc = compute(D, zones, regname)
     doc["map"] = json.load(open(MAPF, encoding="utf-8"))
     doc["xc"] = xcheck()
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
     f = fire(zones) if with_fire else None
     if f or old.get("fire"):
         doc["fire"] = f or old["fire"]   # 못 받았으면 이전 표를 그대로(기간이 함께 적혀 있다)
+    c = drift(D, zones, regname)
+    if c:
+        doc["meta"]["chk"] = c
+    # 갱신일 = 새 자료를 받으러 간 마지막 날(--update). 받지 않고 다시 만들기만 하면 이전 값을 그대로 둔다 — 화면이 이 날짜로 '자동 갱신이 멈췄는지'를 알린다.
+    run = datetime.now(timezone.utc).date().isoformat() if with_fire else (old.get("meta") or {}).get("run")
+    if run:
+        doc["meta"]["run"] = run
     if not (doc["zones"] and doc["themes"] and doc["meta"]["asof"]):
         raise SystemExit("화면 자료가 비었습니다 — 저장하지 않습니다")
     json.dump(doc, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -298,6 +325,9 @@ def selftest():
     assert doc["zones"]["c"]["st"] == "up" and doc["zones"]["c"]["pct"] > 80, doc["zones"]["c"]["pct"]
     D2 = {t: v for t, v in D.items() if t >= "2025-01-01"}
     assert compute(D2, zs, {"rg": "x"})["zones"]["c"]["st"] == "na", "비교할 지난 해가 3개 미만이면 판정 불가"
+    c = drift(D, zs, {"rg": "시험 권역"}, keys=["a", "b", "c"], start=date(2026, 11, 3))
+    assert c and c["weeks"] == 5 and c["judged"] == 15 and 1 <= c["out"] <= 5, c      # 주마다 그날까지의 자료로 다시 판정 — 올해만 높은 c만 범위 밖
+    assert drift(D2, zs, {"rg": "x"}, keys=["a", "b", "c"], start=date(2026, 11, 3)) is None, "판정한 건이 없으면 적지 않는다"
     print("selftest 통과")
 
 
