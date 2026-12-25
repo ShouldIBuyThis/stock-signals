@@ -21,7 +21,13 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
   // 동시에 여는 수만 4개로 줄인다 — 판정 기준은 그대로다. (옵션·경제 탭은 혼자 열면 0.2초, 20개와 같이 열면 4초, CI에서는 15초를 넘겼다.)
   let act = 0; const wq = [], Q = f => new Promise((res, rej) => { const go = () => { act++; f().then(res, rej).finally(() => { act--; if (wq.length) wq.shift()(); }); }; act < 4 ? go() : wq.push(go); });
   // 시계 읽기와 고정 사이가 1초 넘게 벌어지면 'Cannot fast-forward to the past'가 난다 — 다시 읽고 고정한다(성공하면 전과 같은 동작).
-  const hold = async p => { for (let i = 0; ; i++) try { return await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 1000)); } catch (e) { if (i > 4 || !/past/.test(e.message)) throw e; } };
+  const hold = async p => {
+    for (let i = 0; ; i++) try { await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 1000)); break; } catch (e) { if (i > 4 || !/past/.test(e.message)) throw e; }
+    // 고정했다는 답이 와도 화면 시계가 더 흐를 수 있다 — CI가 쓰는 Playwright 1.48.2는 화면이 바빠 밀린 시간을 따라잡는 중이면 그 일을 기다리지 않고 pauseAt을 끝낸다.
+    // 그 사이 타이머가 터지면 첫 값을 읽은 뒤 게이지가 한 칸 더 넘어간다(2026-12-25 main 점검 실패 4건 · 같은 판으로 재현: 고정 뒤에도 시계가 움직임 24회 중 16회).
+    // 실제 0.1초 간격으로 세 번 연달아 같은 시각이 나올 때까지 기다린다(다 멈춘 뒤에는 runFor만 시계를 움직인다). 판정 기준은 그대로다.
+    for (let a = await p.evaluate(() => Date.now()), same = 0, i = 0; same < 3 && i < 100; i++) { await new Promise(k => setTimeout(k, 100)); const b = await p.evaluate(() => Date.now()); same = b === a ? same + 1 : 0; a = b; }
+  };
   J.push(Q(async () => { let p = await open({ data: THREE, clock: 1 }); await hold(p);      // 느린 서버에서 실제 시간이 섞이지 않게 시계를 세운다
     await p.tap('#nb [data-t=m]'); const s = [await n(p)]; for (let i = 0; i < 4; i++) { await p.clock.runFor(5600); s.push(await n(p)); } ok('5초마다 1→2→3→1', s.join() === '1/3,2/3,3/3,1/3,2/3', s.join());
     await p.tap('.nb-m [data-a=stop]'); const at = +(await n(p))[0], w = k => `${(at + k + 2) % 3 + 1}/3`; await p.clock.runFor(15000); ok('일시정지', await n(p) === w(0), await n(p));
