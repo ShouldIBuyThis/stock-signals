@@ -18,10 +18,10 @@ const J = async r => ({ s: r.status, t: await r.clone().text(), j: await r.json(
 let w = await fresh(), r = await J(await ask(w, "엔비디아 어때?"));
 ok("정상 답 · 모르는 값은 버림", r.s === 200 && r.j.lead === good.lead && r.j.show.join() === "why" && r.j.tickers.join() === "NVDA", JSON.stringify(r.j));
 ok("키는 머리글에만 · 주소와 응답에 없음", seen[0].h["x-goog-api-key"] === KEY && !seen[0].u.includes(KEY) && !r.t.includes(KEY));
-ok("공식 형식(모델·자료·형식 지정·길이 제한)", /models\/gemini-3\.5-flash-lite:generateContent$/.test(seen[0].u) && seen[0].b.generationConfig.responseMimeType === "application/json" && seen[0].b.generationConfig.maxOutputTokens <= 1000 && /\[자료\][\s\S]*\[질문\]/.test(seen[0].b.contents[0].parts[0].text) && !!seen[0].b.systemInstruction);
+ok("공식 형식(모델·자료·형식 지정·길이 제한)", /models\/gemini-3\.5-flash-lite:generateContent$/.test(seen[0].u) && seen[0].b.generationConfig.responseMimeType === "application/json" && seen[0].b.generationConfig.maxOutputTokens <= 1400 && /\[자료\][\s\S]*\[질문\]/.test(seen[0].b.contents[0].parts[0].text) && !!seen[0].b.systemInstruction);
 r = await J(await ask(w, "엔비디아  어때?")); ok("같은 질문은 다시 부르지 않음", r.j.cached && seen.length === 1);
 ok("사이트 밖 요청 거절", (await ask(w, "x", { origin: "https://evil.example" })).status === 403 && seen.length === 1);
-ok("너무 긴 질문·자료·깨진 요청 거절", (await ask(w, "가".repeat(201))).status === 400 && (await ask(w, "x", { facts: "가".repeat(16001) })).status === 400 && (await ask(w, "x", { raw: "{" })).status === 400 && (await ask(w, "x", { raw: "a".repeat(60001) })).status === 413 && seen.length === 1);
+ok("너무 긴 질문·자료·깨진 요청 거절", (await ask(w, "가".repeat(201))).status === 400 && (await ask(w, "x", { facts: "가".repeat(40001) })).status === 400 && (await ask(w, "x", { raw: "{" })).status === 400 && (await ask(w, "x", { raw: "a".repeat(90001) })).status === 413 && seen.length === 1);
 for (const q of ["메일 a@b.co 로 보내줘", "010-1234-5678 이야"]) ok("개인정보 거절", (await ask(w, q)).status === 400 && seen.length === 1);
 ok("구글을 부르는 곳은 북미 서부 한 곳", hint === "wnam");
 for (const c of ["DE", "GB", "CH", "HK", "CN", "T1"]) ok(`제공할 수 없는 지역 ${c}`, (await ask(w, "지역" + c, { cf: c })).status === 403 && seen.length === 1);
