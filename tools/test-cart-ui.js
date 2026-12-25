@@ -40,8 +40,8 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
   const one = async (w, en, dark) => {
     const p = await open(w, en, dark), t = `${w}px${en ? ' EN' : ''}${dark ? ' 다크' : ''}`, [A, B] = p.tk;
     ok(`${t} 처음에는 모두 접힘`, !(await st(p)).t.length && (await p.$$('.cu-s')).length === 5);
-    const say = await p.evaluate(() => { const z = document.querySelector('.cu-end'), y = z.querySelector('.cu-say'), l = document.querySelector('.cu-list'); return { on: y && y.getBoundingClientRect().height > 60, after: !!(l.compareDocumentPosition(z) & 4), rows: z.querySelectorAll('.cu-say dl>div').length, folded: !z.querySelector('.cu-all').open && !z.querySelector('.cu-b') }; });
-    ok(`${t} 총평 말풍선은 맨 아래에 처음부터 보이고 근거는 접힘`, say.on && say.after && say.rows >= 3 && say.folded, JSON.stringify(say));
+    const say = await p.evaluate(() => { const z = document.querySelector('.cu-end'), y = z.querySelector('.cu-say'), l = document.querySelector('.cu-list'); return { on: y && y.getBoundingClientRect().height > 60, after: !!(l.compareDocumentPosition(z) & 4), rows: z.querySelectorAll('.cu-say dl>div').length, hd: y.querySelector('.hd').innerText.split(/[.]\s|[.]$/).filter(Boolean).length, folded: !z.querySelector('.cu-all').open && !z.querySelector('.cu-b') && !z.querySelector('.cu-why').open }; });
+    ok(`${t} 총평 말풍선은 맨 아래에 처음부터 보이고 근거는 접힘`, say.on && say.after && say.rows >= 3 && say.hd <= 2 && say.folded, JSON.stringify(say));
     await p.go(`[data-cu-t="${A}"]`);
     const keys = await p.$$eval('.cu-s.on [data-cu-m]', a => a.map(x => x.dataset.cuM)), ask0 = p.ask;
     let single = true, over = true;
@@ -96,19 +96,23 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
   /* 점수 · 캔들 모양 · 그래프 전환 — 장중 봉은 시험용 값(외부 조회 없음) */
   const gx = async en => {
     const p = await open(390, en), t = `390px${en ? ' EN' : ''}`, [A] = p.tk;
-    const v = await p.evaluate(() => { const L = [...document.querySelectorAll('.cu-s')].map(a => { const s = allStocks().find(q => q.ticker === a.dataset.t), c = candleLabel(s), q = a.querySelector('.cu-q'); return { x: !!a.querySelector('.cu-xl b'), shape: !c || (c.light && /\((좋음|보통|주의|나쁨|good|neutral|caution|bad)\)/.test(q.innerText)), pt: s.earnings_hold ? 0 : +((q.querySelector('.pt b') || {}).textContent || NaN) }; }); const n = L.map(z => z.pt).filter(z => z > 0 || z === 0 && !Number.isNaN(z)), w = document.querySelector('.cu-pt>p b'); return { L, tot: w && +w.textContent, avg: Math.round(n.reduce((a, b) => a + b, 0) / n.length) }; });
-    ok(`${t} 접힌 카드마다 교차 여부 · 캔들 모양(좋음/주의) · 점수`, v.L.every(z => z.x && z.shape && !(z.pt > 100)), JSON.stringify(v.L.map(z => z.pt)));
-    ok(`${t} 총평 점수가 100점 안`, v.tot >= 0 && v.tot <= 100, `${v.tot}`);
+    const v = await p.evaluate(() => { const L = [...document.querySelectorAll('.cu-s')].map(a => { const s = allStocks().find(q => q.ticker === a.dataset.t), c = candleLabel(s), q = a.querySelector('.cu-q'); return { x: !!a.querySelector('.cu-xl b'), shape: !c || (c.light && /\((좋음|보통|주의|나쁨|good|neutral|caution|bad)\)/.test(q.innerText)) }; });
+      const F = cartFacts(), ct = [...document.querySelectorAll('.cu-ct b')].map(b => parseInt(b.textContent, 10)), low = F.activeMine.filter(s => has(s.price) && has(s.ma20) && s.price <= s.ma20).length; return { L, ct, low, n: F.mine.length }; });
+    ok(`${t} 접힌 카드마다 교차 여부 · 캔들 모양(좋음/주의)`, v.L.every(z => z.x && z.shape), JSON.stringify(v.L));
+    ok(`${t} 총평 위 세 숫자 — 매수 신호는 종목마다 한 번 · 약세는 20일선 아래`, v.ct.length === 3 && v.ct[0] + v.ct[1] <= v.n && v.ct[2] === v.low, JSON.stringify([v.ct, v.low, v.n]));
     await p.evaluate(() => { window.__n = 0; window.idFetch = async t => { window.__n++; const s = allStocks().find(q => q.ticker === t), kr = /\.K[SQ]$/.test(t), b = []; let v = s.price; const o0 = Date.parse(s.last_date + (kr ? 'T00:00:00Z' : 'T14:30:00Z')) / 1000; for (let d = 1; d >= 0; d--) for (let i = 0; i < 78; i++) { const o = v, c = v * (1 + Math.sin(i / 7) * .0015); b.push([o0 - d * 86400 + i * 300, o, Math.max(o, c) * 1.001, Math.min(o, c) * .999, c, 1000 + i]); v = c; } const e = { at: Date.now() / 1000, d: { t, bars: b, src: 'test', tz: kr ? 'Asia/Seoul' : 'America/New_York' } }; ID.cache.set(t, e); return e; }; });
     await p.go(`[data-cu-t="${A}"]`);
-    const c = await p.evaluate(() => { const k = [...document.querySelectorAll('.cu-s.on .cu-ck li')], m = document.querySelector('.cu-s.on .cu-ck p b').textContent.replace(/\D/g, ''), y = k.filter(e => e.className === 'y').length, u = k.filter(e => e.className === 'u').length; return { n: k.length, m: +m, w: Math.round(y / (k.length - u) * 100), day: !!document.querySelector('.cu-s.on .cu-gxb .rc-big svg'), ask: window.__n }; });
-    ok(`${t} 점수 = 좋은 항목 ÷ 확인한 항목 · 처음 그래프는 볼밴 · 조회 없음`, c.n === 8 && c.m === c.w && c.day && c.ask === 0, JSON.stringify(c));
+    const c = await p.evaluate(() => ({ n: document.querySelectorAll('.cu-s.on .cu-ck li').length, day: !!document.querySelector('.cu-s.on .cu-gxb .rc-big svg'), ask: window.__n }));
+    ok(`${t} 점검 항목 8개 그대로 · 처음 그래프는 볼밴 · 조회 없음`, c.n === 8 && c.day && c.ask === 0, JSON.stringify(c));
+    /* 100점 만점 점수는 장바구니 어디에도 나오지 않는다(2026-12-25 삭제) — 접힌 근거까지 펼쳐서 본다 */
+    await p.go('.cu-why>summary'); const pts = await p.evaluate(() => { const z = document.getElementById('cuPage'), x = z.cloneNode(true); x.querySelectorAll('svg,.cu-m,script,style').forEach(e => e.remove()); return (x.textContent.match(/\d+\s*점|\/\s*100|점검 점수|종합점수|[Cc]heck score|out of 100/g) || []).concat([...z.querySelectorAll('.cu-pt,.pt')].map(e => e.className)); });
+    ok(`${t} 점수 표시 없음(카드·점검 항목·총평·안내)`, !pts.length, pts.join());
     const g = []; for (const k of ['30', '15', '5']) { await p.go(`.cu-s.on [data-cu-gx="${k}"]`); await p.waitForTimeout(400); g.push(await p.evaluate(() => { const b = document.querySelector('.cu-s.on .cu-idc'), s = b && b.querySelector('svg,canvas'); return { h: s ? Math.round(s.getBoundingClientRect().height) : 0, on: document.querySelectorAll('.cu-s.on .cu-gx button.on').length, n: window.__n }; })); }
     ok(`${t} 30·15·5분봉 전환 — 그 종목만 한 번 조회`, g.every(z => z.h > 60 && z.on === 1 && z.n === 1), JSON.stringify(g));
     await p.go('.cu-s.on [data-cu-gx="bb"]'); ok(`${t} 볼밴으로 되돌아옴`, await p.evaluate(() => !!document.querySelector('.cu-s.on .cu-gxb .rc-big svg')));
     await p.go('[data-cu-ida]'); await p.waitForTimeout(900);
     ok(`${t} 총평의 장중 조건 확인 — 담은 종목만 한 번씩`, await p.evaluate(() => window.__n === cartStocks().filter(s => state.cart.includes(s.ticker) && !s._benchmark).length && !document.querySelector('[data-cu-ida]')));
-    if (en) { const ko = await p.evaluate(() => document.getElementById('cuPage').innerText.split('\n').filter(l => /[가-힣]/.test(l))); ok(`${t} 영어 화면에 한글 없음(그래프·점수·총평)`, !ko.length, ko.slice(0, 4).join(' / ')); }
+    if (en) { const ko = await p.evaluate(() => document.getElementById('cuPage').innerText.split('\n').filter(l => /[가-힣]/.test(l))); ok(`${t} 영어 화면에 한글 없음(그래프·점검 항목·총평)`, !ko.length, ko.slice(0, 4).join(' / ')); }
     ok(`${t} 저장값 그대로 · 넘침·오류 없음`, await fits(p) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
   await Promise.all([gx(), gx(true)]);
