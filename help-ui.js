@@ -102,6 +102,12 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-g+.hx-f{margin-top:0}
 .hx-r>summary b{font-size:15px}
 .hx-r>summary .sub{flex-basis:100%;line-height:1.5}.hx-r>summary .sub b{font-size:12px;font-weight:600;color:var(--oe-text-primary)}
+.hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:18px 0 0;padding:11px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hx-go::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 0 auto;border:solid var(--oe-text-tertiary);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
+.hx-go i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:rgba(49,130,246,.1);color:var(--ep-n)}.hx-go svg{width:20px;height:20px;display:block}
+.hx-go span{min-width:0}.hx-go b{display:block;font-size:15px;font-weight:600}.hx-go small{display:block;font-size:12px;line-height:1.5;color:var(--oe-text-secondary)}
+.hx-go:active{opacity:.6}.hx-go+.hx-f{margin-top:0}
+html[data-theme="dark"] .hx-go i{background:rgba(91,157,255,.18);color:#8ab8ff}
 .hx-key{font-style:normal;font-size:12px;font-weight:700;line-height:1.6;border-radius:999px;padding:0 9px;background:rgba(250,204,21,.22);color:#8a6508;white-space:nowrap}
 .hx-n>summary>span{flex:1}
 .hx-rt{flex:none;font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--oe-text-primary);white-space:nowrap}
@@ -291,6 +297,11 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     if (d.getAttribute("data-hx") === "hv") hvMount();   /* 목록만 받는다. 재생 엔진·장면은 카드를 눌러 재생할 때 hv-list.js가 그 편만 받는다 */
   }, true);
 
+  /* 추천기능 — 도움말 목록 첫 줄. 안내 창의 내용·동작은 기존 버튼(#recoGuideBtn)의 것을 그대로 연다(두 벌로 만들지 않는다) */
+  const recoRow = () => { if (!document.getElementById("recoGuideBtn")) return ""; const en = window.__LANG === "en";
+    return `<button type="button" class="hx-go" data-hx-reco aria-haspopup="dialog" data-noi18n><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.2c.9 4.2 2.6 5.9 6.8 6.8-4.2.9-5.9 2.6-6.8 6.8-.9-4.2-2.6-5.9-6.8-6.8 4.2-.9 5.9-2.6 6.8-6.8Z"/><path d="M18.2 14.6c.4 2 1.2 2.8 3.2 3.2-2 .4-2.8 1.2-3.2 3.2-.4-2-1.2-2.8-3.2-3.2 2-.4 2.8-1.2 3.2-3.2ZM18 2.8c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></svg></i><span><b>${en ? "Recommended features" : "추천기능"}</b><small>${en ? "Worth trying first if you're new here" : "처음 왔다면 꼭 써볼 기능"}</small></span></button>`; };
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-reco]")) { const b = document.getElementById("recoGuideBtn"); if (b) b.click(); } });
+
   window.hxHelp = function (origHtml) {
     const box = document.createElement("div"); box.innerHTML = origHtml;
     const kids = [...box.children];
@@ -298,7 +309,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const rest = kids.filter(k => k !== guest && k !== gold && k !== valid);
     if (!gold && !valid && !rest.length) return origHtml;   // 알아볼 구역이 없으면 손대지 않는다
     css();
-    let rows = "", sHtml = "", sN = 0;
+    let rows = recoRow(), sHtml = "", sN = 0;
     if (gold) {
       /* 강한매수 반등 성공 사례 = 황금신호 블록 안의 [제목 줄 · 카드 묶음 · 설명] 세 덩어리. 글자가 아니라 구조로 찾아, 그대로 떼어 바로 다음 줄에 둔다 */
       const ch = [...gold.children]; let at = -1;
