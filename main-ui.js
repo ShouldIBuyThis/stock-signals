@@ -5,7 +5,7 @@
   "use strict";
   const main = document.getElementById("main");
   if (!main || typeof state === "undefined") return;
-  const MU = { top5: false, more: "", det: new Set(), ch: new Set(), all: false, busy: false, rec: null, recD: null, recO: null, eco: null, ecoTry: false, goldObs: null, idT: 0, b1: new Set(), tf: new Map(), how: new Set(), gd: false };
+  const MU = { top5: false, more: "", det: new Set(), ch: new Set(), all: false, busy: false, rec: null, recD: null, recO: null, eco: null, ecoTry: false, goldObs: null, idT: 0, b1: new Set(), tf: new Map(), how: new Set(), gd: false, mkt: "all", goldPlace: null };
   const EN = () => window.__LANG === "en";
   const K = (ko, en) => (EN() ? en : ko);
   const E = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -21,6 +21,11 @@
   /* 첫 화면 보기 방식 — 브리핑(이 파일의 정리된 화면) | 클래식(이 파일이 손대지 않은 기존 화면). 따로 둔 저장 칸 하나만 쓴다 */
   const VK = "ss-main-view", viewOf = () => { try { return localStorage.getItem(VK) === "classic" ? "classic" : "brief"; } catch (e) { return MU.view || "brief"; } };
   const setView = v => { MU.view = v; try { localStorage.setItem(VK, v); } catch (e) {} };
+  /* 브리핑의 시장 전환(전체 → 미장 → 국장) — 보여 줄 종목만 거른다. 신호 판정·순위는 그대로 읽는다.
+     TOP 5·전체순위가 쓰는 기존 시장 필터가 이미 걸려 있으면 그 필터가 우선이고, 그때 누르면 기존 버튼을 눌러 함께 바꾼다 */
+  const MKT = { all: ["전체", "All"], us: ["미장", "US"], kr: ["국장", "KR"] }, MKN = { all: "us", us: "kr", kr: "all" };
+  const mkOf = () => { const g = state.market; if (g === "us" || g === "kr") { MU.mkt = "all"; return g; } return MKT[MU.mkt] ? MU.mkt : "all"; };
+  const inM = s => { const m = mkOf(); return m === "all" || (m === "kr") === isKr(s); };
   const NV = () => (window.innerWidth >= 760 ? 4 : 3);      /* 처음 보이는 종목 수 — 2열 화면은 짝수로 */
   const SPK = n => `<svg class="mu-sp" viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.2c.75 4.3 2.7 6.2 7 7-4.3.75-6.25 2.7-7 7-.75-4.3-2.7-6.25-7-7 4.3-.8 6.25-2.7 7-7z"/><circle cx="18.7" cy="5.5" r="1.9"/></svg>`;
   const L = k => (KD[k] ? K(KD[k][0], KD[k][1]) : "");
@@ -131,6 +136,8 @@
     "details>summary.mu-sum>.pl-pill,details>summary.mu-sum>.badge,details>summary.mu-sum>[class*=grade]{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;font-size:13px!important;font-weight:500!important;color:var(--mu-t2)!important}",
     ".mu-pop{--mu-bg:#fff;--mu-sf:#f7f8fa;--mu-t1:#191f28;--mu-t2:#6b7684;--mu-t3:#8b95a1;--mu-dv:rgba(0,0,0,.07);--mu-pos:#22a06b;--mu-cau:#e16a52;--mu-blue:#3182f6;--mu-gold:#9a7a38;--mu-pbg:#f4f6f8;color:var(--mu-t1);line-height:1.6;letter-spacing:-.02em;font-variant-numeric:tabular-nums}html[data-theme=\"dark\"] .mu-pop{--mu-bg:var(--surface);--mu-sf:var(--surface2);--mu-t1:var(--ink);--mu-t2:#a3adbe;--mu-t3:#8490a4;--mu-dv:rgba(255,255,255,.11);--mu-pos:#4cc38a;--mu-cau:#f08a74;--mu-blue:#6aa6ff;--mu-gold:#d8bd84;--mu-pbg:var(--surface2)}",
     ".mu-ht{display:flex;align-items:center;gap:7px;min-width:0}.mu-i{position:relative;flex:none;width:16px;height:16px;border:0;background:none;padding:0;margin:0;color:var(--mu-t3);cursor:pointer;line-height:0}.mu-i::after{content:\"\";position:absolute;inset:-13px -10px}.mu-i svg{display:block;width:15px;height:15px}.mu-i[aria-expanded=true]{color:var(--mu-blue)}",
+    ".mu-mk{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;height:24px;margin:0 0 0 1px;padding:0 9px 0 3px;border:0;border-radius:12px;background:#eceff3;color:var(--mu-t2);font:inherit;font-size:12px;font-weight:600;letter-spacing:-.02em;line-height:1;white-space:nowrap;cursor:pointer}.mu-mk::after{content:\"\";position:absolute;inset:-10px -5px -10px -2px}.mu-mk i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12)}.mu-mk svg{display:block;width:11px;height:11px}.mu-mk:not([data-mu-mkt=all]){background:#2272eb;color:#fff}.mu-mk:not([data-mu-mkt=all]) i{background:#fff;color:#2272eb}html[data-theme=\"dark\"] .mu-mk[data-mu-mkt=all]{background:rgba(255,255,255,.07)}html[data-theme=\"dark\"] .mu-mk[data-mu-mkt=all] i{background:rgba(255,255,255,.16);box-shadow:none}.mu-gc[hidden]{display:none!important}",
+    ".mu-sig>.mu-h{flex-wrap:wrap;gap:8px 12px}@media (max-width:399px){.mu-sig>.mu-h{column-gap:5px}}@media (max-width:379px){.mu-seg button{padding:5px 7px}.mu-ht{gap:5px}.mu-mk{padding:0 7px 0 3px;gap:4px}.mu-mk i{width:17px;height:17px}}@media (max-width:399px){html[lang=en] .mu-seg button{padding:5px 7px}}",
     ".mu-gx{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 18px;animation:muIn .17s ease-out}.mu-gx button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;padding:10px 4px 8px;border:0;border-radius:13px;background:var(--mu-sf);color:var(--mu-t2);font-size:12.5px;font-weight:500;line-height:1.3;cursor:pointer}.mu-gx svg{width:20px;height:20px;display:block}.mu-gx .g svg{color:var(--mu-gold)}.mu-gx button[aria-expanded=true]{color:var(--mu-blue)}.mu-gx .g[aria-expanded=true]{color:var(--mu-gold)}",
     "@keyframes muIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.mu-gx,.mu-pop{animation:none!important}}@media(min-width:760px){.mu-gx{max-width:430px}}",
     ".mu-pop{position:absolute;z-index:58;box-sizing:border-box;width:292px;max-width:calc(100vw - 24px);padding:17px 18px 14px;border-radius:16px;border:1px solid var(--mu-dv);background:var(--mu-pbg);box-shadow:0 6px 22px rgba(16,24,40,.10);font-size:13.5px;text-align:left;animation:muIn .17s ease-out;overscroll-behavior:contain}.mu-pop p{margin:0;word-break:keep-all}",
@@ -499,21 +506,29 @@
   }
   /* ── 오늘의 황금신호: 기존 황금 상자의 후보·확정 조건을 그대로 읽어 종목명과 핵심 근거만. 기존 상자는 통째로 아코디언 안에 둔다 ── */
   function goldTop() {
-    const G = (SB_GOLD.cands || []).filter(c => goldToday(c.s) === "on"), ds = [...new Set(G.map(c => md(c.s.last_date)))];
+    const G = (SB_GOLD.cands || []).filter(c => inM(c.s) && goldToday(c.s) === "on"), ds = [...new Set(G.map(c => md(c.s.last_date)))];
     return `<div class="gh">${SPK(20)}<b data-noi18n>${K("오늘의 황금신호", "Today's golden signals")}</b><span data-noi18n>${ds.join(" · ")}</span></div>
       <p class="gt" data-noi18n>${K(`${G.length}종목에서 발생했어요`, G.length === 1 ? "Fired on 1 stock" : `Fired on ${G.length} stocks`)}</p>
       <div class="gl">${G.map(c => `<button type="button" class="gr" data-rankgoto="${E(c.s.ticker)}" data-rank-sort="overall"><span><b>${E(c.s.name || c.s.ticker)}</b><small>${T("일봉 " + L(tierKey(c.tier)), "Daily " + L(tierKey(c.tier)))}${c.pats && c.pats[0] ? T(" · ", " · ") + N(c.pats[0]) : ""}</small>${c.red ? `<small data-noi18n>${dot("r")}${K("위험 패턴도 함께 떴어요", "A risk pattern is also on")}</small>` : ""}</span><i aria-hidden="true"></i></button>`).join("")}</div>`;
   }
   const noCup = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.indexOf("🏆") >= 0) n.nodeValue = n.nodeValue.replace(/🏆\s*/g, ""); };
 
+  const mkBtn = () => { const m = mkOf(), n = MKT[m], x = MKT[MKN[m]]; return `<button type="button" class="mu-mk" data-mu-mkt="${m}" data-noi18n aria-label="${E(K(`시장 전환, 지금 ${n[0]}, 누르면 ${x[0]}`, `Market: ${n[1]}. Tap for ${x[1]}`))}" title="${E(K(`누르면 ${x[0]}`, `Tap for ${x[1]}`))}"><i aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 6h9M9.8 3.4 12.4 6M12.8 10h-9M6.2 12.6 3.6 10"/></svg></i><span>${K(n[0], n[1])}</span></button>`; };
+  function setMkt() {
+    const to = MKN[mkOf()]; MU.all = false; closePop(false);
+    if (state.market === "us" || state.market === "kr") { const b = main.querySelector(`.section [data-market="${to}"]`); if (b) { MU.mkt = to; b.click(); const f = main.querySelector("[data-mu-mkt]"); if (f) f.focus({ preventScroll: true }); } return; }
+    MU.mkt = to;
+    const b = main.querySelector("[data-mu-mkt]"); if (b) { b.insertAdjacentHTML("afterend", mkBtn()); const n = b.nextElementSibling; b.remove(); n.focus({ preventScroll: true }); }
+    if (MU.goldPlace) MU.goldPlace(); paintSig();
+  }
   const segHtml = m => `<div class="mu-seg" role="group" aria-label="${E(K("첫 화면 보기 방식", "Home view"))}" data-noi18n><button type="button" data-mu-mode="brief" aria-pressed="${m === "brief"}">${K("브리핑", "Briefing")}</button><button type="button" data-mu-mode="classic" aria-pressed="${m === "classic"}">${K("클래식", "Classic")}</button></div>`;
   function sigHtml() {
-    const rows = sigRows(), list = visible().filter(s => !s._benchmark);
+    const rows = sigRows().filter(x => inM(x.s)), list = visible().filter(s => !s._benchmark && inM(s)), mz = mkOf(), mn = K(MKT[mz][0], MKT[mz][1]);
     const cnt = k => rows.filter(x => x.on[k]).length, now = k => rows.filter(x => x.on[k] && x.on[k].now === true).length, fresh = k => rows.filter(x => x.on[k] && x.on[k].known && x.on[k].from === 0).length;
     const dates = {}; list.forEach(s => { const k = isKr(s) ? K("국장", "KR") : isHk(s) ? K("홍콩", "HK") : K("미장", "US"); if (!dates[k] || s.last_date > dates[k]) dates[k] = s.last_date; });
     const basis = Object.keys(dates).map(k => k + " " + md(dates[k])).join(" · ");
     const nA = rows.filter(x => xState(x.S) === "ok").length, nUn = rows.filter(x => !x.on.gold && x.cand >= 0).length;
-    const lead = !list.length ? K("표시할 종목이 없어요", "No stocks to show") : rows.length ? K(`${rows.length}종목에서 매수 신호가 켜졌어요`, `Buy signals turned on for ${rows.length} stocks`) : K("켜진 매수 신호가 없어요", "No buy signal is on");
+    const lead = !list.length ? K("표시할 종목이 없어요", "No stocks to show") : rows.length ? K(`${mz === "all" ? "" : mn + " "}${rows.length}종목에서 매수 신호가 켜졌어요`, `Buy signals turned on for ${rows.length} ${mz === "all" ? "" : mn + " "}stocks`) : mz === "all" ? K("켜진 매수 신호가 없어요", "No buy signal is on") : K(`${mn}에는 켜진 매수 신호가 없어요`, `No buy signal is on for ${mn} stocks`);
     /* 신호 이름을 누르면 짧은 설명 팝업(상세보기에서 기존 설명 창으로 이어진다) */
     const tile = (k, cls) => `<div class="${cls || ""}"><button type="button" class="tn${EN() ? " en" : ""}" data-mu-pop="${k}" aria-haspopup="dialog" aria-expanded="false" title="${E(K("신호 설명 보기", "What this signal means"))}">${L(k)}</button><b>${cnt(k)}</b><small>${K("오늘 ", "today ")}${now(k)}</small></div>`;
     const KS = ["strong", "strict", "multi", "gold"], fr = KS.filter(k => fresh(k)).map(k => `${L(k)} <em>${fresh(k)}</em>`).join(" · ");
@@ -692,7 +707,7 @@
     try {
       const bench = kids.find(n => n.matches("details.market-bench") && n.id !== "hkWatch"), hk = main.querySelector(":scope > #hkWatch"),
         hl = kids.find(n => n.matches("details.hl-box")), rs = kids.find(n => n.matches("details.rs-box"));
-      const sig = mk("section", "mu mu-sig", `<div class="mu-h"><div class="mu-ht"><h2 data-noi18n>${K("시그널 브리핑", "Signal briefing")}</h2><button type="button" class="mu-i" data-mu-info aria-expanded="false" aria-label="${E(K("신호 설명", "Signal guide"))}">${IC.info}</button></div>${segHtml("brief")}</div><div class="mu-gold-slot sb-board"></div><div class="mu-sb"></div>`), mkt = mk("section", "mu mu-mkt");
+      const sig = mk("section", "mu mu-sig", `<div class="mu-h"><div class="mu-ht"><h2 data-noi18n>${K("시그널 브리핑", "Signal briefing")}</h2><button type="button" class="mu-i" data-mu-info aria-expanded="false" aria-label="${E(K("신호 설명", "Signal guide"))}">${IC.info}</button>${mkBtn()}</div>${segHtml("brief")}</div><div class="mu-gold-slot sb-board"></div><div class="mu-sb"></div>`), mkt = mk("section", "mu mu-mkt");
       /* 황금신호: 확정된 줄(.sb-goldrow.on)이 있을 때만 카드를 만들고 기존 상자를 통째로 카드의 아코디언 안에 둔다. 없으면 카드 전체가 없고 기존 상자는 원래 자리에 그대로. */
       const slot = sig.querySelector(".mu-gold-slot"), wrap = board.querySelector(".sb-gold-wrap"), home = document.createComment("mu-gold");
       if (wrap) { wrap.parentNode.insertBefore(home, wrap);
@@ -703,10 +718,13 @@
             let c = slot.querySelector(".mu-gc");
             if (!c) { c = mk("div", "mu-gc", `<div class="gtop"></div><details class="mu-gd"${MU.gd ? " open" : ""}><summary><span data-noi18n>${K("발생 근거 및 과거 검증", "Why it fired and past validation")}</span><span class="mu-chev"></span></summary></details>`); slot.appendChild(c); c.querySelector(".mu-gd").appendChild(wrap); home.parentNode.insertBefore(note, home.nextSibling); }
             const g = goldTop(), t = c.querySelector(".gtop"); if (t._h !== g) { t._h = g; t.innerHTML = g; }
+            /* 시장을 고르면 그 시장의 줄만. 고른 시장에 확정된 황금신호가 없으면 카드를 감춘다(기존 상자는 그대로 남아 있다) */
+            c.hidden = !t.querySelector(".gr"); const mz = mkOf();
+            [].forEach.call(wrap.querySelectorAll(".sb-goldrow"), q => { const k = q.querySelector("[data-rankgoto]"); q.hidden = !!k && mz !== "all" && (mz === "kr") !== /\.(KS|KQ)$/.test(k.dataset.rankgoto); });
             noCup(wrap);
           } else if (wrap.parentNode !== home.parentNode) { if (note.parentNode) note.parentNode.removeChild(note); home.parentNode.insertBefore(wrap, home.nextSibling); slot.innerHTML = ""; }
         };
-        place(); if (MU.goldObs) MU.goldObs.disconnect(); MU.goldObs = new MutationObserver(() => { place(); paintSig(); }); MU.goldObs.observe(wrap, { childList: true }); }
+        MU.goldPlace = place; place(); if (MU.goldObs) MU.goldObs.disconnect(); MU.goldObs = new MutationObserver(() => { place(); paintSig(); }); MU.goldObs.observe(wrap, { childList: true }); }
       /* 테마별 종목 — TOP 5 안에 있던 기존 상자를 그대로 테마 흐름 바로 아래로(항상 펼침) */
       const sl = top5.querySelector(".widgets .sectorlist"), dashW = sl && sl.closest(".widget"), dash = mk("div", "mu-dash");
       /* 핵심 시그널 TOP 5 — 기존 구역을 접힘 상자 안으로(기본 접힘) */
@@ -754,6 +772,7 @@
   }, true);
   main.addEventListener("click", e => {
     const t = e.target.closest ? e.target : null; if (!t) return;
+    if (t.closest("[data-mu-mkt]")) { setMkt(); return; }
     const ib = t.closest("[data-mu-info]"); if (ib) { toggleInfo(ib); return; }
     const pb = t.closest("[data-mu-pop]"); if (pb) { popKind(pb, pb.dataset.muPop); return; }
     const sg = t.closest("[data-mu-sig]"); if (sg) { popSig(sg); return; }
@@ -775,6 +794,9 @@
   /* 장중 조회 결과가 바뀌면(사용자가 조회 버튼을 눌렀을 때) 브리핑의 장중 칸만 다시 그린다 */
   const idp = document.getElementById("idPanel");
   if (idp) new MutationObserver(() => { clearTimeout(MU.idT); MU.idT = setTimeout(() => { if (document.body.classList.contains("mu-on")) paintSig(); }, 400); }).observe(idp, { childList: true, subtree: true });
+  /* 장바구니 화면(cart-ui.js)이 같은 표시 부품을 쓰게 여는 연결부 — 읽기 전용, 화면에는 아무 영향이 없다 */
+  const rowOf = (s, mm) => { const H = histOf(s, mm), C = crossOf(s); return { s: s, H: H, on: { strong: onset(H.lab, ON.strong), strict: onset(H.lab, ON.strict), multi: onset(H.lab, ON.multi), gold: onset(H.gold, ON.gold) }, C: C, S: stOf(C) }; };
+  window.__muKit = { MU, K, E, T, N, md, L, SPK, mk, isKr, dot, clean, nf, px, pwName, HZ, XT, onStr, xState, xRows, xBlk, tlHtml, recOf, recGrid, intraday, vwS, chartBox, idMain, drawCharts, popKind, popSig, rowOf };
   apply();
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-mu-mode]"); if (!b) return;
