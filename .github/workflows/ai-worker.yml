@@ -5,6 +5,12 @@ name: AI 비서 중계 서버 올리기 (수동)
 # 키는 저장소·화면·로그에 나오지 않는다. 올린 뒤 /status가 준비됐다고 하면 사이트의 AI 설명이 스스로 켜진다(사이트를 다시 배포할 필요 없음).
 on:
   workflow_dispatch:
+    inputs:
+      do:
+        description: 'all = 올리고 실제 답 확인 · server = Gemini 키 없이 서버만 먼저(사이트는 기존 답변 그대로) · check = 실제 답만 확인 · live = 배포된 사이트에서 실제 답 확인'
+        type: choice
+        options: [all, server, check, live]
+        default: all
 
 permissions:
   contents: read
@@ -27,29 +33,49 @@ jobs:
       - name: 중계 서버 시험(구글을 부르지 않음)
         run: node tools/ai-worker-test.mjs
       - name: 키 두 개가 들어 있는지
+        if: inputs.do == 'all' || inputs.do == 'server'
         env:
           G: ${{ secrets.GEMINI_API_KEY }}
           C: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DO: ${{ inputs.do }}
         run: |
           ok=1
-          [ -n "$G" ] && echo "GEMINI_API_KEY 있음" || { echo "::error::GEMINI_API_KEY가 없습니다"; ok=0; }
+          [ -n "$G" ] && echo "GEMINI_API_KEY 있음" || { echo "::error::GEMINI_API_KEY가 없습니다"; [ "$DO" = server ] || ok=0; }
           [ -n "$C" ] && echo "CLOUDFLARE_API_TOKEN 있음" || { echo "::error::CLOUDFLARE_API_TOKEN이 없습니다"; ok=0; }
           [ $ok = 1 ]
       - name: 올리기
+        if: inputs.do == 'all' || inputs.do == 'server'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           umask 077
-          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ GEMINI_API_KEY: process.env.GEMINI_API_KEY.trim() }))' "$RUNNER_TEMP/s.json"
+          a=(); if [ -n "$GEMINI_API_KEY" ]; then node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ GEMINI_API_KEY: process.env.GEMINI_API_KEY.trim() }))' "$RUNNER_TEMP/s.json"; a=(--secrets-file "$RUNNER_TEMP/s.json"); fi
           set -o pipefail
-          npx --yes wrangler@4.177.0 deploy -c cloudflare/ai-wrangler.toml --secrets-file "$RUNNER_TEMP/s.json" 2>&1 | tee "$RUNNER_TEMP/out.txt"
+          npx --yes wrangler@4.177.0 deploy -c cloudflare/ai-wrangler.toml "${a[@]}" 2>&1 | tee "$RUNNER_TEMP/out.txt"
           rm -f "$RUNNER_TEMP/s.json"
       - name: 준비됐는지 확인
+        if: inputs.do == 'all' || inputs.do == 'server'
+        env:
+          DO: ${{ inputs.do }}
         run: |
           u=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/out.txt" | head -1)
           [ -n "$u" ] || { echo "::error::주소를 찾지 못했습니다"; exit 1; }
           want=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' ai-ui.js | head -1)
           [ "$u" = "$want" ] || echo "::warning::사이트가 부르는 주소($want)와 다릅니다: $u"
-          for i in $(seq 1 12); do r=$(curl -s -m 15 "$u/status" || true); echo "$r"; echo "$r" | grep -q '"ready":true' && exit 0; sleep 5; done
+          ok='"ready":true'; [ "$DO" = server ] && ok='"ready":'
+          for i in $(seq 1 12); do r=$(curl -s -m 15 "$u/status" || true); echo "$r"; echo "$r" | grep -q "$ok" && exit 0; sleep 5; done
           echo "::error::아직 준비되지 않았습니다"; exit 1
+      - name: 다른 사이트의 요청은 거절하는지 · 사이트의 요청은 받는지
+        run: |
+          u=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' ai-ui.js | head -1)
+          a=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://example.org' -H 'Content-Type: application/json' -d '{"q":"a","facts":"b"}' "$u/"); echo "다른 사이트 $a"
+          b=$(curl -s -m 15 -D - -o /dev/null -X OPTIONS -H 'Origin: https://shouldibuythis.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$u/" | grep -i '^access-control-allow-origin' | tr -d '\r'); echo "$b"
+          [ "$a" = 403 ] && echo "$b" | grep -q 'https://shouldibuythis.github.io$'
+      - name: 사이트 화면에서 실제로 물어보기(Gemini 답 6개)
+        if: inputs.do != 'server'
+        env:
+          LIVE: ${{ inputs.do == 'live' && '1' || '0' }}
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save --no-audit --no-fund playwright-core@1.56.1 >/dev/null
+          node tools/ai-live-check.js

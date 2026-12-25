@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
-  const FILES = { fin: "fin_industry.json", sum: "econ_summary.json", sz: "sat_zones.json", sxc: "sat_cross.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
+  const FILES = { fin: "fin_industry.json", sum: "econ_summary.json", sz: "sat_zones.json", sxc: "sat_cross.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", dod: "dod_react.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
                   tl: "theme-leadlag.json", tld: "theme-leadlag-detail.json",
                   bn: "market_banner.json", dash: "econ_dash.json", mdl: "econ_models.json",
                   nuc: "nuclear_status.json" };   // 미국 원전 가동(tools/nuclear-status.py) — 전문가 전력·산업 칸을 펼칠 때만 받는다   // 2026-12-16 F — 첫 화면 대시보드 요약 · 모델 비교표(tools/econ-dash.py)
@@ -92,6 +92,7 @@
                   lr: d => d && d.meta && d.markets && !d.meta.synthetic,
                   lq: d => d && d.meta && d.latest && d.daily && d.regime && !d.meta.synthetic,
                   lqr: d => d && d.meta && d.markets && !d.meta.synthetic,
+                  dod: d => d && Array.isArray(d.events) && Array.isArray(d.targets) && d.split && d.verdict && d.table && !!d.made,
                   lx: d => d && d.meta && d.markets && !d.meta.synthetic,
                   tl: d => d && d.meta && d.themes && !d.meta.synthetic, tld: d => d && d.meta && d.themes && !d.meta.synthetic,
                   bn: d => d && d.news && d.spread, dash: d => d && d.market && Array.isArray(d.core) && Array.isArray(d.sub), mdl: d => d && Array.isArray(d.models),
@@ -479,7 +480,7 @@
     const grp = (h, a) => `<div class="oe-ng"><h4>${h}</h4>${(a || []).length ? `<ol>${a.map(li).join("")}</ol>` : `<p>평소보다 크게 늘어난 뉴스가 없어요</p>`}</div>`;
     const s = N && N.spread, p = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
     return `<div class="oe-n2">${grp("세계", N.news.g)}${grp("미국 증시", N.news.m)}</div>
-      <p class="oe-t"><span>배수는 기사 수가 늘어난 정도이고 주가가 아니에요(${esc(md(N.news.date))} · 뉴스 GDELT).</span>${s ? ` <span>미국 업종은 11개 중 ${s.sectors_up}개가 올랐고 1위는</span> <b>${esc(s.best[0])}</b><span>(${p(s.best[1])})예요.</span> <span>종목은 ${Math.round(s.up)}%가 올랐고 ${Math.round(s.beat)}%가 S&amp;P500을 이겼어요(${esc(md(s.date))}).</span>` : ""}${N.px ? ` <span>20거래일 변화: ${N.px.rows.map(r => `${esc(r[0])} ${p(r[1])}`).join(" · ")}.</span>` : ""}</p>`;
+      <p class="oe-t"><span>배수는 기사 수가 늘어난 정도이고 주가가 아니에요(${esc(md(N.news.date))} · 뉴스 GDELT).</span>${s ? ` <span>미국 업종은 11개 중 ${s.sectors_up}개가 올랐고 1위는</span> <b>${esc((window.__LANG === "en" && s.best[2]) || s.best[0])}</b><span>(${p(s.best[1])})예요.</span> <span>종목은 ${Math.round(s.up)}%가 올랐고 ${Math.round(s.beat)}%가 S&amp;P500을 이겼어요(${esc(md(s.date))}).</span>` : ""}${N.px ? ` <span>20거래일 변화: ${N.px.rows.map(r => `${esc(r[0])} ${p(r[1])}`).join(" · ")}.</span>` : ""}</p>`;
   }
   function oeNews(D) {
     const N = need("bn"), m = D.market || {}, news = !N ? wait("bn") : oeNewsTop(N);
@@ -843,7 +844,7 @@
      접힌 카테고리는 아무것도 그리지 않고, 늘고 줄어든 것을 좋고 나쁨의 색으로 칠하지 않는다. ── */
   const EPC = [
     ["ship", "항만·물류", "해협 통과 선박, 공급망 압력, 운임, 항공 여객", '<path d="M3 15h18l-2.5 5h-13zM6 15V9h5v6M13 15v-4h5v4M8.5 9V5"/>'],
-    ["geo", "지정학·뉴스", "세계와 나라별 위험 지수, 주제별 보도량", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/>'],
+    ["geo", "지정학·뉴스", "세계와 나라별 위험 지수, 주제별 보도량, 국방부 지출", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/>'],
     ["liq", "유동성·거시경제", "순유동성 구성, 시장 변동성, 금리, 통화량, 은행 대출", '<path d="M3 9.5 12 4l9 5.5M4 20h16M6 10v7M10 10v7M14 10v7M18 10v7"/>'],
     ["fin", "금융산업·수익성", "은행, 카드·결제망, 증권, 보험, 핀테크 업계 실적", '<path d="M3.5 19.5h17M6 19.5V13M11 19.5V8.5M16 19.5v-5M5 8.5 10 4l4.5 5L20 4.5M16.5 4.5H20V8"/>'],
     ["life", "소비·고용·주택", "소매판매, 업종별 고용과 채용 공고, 주택 착공과 판매", '<path d="M4 11.5 12 5l8 6.5M6 10v9.5h12V10M10 19.5v-5h4v5"/>'],
@@ -1447,7 +1448,7 @@
       ${L ? `<div class="ec-mut ec-unit">${esc(L.unit || "")}${L.state ? ` · 현재 글로벌 요인 4주 합 ${sn(L.state.sum4, 2)} (${esc(L.state.read)}, ${fx(L.state.pctl, 0)}백분위)` : ""}${L.riskoff_share != null ? ` · 안전자산 중 S&P500보다 강한 비율 ${fx(L.riskoff_share, 0)}%` : ""}</div>` : ""}
       ${rankRows("g-" + S.gl, L, S.gl === "safehaven" ? shCols : sensCols)}
       ${S.gl !== "safehaven" && (geo.validation || {})[S.gl] ? `<div class="ec-mut ec-unit">표본 외 안정성: 2016~2020년 민감도 순위와 2021년~ 순위의 스피어만 상관 ${fx(geo.validation[S.gl].rho, 2)} (p ${esc(geo.validation[S.gl].p)}, 테마 ${geo.validation[S.gl].n}개) → <b>${esc(geo.validation[S.gl].verdict || geo.validation[S.gl].status || "")}</b></div>` : ""}`;
-    return `<div class="ep-fs">${sub("ep-grank", "지정학·원자재 순위 TOP10", "", rank)}${sub("ep-pizza", "펜타곤 피자 지수", "비공식, 점수 미반영", () => pizzaBlock(geo.pizza || {}))}</div>
+    return `<div class="ep-fs">${window.__LANG === "en" ? "" : sub("ep-dod", "미국 국방부 현금지출", "관측용 지표, 예측 검증은 통과하지 못했어요", dodWin)}${sub("ep-grank", "지정학·원자재 순위 TOP10", "", rank)}${sub("ep-pizza", "펜타곤 피자 지수", "비공식, 점수 미반영", () => pizzaBlock(geo.pizza || {}))}</div>
       <div class="ec-links"><span class="ec-mut">위 자료의 원출처:</span><a href="https://www.matteoiacoviello.com/gpr.htm" target="_blank" rel="noopener noreferrer">GPR 지수 ↗</a><a href="https://portwatch.imf.org/" target="_blank" rel="noopener noreferrer">IMF PortWatch ↗</a><a href="https://www.eia.gov/" target="_blank" rel="noopener noreferrer">미국 에너지정보청(EIA) ↗</a></div>
       <ul class="ec-ul ec-mut">${(geo.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
       ${((geo.src || {}).fail || []).length ? `<div class="ec-flag">수집 실패: ${geo.src.fail.map(esc).join(" · ")}</div>` : ""}`;
@@ -1899,6 +1900,20 @@
       <ul class="ec-ul">${(pz.notes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
       <div class="ec-links">${(pz.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(l.name)} ↗</a>`).join("")}</div>
       ${sub("pz-dod", "공식 대체 자료 — 국방부 일일 현금 지출(재무부 DTS)", "실제 집행액 · 군사 활동 예측 지표 아님 · 유동성 상세 추적과 같은 자료", () => need("lq") ? dodCard(S.data.lq) : wait("lq"), true)}`;
+  }
+  /* 국방부 현금지출 관측 창(nb-detail.js) — 이 칸 안에서만 보여 준다. 펼칠 때만 모듈과 자료를 받고, 다시 그려도 고른 날짜가 남도록 만든 창을 그대로 끼운다.
+     예측 검증을 통과하지 못한 관측 자료라 점수·순위·신호 계산과 이어져 있지 않다. */
+  let DW = null, DWS = 0;
+  function dodWin() {
+    const a = need("lq"), b = need("dod"); if (!a || !b) return wait(a ? "dod" : "lq");
+    if (!window.nbDetail) {
+      if (DWS === 2) { DWS = 0; return `<div class="ec-note">화면을 불러오지 못했어요. 접었다가 다시 펼쳐 주세요.</div>`; }
+      if (!DWS) { DWS = 1; const c = document.createElement("script"); c.src = "nb-detail.js?v=2"; c.onload = () => { DWS = 0; rerender(); }; c.onerror = () => { DWS = 2; rerender(); }; document.head.append(c); }
+      return `<div class="ec-note">불러오는 중…</div>`;
+    }
+    if (!DW) { DW = document.createElement("div"); DW.className = "nbd-h"; try { window.nbDetail(DW, a, b); } catch (e) { DW = null; throw e; } }
+    queueMicrotask(() => { const q = document.querySelector("#ecTab [data-dodw]"); if (q && DW && DW.parentNode !== q) q.replaceChildren(DW); });
+    return `<div data-dodw></div>`;
   }
   function dodCard(d) {
     const LT = d.latest || {}, dd = d.dod || {}, ya = d.yago || {}, x = LT.dod20 || {}, m = d.meta || {}, pend = pendTxt(d, ["flows"]);
