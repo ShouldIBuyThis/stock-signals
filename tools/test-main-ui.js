@@ -1,11 +1,11 @@
 /* 첫 화면(main-ui.js · head-ui.js) 회귀 시험 — 표시만 본다. 사용: (저장소 루트에서) node tools/test-main-ui.js
    신호가 하나도 없는 날도 통과해야 한다. 외부 주소는 전부 끊고 저장소 파일만 쓴다. */
-const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '..');
+const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' };
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패', n, x); };
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
-  await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await chromium.launch();
+  await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
   const open = async (w, opt = {}) => {
     const c = await b.newContext({ viewport: { width: w, height: 844 } }), p = await c.newPage(); p.er = []; p.on('pageerror', e => p.er.push(e.message));
     await p.route('**/*', async r => { const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (m && fs.existsSync(path.join(ROOT, m[1]))) return r.fulfill({ path: path.join(ROOT, m[1]), headers: { 'access-control-allow-origin': '*' } }); return /^http:\/\/localhost/.test(u) ? r.continue() : r.abort(); });
@@ -26,6 +26,11 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await p.waitForFunction(() => document.querySelector('.mu-m3'), null, { timeout: 15000 }).catch(() => {});
     const m = await p.evaluate(async () => { const e = await (await fetch('backtest/econ_dash.json')).json(), c = e.core.find(x => /^AI 종합/.test(x.title || '')), n = document.querySelector('.mu-mkt'); return { three: n.querySelectorAll('.mu-m3>div').length, table: n.querySelectorAll('table, details').length, win: !c || c.ind.win == null || n.innerText.includes(c.ind.win + '%') }; });
     ok(`${t} 마켓 브리핑 세 칸 · 표 없음 · 적중률은 자료 값 그대로`, m.three === 3 && !m.table && m.win);
+    /* 글자만 있으면 통과하던 빈틈(2026-12-25: 시장 버튼과 스타일 이름이 겹쳐 상자가 24px로 눌림) — 실제 자리를 잰다 */
+    const g = await p.evaluate(() => { const n = document.querySelector('.mu-mkt'), R = e => e.getBoundingClientRect(), s = R(n), x = R(n.querySelector('.mu-mk')), L = [...n.querySelectorAll('.mu-h,.mu-mid,.mu-m3,.mu-ml,.mu-go')].map(R), nx = n.nextElementSibling; return { box: x.width > s.width * .8 && x.height > 150, order: L.every((q, i) => !i || q.top >= L[i - 1].bottom - 2 || q.left >= L[i - 1].right - 2), inn: L.every(q => q.left >= s.left - 1 && q.right <= s.right + 1 && q.bottom <= s.bottom + 1), nx: !nx || R(nx).top >= s.bottom - 1, h: Math.round(x.height) }; });
+    ok(`${t} 마켓 브리핑 칸이 겹치거나 상자 밖으로 나가지 않음`, g.box && g.order && g.inn && g.nx, JSON.stringify(g));
+    const f = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), hid = () => { const c = getComputedStyle(document.getElementById('fabAi')); return +c.opacity < .05 && c.pointerEvents === 'none'; }, o = []; scrollTo(0, 0); await w(350); o.push(!hid()); for (const y of [200, 500, 900]) { scrollTo(0, y); await w(60); } await w(350); o.push(innerWidth > 1099 ? true : hid()); scrollTo(0, 700); await w(350); o.push(!hid()); return o; });
+    ok(`${t} AI 비서 버튼: 맨 위 보임 → 내려 읽으면 비켜남 → 올리면 다시 보임`, f.every(Boolean), f.join());
     if (en) { const ko = await p.evaluate(() => (document.querySelector('.mu-sig').innerText + document.querySelector('.mu-mkt').innerText).split('\n').filter(l => /[가-힣]/.test(l))); ok(`${t} 영어 화면에 한글 없음`, !ko.length, ko.slice(0, 4).join(' / ')); }
     ok(`${t} 가로 넘침·오류 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
