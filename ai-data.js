@@ -102,7 +102,7 @@
     else if (F.S.length === 1 && c.length && (t("cmp") || (t("pron") && !/이거|이건|this/i.test(q))) && !c.includes(F.S[0].ticker)) { P.S = F.S.concat(c.map(get).filter(Boolean)).slice(0, 5); P.from = "both"; }
     if (!P.S.length && !named && !F.no.length && !F.amb.length && head && !t("pick") && !t("all") && !P.th.length && !t("market") && !t("theme") && (t("more") || t("weak") || t("pron"))) { P.S = [head]; P.from = "head"; }
     if (!P.S.length && !named && P.from !== "talk" && c.length && !c.some(get) && !t("pick") && !t("all") && !P.th.length && !t("market") && (t("more") || t("weak") || t("pron"))) { P.old = oldL.filter(z => c.includes(z.ticker)).slice(0, 3); P.from = "talk"; }
-    P.mode = P.S.length + P.old.length > 1 ? "cmp" : P.S.length || P.old.length ? "one" : P.th.length ? "theme" : t("weak") && t("market") && !/뭐|뭘|종목|추천/.test(q) ? "market" : t("pick") || t("weak") ? "pick" : t("all") ? "all" : t("theme") ? "theme" : t("market") ? "market" : F.no.length ? "none" : F.amb.length ? "amb" : "free";
+    P.mode = P.S.length + P.old.length > 1 ? "cmp" : P.S.length || P.old.length ? "one" : P.th.length ? "theme" : t("weak") && t("market") && !/뭐|뭘|종목|추천/.test(q) ? "market" : t("pick") || t("weak") ? "pick" : t("all") ? "all" : t("theme") ? "theme" : t("market") ? "market" : F.no.length ? "none" : F.amb.length ? "amb" : SCR.some(z => z[0].test(q)) && !/뜻|의미|뭐야|뭔가|무엇|어떻게|왜|언제|기준|차이|what (is|are|does)|mean|explain|how|why/i.test(q) ? "all" : "free";
     return P;
   }
 
@@ -118,12 +118,14 @@
   const ST = { none: ["해당 자료가 사이트에 없음", "the site has no such data"], wait: ["아직 확인하지 못함(불러오는 중)", "not checked yet (still loading)"], fail: ["확인하지 못함(불러오기 실패)", "not checked (loading failed)"] };
   const rowOf = s => { try { return C.row(s); } catch (e) { return null; } };
   /* 한 종목의 모든 자료. ★ = 평소와 다른 점 · [기록] = 과거 검증 결과 · 그 밖은 관측값 */
-  function dossier(s) {
+  /* 대표 등급 하나만 보낸다. 함께 켜진 하위 신호는 그것을 물었을 때만 */
+  const LOW = /강한\s*매수|하위|함께\s*켜|같이\s*켜|다른\s*신호|(무슨|어떤|모든|전체)\s*신호|strong buy|lower signal|which signals|all signals/i, one1 = (a, q, qn) => qn && LOW.test(qn) ? q.t : q.k === "sig" ? q.t.replace(/ \((함께 켜진 하위 신호|lower signals also on): .*$/, "") : q.k === "gr" && a.key ? q.t.replace(/^[^·]*· /, "") : q.t;
+  function dossier(s, qn) {
     const V = C.lv(s), o = [`[종목] ${nm(s)} (${s.ticker}) · ${s.last_date} 종가 기준${hidden(s) ? " · 화면 목록에서는 빼 둔 ETF" : ""}${s._benchmark ? " · 지수" : ""}`, `- 종가: ${V.f(s.price)}${ok(s.change_1d) ? ` (하루 ${sg(s.change_1d)})` : ""}`]; let a = null; try { a = B.brief(s); } catch (e) {}
     if (!a) { o.push(`- RSI ${num0(s.rsi)}, 볼린저밴드 위치 ${num0(s.bb_pos)}, 20일선 대비 ${pct(s.price, s.ma20)}, 60일선 대비 ${pct(s.price, s.ma60)}`, "- 이 종목은 신호·장중·테마 자료를 만들지 않는 시세 참고용이에요"); return o.join("\n"); }
     const T = l => l.map(q => q.t).join(" / "); o.push(`- 사이트 종합: ${a.lead.join(" ")}`); if (a.key) o.push(`- 대표 신호: ${L(a.key)}${a.day ? ` (${a.day})` : ""}`);
     if (a.good.length) o.push(`- 긍정 근거: ${T(a.good)}`); if (a.bad.length) o.push(`- 주의 근거: ${T(a.bad)}`); if (a.clash.length) o.push(`- 엇갈리는 점: ${T(a.clash)}`); if (a.watch.length) o.push(`- 앞으로 확인할 것: ${T(a.watch)}`);
-    a.basis.forEach(q => { o.push(`${q.n ? "★" : "-"} ${q.l}${q.k === "rec" ? "[기록]" : ""}: ${q.st === "ok" ? q.t : ST[q.st] ? ST[q.st][K(0, 1)] : q.t}`); }); return o.join("\n");
+    a.basis.forEach(q => { o.push(`${q.n ? "★" : "-"} ${q.k === "gr" && a.key && !LOW.test(qn || "") ? K("등급 근거", "Grade reasons") : q.l}${q.k === "rec" ? "[기록]" : ""}: ${q.st === "ok" ? one1(a, q, qn) : ST[q.st] ? ST[q.st][K(0, 1)] : q.t}`); }); return o.join("\n");
   }
   function oldDossier(s) {
     const r = s.row, h = `[뺀 종목] ${s.name} (${s.ticker}) — 지금은 관심종목에 없음. 마지막 기록 ${s.date}`; if (r === undefined) return h + "\n- 기록 파일을 불러오지 못함(불러오기 실패)"; if (!r) return h + "\n- 이 날짜 기록에 없음";
@@ -148,8 +150,8 @@
   const env = (kr, us) => { let l = []; try { l = B.env(kr, us); } catch (e) {} return l.length ? `[시장 전체 자료 — 한 줄에 하나]\n${l.map(q => `${q.n ? "★" : "-"} ${q[0]}: ${q.st === "ok" ? q[1] : (ST[q.st] || ST.none)[0]}`).join("\n")}` : ""; };
   /* 질문에 나온 기준으로 전체 종목을 줄 세운다(값은 자료 그대로 · 새 점수 아님) */
   const SCR = [
-    [/과매도|rsi.{0,8}(낮|작)|(낮|작)은\s*rsi|oversold|lowest rsi/i, "RSI가 낮은 순", "Lowest RSI", s => s.rsi, 1, v => "RSI " + Math.round(v)],
-    [/과열|과매수|비싼|고점|rsi.{0,8}(높|큰)|높은\s*rsi|overbought|overheat|highest rsi/i, "RSI가 높은 순", "Highest RSI", s => s.rsi, -1, v => "RSI " + Math.round(v)],
+    [/과매도|rsi.{0,8}(낮|작)|(낮|작)은\s*rsi|oversold|lowest rsi/i, "RSI가 낮은 순(과매도 기준은 RSI 30 이하)", "Lowest RSI (oversold means 30 or below)", s => s.rsi, 1, v => `RSI ${Math.round(v)} · ${v <= 30 ? K("과매도 기준 안", "oversold") : K("과매도 기준보다 높음", "not oversold")}`],
+    [/과열|과매수|비싼|고점|rsi.{0,8}(높|큰)|높은\s*rsi|overbought|overheat|highest rsi/i, "RSI가 높은 순(과열 기준은 RSI 70 이상)", "Highest RSI (overbought means 70 or above)", s => s.rsi, -1, v => `RSI ${Math.round(v)} · ${v >= 70 ? K("과열 기준 안", "overbought") : K("과열 기준보다 낮음", "not overbought")}`],
     [/적중|승률|잘\s*맞|hit rate|win rate/i, "", "", (s, k) => { const R = M.recOf(s), h = R && R[k] && (R[k][5] || R[k]["5"]); return h && h.n >= 15 && ok(h.rate) ? h.rate + h.n / 1e4 : null; }, -1, (v, s, k) => { const h = M.recOf(s)[k][5] || M.recOf(s)[k]["5"]; return K(`${Math.round(h.rate)}%(${h.n}건)`, `${Math.round(h.rate)}% (${h.n} cases)`); }],
     [/많이\s*(내|떨|빠|하락)|급락|하락률|떡락|(biggest )?los(er|t)|fell most/i, "하루 하락률이 큰 순", "Biggest one-day falls", s => s.change_1d, 1, v => sg(v)],
     [/많이\s*(오|상승)|급등|상승률|떡상|gain|rose most/i, "하루 상승률이 큰 순", "Biggest one-day gains", s => s.change_1d, -1, v => sg(v)],
@@ -161,10 +163,18 @@
     [/저항|돌파|resist|breakout/i, "저항(20일 고점)에 가까운 순", "Closest to resistance", s => { const v = C.lv(s).res1; return v ? (v / s.price - 1) * 100 : null; }, 1, (v, s) => K(`저항 ${C.lv(s).f(C.lv(s).res1)}까지 ${v.toFixed(1)}%`, `${v.toFixed(1)}% below resistance ${C.lv(s).f(C.lv(s).res1)}`)],
     [/볼밴|볼린저|bollinger/i, "볼린저밴드 위치가 낮은 순", "Lowest band position", s => s.bb_pos, 1, v => K(`밴드 위치 ${Math.round(v)}`, `band position ${Math.round(v)}`)]
   ];
+  /* 실적을 물을 때 '이번 주' 같은 기간을 날짜로 바꾼다. [이름, 시작, 끝] */
+  function span(q) {
+    const n = new Date(), w = (n.getDay() + 6) % 7, at = d => { const z = new Date(n.getFullYear(), n.getMonth(), n.getDate() + d); return `${z.getFullYear()}-${String(z.getMonth() + 1).padStart(2, "0")}-${String(z.getDate()).padStart(2, "0")}`; }, m = k => Math.round((new Date(n.getFullYear(), n.getMonth() + k, 1) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    const l = [[/다음\s*주|담주|next week/i, "다음 주", "next week", 7 - w, 13 - w], [/이번\s*주|금주|this week/i, "이번 주", "this week", 0, 6 - w], [/다음\s*달|담달|next month/i, "다음 달", "next month", m(1), m(2) - 1], [/이번\s*달|this month/i, "이번 달", "this month", 0, m(1) - 1], [/내일|tomorrow/i, "내일", "tomorrow", 1, 1], [/오늘|today/i, "오늘", "today", 0, 0]].find(z => z[0].test(q));
+    return l ? { t: K(l[1], l[2]), a: at(l[3]), b: at(l[4]) } : null;
+  }
   function screen(P, n) {
     const q = SCR.find(z => z[0].test(P.q)); if (!q) return null; const kr = /국장|한국|국내|코스피|코스닥|korea/i.test(P.q), us = /미장|미국|나스닥|\bus\b/i.test(P.q), ex = new Set((P.ex || []).map(s => s.ticker)), k = /강한\s*다중/.test(P.q) ? "strict" : /다중/.test(P.q) ? "multi" : "strong";
     const l = allStocks().filter(s => !s._benchmark && !ex.has(s.ticker) && (kr === us || M.isKr(s) === kr) && (!P.th.length || P.th.includes(s.category))).map(s => [s, q[3](s, k)]).filter(z => ok(z[1])).sort((a, b) => (a[1] - b[1]) * q[4]).slice(0, n || 10);
-    return { t: q[1] ? K(q[1], q[2]) : K(`${L(k)} 뒤 5거래일 오른 비율이 높은 순(과거 15건 이상)`, `Highest 5-day rise rate after ${L(k)} (15+ past cases)`), l: l.map(z => ({ s: z[0], v: q[5](z[1], z[0], k) })) };
+    const w = q[1] === "실적 발표가 가까운 순" ? span(P.q) : null, hit = w ? l.filter(z => z[0].earnings.date >= w.a && z[0].earnings.date <= w.b) : null, dt = v => K(`${+v.slice(5, 7)}월 ${+v.slice(8)}일`, v), head = w ? `${w.t}(${dt(w.a)}${w.a === w.b ? "" : "~" + dt(w.b)})` : "";
+    const say = !w ? "" : hit.length ? K(`${head} 실적 발표 예정: ${hit.map(z => `${nm(z[0])}(${z[0].ticker})`).join(", ")}`, `Earnings ${head}: ${hit.map(z => `${nm(z[0])} (${z[0].ticker})`).join(", ")}`) : K(`${head} 실적 발표가 예정된 관심종목은 없어요.${l.length ? ` 가장 가까운 종목은 ${nm(l[0][0])}(${dt(l[0][0].earnings.date)})예요.` : ""}`, `No watchlist stock reports earnings ${head}.${l.length ? ` The nearest is ${nm(l[0][0])} (${dt(l[0][0].earnings.date)}).` : ""}`);
+    return { say, t: q[1] ? K(q[1], q[2]) : K(`${L(k)} 뒤 5거래일 오른 비율이 높은 순(과거 15건 이상)`, `Highest 5-day rise rate after ${L(k)} (15+ past cases)`), l: l.map(z => ({ s: z[0], v: q[5](z[1], z[0], k) })) };
   }
   /* 사이트 후보: 신호 단계 → 교차 → 과거 비율 순으로 줄만 세운 것 */
   function cands(P, n) {
@@ -191,13 +201,13 @@
     const L0 = []; if (P.S.length) L0.push(`찾은 종목: ${P.S.map(s => `${nm(s)}(${s.ticker})`).join(", ")}${P.from === "talk" ? " — 직전 대화의 종목" : P.from === "head" ? " — 화면에서 고른 종목" : ""}`); if (F.fix.length) L0.push(`고쳐 읽은 이름: ${F.fix.map(z => `${z[0]} → ${z[1]}`).join(", ")}`); if (P.old.length) L0.push(`관심종목에서 뺀 종목: ${P.old.map(s => s.name).join(", ")}`); if (F.no.length) L0.push(`사이트에 자료가 없는 이름: ${F.no.join(", ")}`); if (P.th.length) L0.push(`테마: ${P.th.join(", ")}`); if (P.ex.length) L0.push(`빼 달라고 한 종목: ${P.ex.map(s => nm(s)).join(", ")}`); if (L0.length) o.push("[질문에서 찾은 것]\n" + L0.join("\n"));
     if (talk && talk.length) o.push(`[직전 대화]\n${talk.slice(-3).map(z => `질문: ${z.q.slice(0, 200)}\n답: ${z.a.slice(0, 300)}`).join("\n")}`);
     if (P.S.length || P.old.length) {
-      P.S.forEach(s => o.push(dossier(s))); P.old.forEach(s => o.push(oldDossier(s)));
+      P.S.forEach(s => o.push(dossier(s, q))); P.old.forEach(s => o.push(oldDossier(s)));
       if (P.S.length > 1) { try { const c = B.compare(P.S.filter(s => !/\.HK$/.test(s.ticker))); o.push(`[선택 종목 견주기]\n${c.lead.join(" ")}\n${c.top && c.heavy ? `테마 쏠림: ${c.top[0]} ${c.top[1]}종목` : ""}`.trim()); } catch (e) {} o.push(tb("선택 종목 한 줄 비교", s => P.S.some(z => z.ticker === s.ticker))); }
       const cats = new Set(P.S.map(s => s.category)), sel = new Set(P.S.map(s => s.ticker)); if (P.S.length === 1 || P.S.length < 4) o.push(tb("같은 테마의 다른 종목", s => cats.has(s.category) && !sel.has(s.ticker) && P.S.some(z => z.category === s.category && M.isKr(z) === M.isKr(s)))); o.push(env(krS, usS));
       if (P.F.th.length || P.wth) o.push(themes(P.wth ? [...cats] : P.F.th));
     } else if (P.mode === "theme") { const cs = P.th; if (cs.length) { o.push(themes(cs), tb("이 테마의 종목", s => cs.includes(s.category)), candText(P), econ(cs)); } else o.push(themes(), econ(), counts()); o.push(env(true, true)); }
     else if (P.mode === "market") o.push(env(true, true), themes(), econ(), counts());
-    else { const R = screen(P); if (R && R.l.length) o.push(`[질문 기준으로 줄 세운 결과: ${R.t} · 위 ${R.l.length}종목]\n${R.l.map((z, i) => `${i + 1}위 ${nm(z.s)}(${z.s.ticker}) ${z.v}`).join("\n")}`); if (/장중|분봉|단타|vwap|intraday|day.?trad/i.test(q)) o.push("[장중] 전체 종목의 장중 봉은 자동으로 조회하지 않음. 첫 화면 '전체종목 장중 모니터링'을 켜거나 종목 이름을 넣어 물으면 확인할 수 있음"); if (!(R && R.l.length)) o.push(candText(P)); o.push(counts(), tb("관심종목 전체", s => !new Set(P.ex.map(z => z.ticker)).has(s.ticker) || P.mode !== "pick"), themes(), env(true, true)); if (P.mode === "free") o.push(GLO); }
+    else { const R = screen(P); if (R && R.l.length) o.push(`[질문 기준으로 줄 세운 결과: ${R.t} · 위 ${R.l.length}종목]\n${R.say ? "★ 질문의 답: " + R.say + "\n" : ""}${R.l.map((z, i) => `${i + 1}위 ${nm(z.s)}(${z.s.ticker}) ${z.v}`).join("\n")}`); if (/장중|분봉|단타|vwap|intraday|day.?trad/i.test(q)) o.push("[장중] 전체 종목의 장중 봉은 자동으로 조회하지 않음. 첫 화면 '전체종목 장중 모니터링'을 켜거나 종목 이름을 넣어 물으면 확인할 수 있음"); if (!(R && R.l.length)) o.push(candText(P)); o.push(counts(), tb("관심종목 전체", s => !new Set(P.ex.map(z => z.ticker)).has(s.ticker) || P.mode !== "pick"), themes(), env(true, true)); if (P.mode === "free") o.push(GLO); }
     if (wantE && P.mode !== "market" && P.mode !== "theme") o.push(econ()); if (P.mode !== "free" && /뜻|의미|뭐야|무엇|조건|기준|차이|mean|what is|explain/i.test(q)) o.push(GLO);
     (more || []).forEach(z => o.push(z)); const f = o.filter(Boolean).join("\n\n"); return f.length > 39000 ? f.slice(0, 39000) + "\n(뒤쪽 자료는 길이 때문에 뺌)" : f;
   }
