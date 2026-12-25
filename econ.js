@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/";
-  const FILES = { sum: "econ_summary.json", sz: "sat_zones.json", sxc: "sat_cross.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
+  const FILES = { fin: "fin_industry.json", sum: "econ_summary.json", sz: "sat_zones.json", sxc: "sat_cross.json", opt: "option_daily.json", alt: "alternative_data.json", cx: "cross_analysis.json", lr: "lead-research.json", lq: "liquidity.json", lqr: "liquidity-research.json", lx: "lead-intersect.json",
                   tl: "theme-leadlag.json", tld: "theme-leadlag-detail.json",
                   bn: "market_banner.json", dash: "econ_dash.json", mdl: "econ_models.json",
                   nuc: "nuclear_status.json" };   // 미국 원전 가동(tools/nuclear-status.py) — 전문가 전력·산업 칸을 펼칠 때만 받는다   // 2026-12-16 F — 첫 화면 대시보드 요약 · 모델 비교표(tools/econ-dash.py)
@@ -96,6 +96,7 @@
                   tl: d => d && d.meta && d.themes && !d.meta.synthetic, tld: d => d && d.meta && d.themes && !d.meta.synthetic,
                   bn: d => d && d.news && d.spread, dash: d => d && d.market && Array.isArray(d.core) && Array.isArray(d.sub), mdl: d => d && Array.isArray(d.models),
                   sz: d => d && d.meta && d.zones && Array.isArray(d.themes) && d.map, sxc: d => d && Number.isFinite(d.tests) && Number.isFinite(d.passed) && Array.isArray(d.bundles) && !!d.made,
+                  fin: d => d && d.meta && d.meta.asof && d.s && Array.isArray(d.s.roe),
                   nuc: d => d && d.meta && d.meta.asof && d.us && d.units && Array.isArray(d.units.list) && Array.isArray(d.week_band) && d.d90 && d.season };
   const ERRAT = {};
   function load(k) {
@@ -844,6 +845,7 @@
     ["ship", "항만·물류", "해협 통과 선박, 공급망 압력, 운임, 항공 여객", '<path d="M3 15h18l-2.5 5h-13zM6 15V9h5v6M13 15v-4h5v4M8.5 9V5"/>'],
     ["geo", "지정학·뉴스", "세계와 나라별 위험 지수, 주제별 보도량", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/>'],
     ["liq", "유동성·거시경제", "순유동성 구성, 시장 변동성, 금리, 통화량, 은행 대출", '<path d="M3 9.5 12 4l9 5.5M4 20h16M6 10v7M10 10v7M14 10v7M18 10v7"/>'],
+    ["fin", "금융산업·수익성", "은행, 카드·결제망, 증권, 보험, 핀테크 업계 실적", '<path d="M3.5 19.5h17M6 19.5V13M11 19.5V8.5M16 19.5v-5M5 8.5 10 4l4.5 5L20 4.5M16.5 4.5H20V8"/>'],
     ["life", "소비·고용·주택", "소매판매, 업종별 고용과 채용 공고, 주택 착공과 판매", '<path d="M4 11.5 12 5l8 6.5M6 10v9.5h12V10M10 19.5v-5h4v5"/>'],
     ["fuel", "에너지·원자재", "원유와 가스 재고, 생산량, 유가, 금과 구리", '<path d="M12 3s6.5 6.6 6.5 11.2A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.8C5.5 9.6 12 3 12 3zM9 14.5a3 3 0 0 0 3 3"/>'],
     ["sat", "위성 관측", "철강·석유화학·항만·원유 산업권의 이상 변화 감지", '<path d="m9 9 6 6M7.5 10.5l-4-4 3-3 4 4zM16.5 19.5l-4-4 3-3 4 4zM5 14a5 5 0 0 0 5 5M9 9l3-1 4 4-1 3"/>'],
@@ -1226,6 +1228,82 @@
   const epStrait = { "Malacca Strait": "말라카해협", "Taiwan Strait": "대만해협", "Korea Strait": "대한해협", "Luzon Strait": "루손해협", "Cape of Good Hope": "희망봉", "Suez Canal": "수에즈운하", "Bab el-Mandeb Strait": "바브엘만데브(홍해 입구)", "Panama Canal": "파나마운하", "Strait of Hormuz": "호르무즈해협", "Bosporus Strait": "보스포루스해협" };
   const EPG = { USA: "미국", CHN: "중국", TWN: "대만", KOR: "한국", JPN: "일본", RUS: "러시아", UKR: "우크라이나", ISR: "이스라엘", SAU: "사우디아라비아", TUR: "튀르키예", IND: "인도", DEU: "독일" };
   const epBase = (c, y) => { const v = y ? c.ly7 : c.avg23, r = y ? c.yoy : c.vs2023; return ok(v) ? v : ok(r) && r > -99 ? c.n7 / (1 + r / 100) : null; };
+  /* ── 금융산업·수익성(전문가 전용 · 관측용) — 공식 산업 통계의 값과 증감만 쓴다. 테마 점수·순위·신호에는 넣지 않는다.
+     [키] = [이름, 단위(p 비율% · b 금액 10억 달러), 늘면 업계에 +1 유리 / −1 불리 / 0 판단 안 함, 비슷함으로 보는 폭, 뜻, 출처] ── */
+  const FDIC_ = "미국 예금보험공사(FDIC) 은행 분기 보고서", QSS_ = "미국 인구조사국 분기 서비스업 조사", FED_ = "연준 은행 대출 연체·상각률";
+  const FIN = {
+    roe: ["자기자본이익률(ROE)", "p", 1, .3, "은행이 주주 돈 100원으로 1년에 몇 원을 벌었는지예요.", FDIC_],
+    roa: ["총자산이익률(ROA)", "p", 1, .03, "은행이 가진 자산 100원으로 1년에 몇 원을 벌었는지예요.", FDIC_],
+    nim: ["순이자마진(NIM)", "p", 1, .05, "빌려주고 받은 이자에서 예금 이자를 뺀 몫이에요. 은행의 기본 수입원이에요.", FDIC_],
+    eff: ["비용수익비율", "p", -1, .5, "100원을 버는 데 쓴 비용이에요. 낮을수록 효율이 좋아요.", FDIC_],
+    npl: ["부실채권비율", "p", -1, .04, "빌려준 돈 가운데 90일 넘게 못 받았거나 이자를 못 받는 대출의 비율이에요.", FDIC_],
+    nco: ["대손율", "p", -1, .03, "빌려준 돈 가운데 못 받을 것으로 보고 손실로 처리한 비율이에요(1년 기준).", FDIC_],
+    cet1: ["보통주자본비율(CET1)", "p", 1, .2, "손실을 버틸 수 있는 가장 단단한 자본의 비율이에요. 위험가중자산을 신고한 은행만 모아 계산해요.", FDIC_],
+    bis: ["총자본비율(BIS)", "p", 1, .2, "보통주자본에 나머지 규제 자본까지 더한 비율이에요. 규제 최소 기준은 8%예요.", FDIC_],
+    carddel: ["카드 연체율", "p", -1, .05, "카드 대금을 30일 넘게 못 갚은 비율이에요(계절 영향 제거).", FED_],
+    cardco: ["카드 상각률", "p", -1, .05, "카드 대금 가운데 못 받을 것으로 보고 손실로 처리한 비율이에요(계절 영향 제거, 1년 기준).", FED_],
+    croe: ["카드 전문은행 ROE", "p", 1, .5, "카드 대출이 주력인 은행만 모은 자기자본이익률이에요. 은행 수가 적어 한 곳의 합병이나 손실에도 크게 흔들려요.", FDIC_],
+    cardloan: ["카드 대출 잔액", "b", 0, 1, "은행 전체의 카드 대출 잔액이에요. 늘면 이자 수입도 늘지만 못 받을 돈도 늘 수 있어요.", FDIC_],
+    pay: ["결제 지원 업종 매출", "b", 1, 1, "카드 결제 처리, 송금, 대출 중개처럼 금융 거래를 돕는 업종의 분기 매출이에요. 비자·마스터카드 한 회사의 실적이 아니에요.", QSS_],
+    lend: ["비은행 대출 업종 매출", "b", 1, 1, "예금을 받지 않는 대출 회사(할부·카드·소비자 금융)의 분기 매출이에요. 이자가 올라도 매출이 늘어요.", QSS_],
+    broker: ["증권·중개 매출", "b", 1, 1, "투자은행과 증권 중개 업종의 분기 매출이에요.", QSS_],
+    asset: ["자산운용·자문 매출", "b", 1, 1, "자산운용과 투자 자문 업종의 분기 매출이에요. 주가가 오르면 수수료도 늘어요.", QSS_],
+    exch: ["거래소 매출", "b", 1, 1, "증권·상품 거래소의 분기 매출이에요.", QSS_],
+    trade: ["은행 트레이딩 수익", "b", 1, 3, "은행이 주식·채권·환율을 사고팔아 번 돈이에요. 분기마다 크게 흔들려요.", FDIC_],
+    ins: ["보험사 매출", "b", 1, 1, "보험료와 투자 수입을 합친 분기 매출이에요. 얼마나 남겼는지는 알 수 없어요.", QSS_],
+    insag: ["보험 대리·중개 매출", "b", 1, 1, "보험 대리점과 중개사의 분기 매출이에요.", QSS_] };
+  const FING = { roe: "자기자본 대비 수익성", roa: "전체 자산 대비 수익성", nim: "이자로 버는 몫", eff: "경영 효율성", npl: "못 받는 대출", nco: "대출 손실 수준", cet1: "보통주자본 건전성", bis: "전체 규제자본 건전성", carddel: "30일 넘게 밀린 돈", cardco: "손실로 처리한 돈" };   // 줄마다 붙는 쉬운 말
+  const FINT = [["bank", "은행", ["roe", "roa", "nim", "eff", "npl", "nco", "cet1", "bis"], ""],
+    ["card", "카드·결제", ["carddel", "cardco", "croe", "cardloan", "pay"], "비자·마스터카드 같은 결제망의 결제액, 해외 결제액, 영업이익률, 주당순이익, 현금흐름"],
+    ["sec", "증권", ["broker", "asset", "exch", "trade"], "증권사 ROE, 운용자산, 투자은행 수익"],
+    ["ins", "보험", ["ins", "insag"], "보험사 ROE, 합산비율, 보험료 증가율, 투자수익률"],
+    ["tech", "핀테크", ["pay", "lend"], "핀테크 회사의 영업이익률, 결제액, 매출 증가율, 현금흐름"]];
+  const finQ = q => `${q.slice(0, 4)}년 ${q.slice(5)}분기`;
+  /* 한 지표의 지금 값 · 작년 같은 분기 · 지난 분기. 작년 값이 없으면 증감을 만들지 않는다. */
+  function finV(d, k) {
+    const a = (d.s[k] || []).filter(x => ok(x[1])), n = a[a.length - 1], f = FIN[k]; if (!n || n[0] !== d.meta.asof) return null;      // 기준 분기 값이 없으면 지난 분기로 대신하지 않는다
+    const at = q => { const x = a.find(y => y[0] === q); return x ? x[1] : null; }, y = +n[0].slice(0, 4), qn = +n[0].slice(5);
+    const ly = at(`${y - 1}Q${qn}`), pq = at(qn > 1 ? `${y}Q${qn - 1}` : `${y - 1}Q4`), P = f[1] === "p", df = b => ok(b) ? P ? n[1] - b : (n[1] / b - 1) * 100 : null, c = df(ly);
+    return { k, q: n[0], v: n[1], ly, pq, c, cq: df(pq), dir: !ok(c) ? null : Math.abs(c) < f[3] ? 0 : Math.sign(c), good: !ok(c) || !f[2] ? null : Math.abs(c) < f[3] ? 0 : Math.sign(c) * f[2], a };
+  }
+  const finN = (k, v) => !ok(v) ? "—" : FIN[k][1] === "p" ? `${v.toFixed(2)}%` : v >= 1e3 ? `${(v / 1e3).toFixed(2)}조 달러` : `${epN(Math.round(v * 10))}억 달러`;
+  const finD = (k, c) => FIN[k][1] === "p" ? epP(c, 2, "%p") : epP(c, 1);
+  const finS = (k, c) => FIN[k][1] === "p" ? `${Math.abs(c).toFixed(2)}%p` : `${Math.abs(c).toFixed(1)}%`;
+  const finI = k => `<button type="button" class="oe-i" data-glp="fin" data-glk="${k}" aria-label="${esc(FIN[k][0])} 설명 보기">ⓘ</button>`;
+  /* 한 줄 브리핑 — 실제 값과 작년 대비 방향으로만 문장을 고른다. 위험은 자료에서 확인될 때만 한 문장 붙는다. */
+  function finBr(t, X) {
+    const up = (x, a, b, c) => !x || x.dir == null ? "" : x.dir > 0 ? a : x.dir < 0 ? b : c, w = (x, nm) => x ? `${nm} <b>${finN(x.k, x.v)}</b>${x.dir == null ? ", 작년 값이 없어 비교하지 않아요" : up(x, `, 작년보다 ${finS(x.k, x.c)} 높아요`, `, 작년보다 ${finS(x.k, x.c)} 낮아요`, ", 작년과 비슷해요")}` : "이번 분기 자료가 아직 없어요";
+    const no = nm => `${nm} 자료가 이번 분기에 아직 없어요`, m = (x, nm) => !x ? no(nm + " 매출") : x.dir == null ? `${nm} 매출은 <b>${finN(x.k, x.v)}</b>, 작년 값이 없어 비교하지 않아요` : `${nm} 매출이 작년보다 ${up(x, `<b>${finS(x.k, x.c)}</b> 늘었어요`, `<b>${finS(x.k, x.c)}</b> 줄었어요`, "거의 그대로예요")}`;
+    const g = L => { const v = L.filter(x => x && x.good != null).map(x => x.good); return v.length < L.length ? null : v.every(x => x > 0) ? 2 : v.every(x => x < 0) ? -2 : Math.sign(v.reduce((p, x) => p + x, 0)); };
+    const J = (x, a, b) => x && x.good === -1 ? `${FIN[x.k][0]}${a} ${finN(x.k, x.ly)}에서 ${finN(x.k, x.v)}로 ${x.dir > 0 ? "올랐" : "내렸"}어요. ${b}` : "";
+    let now, why, risk, e;
+    if (t === "bank") { const r = X.roe, n = X.nco; now = w(r, "은행의 자기자본이익률은"); e = g([r, n]);
+      why = e == null ? "" : r.good > 0 && n.good > 0 ? "수익성은 높아지고 떼인 돈의 비율은 줄어, 은행업 환경은 작년보다 나아요." : r.good > 0 && n.good < 0 ? "수익성은 높아졌지만 떼인 돈의 비율도 늘어, 좋아졌다고만 보기 어려워요." : r.good < 0 && n.good > 0 ? "떼인 돈의 비율은 줄었지만 수익성도 낮아졌어요." : r.good < 0 && n.good < 0 ? "수익성은 낮아지고 떼인 돈의 비율은 늘어, 은행업 환경은 작년보다 나빠요." : !r.good && !n.good ? "수익성과 떼인 돈의 비율이 모두 작년과 비슷해요." : !n.good ? "떼인 돈의 비율은 작년과 비슷해요." : n.good > 0 ? "떼인 돈의 비율은 줄었어요." : "떼인 돈의 비율은 늘었어요.";
+      risk = J(X.npl, "이", "못 받는 대출이 늘고 있어요.") || J(X.cet1, "이", "손실을 버티는 여유가 작년보다 줄었어요.") || J(X.nim, "이", "이자로 버는 몫이 줄었어요."); }
+    else if (t === "card") { const r = X.carddel, n = X.cardco; now = w(r, "카드 연체율은"); e = g([r, n]);
+      why = e == null ? "" : r.good > 0 && n.good > 0 ? "연체와 손실 처리가 함께 줄어, 카드사의 손실 부담은 작년보다 가벼워요." : r.good < 0 && n.good < 0 ? "연체와 손실 처리가 함께 늘어, 카드사의 손실 부담은 작년보다 커요." : r.good < 0 || n.good < 0 ? "연체와 손실 처리가 서로 달라 방향이 분명하지 않아요." : "카드사의 손실 부담은 작년과 비슷하거나 조금 가벼워요.";
+      risk = J(X.carddel, "이", "") || J(X.cardco, "이", ""); }
+    else if (t === "sec") { const r = X.broker, n = X.asset; now = m(r, "증권·중개"); e = g([r, n]);
+      why = e == null ? "" : r.good > 0 && n.good > 0 ? "자산운용 매출도 함께 늘었어요. 얼마나 남겼는지는 업계 통계에 없어요." : r.good < 0 && n.good < 0 ? "자산운용 매출도 함께 줄었어요. 얼마나 남겼는지는 업계 통계에 없어요." : n.good > 0 ? "자산운용 매출은 늘었어요. 얼마나 남겼는지는 업계 통계에 없어요." : n.good < 0 ? "자산운용 매출은 줄었어요. 얼마나 남겼는지는 업계 통계에 없어요." : "자산운용 매출은 작년과 비슷해요. 얼마나 남겼는지는 업계 통계에 없어요.";
+      risk = X.trade && X.trade.good === -1 ? `은행의 트레이딩 수익은 작년보다 ${finS("trade", X.trade.c)} 줄었어요.` : X.exch && X.exch.good === -1 ? `거래소 매출은 작년보다 ${finS("exch", X.exch.c)} 줄었어요.` : ""; }
+    else if (t === "ins") { const r = X.ins; now = m(r, "보험사"); e = g([r, X.insag]);
+      why = !r ? "" : "보험금을 주고 얼마나 남겼는지는 업계 통계에 없어요.";
+      risk = r && r.good === -1 ? "보험사 매출이 줄고 있어요." : ""; }
+    else { const r = X.pay, n = X.lend; now = m(r, "결제 지원 업종"); e = g([r, n]);
+      why = `${n && ok(n.c) ? `비은행 대출 업종 매출은 ${finS("lend", n.c)} ${n.c < 0 ? "줄었" : "늘었"}어요. ` : ""}핀테크만 따로 모은 공식 통계는 없어 가장 가까운 두 업종으로 봐요.`;
+      risk = X.pay && ok(X.pay.cq) && X.pay.cq <= -3 ? `결제 지원 업종 매출이 지난 분기보다 ${finS("pay", X.pay.cq)} 줄었어요.` : ""; }
+    const sale = t !== "bank" && t !== "card", lab = sale ? e == null ? "비교 불가" : e >= 2 ? "작년보다 늘어남" : e <= -2 ? "작년보다 줄어듦" : "비슷하거나 엇갈림" : e == null ? "판단 안 함" : e >= 2 ? "작년보다 나음" : e <= -2 ? "작년보다 나쁨" : e === 0 ? "비슷하거나 엇갈림" : e > 0 ? "조금 나음" : "조금 나쁨";
+    return `<div class="fi-br"><span class="fi-e">${sale ? "업계 매출" : "업계 환경"} <b>${lab}</b><button type="button" class="oe-i" data-glp="fin" data-glk="_env" aria-label="업계 환경 설명 보기">ⓘ</button></span><p>${now}${now && !/요$/.test(now) ? "" : "."}</p>${why ? `<p class="y">${why}</p>` : ""}${risk ? `<small>주의: ${risk.trim()}</small>` : ""}</div>`;
+  }
+  (window.GLP = window.GLP || {}).fin = b => {
+    const d = S.data.fin, k = b.dataset.glk; if (!d || !window.GL) return;
+    const box = (t, h) => window.GL.open(b, `<div class="gl-h"><b>${t}</b><button type="button" class="gl-x" aria-label="닫기">×</button></div>${h}`, t);
+    if (k === "_env") return box("업계 환경과 매출", `<p>은행과 카드는 수익성과 손실률이, 나머지는 매출이 작년 같은 분기보다 나아졌는지만 보고 정한 말이에요.</p><p>주가가 오른다는 예측이나 매수 추천이 아니에요. 테마 점수와 순위에도 들어가지 않아요.</p>`);
+    const f = FIN[k], x = finV(d, k); if (!f || !x) return;
+    const a = x.a, vs = a.map(y => y[1]);
+    box(f[0], `<p>${f[4]}</p><div class="fi-pop">${spark(a, 300, 84)}<p class="fi-ax"><span>${finQ(a[0][0])}<b>${finN(k, a[0][1])}</b></span><span>${finQ(x.q)}<b>${finN(k, x.v)}</b></span></p></div>
+      <p class="gl-ex">이 기간 최저 ${finN(k, Math.min(...vs))}, 최고 ${finN(k, Math.max(...vs))}<br>작년 같은 분기 ${finN(k, x.ly)}<br>지난 분기 ${finN(k, x.pq)} (${finD(k, x.cq)})</p><p class="gl-mut">출처 ${f[5]}${f[5] === QSS_ ? ". 최신 분기는 속보라 나중에 고쳐질 수 있어요. 물가와 계절 영향을 빼지 않은 금액이에요." : ""}</p>`);
+  };
   const EPP = {
     ship(alt) {
       const st = (alt.geo || {}).state || {}, y = S.eb !== "23", L = (st.chokepoints || []).filter(c => epStrait[c.name]).map(c => { const b = epBase(c, y), r = y ? c.yoy : c.vs2023; return { name: epStrait[c.name], v: ok(r) ? 100 + r : null, d: epP(r),
@@ -1271,6 +1349,17 @@
         ${epSrc(`연준 H.4.1, 재무부 일일 현금표, 뉴욕 연은. 기준 ${esc(md((d.meta || {}).asof))}`)}
         ${ok(spy.vix) && ok(spy.vix_pctl) ? epHead("시장 변동성(VIX)", "S&amp;P500 옵션으로 잰 예상 흔들림이에요.") + `<div class="ep-r"><span class="t"><b>${spy.vix.toFixed(2)}</b><em class="num">${Math.round(spy.vix_pctl)}백분위</em></span><span class="ep-p"><i style="left:${spy.vix_pctl}%"></i></span><small>${esc(md((O.vol || {}).asof || O.session))} 기준. 최근 1년에서 0이 가장 낮고 100이 가장 높아요</small></div>` : ""}
         ${lqTable(d)}<p class="oe-t">국면 판정과 2년 추세 그래프, 재무부 자금 흐름은 아래 ${btn("go:aL", "유동성 상세 추적", false)}에 있어요.</p>`;
+    },
+    fin() {
+      const d = need("fin"); if (!d) return wait("fin");
+      const t = FINT.find(x => x[0] === S.epf) || FINT[0], X = {}; t[2].forEach(k => { X[k] = finV(d, k); });
+      const src = [...new Set(t[2].map(k => FIN[k][5]))];
+      return `<div class="oe-seg fi-t" role="group" aria-label="금융 업종">${FINT.map(([k, n]) => btn("epf:" + k, n, k === t[0])).join("")}</div>
+        ${finBr(t[0], X)}
+        <div class="fi-l">${t[2].map(k => { const x = X[k], [nm, ab] = FIN[k][0].replace(")", "").split("("); if (!x) return `<div class="fi-r"><span class="n"><b>${nm}</b><small>이번 분기 자료 없음</small></span></div>`;
+          return `<div class="fi-r"><span class="n"><b>${nm}${finI(k)}</b><small>${k === "croe" ? `은행 ${d.meta.cards}곳 합계` : [ab, FING[k]].filter(Boolean).join(", ")}</small></span>${spark(x.a.slice(-12), 66, 28)}<span class="v num"><b>${finN(k, x.v)}</b><small>작년보다 ${ok(x.c) ? finD(k, x.c) : "비교 불가"}</small></span></div>`; }).join("")}</div>
+        ${t[3] ? `<p class="fi-no"><b>자료 없음</b>${t[3]}. 회사별 공시에만 있어 비워 뒀어요.</p>` : ""}
+        <p class="ep-s">${finQ(d.meta.asof)} 기준, ${t[0] === "bank" ? `미국 은행 ${epN(d.meta.banks)}곳을 합한` : "미국 산업 전체"} 통계예요. 개별 회사 실적이 아니에요. 금융·보험 고용은 '소비·고용·주택'에 있어요.<br>출처 ${src.join(", ")}</p>`;
     },
     geo(alt) {
       const st = (alt.geo || {}).state || {}, g = st.gpr, y = S.eg !== "1y", R = (st.gpr_c || []).map(c => { const b = y ? c.avg10 : c.ly; return { id: "gc" + c.c, name: EPG[c.c] || c.c, v: b ? c.v / b * 100 : null, d: b ? `${(c.v / b).toFixed(2)}배` : "—", s: `${y ? "10년 평균" : "작년 같은 달"} ${epN(b)}% → ${epYm(c.last)} ${epN(c.v)}%`, more: () => spark(c.spark, 340, 76) }; }).filter(r => r.v != null).sort((a, b) => b.v - a.v);
@@ -1320,7 +1409,7 @@
     return `<section class="oe-s oe-pro" aria-label="실물경제 데이터 개요"><h3 class="oe-h">실물경제 데이터 개요</h3>${alt ? safe(() => oeOver(D, alt)) : wait("alt")}</section>
       <section class="oe-s" id="ec-a4" aria-label="실물경제 데이터 터미널"><h3 class="oe-h">실물경제 데이터 터미널${alt ? `<small>${esc(md(alt.meta && alt.meta.updated))} 갱신, 지표 ${V.length}개 중 ${V.filter(x => ok(x.value)).length}개 수집</small>` : ""}</h3>
       ${alt && alt.meta && alt.meta.stale ? `<p class="ec-warn">⚠ ${esc(alt.meta.stale)}</p>` : ""}<div class="oe-ms">${EPC.map(([k, n, s, ic]) => { const id = "t-" + k, open = !!S.sub[id];
-        return `<details class="oe-m ep-m" data-ecs="${id}" id="ec-${id}"${open ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${n}</b><small>${k === "trade" && eu ? "EU 27개국과 거래한 품목별 금액, 한국 전체는 아직 없음" : s}</small></span></summary>${open ? `<div class="ec-sbody ep-body${epa === id ? " go" : ""}">${alt ? safe(() => (() => { try { return epBr(k, alt, D); } catch (e) { return ""; } })() + EPP[k](alt)) : wait("alt")}</div>` : ""}</details>`; }).join("")}</div>${(() => { if (alt && S.st[{ "t-liq": "lq", "t-geo": "bn", "t-ind": "nuc" }[epa]] !== "loading") S.epa = null; return ""; })()}</section>`;
+        return `<details class="oe-m ep-m" data-ecs="${id}" id="ec-${id}"${open ? " open" : ""}><summary><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${n}</b><small>${k === "trade" && eu ? "EU 27개국과 거래한 품목별 금액, 한국 전체는 아직 없음" : s}</small></span></summary>${open ? `<div class="ec-sbody ep-body${epa === id ? " go" : ""}">${alt ? safe(() => (() => { try { return epBr(k, alt, D); } catch (e) { return ""; } })() + EPP[k](alt)) : wait("alt")}</div>` : ""}</details>`; }).join("")}</div>${(() => { if (alt && S.st[{ "t-liq": "lq", "t-geo": "bn", "t-ind": "nuc", "t-fin": "fin" }[epa]] !== "loading") S.epa = null; return ""; })()}</section>`;
   }
   function logistics(alt) {
     const st = (alt.geo || {}).state || {}, cps = st.chokepoints || [], gs = st.gscpi, px = st.prices || {};
@@ -2524,6 +2613,14 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .ep-tk .ep-rl{display:flex;justify-content:space-between;gap:6px}
 .ep-st{display:flex;gap:2px;height:22px;border-radius:7px;overflow:hidden;margin:4px 0 10px}.ep-st i,.ep-sl i{background:var(--ep-n);min-width:3px}.ep-st .b,.ep-sl .b{background:var(--oe-text-tertiary)}.ep-st .c,.ep-sl .c{background:var(--ep-g)}
 .ep-sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px 14px;margin:0}.ep-sl dt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--oe-text-secondary)}.ep-sl dt i{width:8px;height:8px;border-radius:2px;flex:none}.ep-sl dd{margin:0;font-size:15px;font-weight:650;white-space:nowrap}
+.oe .fi-t{margin:4px 0 14px}.oe .fi-t .ec-btn{min-height:36px;padding:0 4px;font-size:13px;white-space:nowrap}
+.fi-br{padding:14px 16px;border-radius:14px;background:var(--oe-surface);margin:0 0 6px}.fi-br p{font-size:15px;line-height:1.55;margin:0;color:var(--oe-text-primary);text-wrap:pretty}.fi-br p b{font-weight:700}.fi-br p.y{font-size:13.5px;color:var(--oe-text-secondary);margin-top:4px}
+.fi-br small{display:block;font-size:12px;line-height:1.5;color:var(--oe-text-secondary);margin-top:8px;padding-top:8px;border-top:1px solid var(--oe-divider)}.fi-e{display:flex;align-items:center;font-size:12px;color:var(--oe-text-secondary);margin:0 0 4px}.fi-e b{color:var(--ep-n);font-weight:650;margin-left:6px}
+.fi-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:0 32px}.fi-r{display:grid;grid-template-columns:minmax(0,1fr) 66px 102px;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--oe-divider);min-height:62px;box-sizing:border-box}
+.fi-r b{font-size:14px;font-weight:600;line-height:1.35}.fi-r small{display:block;font-size:12px;line-height:1.4;color:var(--oe-text-secondary)}.fi-r small:empty{display:none}.fi-r .v{text-align:right;white-space:nowrap}.fi-r .v b{font-size:16px;font-weight:700}.fi-r .ec-spark{width:66px;height:28px}.fi-r .ec-ln,.fi-pop .ec-ln{stroke:var(--ep-n)}.fi-r .ec-dot,.fi-pop .ec-dot{fill:var(--ep-n)}
+.fi-no{font-size:12.5px;line-height:1.55;color:var(--oe-text-secondary);margin:14px 0 0}.fi-no b{color:var(--oe-text-primary);font-weight:600;margin-right:6px}
+.fi-pop{margin:10px 0 6px}.fi-pop .ec-spark{display:block;width:100%;height:auto}.fi-pop .ec-ln{stroke:#3182f6}.fi-pop .ec-dot{fill:#3182f6}.fi-ax{display:flex;justify-content:space-between;font-size:12px;margin:6px 0 0;opacity:.85}.fi-ax b{display:block;font-size:13px}.fi-ax span+span{text-align:right}
+.oe .fi-l+.ep-s,.oe .fi-no+.ep-s{margin-top:14px}.oe p.fi-no{margin:14px 0 0}
 .ep-p{position:relative;display:block;height:8px;border-radius:4px;background:var(--ep-g);margin:10px 0 8px}.ep-p i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ep-n);border:2px solid var(--oe-bg)}
 .ep-body .ec-h3,.ep-body .ec-h4{margin-top:26px}.ep-body .ec-sbody>.ec-h3:first-child,.ep-body .ec-sbody>.ec-h4:first-child{margin-top:6px}
 .ep-s{font-size:12px;color:var(--oe-text-tertiary);margin:10px 0 0}.ep-no{background:var(--oe-surface);border-radius:14px;padding:16px}.ep-no b{font-size:15px;font-weight:650}.ep-no p{font-size:13px;color:var(--oe-text-secondary);margin:4px 0 0}
@@ -2768,6 +2865,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     const p = b.dataset.ec.split(":"), a = p[0]; let v = p[1];
     if (a === "ol") S.ol = v;
     else if (a === "el") S.el = S.elp = v;
+    else if (a === "epf") S.epf = v;
     else if (a === "eb" || a === "ed" || a === "eh" || a === "eg" || a === "es" || a === "ev" || a === "sy") S[a] = v;
     else if (a === "sx") { S.sx = S.sx === v ? null : v; S.sy = null; }      // 전문가 터미널의 비교 기준
     else if (a === "gl") S.gl = v;

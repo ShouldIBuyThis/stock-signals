@@ -32,7 +32,7 @@ import zipfile
 KEEP = 24                                   # 화면이 쓰는 분기 수(6년)
 UA = "research-client/1.0"
 FDIC = "https://api.fdic.gov/banks/financials"
-FED = "https://www.federalreserve.gov/releases/chargeoff/data/FRB_CHGDEL_xml.zip"
+FED = "https://www.federalreserve.gov/releases/chgdel/data/FRB_CHGDEL_xml.zip"
 QSS = "https://www.census.gov/econ_getzippedfile/?programCode=QSS"
 SUMS = ["ASSET", "EQTOT", "ERNAST", "NCLNLS", "LNLSGR", "LNCRCD", "NETINCQ", "NIMQ", "NONIIQ", "NONIXQ", "NTLNLSQ", "IGLTRDQ"]
 FED_S = {"carddel": "STFBQDCC%STFBAILCC_XEOP_MA.Q", "cardco": "STFBQCCC%STFBAILCC_MA.Q"}

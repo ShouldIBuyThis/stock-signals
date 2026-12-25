@@ -1,0 +1,50 @@
+name: 금융산업 분기 실적 갱신
+
+# 표시 전용 자료(원장 아님). 분기 통계라 한 주에 한 번만 확인하고, 값이 바뀐 때에만 backtest/fin_industry.json 하나를 커밋한다.
+# 전문가 화면의 '금융산업·수익성' 칸이 펼칠 때 읽는다. 테마 점수·순위·신호 산식에는 쓰지 않는다(tools/fin-industry.py).
+# 받지 못하거나 검증에 실패하면 이전 파일을 그대로 둔다. 실패해도 update.yml·econ-daily·사이트에는 영향이 없다.
+# 화면이 main의 새 파일을 먼저 읽으므로 이 워크플로 뒤에 사이트를 다시 배포하지 않는다(tools/check-pages-routes.py NO_DEPLOY).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 4 * * 3'     # 수요일 13:37 KST
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fin-industry-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 수집·커밋 (파일 하나만)
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          F=backtest/fin_industry.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python tools/fin-industry.py --selftest
+          python tools/fin-industry.py --out "$F"
+          if [ ! -s "$F" ]; then echo "자료 없음 — 커밋하지 않음"; exit 0; fi
+          cp "$F" /tmp/fin_industry.json
+          for i in 1 2 3 4; do
+            git checkout -- . 2>/dev/null || true
+            git fetch origin "$BR"
+            git switch -C fin-out "origin/$BR"
+            cp /tmp/fin_industry.json "$F"
+            git add backtest/fin_industry.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 금융산업 분기 실적 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
