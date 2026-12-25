@@ -480,7 +480,7 @@
     const grp = (h, a) => `<div class="oe-ng"><h4>${h}</h4>${(a || []).length ? `<ol>${a.map(li).join("")}</ol>` : `<p>평소보다 크게 늘어난 뉴스가 없어요</p>`}</div>`;
     const s = N && N.spread, p = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
     return `<div class="oe-n2">${grp("세계", N.news.g)}${grp("미국 증시", N.news.m)}</div>
-      <p class="oe-t"><span>배수는 기사 수가 늘어난 정도이고 주가가 아니에요(${esc(md(N.news.date))} · 뉴스 GDELT).</span>${s ? ` <span>미국 업종은 11개 중 ${s.sectors_up}개가 올랐고 1위는</span> <b>${esc(s.best[0])}</b><span>(${p(s.best[1])})예요.</span> <span>종목은 ${Math.round(s.up)}%가 올랐고 ${Math.round(s.beat)}%가 S&amp;P500을 이겼어요(${esc(md(s.date))}).</span>` : ""}${N.px ? ` <span>20거래일 변화: ${N.px.rows.map(r => `${esc(r[0])} ${p(r[1])}`).join(" · ")}.</span>` : ""}</p>`;
+      <p class="oe-t"><span>배수는 기사 수가 늘어난 정도이고 주가가 아니에요(${esc(md(N.news.date))} · 뉴스 GDELT).</span>${s ? ` <span>미국 업종은 11개 중 ${s.sectors_up}개가 올랐고 1위는</span> <b>${esc((window.__LANG === "en" && s.best[2]) || s.best[0])}</b><span>(${p(s.best[1])})예요.</span> <span>종목은 ${Math.round(s.up)}%가 올랐고 ${Math.round(s.beat)}%가 S&amp;P500을 이겼어요(${esc(md(s.date))}).</span>` : ""}${N.px ? ` <span>20거래일 변화: ${N.px.rows.map(r => `${esc(r[0])} ${p(r[1])}`).join(" · ")}.</span>` : ""}</p>`;
   }
   function oeNews(D) {
     const N = need("bn"), m = D.market || {}, news = !N ? wait("bn") : oeNewsTop(N);
