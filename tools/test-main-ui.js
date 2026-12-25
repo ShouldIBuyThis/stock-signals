@@ -43,5 +43,18 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     const p = await open(390, { classic: true }); const v = await p.evaluate(() => ({ on: document.body.classList.contains('mu-on'), sig: !!document.querySelector('.mu-sig'), wd: !!document.querySelector('#main .widgets') })); ok('클래식: 기존 화면 그대로(브리핑 없음)', !v.on && !v.sig && v.wd);
     await p.click('[data-mu-mode=brief]'); await p.waitForTimeout(500); ok('클래식 → 브리핑 전환', await p.evaluate(() => document.querySelectorAll('.mu-sig').length === 1 && !document.querySelector('.mu-cbar')) && !p.er.length); await p.context().close();
   };
-  await Promise.all([one(390), one(884), one(390, true), classic()]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  /* 종목 이름 → 전체순위 카드 · 교차 규칙(같은 강한매수는 한 번만 센다) */
+  const jump = async en => {
+    const p = await open(390, { en }), t = `390px${en ? ' EN' : ''}`;
+    const r = await p.evaluate(() => { const M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), bad = []; let n = 0;
+      allStocks().filter(s => !s._benchmark).forEach(s => { const x = M.rowOf(s, mm), S = x && x.S; if (!S) return; const k = M.xState(S), a = M.xParts(S), R = M.xRows(S); n++;
+        if (['ok', 'sig'].includes(k) !== (a.length > 1 && k !== 'clash')) bad.push(s.ticker + ' 개수'); if (k === 'same' && !(R.up.length && R.up.every(q => q.site))) bad.push(s.ticker + ' 같은 신호'); if (new Set(a).size !== a.length) bad.push(s.ticker + ' 중복'); });
+      return { n, bad }; });
+    ok(`${t} 교차 = 서로 다른 상승 조건 2개 이상(전 종목 ${r.n})`, r.n > 100 && !r.bad.length, r.bad.slice(0, 5).join());
+    const b = await p.$('.mu-stk .nm'); if (!b) { ok(`${t} 이름을 누르면 전체순위 카드로 이동(오늘 카드 없음 — 건너뜀)`, true); await p.context().close(); return; }
+    const k = await b.getAttribute('data-rankgoto'); await b.click(); await p.waitForTimeout(1500);
+    const g = await p.evaluate(k => { const f = [...document.querySelectorAll('.focus, .card')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return { tab: state.tab, open: state.expanded.includes(k), seen: !!f }; }, k);
+    ok(`${t} 이름을 누르면 전체순위의 그 종목 카드로 이동해 펼침`, g.tab === 'all' && g.open && g.seen && !p.er.length, JSON.stringify(g) + p.er.join().slice(0, 120)); await p.context().close();
+  };
+  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([classic(), jump(), jump(true)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
