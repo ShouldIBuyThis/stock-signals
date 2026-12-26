@@ -64,8 +64,8 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
         if (['ok', 'sig'].includes(k) !== (a.length > 1 && k !== 'clash')) bad.push(s.ticker + ' 개수'); const bear = S.cRisk || S.risk.some(g => ['orange', 'red'].includes(g[0].kind)), hit = !S.tUn && !S.cUn && !bear && !!(S.buy || R.up.some(q => q.site)) && (R.up.length > 0 || S.cBull); if (hit !== ['ok', 'sig'].includes(k)) bad.push(s.ticker + ' 규칙'); if (new Set(a).size !== a.length) bad.push(s.ticker + ' 중복'); });
       return { n, bad }; });
     ok(`${t} 교차 = 최근 3거래일 매수 신호 + 오늘의 신호·캔들 신호(전 종목 ${r.n})`, r.n > 100 && !r.bad.length, r.bad.slice(0, 5).join());
-    const b = await p.$('.mu-stk .nm'); if (!b) { ok(`${t} 이름을 누르면 전체순위 카드로 이동(오늘 카드 없음 — 건너뜀)`, true); await p.context().close(); return; }
-    const k = await b.getAttribute('data-rankgoto'); await b.click(); await p.waitForTimeout(1500);
+    const b = p.locator('.mu-stk .nm').first(); if (!await b.count()) { ok(`${t} 이름을 누르면 전체순위 카드로 이동(오늘 카드 없음 — 건너뜀)`, true); await p.context().close(); return; }
+    const k = await b.getAttribute('data-rankgoto'); await p.locator(`.mu-stk .nm[data-rankgoto="${k}"]`).first().click();   /* 자료가 늦게 오면 첫 화면이 한 번 더 그려진다 — 누르는 순간의 단추를 다시 찾는다 */ await p.waitForTimeout(1500);
     const g = await p.evaluate(k => { const f = [...document.querySelectorAll('.focus, .card')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return { tab: state.tab, open: state.expanded.includes(k), seen: !!f }; }, k);
     ok(`${t} 이름을 누르면 전체순위의 그 종목 카드로 이동해 펼침`, g.tab === 'all' && g.open && g.seen && !p.er.length, JSON.stringify(g) + p.er.join().slice(0, 120)); await p.context().close();
   };
