@@ -44,14 +44,14 @@ def say(models, voice, lines):
     return None
 
 
-def cut(x, sr, gap=.8):
-    """조용한 곳(0.8초 이상)에서 문장을 나눈다 → [(시작, 끝)] 초"""
-    w = int(sr * .02); n = len(x) // w; e = np.sqrt((x[:n * w].reshape(n, w) ** 2).mean(1)); on = np.nonzero(e > max(.006, np.percentile(e, 95) * .04))[0]
-    out, s, last = [], on[0], on[0]
-    for i in on[1:]:
-        if (i - last) * .02 > gap: out.append((s, last + 1)); s = i
-        last = i
-    out.append((s, last + 1)); return [(max(0, a * .02 - .04), b * .02 + .08) for a, b in out if (b - a) * .02 > .3]
+def cut(x, sr, n):
+    """가장 길게 쉰 곳 n-1군데에서 문장을 나눈다 → [(시작, 끝)] 초. 문장 사이 쉼이 문장 안의 쉼보다 짧으면 None"""
+    w = int(sr * .02); m = len(x) // w; e = np.sqrt((x[:m * w].reshape(m, w) ** 2).mean(1)); on = np.nonzero(e > max(.006, np.percentile(e, 95) * .04))[0]
+    gaps = sorted(((b - a) * .02, a, b) for a, b in zip(on, on[1:]) if b - a > 5)[::-1]
+    print("  쉼(초):", [round(float(g[0]), 2) for g in gaps[:n + 2]])
+    if len(gaps) < n - 1 or gaps[n - 2][0] < .3: return None
+    ed = sorted((a, b) for _, a, b in gaps[:n - 1]); st = [on[0]] + [b for _, b in ed]; en = [a for a, _ in ed] + [on[-1]]
+    return [(max(0, a * .02 - .04), (b + 1) * .02 + .08) for a, b in zip(st, en)]
 
 
 def lay(ff, x, sr, segs, at, total, lead=.3, tail=.25):
@@ -80,9 +80,13 @@ def main():
         r = say(flash, v, lines); time.sleep(5)
         if not r:
             continue
-        m, sr, raw = r; x = np.frombuffer(raw, np.int16).astype(float) / 32768; g = cut(x, sr)
-        print(f"+ {v} · {m} · {sr}Hz · {len(x) / sr:.1f}초 · 나뉜 문장 {len(g)}개", [round(b - a, 2) for a, b in g])
-        if len(g) != len(lines): print("  문장 수가 대본과 달라 쓰지 않는다"); continue
+        m, sr, raw = r; x = np.frombuffer(raw, np.int16).astype(float) / 32768
+        print(f"+ {v} · {m} · {sr}Hz · {len(x) / sr:.1f}초")
+        fl = base64.b64encode(subprocess.run([ff, "-loglevel", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-", "-f", "flac", "-"], input=raw, capture_output=True, check=True).stdout).decode()
+        for i in range(0, len(fl), 6000): print(f"@@R {v} {i // 6000} {fl[i:i + 6000]}")      # 원본(무손실) — 다시 녹음하지 않고 고칠 수 있게
+        g = cut(x, sr, len(lines))
+        if not g: print("  문장을 나누지 못해 쓰지 않는다"); continue
+        print("  문장(초):", [round(float(b - a), 2) for a, b in g])
         y, info = lay(ff, x, sr, g, J["at"], J["total"])
         if y is None: print("  장면보다 길다:", info); continue
         mp3 = subprocess.run([ff, "-loglevel", "error", "-f", "f64le", "-ar", str(sr), "-ac", "1", "-i", "-", "-c:a", "libmp3lame", "-b:a", "40k", "-map_metadata", "-1", "-f", "mp3", "-"], input=y.tobytes(), capture_output=True, check=True).stdout
