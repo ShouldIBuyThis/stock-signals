@@ -222,6 +222,14 @@ def now(asof, keys, C, T, Z, MT, S, TF, J, Q):
     AL = {**L2.MAP, **LINES}; ab = {"up": "U", "mid": "M", "slow": "S", "down": "D", "na": "-"}; me = [g.index[-1] for _, g in C["^SP500TR"].dropna().groupby(C["^SP500TR"].dropna().index.to_period("M"))][-61:]
     L1.dump("HIST", {"d": [f"{x:%Y-%m}" for x in me], **{k: "".join(ab[judge(l, avail([i for i, _ in L2.parse(l)], x, T, Z, MT), MT)["st"]] for x in me) for k, l in AL.items()}})
     y = {n: change(Q[c], Q4)[0].iloc[-9:].round(1).tolist() for n, c in (("의약품 매출", "385|101|0"), ("의약품 영업이익", "385|104|0"))}; log("의약품 제조업 전년 대비(최근 9분기):", y, "영업이익률", (Q["385|104|0"] / Q["385|101|0"] * 100).iloc[-9:].round(1).tolist())
+    # 산업별 실제 매출(재무 조사 QFR · 서비스 조사 QSS) — 추정이 아니라 매출 통계 그 자체. 20분기와 5년 평소
+    A = {}
+    for k, y, e in [(k, Q[c + "|101|0"], Q.get(c + "|104|0")) for k, c in TRUTH.items()] + [("병원", ser(J("QSS")["s"]["622A|QREV|0"]), None)]:
+        x = change(y, Q4)[0]; a = x.iloc[-20:]; md = float(a.median()); sd = float((a - md).abs().median() * 1.4826)
+        A[k] = {"o": f"{x.index[-1]:%Y-%m}", "v": rnd(float(x.iloc[-1]), 2), "med5": rnd(md, 2), "lo": rnd(md - .5 * sd, 2), "hi": rnd(md + .5 * sd, 2), "med10": rnd(float(x.iloc[-40:].median()), 2), "h": a.round(1).tolist(), "op": change(e, Q4)[0].iloc[-1:].round(1).tolist() if e is not None else None}
+    b = C["^SP500TR"].dropna(); r1 = lambda s: float((s.iloc[-1] / s.iloc[-251] - 1) * 100)
+    A["fund"] = {k: [f, rnd(r1(C[f].dropna()), 1), rnd(r1(b), 1), f"{C[f].dropna().index[-1]:%Y-%m-%d}"] for k, f in {**FUND, "지금 헬스케어": "FSPHX"}.items()}
+    L1.dump("ACT", A)
     extra(J)
 
 
