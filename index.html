@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark"><!-- 두 테마를 직접 갖고 있다는 표시 — 없으면 일부 브라우저가 화면 색을 억지로 뒤집는다(2026-12-26) -->
 <!-- 2026-11-11 사용자 지시: AI·자동 수집·학습 금지(이용약관 terms.html · LICENSE). noai = AI 학습 거부 표시, tdm-reservation = 텍스트·데이터 마이닝 권리 유보(W3C TDMRep) -->
 <meta name="robots" content="noai, noimageai">
 <meta name="tdm-reservation" content="1">
@@ -11,12 +11,12 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=14"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=4" defer></script><script src="cart-ui.js?v=6" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=8" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=5" defer></script><script src="cart-ui.js?v=6" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=8" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
-  color-scheme:light;
+  color-scheme:only light;
   --bg:#f7f8fa; --surface:#fff; --surface2:#fbfcfd;
   --ink:#111827; --muted:#6b7280; --faint:#9ca3af; --line:#e5e7eb;
   --navy:#1f2a44; --navy-soft:#eef1f7;
@@ -11160,15 +11160,33 @@ sheet.addEventListener("click", e=>{
 });
 
 /* 테마 전환 */
+/* 2026-12-26 절전모드·강제 다크 대응: 브라우저가 밝은 화면을 억지로 어둡게 바꾸면 회색 글씨·구분선·타임라인이 묻힌다.
+   그런 환경(강제 다크 감지 · 삼성 인터넷의 다크 모드)에서는 사이트의 원래 다크 테마로 보여 준다. 저장된 테마 값은 바꾸지 않고,
+   사용자가 테마 버튼을 눌러 직접 고른 뒤에는 그 선택만 따른다. 그 밖의 브라우저는 예전과 같다. */
+let forcedDark = false;
+const themePicked = () => { try { return localStorage.getItem("ss-theme-pick") === "1"; } catch (e) { return false; } };
+function detectForcedDark(){
+  try {
+    if (/SamsungBrowser/i.test(navigator.userAgent) && matchMedia("(prefers-color-scheme: dark)").matches) return true;
+    const d = document.createElement("div"); d.style.cssText = "display:none;background-color:canvas;color-scheme:light";
+    document.documentElement.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove();
+    return !!c && c !== "rgb(255, 255, 255)" && c !== "rgba(0, 0, 0, 0)" && c !== "transparent";
+  } catch (e) { return false; }
+}
+const themeNow = () => (state.theme !== "dark" && forcedDark && !themePicked() ? "dark" : state.theme);
 function applyTheme(){
-  document.documentElement.setAttribute("data-theme", state.theme);
+  const t = themeNow();
+  document.documentElement.setAttribute("data-theme", t);
   const b = document.getElementById("themeBtn");
-  if (b) b.textContent = state.theme === "dark" ? "☀️" : "🌙";
+  if (b) b.textContent = t === "dark" ? "☀️" : "🌙";
 }
 document.getElementById("themeBtn").onclick = () => {
-  state.theme = state.theme === "dark" ? "light" : "dark";
+  state.theme = themeNow() === "dark" ? "light" : "dark";
+  if (forcedDark) try { localStorage.setItem("ss-theme-pick", "1"); } catch (e) {}
   applyTheme(); save();
 };
+forcedDark = detectForcedDark();
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { forcedDark = detectForcedDark(); applyTheme(); }); } catch (e) {}
 
 /* 시작 */
 load();
