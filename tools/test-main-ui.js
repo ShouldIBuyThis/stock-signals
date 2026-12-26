@@ -100,5 +100,23 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('[data-hx-reco]'); await p.waitForTimeout(300); ok(`${t} 누르면 기존 안내 창`, await p.evaluate(() => { const m = document.querySelector('.reco-guide'); return !!m && m.getClientRects().length > 0 && m.querySelectorAll('.guide-block').length === 4; }));
     ok(`${t} 추천기능 화면 오류 없음`, !p.er.length, p.er.join());
   };
+  /* 도움말: 아이콘·이름·배지·STEP 영상 기본 펼침 */
+  const help = async (w, dark) => {
+    const p = await open(w), t = `${w}px${dark ? ' 다크' : ''} 도움말`; if (dark) await p.click('#themeBtn'); await p.click('#tabs [data-tab=help]'); await p.waitForSelector('.hx-sh [data-hv="1"]');
+    const get = () => p.evaluate(() => { const S = document.querySelector('.hx-sh'), R = [...S.querySelectorAll('.hx-go,.hx-r>summary')], I = R.map(r => r.querySelector('.hx-ic')), st = S.querySelector('[data-hv="1"]').closest('details'); return { n: R.length, ic: I.filter(x => x && x.querySelector('svg')).length, sz: [...new Set(I.map(x => Math.round(x.getBoundingClientRect().width)))], x: [...new Set(I.map(x => Math.round(x.getBoundingClientRect().left)))], tx: R.map(r => r.innerText).join(' '), step: st.open, others: [...S.querySelectorAll('.hx-r')].filter(d => d !== st && d.open).length, over: document.documentElement.scrollWidth - innerWidth }; });
+    const a = await get(); ok(`${t}: 줄마다 같은 크기·같은 자리의 아이콘`, a.n >= 9 && a.ic === a.n && a.sz.length === 1 && a.x.length === 1, `${a.n}줄 ${a.sz}px`);
+    ok(`${t}: 이름 '황금신호 성공사례·개별주 성공사례' · 건수 배지와 이모지 없음`, /황금신호 성공사례/.test(a.tx) && /개별주 성공사례/.test(a.tx) && !/전체 \d+건|사례 \d+건/.test(a.tx) && !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(a.tx));
+    await p.evaluate(() => [...document.querySelectorAll('.hx-sh .hx-r')].find(d => !d.querySelector('[data-hv="1"]')).querySelector('summary').click()); await p.waitForTimeout(500); const b = await get();
+    ok(`${t}: STEP 영상만 기본 펼침 · 다른 줄을 열어도 그대로 · 넘침·오류 없음`, a.step && !a.others && b.step && b.others === 1 && a.over <= 0 && b.over <= 0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
+  };
+  /* STEP 01: 7장면 · 42초 · 자막 한 줄 · 장면마다 실제 화면 조각 · 저장값 변화 없음 */
+  const step1 = async w => {
+    const p = await open(w), t = `${w}px STEP 01`; await p.click('#tabs [data-tab=help]'); await p.waitForSelector('[data-hv="1"]'); await p.evaluate(() => { try { speechSynthesis.speak = () => {}; } catch (e) {} });
+    const mem = () => p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== "ss-ai-tip-seen").sort()))   /* AI 비서 말풍선의 '봤음' 표시는 영상과 무관 */, m0 = await mem(); await p.click('[data-hv="1"]'); await p.waitForFunction(() => window.hvScenes && window.hvScenes[1] && document.querySelector('.hvp-fr'));
+    const r = await p.evaluate(async () => { const s = window.hvScenes[1], o = []; for (let i = 0; i < s.steps.length; i++) { document.querySelectorAll('.hvp .hvp-sg')[i].click(); await new Promise(q => setTimeout(q, 700)); const c = document.querySelector('.hvp-cap'), d = document.querySelector('.hvp-fr').contentDocument, v = d.querySelector('.hv1-s.on'); o.push([Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight)) <= 1, !!v && v.innerText.length > 40, c.textContent.trim().length > 4]); } return { n: s.steps.length, ms: s.steps.reduce((a, x) => a + x.d, 0), o, w: document.querySelector('.hvp-fr').offsetWidth }; });
+    ok(`${t}: 7장면 · 42초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 42000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r)); await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
+    ok(`${t}: 닫힘 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp')) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
+  };
+  await Promise.all([help(390), help(344, true), step1(390), step1(1280)]);
   await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

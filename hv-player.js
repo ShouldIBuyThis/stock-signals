@@ -1,5 +1,7 @@
 /* 도움말 STEP 영상 재생 엔진(시안 v2) — 장면 파일이 올린 window.hvScenes[n]을 재생한다.
    장면 = { html(실제 화면 조각), css(선택 · 그 조각 전용 스타일), tag, end, set(page,i,after), steps:[{t,cap,d,f,hl,tap,z,f2,hl2,z2}] }
+   v2 장면(STEP 01, 2026-12-26) = 위 + { v2:true, set이 지금 보이는 화면 이름을 돌려줌, steps의 b:[{at,f,top,hl,hw,z,tap,ms,cap}](단계 안 박자), note(자막 아래 작은 줄) }
+     → 자막 한 줄 · 작은 원형 파동 · 화면 전환 0.26초 · 한국어 여성 음성 우선. v2가 아닌 장면은 예전 그대로 움직인다.
    엔진은 화면 내용을 모른다 → 기능 UI가 바뀌면 장면 파일만 갈아 끼운다. MP4·GIF 없음 · 소리는 브라우저 읽어 주기. */
 (function () {
   "use strict";
@@ -31,10 +33,23 @@
     "@media(min-width:900px){.hvp-main{flex-direction:row}.hvp-side{width:340px;box-sizing:border-box;padding:22px 20px;border-top:0;border-left:1px solid var(--hvp-l);display:flex;flex-direction:column;gap:18px;overflow:auto}.hvp-cap{min-height:6em;font-size:17px}" +
     ".hvp-steps{display:block}.hvp-steps li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--muted);cursor:pointer}.hvp-steps li b{flex:none;width:22px;font-size:12px;font-variant-numeric:tabular-nums}" +
     ".hvp-steps li.dn{color:var(--ink)}.hvp-steps li.on{background:rgba(49,130,246,.1);color:var(--ink);font-weight:700}.hvp-steps li.on b{color:var(--hvp-b)}}" +
+    ".hvp-v2 .hvp-page{padding:0 0 56px;background:var(--bg)}.hvp-v2 .hvp-stage{background:var(--bg)}.hvp-fr{position:absolute;top:0;border:0;pointer-events:none;transform-origin:0 0;background:var(--bg)}.hvp-v2 .hvp-hand{display:none}.hvp-v2 .hvp-spot{border-radius:10px;box-shadow:0 0 0 1.5px rgba(49,130,246,.75),0 0 0 6px rgba(49,130,246,.14);transition:opacity .26s}" +
+    ".hvp-v2 .hvp-rip:before,.hvp-v2 .hvp-rip:after{left:-15px;top:-15px;width:30px;height:30px;border:0;background:rgba(49,130,246,.3)}.hvp-v2 .hvp-rip.pre:before{opacity:1;transform:scale(.55);transition:opacity .26s}.hvp-v2 .hvp-rip.on:after{animation-delay:.1s}" +
+    ".hvp-v2 .hvp-side{padding:14px 16px 12px;text-align:center}.hvp-v2 .hvp-cap{min-height:0;font-size:18px;font-weight:700;line-height:1.4;white-space:nowrap;letter-spacing:-.01em}.hvp-note{display:none}.hvp-v2 .hvp-note{display:block;margin:4px 0 0;min-height:18px;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}" +
+    "@media(max-width:360px){.hvp-v2 .hvp-note{font-size:11px}}@media(min-width:900px){.hvp-v2 .hvp-side{text-align:left}.hvp-v2 .hvp-cap,.hvp-v2 .hvp-note{white-space:normal;word-break:keep-all}}" +
     "@media(prefers-reduced-motion:reduce){.hvp-page,.hvp-hand,.hvp-spot{transition-duration:.01s}}";
   var S = null;
   function pad(n) { return ("0" + n).slice(-2); }
   function mmss(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + pad(s % 60); }
+  // 기기에 깔린 한국어 음성 중 여성 목소리를 먼저 고른다. 이름으로 알 수 없으면 남성으로 알려진 것만 피하고 기기 기본값을 쓴다(음성 파일은 싣지 않는다).
+  function herVoice() {
+    try {
+      var vs = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); });
+      var her = vs.filter(function (v) { return /sun-?hi|heami|yuna|sora|suhyun|jimin|seo-?hyeon|yu-?jin|soon-?bok|google|female|여성/i.test(v.name) && !/\bmale|남성/i.test(v.name); });
+      var top = her.filter(function (v) { return /natural|neural|premium|enhanced|online|향상|고급/i.test(v.name); })[0];
+      return top || her[0] || vs.filter(function (v) { return !/in-?joon|hyunsu|minsu|jinho|bong-?jin|gook-?min|eddy|reed|rocko|grandpa|\bmale|남성/i.test(v.name); })[0] || null;
+    } catch (e) { return null; }
+  }
   function quiet() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } }
   function close() {
     if (!S) return;
@@ -49,27 +64,61 @@
     // 장면이 제 스타일(css)을 들고 오면 한 번만 넣는다 — 그 화면의 모듈(econ.js 등)이 아직 안 올라온 곳에서도 같은 모양으로 보이게. 규칙은 전부 .hvp-page 안으로 한정돼 있다.
     if (sc && sc.css && !document.getElementById("hvp-css-" + n)) { var sx = document.createElement("style"); sx.id = "hvp-css-" + n; sx.textContent = sc.css; document.head.appendChild(sx); }
     steps.forEach(function (s) { starts.push(total); total += s.d; });
-    var el = document.createElement("div"); el.className = "hvp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "STEP " + pad(n) + " " + meta.ti);
+    var v2 = !!(sc && sc.v2), el = document.createElement("div"); el.className = v2 ? "hvp hvp-v2" : "hvp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "STEP " + pad(n) + " " + meta.ti);
     el.innerHTML = '<div class="hvp-top"><div class="hvp-h"><span class="hvp-no">STEP ' + pad(n) + '</span><b class="hvp-ti">' + meta.ti + '</b></div><span class="hvp-ix"></span><button type="button" class="hvp-i" data-a="x" aria-label="닫기">' + ic("x") + "</button></div>" +
-      '<div class="hvp-main"><div class="hvp-stage"><div class="hvp-page">' + (sc ? sc.html : "") + '<i class="hvp-spot"></i></div><i class="hvp-rip"></i><i class="hvp-hand">' + HAND + "</i>" + (sc && sc.tag ? '<span class="hvp-tag">' + sc.tag + "</span>" : "") + '<div class="hvp-end" hidden></div></div>' +
-      '<div class="hvp-side"><p class="hvp-cap" aria-live="polite"></p><ol class="hvp-steps">' + steps.map(function (s, i) { return '<li data-go="' + i + '"><b>' + pad(i + 1) + "</b>" + s.t + "</li>"; }).join("") + "</ol></div></div>" +
+      '<div class="hvp-main"><div class="hvp-stage">' + (v2 ? '<iframe class="hvp-fr" tabindex="-1" aria-hidden="true" title=""></iframe>' : '<div class="hvp-page">' + (sc ? sc.html : "") + '<i class="hvp-spot"></i></div>') + '<i class="hvp-rip"></i><i class="hvp-hand">' + HAND + "</i>" + (sc && sc.tag ? '<span class="hvp-tag">' + sc.tag + "</span>" : "") + '<div class="hvp-end" hidden></div></div>' +
+      '<div class="hvp-side"><p class="hvp-cap" aria-live="polite"></p><p class="hvp-note"></p><ol class="hvp-steps">' + steps.map(function (s, i) { return '<li data-go="' + i + '"><b>' + pad(i + 1) + "</b>" + s.t + "</li>"; }).join("") + "</ol></div></div>" +
       '<div class="hvp-ctl"><button type="button" class="hvp-i" data-a="pp"></button><button type="button" class="hvp-i" data-a="re" aria-label="처음부터 다시 보기">' + ic("re") + '</button><div class="hvp-bar">' +
       steps.map(function (s, i) { return '<button type="button" class="hvp-sg" data-go="' + i + '" style="flex-grow:' + s.d + '" aria-label="' + (i + 1) + "단계 · " + s.t + '"><i><u></u></i></button>'; }).join("") +
       '</div><span class="hvp-ck"></span><button type="button" class="hvp-i" data-a="mu"></button><button type="button" class="hvp-i" data-a="fs" aria-label="전체화면">' + ic("fs") + "</button></div>";
     var $ = function (q) { return el.querySelector(q); }, page = $(".hvp-page"), stage = $(".hvp-stage"), spot = $(".hvp-spot"), hand = $(".hvp-hand"), rip = $(".hvp-rip"), end = $(".hvp-end");
-    var st = S = { el: el, i: -1, t: 0, after: false, playing: false, mute: false, hold: 0, last: 0, raf: 0, ov: document.documentElement.style.overflow, back: document.activeElement };
-    var Wd = 390, base = 1, sw = 0, sh = 0, C = { s: 1, tx: 0, ty: 0 };
+    var st = S = { el: el, i: -1, b: 0, scr: "", t: 0, after: false, playing: false, mute: false, hold: 0, last: 0, raf: 0, ov: document.documentElement.style.overflow, back: document.activeElement };
+    var fr = $(".hvp-fr"), ox = 0, fk = 1, Wd = 390, base = 1, sw = 0, sh = 0, C = { s: 1, tx: 0, ty: 0 };
     function q(sel) { return sel ? page.querySelector(sel) : null; }
+    function beat() { var s = steps[st.i]; return s.b ? s.b[st.b] : null; }
     // 변환(확대·이동)과 무관한 원래 좌표 — offset 사슬로 잰다(전환 도중에 재도 값이 같다)
-    function box(e) { var x = 0, y = 0, o = e; while (o && o !== page) { x += o.offsetLeft; y += o.offsetTop; o = o.offsetParent; } return { x: x, y: y, w: e.offsetWidth, h: e.offsetHeight }; }
+    function box(e) {
+      if (e.offsetWidth === undefined) { var r = e.getBoundingClientRect(), o0 = page.getBoundingClientRect(), k = o0.width / page.offsetWidth || 1; return { x: (r.left - o0.left) / k, y: (r.top - o0.top) / k, w: r.width / k, h: r.height / k }; }   // SVG 안의 표시(신호일 등)
+      var x = 0, y = 0, o = e; while (o && o !== page) { x += o.offsetLeft; y += o.offsetTop; o = o.offsetParent; } return { x: x, y: y, w: e.offsetWidth, h: e.offsetHeight }; }
     // 무대가 넓으면 화면 조각을 640px 폭으로 그려 키우고, 좁으면 실제 폭 그대로(1:1) 보여 준다 → 옆 여백 없음
-    function layout() { sw = stage.clientWidth; sh = stage.clientHeight; Wd = sw >= 560 ? Math.min(sw, 640) : Math.min(sw, 430); base = sw / Wd; page.style.width = Wd + "px"; }
+    function layout() { sw = stage.clientWidth; sh = stage.clientHeight; Wd = sw >= 560 ? Math.min(sw, 640) : Math.min(sw, 430); base = sw / Wd; 
+      if (v2) { Wd = Math.min(sw, 400); fk = Math.min(sw / Wd, 1.15); ox = (sw - Wd * fk) / 2; fr.style.cssText = "left:" + ox + "px;width:" + Wd + "px;height:" + Math.ceil(sh / fk) + "px;transform:scale(" + fk + ")"; sw = Wd; sh = sh / fk; base = 1; }
+      page.style.width = Wd + "px"; }
+    // 작은 창에 사이트의 규칙(style·글꼴)과 밝기 설정을 그대로 옮겨 담는다. 같은 문서에서 복사하므로 새로 받는 자료가 없다.
+    function frame() {
+      var d = fr.contentDocument, h = document.documentElement, at = [].map.call(h.attributes, function (a) { return a.name === "style" ? "" : " " + a.name + '="' + a.value.replace(/"/g, "&quot;") + '"'; }).join("");
+      d.open(); d.write("<!doctype html><html" + at + '><head><meta name="viewport" content="width=device-width">' + [].map.call(document.querySelectorAll('style,link[rel="stylesheet"]'), function (e) { return e.outerHTML; }).join("") + "<style>html,body{margin:0;padding:0;overflow:hidden!important;height:100%;background:var(--bg)}</style></head><body class=\"" + document.body.className + '"><div class="hvp-v2"><div class="hvp-page">' + sc.html + '<i class="hvp-spot"></i></div></div></body></html>'); d.close();
+      page = d.querySelector(".hvp-page"); spot = d.querySelector(".hvp-spot"); spots = [spot];
+    }
     function cam(b, z) {
       var s = Math.min(base * (z || 1), (sh - 28) / b.h), tx = sw / 2 - (b.x + b.w / 2) * s, ty = b.h * s > sh * .7 ? (sh - b.h * s) / 2 - b.y * s : sh * .42 - (b.y + b.h / 2) * s, mx = sw - Wd * s, my = sh - page.offsetHeight * s;   // 대상이 무대보다 길면 그만큼만 줄여 통째로 보여 준다
       tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
       C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
+    // v2: 줄여 보이지 않고 실제 크기 그대로, 위쪽 기준(top) 또는 가운데에 맞춘다
+    function cam2(b, v) {
+      var s = base * (v.z || 1), tx = sw / 2 - (b.x + b.w / 2) * s, ty = v.top !== undefined || b.h * s > sh - 24 ? (v.top === undefined ? 14 : v.top) - b.y * s : (sh - b.h * s) / 2 - b.y * s, mx = sw - Wd * s, my = sh - page.offsetHeight * s;
+      tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
+      C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
+    }
+    var spots = [spot];
+    function pose2() {
+      var v = beat(), k = sc.set(page, st.i, st.b), jump = k !== st.scr || v.ms === 0; st.scr = k;
+      page.style.transitionDuration = jump ? "0s" : (v.ms || 260) + "ms";   // 다른 화면으로 넘어갈 때는 카메라를 끌지 않고 새 화면이 0.26초에 걸쳐 나타난다
+      var f = q(v.f); cam2(f ? box(f) : { x: 0, y: 0, w: Wd, h: 1 }, f ? v : { top: 0 }); if (jump) void page.offsetWidth;
+      var hs = v.hl ? [].concat(v.hl) : [];
+      while (spots.length < hs.length) { var n2 = page.ownerDocument.createElement("i"); n2.className = "hvp-spot"; page.appendChild(n2); spots.push(n2); }
+      spots.forEach(function (sp, j) { var h = q(hs[j]); if (!h) { sp.style.opacity = 0; return; } var b = box(h); sp.style.cssText = "left:" + (b.x - 6) + "px;top:" + (b.y - 5) + "px;width:" + (b.w * (v.hw || 1) + 12) + "px;height:" + (b.h + 10) + "px;opacity:1"; });
+      var tp = q(v.tap); if (tp) { var t = box(tp); rip.style.transform = "translate(" + (ox + (C.tx + (t.x + Math.min(t.w * .5, 120)) * C.s) * fk).toFixed(1) + "px," + ((C.ty + (t.y + t.h * .5) * C.s) * fk).toFixed(1) + "px)"; }
+      rip.classList.toggle("pre", !!tp); $(".hvp-cap").textContent = v.cap || steps[st.i].cap;
+    }
+    // 박자 넘기기 — 앞 박자에 누를 곳(tap)이 있었으면 파동을 보여 주고 바뀐 화면으로
+    function toBeat(n) {
+      var was = beat(); st.b = n;
+      if (was && was.tap) { rip.classList.remove("on"); void rip.offsetWidth; rip.classList.add("on"); setTimeout(function () { if (S === st && st.b >= n) pose2(); }, 180); } else pose2();
+    }
     function pose() {
+      if (v2) return pose2();
       var s = steps[st.i], a = st.after; if (sc.set) sc.set(page, st.i, a);
       var f = q(a && s.f2 || s.f); cam(f ? box(f) : { x: 0, y: 0, w: Wd, h: 1 }, (a && s.z2) || s.z || 1);
       var h = q(a && s.hl2 !== undefined ? s.hl2 : s.hl);
@@ -78,7 +127,7 @@
       if (tp) { var t = box(tp), x = C.tx + (t.x + Math.min(t.w * .5, 150)) * C.s, y = C.ty + (t.y + t.h * .55) * C.s; hand.style.transform = rip.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; hand.style.opacity = 1; } else hand.style.opacity = 0;
     }
     function ui() {
-      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap;
+      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap; $(".hvp-note").textContent = s.note || "";
       [].forEach.call(el.querySelectorAll(".hvp-steps li"), function (li, k) { li.className = k === st.i ? "on" : k < st.i ? "dn" : ""; });
     }
     function bar() {
@@ -91,9 +140,9 @@
       pp.innerHTML = ic(st.playing ? "pause" : "play"); pp.setAttribute("aria-label", st.playing ? "일시정지" : "재생");
       mu.innerHTML = ic(st.mute ? "mute" : "vol"); mu.setAttribute("aria-label", st.mute ? "소리 켜기" : "음소거"); mu.setAttribute("aria-pressed", st.mute);
     }
-    function say(txt) { if (st.mute || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "ko-KR"; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { } }
+    function say(txt) { if (st.mute || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt), vo = v2 && herVoice(); u.lang = "ko-KR"; u.rate = 1.05; if (vo) u.voice = vo; speechSynthesis.speak(u); } catch (e) { } }
     function talking() { try { return !st.mute && !!window.speechSynthesis && speechSynthesis.speaking; } catch (e) { return false; } }
-    function enter(i) { st.i = i; st.after = false; st.hold = 0; end.hidden = true; pose(); ui(); say(steps[i].say || steps[i].cap); }
+    function enter(i) { st.i = i; st.b = 0; st.after = false; st.hold = 0; end.hidden = true; pose(); ui(); say(steps[i].say || steps[i].cap); }
     function tap() {
       st.after = true; hand.classList.add("dn"); setTimeout(function () { hand.classList.remove("dn"); }, 170);
       rip.classList.remove("on"); void rip.offsetWidth; rip.classList.add("on"); setTimeout(function () { if (S === st && st.after) pose(); }, 150);
@@ -110,6 +159,7 @@
       var i = st.i, s = steps[i], e = starts[i] + s.d, nt = st.t + dt;
       if (nt >= e && talking() && st.hold < 4000) { st.hold += dt; nt = e - 1; }   // 읽어 주기가 덜 끝났으면 최대 4초 기다린다
       st.t = nt;
+      if (s.b) { var n = st.b; while (n + 1 < s.b.length && nt - starts[i] >= s.b[n + 1].at) n++; if (n !== st.b) toBeat(n); }
       if (s.tap && !st.after && nt - starts[i] >= s.d * (s.at || .42)) tap();
       if (nt >= e) { if (i + 1 < steps.length) enter(i + 1); else return finish(); }
       bar();
@@ -132,12 +182,14 @@
     st.rs = function () { layout(); if (sc && st.i >= 0) pose(); };
     addEventListener("keydown", st.key, true); addEventListener("resize", st.rs);
     document.body.appendChild(el); document.documentElement.style.overflow = "hidden"; if (!el.requestFullscreen) $("[data-a=fs]").hidden = true;
+    if (v2) frame();
     layout();
     if (!sc) {   // 아직 장면이 없는 편 — 지어낸 화면을 보여 주지 않고 안내만 한다
       $(".hvp-ix").textContent = "준비 중"; $(".hvp-ctl").style.visibility = "hidden"; $(".hvp-side").style.display = "none";
       end.innerHTML = '<div class="hvp-ec"><b>STEP ' + pad(n) + " · " + meta.ti + '</b><p>준비 중이에요. 이 기능의 화면이 확정되면 같은 방식으로 만들어요.</p><button type="button" class="hvp-bt g" data-a="x">닫기</button></div>';
       end.hidden = false; end.querySelector("button").focus(); return;
     }
+    if (v2 && window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) { }   // 음성 목록은 늦게 채워지는 브라우저가 있어 미리 한 번 부른다
     st.last = performance.now(); enter(0); bar(); play(true); st.raf = requestAnimationFrame(tick); $("[data-a=pp]").focus();
   }
   window.hvScenes = window.hvScenes || {};
