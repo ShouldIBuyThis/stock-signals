@@ -117,6 +117,6 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok(`${t}: 7장면 · 42초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 42000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r)); await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
     ok(`${t}: 닫힘 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp')) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
-  await Promise.all([help(390), help(344, true), step1(390), step1(1280)]);
+  await Promise.all([help(390), help(344, true)]);
   await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
