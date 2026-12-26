@@ -16,7 +16,7 @@ miss = []
 # 2026-12-24 nuclear-status.yml(미국 원전 가동) — 같은 이유. 전문가 전력·산업 칸이 펼칠 때 main의 파일을 먼저 읽는다. 하루 한 번 재배포하지 않는다.
 # 2026-12-24 sat-zones.yml(위성 산업권 대기 변화 · 주 1회) — 같은 이유. 전문가 위성 칸이 펼칠 때 main의 파일을 먼저 읽는다. backtest/sat/는 화면이 읽지 않는 일별 기록이다.
 # 2026-12-25 fin-industry.yml(금융산업 분기 실적 · 주 1회 확인) — 같은 이유. 전문가 금융산업 칸이 펼칠 때 main의 파일을 먼저 읽는다.
-NO_DEPLOY = ("backtest/capture-fixtures", "backtest/fear_greed.json", "backtest/nuclear_status.json", "backtest/sat/", "backtest/sat_zones.json", "backtest/fin_industry.json")
+NO_DEPLOY = ("backtest/capture-fixtures", "backtest/fear_greed.json", "backtest/nuclear_status.json", "backtest/sat/", "backtest/sat_zones.json", "backtest/fin_industry.json", "backtest/theme_env.json", "backtest/theme_side.json")
 for f in sorted(W.glob("*.yml")):
     if f.name in ("update.yml", "pages-static.yml"): continue
     t = f.read_text(encoding="utf-8")
