@@ -182,9 +182,11 @@
     if (ok(s.macd_hist) && s.macd_hist < 0) G(watch, "mo", K("MACD가 시그널선을 넘는지", "whether MACD crosses above its signal line"));
 
     /* ── 한두 문장 총평: ① 신호 ② 지금 위치. 특이점이 없으면 없다고 적는다 ── */
-    const N0 = name(s), le = [], w20 = d20 == null ? "" : Math.abs(r1(d20)), tn = z.turn.filter(t => !/강한매수|Strong Buy/.test(t))[0], tn2 = !tn ? "반등 조건이 맞아" : /5일선 위/.test(tn) ? "MACD와 5일선을 되찾아" : `${jo(tn, "이", "가")} 나와`;
+    const offd = !!(k && x.on[k] && x.on[k].last > 0 && x.on[k].now === false), N0 = name(s), le = [], w20 = d20 == null ? "" : Math.abs(r1(d20)), tn = z.turn.filter(t => !/강한매수|Strong Buy/.test(t))[0], tn2 = !tn ? "반등 조건이 맞아" : /5일선 위/.test(tn) ? "MACD와 5일선을 되찾아" : `${jo(tn, "이", "가")} 나와`;
     if (idx) le.push(K(`${jo(N0, "은", "는")} 지수라서 종목 신호 없이 흐름만 봐요.`, `${N0} is an index, so only its trend is read.`));
     else if (s.earnings_hold) le.push(K(`${jo(N0, "은", "는")} 실적 발표 영향으로 등급을 보류한 기간이에요.`, `${N0} is on hold around its earnings report.`));
+    /* 최근 3거래일 안에 켜졌다가 마지막 거래일에 꺼진 신호를 '켜져 있다'고 말하지 않는다 */
+    else if (k && offd) { const w = [["ok", "sig"].includes(xs) ? xl[1].replace(/ 충족$/, "가 충족된").replace(/개가/, "개가") : "", kd].filter(Boolean).join(" "); le.push(K(`${N0}의 ${jo(L(k), "은", "는")} 최근 3거래일 안에 켜졌다가 마지막 거래일에 꺼졌${w ? `고 ${w} 자리예요` : "어요"}.`, `${L(k)} on ${N0} turned on within the last 3 trading days but was off on the last one${kd ? `; ${kd} setup` : ""}${["ok", "sig"].includes(xs) ? `, ${xl[1]}` : ""}.`)); }
     else if (k) le.push(K(`${N0}에 ${jo(L(k), "이", "가")} 켜져 있고${["ok", "sig"].includes(xs) ? ` ${xl[1].replace(/ 충족$/, "가 충족된").replace(/개가/, "개가")}` : ""}${kd ? ` ${kd}` : ""} 자리예요.`.replace("켜져 있고 자리", "켜져 있는 자리"), `${N0} has ${L(k)} on${kd ? `, a ${kd} setup` : ""}${["ok", "sig"].includes(xs) ? ` with ${xl[1]}` : ""}.`));
     else le.push(K(good.length || bad.length ? `${N0}에 최근 3거래일 매수 신호는 없${upN.length ? `고, 오늘의 신호 ${jo(upN[0], "이", "가")} 떴어요.` : "어요."}` : `${jo(N0, "은", "는")} 평소와 다른 움직임이 없어요.`, good.length || bad.length ? `${N0} has had no buy signal in the last 3 trading days${upN.length ? `, though today's signal shows ${upN[0]}` : ""}.` : `Nothing unusual at ${N0}.`));
     const P = {
@@ -196,7 +198,7 @@
     }[z.k]; if (P) le.push(w20 === 0 ? P.replace(/20일선보다 0% (위|아래)/, "20일선 바로 $1").replace("20일선은 0% 위로 넘었지만", "20일선은 막 넘었지만").replace(/\b0% (above|below)/, "just $1") : P);
     const hit = new Set(good.concat(bad, clash).map(q => BK[q.k] || q.k)); B.forEach(q => { q.n = q.st === "ok" && hit.has(q.k); q.v = ["sig", "rec", "id"].includes(q.k); if (q.st !== "ok") miss.push(q); });
     if (hit.has("sig") && xs !== "none") B.filter(q => q.k === "td" && q.st === "ok").forEach(q => { q.n = true; });
-    return { s, name: N0, x, key: k, day, kind: kd, zone: z, xs, xl, hn, rl, lead: le, good, bad, gTop: sel(good, "g", 3), bTop: sel(bad, "b", 3), clash, watch, basis: B, miss, d20, flow: fl4 };
+    return { s, name: N0, x, key: k, offd, day, kind: kd, zone: z, xs, xl, hn, rl, lead: le, good, bad, gTop: sel(good, "g", 3), bTop: sel(bad, "b", 3), clash, watch, basis: B, miss, d20, flow: fl4 };
   }
 
   /* ── 시장 전체 자료 한 줄씩. n = 사이트가 이미 쓰는 구간(20·80백분위 · 국면 · 상위 25%)을 벗어났는지, st = 확인됨/불러오는 중/실패 ──
@@ -231,7 +233,8 @@
     const Zc = q => act.filter(a => q.includes(a.zone.k)), seg = [[Zc(["up", "side", "hot"]), K("추세를 지키는 쪽", "holding trend")], [Zc(["reb", "turn", "rec", "low"]), K("반등을 시도하는 쪽", "attempting a rebound")], [Zc(["dip"]), K("눌림 쪽", "in a pullback")], [Zc(["weak"]), K("추세가 약한 쪽", "weak trend")]].filter(q => q[0].length), odd = act.filter(a => a.good.length || a.bad.length);
     if (n === 1) { out.lead = A[0].lead.slice(0, 2); A[0].good = A[0].good.filter(q => q.k !== "mo" || !["reb", "turn"].includes(A[0].zone.k)); }   /* 돌아서는 지표는 첫 문장이 이미 말한다 */
     else {
-      out.lead.push(sigs.length ? K(`${n}종목 중 ${sigs.length}종목에 매수 신호가 켜져 있어요(${sigs.slice(0, 3).map(a => `${a.name} ${L(a.key)}`).join(", ")}${sigs.length > 3 ? ` 외 ${sigs.length - 3}` : ""}).`, `${sigs.length} of ${n} stocks have a buy signal on (${sigs.slice(0, 3).map(a => `${a.name} ${L(a.key)}`).join(", ")}).`) : odd.length ? K(`${n}종목 모두 최근 3거래일 매수 신호는 없어요.`, `None of the ${n} stocks has a buy signal from the last 3 trading days.`) : K(`${n}종목 모두 평소와 다른 움직임이 없어요.`, `Nothing unusual in any of the ${n} stocks.`));
+      const sOff = sigs.some(a => a.offd), sL = sigs.slice(0, 3).map(a => `${a.name} ${L(a.key)}${a.offd ? K("·마지막 거래일에 꺼짐", ", off on the last day") : ""}`).join(", ");
+      out.lead.push(sigs.length && sOff ? K(`${n}종목 중 ${sigs.length}종목에서 최근 3거래일 안에 매수 신호가 켜졌어요(${sL}${sigs.length > 3 ? ` 외 ${sigs.length - 3}` : ""}).`, `${sigs.length} of ${n} stocks had a buy signal in the last 3 trading days (${sL}).`) : sigs.length ? K(`${n}종목 중 ${sigs.length}종목에 매수 신호가 켜져 있어요(${sigs.slice(0, 3).map(a => `${a.name} ${L(a.key)}`).join(", ")}${sigs.length > 3 ? ` 외 ${sigs.length - 3}` : ""}).`, `${sigs.length} of ${n} stocks have a buy signal on (${sigs.slice(0, 3).map(a => `${a.name} ${L(a.key)}`).join(", ")}).`) : odd.length ? K(`${n}종목 모두 최근 3거래일 매수 신호는 없어요.`, `None of the ${n} stocks has a buy signal from the last 3 trading days.`) : K(`${n}종목 모두 평소와 다른 움직임이 없어요.`, `Nothing unusual in any of the ${n} stocks.`));
       if (seg.length) out.lead.push(seg.length === 1 ? K(`모두 ${seg[0][1]}이에요.`, `All are ${seg[0][1]}.`) : K(seg.map(q => `${jo(nmx(q[0].slice(0, 3)) + (q[0].length > 3 ? ` 외 ${q[0].length - 3}종목` : ""), "은", "는")} ${q[1]}`).join(", ") + "이에요.", seg.map(q => `${nmx(q[0].slice(0, 3))}: ${q[1]}`).join("; ") + "."));
     }
     /* 상대 특징 — 한 항목에서 가장 앞선 종목 하나씩. 값이 있는 종목끼리만 */
