@@ -118,11 +118,12 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     const r = await p.evaluate(async () => { const s = window.hvScenes[1], o = []; for (let i = 0; i < s.steps.length; i++) { document.querySelectorAll('.hvp .hvp-sg')[i].click(); await new Promise(q => setTimeout(q, 700)); const c = document.querySelector('.hvp-cap'), d = document.querySelector('.hvp-fr').contentDocument, v = d.querySelector('.hv1-s.on'); o.push([Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight)) <= 1, !!v && v.innerText.length > 40, c.textContent.trim().length > 4]); } return { n: s.steps.length, ms: s.steps.reduce((a, x) => a + x.d, 0), o, w: document.querySelector('.hvp-fr').offsetWidth }; });
     ok(`${t}: 7장면 · 28초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 28000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r));
     const au = () => p.evaluate(() => { const a = window.__au, ck = document.querySelector('.hvp-ck'); return { t: +a.currentTime.toFixed(2), p: a.paused, m: a.muted, e: !!a.error, say: window.__say, ck: ck ? +ck.textContent.slice(2, 4) : -1 }; }), hit = k => p.evaluate(k => document.querySelector(`.hvp [data-a=${k}]`).click(), k);
-    await p.evaluate(() => document.querySelectorAll('.hvp .hvp-sg')[4].click()); await p.waitForTimeout(1500); const a1 = await au();
-    if (a1.e || noFile) ok(`${t}: 소리 파일을 못 틀면 기기 음성으로 바뀌고 화면은 계속`, a1.e && (a1.say > 0 || !(await p.evaluate(() => 'speechSynthesis' in window))) && a1.ck >= 17, JSON.stringify(a1));
+    /* 소리 준비가 느린 브라우저: 화면이 소리를 기다린다. 소리가 나아가거나(차이 1.3초 안) 4초 뒤 기기 음성으로 바뀌거나, 둘 중 하나여야 한다 */
+    await p.evaluate(() => document.querySelectorAll('.hvp .hvp-sg')[4].click()); let a1, gone, far = 0; for (let k = 0; k < 32; k++) { await p.waitForTimeout(250); a1 = await au(); gone = a1.e || (a1.p && a1.say > 0); if (!gone && !a1.p) far = Math.max(far, Math.abs(a1.t - a1.ck)); if (k >= 5 && (gone ? a1.ck >= 17 : a1.t > 17)) break; }
+    if (gone || noFile) ok(`${t}: 소리 파일을 못 틀면 기기 음성으로 바뀌고 화면은 계속`, gone && (a1.say > 0 || !(await p.evaluate(() => 'speechSynthesis' in window))) && a1.ck >= 17, JSON.stringify(a1));
     else {
-      ok(`${t}: 소리와 화면이 같은 자리(5번째 장면)`, !a1.p && !a1.m && a1.say === 0 && a1.t > 17 && a1.t < 19.5 && Math.abs(a1.t - a1.ck) < 1.3, JSON.stringify(a1));
-      await hit('mu'); const a2 = await au(); await hit('mu'); await hit('pp'); await p.waitForTimeout(200); const a3 = await au(); await p.waitForTimeout(500); const a4 = await au(); await hit('pp'); await p.waitForTimeout(500); const a5 = await au();
+      ok(`${t}: 소리와 화면이 같은 자리(5번째 장면)`, !a1.p && !a1.m && a1.say === 0 && a1.t > 17 && a1.t < 19.5 && far < 1.3, JSON.stringify([a1, far]));
+      await hit('mu'); const a2 = await au(); await hit('mu'); await hit('pp'); await p.waitForTimeout(200); const a3 = await au(); await p.waitForTimeout(500); const a4 = await au(); await hit('pp'); let a5; for (let k = 0; k < 16; k++) { await p.waitForTimeout(250); a5 = await au(); if (a5.t > a4.t) break; }
       ok(`${t}: 음소거 · 멈춤 · 이어 보기를 소리도 따라감`, a2.m && !a3.m && a3.p && Math.abs(a4.t - a3.t) < .05 && !a5.p && a5.t > a4.t, JSON.stringify([a2, a3, a4, a5]));
     }
     await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
