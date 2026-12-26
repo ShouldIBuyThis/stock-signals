@@ -77,7 +77,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           pip install -q imageio-ffmpeg numpy
-          python3 tools/hv-voice.py tools/hv-voice-s01-talk.json Sulafat,Achernar,Aoede
+          python3 tools/hv-voice.py tools/hv-voice-s01.json Aoede,Aoede,Aoede
       - name: 다른 사이트의 요청은 거절하는지 · 사이트의 요청은 받는지
         if: inputs.do != 'tts'
         run: |

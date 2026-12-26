@@ -5,7 +5,8 @@
   · 무료 한도를 넘거나 무료로 못 쓰면 그대로 멈춘다(유료 전환·우회 없음).
   · 결과는 로그에 base64로 남긴다(@@A 번호 조각). 문장을 장면 시작 시각에 맞춰 놓은 mp3 하나다. 장면 파일(steps의 d)과 대본의 at이 같아야 한다.
 환경변수 GEMINI_API_KEY는 값을 찍지 않는다.
-사용법: python3 tools/hv-voice.py <대본.json> <목소리,목소리…>   대본 = {"lines": ["문장", …], "at": [장면 시작 ms, …], "total": 전체 ms}
+사용법: python3 tools/hv-voice.py <대본.json> <목소리,목소리…> · 확인만: python3 tools/hv-voice.py --check <파일.mp3>
+          대본 = {"lines": ["문장", …], "at": [장면 시작 ms, …], "total": 전체 ms}
 """
 import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 
@@ -41,9 +42,20 @@ def say(models, voice, lines, style=None):
             print(f"- {voice} · {m}: 실패 {e}"); time.sleep(3); continue
         p = next((x["inlineData"] for x in d["candidates"][0].get("content", {}).get("parts", []) if "inlineData" in x), None)
         if p:
-            return m, int((re.search(r"rate=(\d+)", p["mimeType"]) or [0, "24000"])[1]), base64.b64decode(p["data"])
+            return m, int((re.search(r"rate=(\d+)", p["mimeType"]) or [0, "24000"])[1]), pcm(base64.b64decode(p["data"]))
         print(f"- {voice} · {m}: 소리 없음", d["candidates"][0].get("finishReason"))
     return None
+
+
+def pcm(b):
+    """받은 것이 WAV면 소리(data)만 꺼낸다. 파일 끝에는 전자서명(C2PA)이 붙어 와서, 통째로 소리로 읽으면 끝에서 0.17초 '치직' 한다(12-26 확인)."""
+    if b[:4] != b"RIFF": return b
+    i = 12
+    while i + 8 <= len(b):
+        n = int.from_bytes(b[i + 4:i + 8], "little")
+        if b[i:i + 4] == b"data": return b[i + 8:i + 8 + n]
+        i += 8 + n + n % 2
+    sys.exit("WAV에 소리가 없다")
 
 
 def cut(x, sr, n):
@@ -69,6 +81,10 @@ def lay(ff, x, sr, segs, at, total, lead=.3, tail=.25):
 
 
 def main():
+    if sys.argv[1] == "--check":   # 완성된 mp3를 그대로 들려주고 받아 적게 한다(말 빠짐·잡음 확인)
+        t, e = call("models/gemini-3.5-flash-lite:generateContent", {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(open(sys.argv[2], "rb").read()).decode()}},
+            {"text": "이 녹음에서 들리는 말을 처음부터 끝까지 빠짐없이 [초] 문장 형식으로 받아 적고, 마지막 줄에 ①치직·딱 소리 같은 잡음이 들리는 초(없으면 없음) ②중간에 다른 사람이나 다른 녹음처럼 들리는 문장(없으면 없음) ③잘리거나 어색한 곳을 적어 주세요."}]}]})
+        print("받아쓰기:", e or t["candidates"][0]["content"]["parts"][0]["text"].replace("\n", " / ")); return
     lines = json.load(open(sys.argv[1], encoding="utf-8"))["lines"]
     d, e = call("models?pageSize=200")
     if e:
