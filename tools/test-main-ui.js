@@ -57,6 +57,27 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok('타임라인은 날짜마다 신호 하나 · 아래 등급 기록은 남아 있음', out.every(o => !o.dup) && !p.er.length, JSON.stringify(out.map(o => [o.dup, o.under])));
     await p.context().close();
   };
+  /* 승률 한 줄 접기 · 황금신호는 위 카드에만 · 교차 기본 펼침(2026-12-26). 신호가 없는 날에는 있는 만큼만 본다 */
+  const fold = async (w, dark) => {
+    const p = await open(w, {}), t = `${w}px${dark ? ' 다크' : ''}`; if (dark) { await p.click('#themeBtn'); await p.waitForTimeout(200); }
+    const a = await p.evaluate(() => { const M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), by = new Map(allStocks().map(s => [s.ticker, s])), T = ['strict', 'multi', 'strong'];
+      const G = [...document.querySelectorAll('.mu-gs[data-t]')].map(e => e.dataset.t), S = [...document.querySelectorAll('.mu-stk')].map(e => e.dataset.t), all = allStocks().filter(s => !s._benchmark).map(s => M.rowOf(s, mm)).filter(Boolean);
+      const rc = [...document.querySelectorAll('.mu-rc')].map(d => { const x = M.rowOf(by.get(d.dataset.t), mm), R = M.recOf(x.s), r = R[T.find(k => x.on[k])], hs = [1, 2, 3, 5, 7, 10].filter(h => r[h] && r[h].n && r[h].rate != null), mx = Math.max(...hs.map(h => r[h].rate)), q = d.querySelector('summary').innerText.match(/(\d+)거래일 뒤 상승 ([\d.]+)% · (\d+)건/), h = q && +q[1];
+        return !!q && !d.open && r[h].rate === mx && +q[2] === mx && +q[3] === r[h].n && d.querySelectorAll('.rg>div').length === hs.length && d.querySelectorAll('.rg .top').length === 1 && [...d.querySelectorAll('.rg>div b')].every((b, i) => parseFloat(b.textContent) === r[hs[i]].rate) && /표본 부족/.test(d.querySelector('summary').innerText) === (r.signals < 15 || r[h].n < 15); });
+      const xs = [...document.querySelectorAll('.mu-bx')].map(d => { const e = d.closest('[data-t]'), x = M.rowOf(by.get(e.dataset.t), mm), k = M.xState(x.S); return { t: e.dataset.t, k, open: d.open, want: k === 'ok' || k === 'sig' }; });
+      return { G, dup: G.filter(k => S.includes(k)), gw: all.filter(x => x.on.gold).map(x => x.s.ticker).sort().join(), rc, xs, n: G.length + S.length }; });
+    ok(`${t} 황금신호 종목은 위 카드에만 · 기록에서 켜진 종목과 같음`, !a.dup.length && a.G.slice().sort().join() === a.gw, `${a.G.join()} · 아래 목록과 겹침 ${a.dup.length}`);
+    ok(`${t} 승률은 접힌 한 줄 · 값은 기록의 최고 비율과 건수 그대로`, a.rc.every(Boolean), `${a.rc.length}종목`);
+    ok(`${t} 교차가 있으면 펼침 · 없으면 접힘`, a.xs.every(x => x.open === x.want), a.xs.filter(x => x.open !== x.want).map(x => x.t + x.k).join());
+    const L = await p.locator('.mu-rc>summary').count(); let one = true, still = true;
+    for (let i = 0; i < Math.min(L, 4); i++) { const e = p.locator('.mu-rc>summary').nth(i); await e.scrollIntoViewIfNeeded(); const y = await e.evaluate(n => n.getBoundingClientRect().top); await e.evaluate(n => n.click()); await p.waitForTimeout(350); const r = await e.evaluate(n => [document.querySelectorAll('.mu-rc[open]').length, n.parentNode.open, n.getBoundingClientRect().top]); if (r[0] !== 1 || !r[1]) one = false; if (Math.abs(r[2] - y) > 2) still = false; }
+    if (L) { const e = p.locator('.mu-rc[open]>summary'); await e.evaluate(n => n.click()); await p.waitForTimeout(300); one = one && !await p.locator('.mu-rc[open]').count(); }
+    ok(`${t} 한 번에 하나만 펼침 · 다시 누르면 접힘 · 누른 줄이 제자리`, one && still, `눌러 본 줄 ${Math.min(L, 4)}`);
+    const c = await p.evaluate(() => { const L = q => { const v = q.match(/[\d.]+/g).map(Number).slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, bg = e => { while (e) { const c = getComputedStyle(e).backgroundColor; if (!/, 0(\.\d+)?\)$|transparent/.test(c)) return c; e = e.parentElement; } return 'rgb(255,255,255)'; };
+      return [...document.querySelectorAll('.mu-sig .mu-tl em,.mu-sig .mu-stk .nm small,.mu-sig .mu-rc summary,.mu-sig .mu-xm')].map(e => { const a = L(getComputedStyle(e).color), b = L(bg(e)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); });
+    ok(`${t} 보조 글씨 대비 4.5 이상`, c.every(v => v >= 4.5), c.length ? `최저 ${Math.min(...c).toFixed(2)}` : '');
+    ok(`${t} 접기 화면 넘침·오류 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
+  };
   const jump = async en => {
     const p = await open(390, { en }), t = `390px${en ? ' EN' : ''}`;
     const r = await p.evaluate(() => { const M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), bad = []; let n = 0;
@@ -79,5 +100,5 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('[data-hx-reco]'); await p.waitForTimeout(300); ok(`${t} 누르면 기존 안내 창`, await p.evaluate(() => { const m = document.querySelector('.reco-guide'); return !!m && m.getClientRects().length > 0 && m.querySelectorAll('.guide-block').length === 4; }));
     ok(`${t} 추천기능 화면 오류 없음`, !p.er.length, p.er.join());
   };
-  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
