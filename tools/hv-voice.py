@@ -29,10 +29,10 @@ def call(path, body=None):
         return None, f"{e.code} {m.group(1) if m else ''} {lim}".replace(KEY, "***")
 
 
-def say(models, voice, lines, style=None):
+def say(models, voice, lines, style=None, pace="calm and unhurried, about five syllables per second"):
     # 연출 지시는 영어로 따로 적는다 — 한국어로 붙여 쓰면 지시문까지 소리 내어 읽는다(12-26 첫 녹음에서 확인).
     text = ("Synthesize speech for the TRANSCRIPT only. Never read these notes aloud.\n### NOTES\nVoice: a warm, friendly Korean woman narrating a short app tutorial, standard Seoul accent. "
-            "Pace: calm and unhurried, about five syllables per second. Leave a full two-second silence between lines.\n### TRANSCRIPT\n" + "\n\n".join(lines))
+            f"Pace: {pace}. Leave a full two-second silence between lines.\n### TRANSCRIPT\n" + "\n\n".join(lines))
     if style:   # 이어 말하기(flow) — 문장마다 끊지 않고 한 번에. 장면 길이는 녹음에 맞춘다
         text = "Synthesize speech for the TRANSCRIPT only. Never read these notes aloud.\n### NOTES\n" + style + "\n### TRANSCRIPT\n" + " ".join(lines)
     for m in models:
@@ -95,7 +95,7 @@ def main():
     import imageio_ffmpeg
     ff, J = imageio_ffmpeg.get_ffmpeg_exe(), json.load(open(sys.argv[1], encoding="utf-8"))
     for v in sys.argv[2].split(","):
-        r = say(flash, v, lines, J.get("style") if J.get("flow") else None); time.sleep(5)
+        r = say(flash, v, lines, J.get("style") if J.get("flow") else None, **({"pace": J["pace"]} if J.get("pace") else {})); time.sleep(5)
         if not r:
             continue
         m, sr, raw = r; x = np.frombuffer(raw, np.int16).astype(float) / 32768
