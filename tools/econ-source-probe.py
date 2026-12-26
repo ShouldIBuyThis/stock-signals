@@ -70,8 +70,13 @@ def eia860m():
     t = page("https://www.eia.gov/electricity/data/eia860m/")
     l = links(t, r"\.xlsx"); r = [f"파일 {len(l)}개 {l[0] if l else ''} … {l[-1] if l else ''}"]
     import openpyxl
-    for u in [l[0], l[-1]] if len(l) > 1 else l:
-        b = get(urllib.parse.urljoin("https://www.eia.gov/electricity/data/eia860m/", u))[2]
+    ok = 0
+    for u in l[:3] + l[-1:]:
+        s, ty, b, _ = get(urllib.parse.urljoin("https://www.eia.gov/electricity/data/eia860m/", u))
+        if b[:2] != b"PK":          # 아직 안 올라온 달은 안내 페이지가 온다
+            r.append(f"  {u[-44:]} 엑셀 아님 {ty} {b[:60]!r}"); continue
+        if u != l[-1] and ok: continue
+        ok += 1
         wb = openpyxl.load_workbook(io.BytesIO(b), read_only=True)
         n = {}
         for sh in wb.sheetnames[:2]:
@@ -99,9 +104,12 @@ def imf():
 
 
 def eia_u():
-    t = page("https://www.eia.gov/uranium/production/quarterly/"); l = links(t, r"\.xls"); r = [f"링크 {l[:4]}"]
+    t = page("https://www.eia.gov/uranium/production/quarterly/"); l = links(t, r"\.(?:xls|csv)"); r = [f"링크 {l[:6]}"]
     if l:
-        b = get(urllib.parse.urljoin("https://www.eia.gov/uranium/production/quarterly/", l[0]))[2]
+        try:
+            b = get(urllib.parse.urljoin("https://www.eia.gov/uranium/production/quarterly/", l[0]))[2]
+        except RuntimeError as e:
+            return r[0] + f" · 파일 {str(e)[:60]}"
         import pandas as pd
         d = pd.read_excel(io.BytesIO(b), header=None); r.append(f"  {d.shape} 첫 줄 {d.iloc[3:6].astype(str).values.tolist()} 끝 {d.iloc[-6:-2].astype(str).values.tolist()}"[:900])
     return "\n".join(r)
