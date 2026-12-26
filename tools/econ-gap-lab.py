@@ -246,6 +246,7 @@ def main(reps, now):
     log(f"기준일 {asof.date()} · 가격 {C.shape[1]}/{len(tick)} · 없음 {[t for t in tick if t not in C]}")
     Z = {**L1.zset(raw, extra, today, tmp, False), **L1.xz(xr, C, today), **L2.z2(X)}
     log("없는 지표", [i for i in ids if i not in Z])
+    if len([i for i in ids if i not in Z]) > 5: sys.exit("지표가 6개 이상 빠졌다 — 결과를 계산하지 않고 멈춘다(openpyxl·xlrd 설치 확인)")
     spy, tr = C["SPY"].dropna(), C["^SP500TR"].dropna()
     IXB = {k: s.dropna() for k in keys for s in [ED.theme_index(C, k)[0]] if s is not None}
     PZB = {k: pz(s, spy) for k, s in IXB.items()}
