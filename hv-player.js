@@ -1,8 +1,9 @@
 /* 도움말 STEP 영상 재생 엔진(시안 v2) — 장면 파일이 올린 window.hvScenes[n]을 재생한다.
    장면 = { html(실제 화면 조각), css(선택 · 그 조각 전용 스타일), tag, end, set(page,i,after), steps:[{t,cap,d,f,hl,tap,z,f2,hl2,z2}] }
-   v2 장면(STEP 01, 2026-12-26) = 위 + { v2:true, set이 지금 보이는 화면 이름을 돌려줌, steps의 b:[{at,f,top,hl,hw,z,tap,ms,cap}](단계 안 박자), note(자막 아래 작은 줄) }
-     → 자막 한 줄 · 작은 원형 파동 · 화면 전환 0.26초 · 한국어 여성 음성 우선. v2가 아닌 장면은 예전 그대로 움직인다.
-   엔진은 화면 내용을 모른다 → 기능 UI가 바뀌면 장면 파일만 갈아 끼운다. MP4·GIF 없음 · 소리는 브라우저 읽어 주기. */
+   v2 장면(STEP 01, 2026-12-26) = 위 + { v2:true, set이 지금 보이는 화면 이름을 돌려줌, steps의 b:[{at,f,top,hl,z,tap,ms,cap}](단계 안 박자), note(자막 아래 작은 줄) }
+     → 자막 한 줄 · 작은 원형 파동 · 화면 전환 0.26초 · 강조는 글자에 딱 맞게(hl = 선택자, [[가,나]]면 둘을 한 테두리로).
+     소리는 미리 녹음한 파일(목록의 au)을 튼다 — 볼 때 AI를 부르지 않는다. 파일을 못 받으면 기기에 깔린 한국어 여성 음성으로 읽는다. v2가 아닌 장면은 예전 그대로 움직인다.
+   엔진은 화면 내용을 모른다 → 기능 UI가 바뀌면 장면 파일만 갈아 끼운다. MP4·GIF 없음 · v2가 아닌 편의 소리는 브라우저 읽어 주기. */
 (function () {
   "use strict";
   var HAND = '<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M10 4a3 3 0 0 1 6 0v12.6l2-.5a2.6 2.6 0 0 1 3.2 1.3l.8-.1a2.6 2.6 0 0 1 2.9 1.6l.6 0a2.5 2.5 0 0 1 2.5 2.5V27c0 3.6-1.9 5.7-4 7H12c-2.400-1.500-5.200-5.800-7.600-9.800a2.300 2.300 0 0 1 3.700-2.600l1.900 2.300z" fill="#fff" stroke="#1f2a44" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 34h13.500v4.500H11z" fill="#1f2a44"/><path d="M16 17v5M21 17.500v4.500M24.700 19v3.500" fill="none" stroke="#1f2a44" stroke-width="1.200" stroke-linecap="round"/></svg>';
@@ -36,7 +37,7 @@
     ".hvp-v2 .hvp-page{padding:0 0 56px;background:var(--bg)}.hvp-v2 .hvp-stage{background:var(--bg)}.hvp-fr{position:absolute;top:0;border:0;pointer-events:none;transform-origin:0 0;background:var(--bg)}.hvp-v2 .hvp-hand{display:none}.hvp-v2 .hvp-spot{border-radius:10px;box-shadow:0 0 0 1.5px rgba(49,130,246,.75),0 0 0 6px rgba(49,130,246,.14);transition:opacity .26s}" +
     ".hvp-v2 .hvp-rip:before,.hvp-v2 .hvp-rip:after{left:-15px;top:-15px;width:30px;height:30px;border:0;background:rgba(49,130,246,.3)}.hvp-v2 .hvp-rip.pre:before{opacity:1;transform:scale(.55);transition:opacity .26s}.hvp-v2 .hvp-rip.on:after{animation-delay:.1s}" +
     ".hvp-v2 .hvp-side{padding:14px 16px 12px;text-align:center}.hvp-v2 .hvp-cap{min-height:0;font-size:18px;font-weight:700;line-height:1.4;white-space:nowrap;letter-spacing:-.01em}.hvp-note{display:none}.hvp-v2 .hvp-note{display:block;margin:4px 0 0;min-height:18px;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}" +
-    "@media(max-width:360px){.hvp-v2 .hvp-note{font-size:11px}}@media(min-width:900px){.hvp-v2 .hvp-side{text-align:left}.hvp-v2 .hvp-cap,.hvp-v2 .hvp-note{white-space:normal;word-break:keep-all}}" +
+    "@media(max-width:360px){.hvp-v2 .hvp-note{font-size:11px}.hvp-top{gap:4px;padding:0 0 0 12px}.hvp-ix{padding:3px 7px;font-size:11px;letter-spacing:-.02em}}@media(min-width:900px){.hvp-v2 .hvp-side{width:400px;text-align:left}.hvp-v2 .hvp-cap{font-size:17px}.hvp-v2 .hvp-cap,.hvp-v2 .hvp-note{white-space:normal;word-break:keep-all}}" +
     "@media(prefers-reduced-motion:reduce){.hvp-page,.hvp-hand,.hvp-spot{transition-duration:.01s}}";
   var S = null;
   function pad(n) { return ("0" + n).slice(-2); }
@@ -53,11 +54,11 @@
   function quiet() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } }
   function close() {
     if (!S) return;
-    cancelAnimationFrame(S.raf); quiet(); removeEventListener("keydown", S.key, true); removeEventListener("resize", S.rs);
+    cancelAnimationFrame(S.raf); quiet(); if (S.au) { S.au.onplaying = S.au.onerror = null; S.au.pause(); } document.removeEventListener("visibilitychange", S.vis); removeEventListener("keydown", S.key, true); removeEventListener("resize", S.rs);
     if (document.fullscreenElement) try { document.exitFullscreen(); } catch (e) { }
     S.el.remove(); document.documentElement.style.overflow = S.ov; if (S.back && S.back.focus) S.back.focus(); S = null;
   }
-  function open(n, list, playFn) {
+  function open(n, list, playFn, au) {
     close();
     if (!document.getElementById("hvp-css")) { var c = document.createElement("style"); c.id = "hvp-css"; c.textContent = CSS; document.head.appendChild(c); }
     var meta = list[n - 1], sc = (window.hvScenes || {})[n], steps = sc ? sc.steps : [], starts = [], total = 0;
@@ -72,7 +73,7 @@
       steps.map(function (s, i) { return '<button type="button" class="hvp-sg" data-go="' + i + '" style="flex-grow:' + s.d + '" aria-label="' + (i + 1) + "단계 · " + s.t + '"><i><u></u></i></button>'; }).join("") +
       '</div><span class="hvp-ck"></span><button type="button" class="hvp-i" data-a="mu"></button><button type="button" class="hvp-i" data-a="fs" aria-label="전체화면">' + ic("fs") + "</button></div>";
     var $ = function (q) { return el.querySelector(q); }, page = $(".hvp-page"), stage = $(".hvp-stage"), spot = $(".hvp-spot"), hand = $(".hvp-hand"), rip = $(".hvp-rip"), end = $(".hvp-end");
-    var st = S = { el: el, i: -1, b: 0, scr: "", t: 0, after: false, playing: false, mute: false, hold: 0, last: 0, raf: 0, ov: document.documentElement.style.overflow, back: document.activeElement };
+    var st = S = { el: el, i: -1, b: 0, scr: "", at: -1, stall: 0, fix: 0, t: 0, after: false, playing: false, mute: false, hold: 0, last: 0, raf: 0, ov: document.documentElement.style.overflow, back: document.activeElement, au: au || null };
     var fr = $(".hvp-fr"), ox = 0, fk = 1, Wd = 390, base = 1, sw = 0, sh = 0, C = { s: 1, tx: 0, ty: 0 };
     function q(sel) { return sel ? page.querySelector(sel) : null; }
     function beat() { var s = steps[st.i]; return s.b ? s.b[st.b] : null; }
@@ -96,6 +97,16 @@
       C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
     // v2: 줄여 보이지 않고 실제 크기 그대로, 위쪽 기준(top) 또는 가운데에 맞춘다
+    // 글자와 아이콘이 실제로 차지한 자리만 잰다(칸의 빈 오른쪽은 빼고). es = 요소 여럿이면 하나로 합친 상자
+    function ink(es) {
+      var D = page.ownerDocument, o0 = page.getBoundingClientRect(), k = o0.width / page.offsetWidth || 1, L = 1e9, T = 1e9, R = -1e9, B = -1e9;
+      function add(r) { if (r.width < 1 || r.height < 1) return; L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); }
+      es.forEach(function (e) {
+        var w = D.createTreeWalker(e, 4), t; while ((t = w.nextNode())) if (t.nodeValue.trim()) { var g = D.createRange(); g.selectNodeContents(t); [].forEach.call(g.getClientRects(), add); }
+        [].forEach.call(e.querySelectorAll("i,svg"), function (x) { add(x.getBoundingClientRect()); });
+      });
+      return R < L ? null : { x: (L - o0.left) / k, y: (T - o0.top) / k, w: (R - L) / k, h: (B - T) / k };
+    }
     function cam2(b, v) {
       var s = base * (v.z || 1), tx = sw / 2 - (b.x + b.w / 2) * s, ty = v.top !== undefined || b.h * s > sh - 24 ? (v.top === undefined ? 14 : v.top) - b.y * s : (sh - b.h * s) / 2 - b.y * s, mx = sw - Wd * s, my = sh - page.offsetHeight * s;
       tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
@@ -108,7 +119,7 @@
       var f = q(v.f); cam2(f ? box(f) : { x: 0, y: 0, w: Wd, h: 1 }, f ? v : { top: 0 }); if (jump) void page.offsetWidth;
       var hs = v.hl ? [].concat(v.hl) : [];
       while (spots.length < hs.length) { var n2 = page.ownerDocument.createElement("i"); n2.className = "hvp-spot"; page.appendChild(n2); spots.push(n2); }
-      spots.forEach(function (sp, j) { var h = q(hs[j]); if (!h) { sp.style.opacity = 0; return; } var b = box(h); sp.style.cssText = "left:" + (b.x - 6) + "px;top:" + (b.y - 5) + "px;width:" + (b.w * (v.hw || 1) + 12) + "px;height:" + (b.h + 10) + "px;opacity:1"; });
+      spots.forEach(function (sp, j) { var h = [].concat(hs[j] || []).map(q).filter(Boolean), b = h.length && ink(h); if (!b) { sp.style.opacity = 0; return; } sp.style.cssText = "left:" + (b.x - 8) + "px;top:" + (b.y - 5) + "px;width:" + (b.w + 16) + "px;height:" + (b.h + 10) + "px;opacity:1"; });
       var tp = q(v.tap); if (tp) { var t = box(tp); rip.style.transform = "translate(" + (ox + (C.tx + (t.x + Math.min(t.w * .5, 120)) * C.s) * fk).toFixed(1) + "px," + ((C.ty + (t.y + t.h * .5) * C.s) * fk).toFixed(1) + "px)"; }
       rip.classList.toggle("pre", !!tp); $(".hvp-cap").textContent = v.cap || steps[st.i].cap;
     }
@@ -127,7 +138,7 @@
       if (tp) { var t = box(tp), x = C.tx + (t.x + Math.min(t.w * .5, 150)) * C.s, y = C.ty + (t.y + t.h * .55) * C.s; hand.style.transform = rip.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; hand.style.opacity = 1; } else hand.style.opacity = 0;
     }
     function ui() {
-      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap; $(".hvp-note").textContent = s.note || "";
+      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap; $(".hvp-note").textContent = s.note || sc.note || "";
       [].forEach.call(el.querySelectorAll(".hvp-steps li"), function (li, k) { li.className = k === st.i ? "on" : k < st.i ? "dn" : ""; });
     }
     function bar() {
@@ -140,23 +151,36 @@
       pp.innerHTML = ic(st.playing ? "pause" : "play"); pp.setAttribute("aria-label", st.playing ? "일시정지" : "재생");
       mu.innerHTML = ic(st.mute ? "mute" : "vol"); mu.setAttribute("aria-label", st.mute ? "소리 켜기" : "음소거"); mu.setAttribute("aria-pressed", st.mute);
     }
-    function say(txt) { if (st.mute || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt), vo = v2 && herVoice(); u.lang = "ko-KR"; u.rate = 1.05; if (vo) u.voice = vo; speechSynthesis.speak(u); } catch (e) { } }
+    // 녹음 파일: 화면 시계(st.t)와 같은 자리에서 튼다. 막히거나(자동 재생 차단) 못 받으면 기기 음성·음소거로 바꿔 화면은 계속 나온다.
+    function sound() {
+      if (!st.au) return; var a = st.au; a.muted = st.mute;
+      if (!st.playing || st.t >= total) return a.pause();
+      if (Math.abs(a.currentTime * 1000 - st.t) > 250) try { a.currentTime = st.t / 1000; } catch (e) { }
+      if (a.paused) { var pr = a.play(); if (pr && pr.catch) pr.catch(function (e) { if (S === st && st.playing && e.name === "NotAllowedError") { st.mute = true; btns(); } }); }
+    }
+    function lost() { if (S !== st || !st.au) return; var a = st.au; st.au = null; a.pause(); if (st.playing && st.i >= 0) say(steps[st.i].say || steps[st.i].cap); }
+    function say(txt) { if (st.au || st.mute || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt), vo = v2 && herVoice(); u.lang = "ko-KR"; u.rate = 1.05; if (vo) u.voice = vo; speechSynthesis.speak(u); } catch (e) { } }
     function talking() { try { return !st.mute && !!window.speechSynthesis && speechSynthesis.speaking; } catch (e) { return false; } }
-    function enter(i) { st.i = i; st.b = 0; st.after = false; st.hold = 0; end.hidden = true; pose(); ui(); say(steps[i].say || steps[i].cap); }
+    function enter(i) { st.i = i; st.b = 0; st.after = false; st.hold = 0; end.hidden = true; pose(); ui(); sound(); say(steps[i].say || steps[i].cap); }
     function tap() {
       st.after = true; hand.classList.add("dn"); setTimeout(function () { hand.classList.remove("dn"); }, 170);
       rip.classList.remove("on"); void rip.offsetWidth; rip.classList.add("on"); setTimeout(function () { if (S === st && st.after) pose(); }, 150);
     }
     function finish() {
-      st.t = total; st.playing = false; bar(); btns(); hand.style.opacity = 0; spot.style.opacity = 0; var nx = list[n];
+      st.t = total; st.playing = false; sound(); bar(); btns(); hand.style.opacity = 0; spot.style.opacity = 0; var nx = list[n];
       end.innerHTML = '<div class="hvp-ec"><b>STEP ' + pad(n) + " 끝</b><p>" + (sc.end || "") + "</p>" + (nx ? '<button type="button" class="hvp-bt" data-a="nx">다음 · STEP ' + pad(n + 1) + " " + nx.ti + "</button>" : "") + '<button type="button" class="hvp-bt g" data-a="re">다시 보기</button></div>';
       end.hidden = false; end.querySelector("button").focus();
     }
-    function play(on) { st.playing = on; try { if (window.speechSynthesis) on ? speechSynthesis.resume() : speechSynthesis.pause(); } catch (e) { } btns(); }
+    function play(on) { st.playing = on; try { if (window.speechSynthesis) on ? speechSynthesis.resume() : speechSynthesis.pause(); } catch (e) { } if (st.i >= 0) sound(); btns(); }
     function go(i) { st.t = starts[i]; enter(i); bar(); }
     function tick(now) {
       st.raf = requestAnimationFrame(tick); var dt = Math.min(100, now - st.last); st.last = now; if (!st.playing) return;
-      var i = st.i, s = steps[i], e = starts[i] + s.d, nt = st.t + dt;
+      var i = st.i, s = steps[i], e = starts[i] + s.d, nt = st.t + dt, a = st.au;
+      if (a && !a.paused) {
+        var ct = a.currentTime * 1000; if (ct !== st.at) { st.at = ct; st.stall = 0; } else st.stall += dt;
+        if (st.stall > 400 || a.seeking) { if (st.stall < 4000) return; lost(); }          // 소리가 안 나아가면 화면도 기다린다(그동안 다시 맞추면 소리가 처음부터 준비한다). 4초가 넘으면 기기 음성으로 바꾼다
+        else if (Math.abs(ct - nt) > 1200) { if (now - st.fix > 1000) { st.fix = now; sound(); } } else if (ct > st.t) nt = ct;   // 화면이 소리를 따라간다(입 모양처럼 어긋나지 않게)
+      }
       if (nt >= e && talking() && st.hold < 4000) { st.hold += dt; nt = e - 1; }   // 읽어 주기가 덜 끝났으면 최대 4초 기다린다
       st.t = nt;
       if (s.b) { var n = st.b; while (n + 1 < s.b.length && nt - starts[i] >= s.b[n + 1].at) n++; if (n !== st.b) toBeat(n); }
@@ -168,7 +192,7 @@
       var g = ev.target.closest("[data-go]"); if (g) { go(+g.dataset.go); if (!st.playing) play(true); return; }
       var b = ev.target.closest("[data-a]"); if (!b) return; var a = b.dataset.a;
       if (a === "x") close(); else if (a === "pp") { if (st.t >= total) { go(0); play(true); } else play(!st.playing); } else if (a === "re") { go(0); play(true); }
-      else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); btns(); }
+      else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); else if (st.playing && st.i >= 0) say(steps[st.i].say || steps[st.i].cap); sound(); btns(); }   // 녹음을 못 쓰는 기기는 소리를 켠 순간부터 읽어 준다(say는 녹음이 있으면 아무 일도 안 한다)
       else if (a === "fs") { try { var fp = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); if (fp && fp.catch) fp.catch(function () { }); } catch (e) { } }   // 거절돼도(끼워 넣은 화면 등) 조용히 넘어간다
       else if (a === "nx") playFn(n + 1);
     });
@@ -190,6 +214,8 @@
       end.hidden = false; end.querySelector("button").focus(); return;
     }
     if (v2 && window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) { }   // 음성 목록은 늦게 채워지는 브라우저가 있어 미리 한 번 부른다
+    if (st.au) st.au.onerror = lost, st.au.error && lost();
+    st.vis = function () { if (v2 && document.hidden && st.playing) play(false); }; document.addEventListener("visibilitychange", st.vis);
     st.last = performance.now(); enter(0); bar(); play(true); st.raf = requestAnimationFrame(tick); $("[data-a=pp]").focus();
   }
   window.hvScenes = window.hvScenes || {};

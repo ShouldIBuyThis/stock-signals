@@ -8849,7 +8849,7 @@ function goldStrongMissedHtml(){
         황금신호의 ‘상승 캔들’은 승률을 검증한 캔들패턴 매수 신호(🟢🔵)예요. 연구실 ‘캔들 모양’ 이름(망치형·역망치형 등)은 화면 설명용이라 조건에 쓰지 않아요. 볼밴 하단의 중립 캔들(도지·팽이 등, B형)을 인정할지는 3년 검증 중이고 아직 조건에 넣지 않았어요.</div>
         <button class="gc-go" data-rankgoto="${esc(x.s.ticker)}" data-rank-sort="overall">${esc(x.s.ticker)} 종목 카드 보기 →</button>
       </details></article>`;
-  return `<div class="gh-cases-h">💪 강한매수 반등 성공 사례 <small style="font-weight:500;color:var(--muted,#888)">황금신호 아님 · 위 통계에 넣지 않음</small></div>
+  return `<div class="gh-cases-h">💪 강한매수 반등 대표 사례 <small style="font-weight:500;color:var(--muted,#888)">황금신호 아님 · 위 통계에 넣지 않음</small></div>
     <div class="gold-cases">${pick.map(card).join("")}</div>
     <p class="gh-note">일봉 강한매수였지만 그날 상승 캔들패턴이 없어 황금신호 조건에 걸리지 않은 날이에요. 같은 기간(캔들 기록 시작 11/5~) 이런 강한매수 ${all.length}건 중 3일 결과가 나온 ${done3.length}건은 ${w + l ? `3일 후 상승 ${Math.round(w / (w + l) * 100)}%(±1% 보합 제외)` : "아직 판단할 결과가 없어요"}.${crowd} 골라 보여 주는 예시예요.</p>`;
 }
