@@ -147,6 +147,38 @@ def period(SC, PZ, IX, spy, ds, reps, cut=None):
     return o
 
 
+def psign(IX, spy, ds):
+    """§9 화면 구분: 60·120·250거래일 모두 시장보다 높으면 +1, 모두 낮으면 −1, 섞이면 0. 그달 마지막 거래일까지의 값만 쓴다."""
+    o = {}
+    for k, s in IX.items():
+        v = {}
+        for d in ds:
+            r = [(ret(s, d, h), ret(spy, d, h)) for h in (60, 120, 250)]
+            if all(x is not None and y is not None for x, y in r):
+                e = [x - y for x, y in r]
+                v[pd.Timestamp(d.year, d.month, 1)] = 1.0 if min(e) > 0 else -1.0 if max(e) < 0 else 0.0
+        o[k] = pd.Series(v, dtype=float)
+    return o
+
+
+def signcells(SC, IX, spy, ds, cut=None):
+    b, IX = (spy.loc[:cut] if cut else spy), {k: s.loc[:cut] if cut else s for k, s in IX.items()}
+    PS = psign(IX, b, ds)
+    return {f"{c}@{h}": r for h in HS for c, r in cells(SC, PS, {d: r for d, r in ED.fwd_excess(IX, b, ds, h).items() if r}, ds).items()}
+
+
+def judge_cells(*R):
+    ks = [f"{c}@{h}" for c, v in CELL.items() if v[2] for h in HS]
+    q, V = dict(zip(ks, OX.bh([R[0][k].get("p") or 1 for k in ks]))), {}
+    for k in ks:
+        a, sg = R[0][k], CELL[k.split("@")[0]][2]
+        ok = lambda x: x is not None and sg * x > 0
+        c = {"표본": a["n"] >= 50 and a["months"] >= 24, "차이": bool(ok(a.get("ex")) and q[k] < .1 and ok(a.get("h1")) and ok(a.get("h2"))),
+             "적중률": bool(a.get("hit") and a["hit"] >= 55 and a["hit"] - a["base"] >= 3), "참고 구간": all(ok(r[k].get("ex")) for r in R[1:])}
+        V[k] = {**c, "q": rnd(q[k], 3), "통과": all(c.values())}
+    return V
+
+
 def judge(P):
     """사전 등록 §4. P: {구간: period()} — 첫 구간만 판정, 나머지는 방향 확인."""
     J, *ref = P.values()
@@ -160,14 +192,7 @@ def judge(P):
              "비용 뒤": pos(a.get("top5_net")), "섞기": ((J["shuf"][k] or {}).get("p") or 1) < .1,
              "참고 구간": all(pos(r["rank"][k].get("ic")) for r in ref)}
         V[k] = {**c, "q": rnd(q[k], 3), "통과": all(c.values())}
-    ks = [f"{c}@{h}" for c, v in CELL.items() if v[2] for h in HS]
-    q = dict(zip(ks, OX.bh([J["cell"][k].get("p") or 1 for k in ks])))
-    for k in ks:
-        a, sg = J["cell"][k], CELL[k.split("@")[0]][2]
-        ok = lambda x: x is not None and sg * x > 0
-        c = {"표본": a["n"] >= 50 and a["months"] >= 24, "차이": bool(ok(a.get("ex")) and q[k] < .1 and ok(a.get("h1")) and ok(a.get("h2"))),
-             "적중률": bool(a.get("hit") and a["hit"] >= 55 and a["hit"] - a["base"] >= 3), "참고 구간": all(ok(r["cell"][k].get("ex")) for r in ref)}
-        V[k] = {**c, "q": rnd(q[k], 3), "통과": all(c.values())}
+    V.update(judge_cells(J["cell"], *[r["cell"] for r in ref]))
     return V
 
 
@@ -191,7 +216,7 @@ def selftest():
     rng, names = np.random.default_rng(1), [f"t{i}" for i in range(20)]
     ix = pd.bdate_range("1990-01-01", "2004-12-31")
     me = [g.index[-1] for _, g in pd.Series(0, index=ix).groupby(ix.to_period("M"))][70:]
-    n_ok, seen = [], None
+    n_ok, seen, sg = [], None, []
     for plant in (0, 0, 0, 1):
         ec = {k: pd.Series(rng.normal(0, 1, len(ix) // 21 + 2)).rolling(6, min_periods=1).mean() * 2.2 for k in names}
         spy = pd.Series(100 * np.exp(np.cumsum(rng.normal(.0003, .008, len(ix)))), index=ix)
@@ -211,6 +236,13 @@ def selftest():
         V = judge({"a": o, "b": o, "c": o})
         n_ok.append(sum(v["통과"] for v in V.values()))
         seen = o
+        full, part = psign(IX, spy, me), psign({k: s.loc[:me[50]] for k, s in IX.items()}, spy.loc[:me[50]], me[:51])
+        assert all(full[k][mk] == part[k][mk] for k in names), "부호 구분에 미래 자료가 섞임"
+        sg.append(signcells(SC, IX, spy, me))
+    # 실제 판정처럼 서로 다른 세 자료로 본다(판정 1 + 방향 확인 2). 심은 효과는 같은 규칙이 세 구간에 모두 있는 경우
+    ns = [sum(v["통과"] for v in judge_cells(sg[i], sg[(i + 1) % 3], sg[(i + 2) % 3]).values()) for i in range(3)] + [sum(v["통과"] for v in judge_cells(sg[3], sg[3], sg[3]).values())]
+    log("세 기간 부호 통과 수(관계 없음 3번, 심은 효과 1번):", ns, sg[3]["A 미반영@60"])
+    assert sum(x > 0 for x in ns[:3]) <= 1 and ns[3] >= 1, ns          # 20·60·120일은 같은 사건이라 겹쳐 통과한다 → 자료 묶음 수로 센다
     log("통과 수(관계 없음 3번, 심은 효과 1번):", n_ok, "· 심은 효과 G1@60", seen["rank"]["G1@60"].get("ic"), seen["cell"]["A 미반영@60"])
     assert sum(n_ok[:3]) <= 1 and n_ok[3] >= 3
     log("가짜 자료 시험 통과")
@@ -234,7 +266,7 @@ def base_now(i, s, tf, Z, qtr):
             "z": rnd(float(np.clip((a[-1] - med) / sd, -3, 3)) if sd > 1e-9 else 0, 2), "zop": rnd(Z[i].iloc[-1], 2)}
 
 
-def main(reps, now):
+def main(reps, now, sign=False):
     tmp = tempfile.mkdtemp(prefix="egap")
     os.makedirs(os.path.join(tmp, "economic_history"), exist_ok=True)
     asof, _ = ED.last_complete_session(ED.nyse_cal())
@@ -296,6 +328,15 @@ def main(reps, now):
                 q, m1 = pz(s.loc[:d], b.loc[:d]), pd.Timestamp(d.year, d.month, 1)
                 bad += (m1 in q.index) != (m1 in full[k].index) or (m1 in q.index and abs(q[m1] - full[k][m1]) > 1e-9)
     log("미래 자료 시험 어긋남:", int(bad))
+    if sign:
+        R = [signcells(SC, IXO, tr, dts["새 구간"], L2.PER["새 구간"][1]), signcells(SC, IXA, tr, dts["참고 A"]), signcells(SC, IXB, spy, dts["참고 B"])]
+        for n, r in zip(("새 구간", "참고 A", "참고 B"), R):
+            log("■ 세 기간 부호 ·", n)
+            for k, x in r.items():
+                log("  ", k, x)
+        for k, x in judge_cells(*R).items():
+            log("  판정", k, x)
+        return
     P = {"새 구간": period(SC, PZO, IXO, tr, dts["새 구간"], reps, L2.PER["새 구간"][1]), "참고 A": period(SC, PZA, IXA, tr, dts["참고 A"], reps), "참고 B": period(SC, PZB, IXB, tr, dts["참고 B"], reps)}
     V = judge(P)
     show(P, V)
@@ -306,6 +347,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--now", action="store_true")
+    ap.add_argument("--sign", action="store_true")
     ap.add_argument("--reps", type=int, default=500)
     a = ap.parse_args()
-    selftest() if a.selftest else main(a.reps, a.now)
+    selftest() if a.selftest else main(a.reps, a.now, a.sign)
