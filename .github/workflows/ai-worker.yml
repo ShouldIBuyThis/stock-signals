@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       do:
-        description: 'all = 올리고 실제 답 확인 · server = Gemini 키 없이 서버만 먼저(사이트는 기존 답변 그대로) · check = 실제 답만 확인 · live = 배포된 사이트에서 실제 답 확인'
+        description: 'all = 올리고 실제 답 확인 · server = Gemini 키 없이 서버만 먼저(사이트는 기존 답변 그대로) · check = 실제 답만 확인 · live = 배포된 사이트에서 실제 답 확인 · tts = 도움말 영상 내레이션 녹음(1회)'
         type: choice
-        options: [all, server, check, live]
+        options: [all, server, check, live, tts]
         default: all
       set:
         description: 'quick = 질문 6개 · talk = 자연어 질문 30개 · all = 관심종목 전체를 5개씩 비교'
@@ -71,14 +71,22 @@ jobs:
           ok='"ready":true'; [ "$DO" = server ] && ok='"ready":'
           for i in $(seq 1 12); do r=$(curl -s -m 15 "$u/status" || true); echo "$r"; echo "$r" | grep -q "$ok" && exit 0; sleep 5; done
           echo "::error::아직 준비되지 않았습니다"; exit 1
+      - name: 도움말 영상 내레이션 녹음(제미나이 무료 한도 · 영상을 볼 때는 AI를 부르지 않음)
+        if: inputs.do == 'tts'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pip install -q imageio-ffmpeg
+          python3 tools/hv-voice.py tools/hv-voice-s01.json Sulafat,Leda,Aoede
       - name: 다른 사이트의 요청은 거절하는지 · 사이트의 요청은 받는지
+        if: inputs.do != 'tts'
         run: |
           u=$(grep -oE 'https://stock-ai\.[a-z0-9-]+\.workers\.dev' ai-ui.js | head -1)
           a=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://example.org' -H 'Content-Type: application/json' -d '{"q":"a","facts":"b"}' "$u/"); echo "다른 사이트 $a"
           b=$(curl -s -m 15 -D - -o /dev/null -X OPTIONS -H 'Origin: https://shouldibuythis.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$u/" | grep -i '^access-control-allow-origin' | tr -d '\r'); echo "$b"
           [ "$a" = 403 ] && echo "$b" | grep -q 'https://shouldibuythis.github.io$'
       - name: 사이트 화면에서 실제로 물어보기(진짜 Gemini 답)
-        if: inputs.do != 'server'
+        if: inputs.do != 'server' && inputs.do != 'tts'
         env:
           LIVE: ${{ inputs.do == 'live' && '1' || '0' }}
           SET: ${{ inputs.set }}
