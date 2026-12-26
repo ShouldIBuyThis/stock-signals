@@ -115,8 +115,10 @@
     // 자막은 한 줄. 폭보다 길면 글자를 조금 줄이고(14px까지), 그래도 길 때만 두 줄로 둔다 — 글꼴이 기기마다 달라 실제 폭으로 잰다
     function capt(t) {
       var c = $(".hvp-cap"); c.textContent = t; if (!v2) return;
-      c.style.fontSize = ""; c.style.whiteSpace = "nowrap"; var f = parseFloat(getComputedStyle(c).fontSize), r = c.clientWidth / c.scrollWidth;
-      if (r < 1) { f = Math.floor(f * r * 9.9) / 10; if (f >= 14) c.style.fontSize = f + "px"; else { c.style.fontSize = "14px"; c.style.whiteSpace = "normal"; } }
+      c.style.fontSize = ""; c.style.whiteSpace = "nowrap"; var f = parseFloat(getComputedStyle(c).fontSize);
+      // 글자 폭을 1px 단위로 반올림하는 화면에서는 조금 줄여도 폭이 그대로일 수 있어, 들어갈 때까지 되풀이한다
+      while (c.scrollWidth > c.clientWidth && f > 14) { f = Math.max(14, Math.min(f - .4, f * c.clientWidth / c.scrollWidth)); c.style.fontSize = f.toFixed(1) + "px"; }
+      if (c.scrollWidth > c.clientWidth) c.style.whiteSpace = "normal";
     }
     var spots = [spot];
     function pose2() {
