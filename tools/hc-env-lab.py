@@ -208,9 +208,28 @@ def fwd(s, b, ds, h):
     o = ED.fwd_excess({"x": s}, b, ds, h); return pd.Series({d: v["x"] for d, v in o.items() if "x" in v}, dtype=float)
 
 
-def main(data):
+def now(asof, keys, C, T, Z, MT, S, TF, J, Q):
+    # ── 6. 지금 값
+    d, D = asof, {}
+    for i in sorted({i for l in list(L2.MAP.values()) + list(LINES.values()) for i, _ in L2.parse(l)}):
+        if i not in Z: continue
+        m, z = ED.avail(Z[i], MT[i][3], d); q = TF[i] in (Q4, D4) or i == "trial"; k = 4 if q else 12; t = T[i].loc[:m]; a = t.iloc[-5 * k:]; md = float(a.median()); sd = float((a - md).abs().median() * 1.4826)
+        D[i] = {"n": MT[i][0], "k": MT[i][1], "o": f"{m:%Y-%m}", "v": rnd(float(t.iloc[-1]), 2), "z": rnd(z, 2), "med5": rnd(md, 2), "lo": rnd(md - .5 * sd, 2), "hi": rnd(md + .5 * sd, 2), "med10": rnd(float(t.iloc[-10 * k:].median()), 2) if len(t) >= 10 * k else None,
+                "m1019": rnd(float(t.loc["2010":"2019"].median()), 2) if len(t.loc["2010":"2019"]) > 5 * k else None, "neg10": rnd(float((t.iloc[-10 * k:] < 0).mean() * 100), 0), "prev": rnd(float(t.iloc[-1 - (1 if q else 3)]), 2), "tf": TF[i], "new": int(i in N)}
+    L1.dump("NOWI", D)
+    v = avail([i for i in Z if i in MT], d, T, Z, MT); W = {k: {"B1": judge(l, v, MT), "B2": judge(l, v, MT, True)["st"]} for k, l in {**L2.MAP, **LINES}.items()}
+    L1.dump("NOWT", {k: {"A": w["B1"]["A"], "B1": w["B1"]["st"], "B2": w["B2"], "net": rnd(w["B1"].get("net"), 2), "b": w["B1"].get("b")} for k, w in W.items()})
+    AL = {**L2.MAP, **LINES}; ab = {"up": "U", "mid": "M", "slow": "S", "down": "D", "na": "-"}; me = [g.index[-1] for _, g in C["^SP500TR"].dropna().groupby(C["^SP500TR"].dropna().index.to_period("M"))][-61:]
+    L1.dump("HIST", {"d": [f"{x:%Y-%m}" for x in me], **{k: "".join(ab[judge(l, avail([i for i, _ in L2.parse(l)], x, T, Z, MT), MT)["st"]] for x in me) for k, l in AL.items()}})
+    y = {n: change(Q[c], Q4)[0].iloc[-9:].round(1).tolist() for n, c in (("의약품 매출", "385|101|0"), ("의약품 영업이익", "385|104|0"))}; log("의약품 제조업 전년 대비(최근 9분기):", y, "영업이익률", (Q["385|104|0"] / Q["385|101|0"] * 100).iloc[-9:].round(1).tolist())
+    extra(J)
+
+
+def main(data, only_now=False):
     asof, keys, C, T, Z, MT, S, TF, J = gather(data)
     Q = {k: ser(v) for k, v in J("QFR")["s"].items() if k.endswith("|0")}
+    now(asof, keys, C, T, Z, MT, S, TF, J, Q)
+    if only_now: return
     # ── 1. 헬스케어 지표 하나씩: 무엇을 설명하나
     tru = {"의약품 제조업 매출": Q["385|101|0"], "의약품 제조업 영업이익률": (Q["385|104|0"] / Q["385|101|0"] * 100).dropna(), "병원 매출": ser(J("QSS")["s"]["622A|QREV|0"])}
     log("\n■ 1 지표별 설명력 — 같은 분기 실제 실적의 5년 z와 순위 상관 [앞 2004~2014, 뒤 2015~2026]")
@@ -291,19 +310,6 @@ def main(data):
         if len(t) > 30 and i in N:
             z2 = zz(t, TF[i] in (Q4, D4) or i == "trial"); a, b = ED.avail(Z[i], MT[i][3], d), ED.avail(z2, MT[i][3], d); bad += a[0] != b[0] or abs(a[1] - b[1]) > 1e-9
     log("미래 자료 시험 어긋남:", bad)
-    # ── 6. 지금 값
-    d, D = asof, {}
-    for i in sorted({i for l in list(L2.MAP.values()) + list(LINES.values()) for i, _ in L2.parse(l)}):
-        if i not in Z: continue
-        m, z = ED.avail(Z[i], MT[i][3], d); q = TF[i] in (Q4, D4) or i == "trial"; k = 4 if q else 12; t = T[i].loc[:m]; a = t.iloc[-5 * k:]; md = float(a.median()); sd = float((a - md).abs().median() * 1.4826)
-        D[i] = {"n": MT[i][0], "k": MT[i][1], "o": f"{m:%Y-%m}", "v": rnd(float(t.iloc[-1]), 2), "z": rnd(z, 2), "med5": rnd(md, 2), "lo": rnd(md - .5 * sd, 2), "hi": rnd(md + .5 * sd, 2), "med10": rnd(float(t.iloc[-10 * k:].median()), 2) if len(t) >= 10 * k else None,
-                "m1019": rnd(float(t.loc["2010":"2019"].median()), 2) if len(t.loc["2010":"2019"]) > 5 * k else None, "neg10": rnd(float((t.iloc[-10 * k:] < 0).mean() * 100), 0), "prev": rnd(float(t.iloc[-1 - (1 if q else 3)]), 2), "tf": TF[i], "new": int(i in N)}
-    L1.dump("NOWI", D)
-    v = avail(list(Z), d, T, Z, MT); W = {k: {"B1": judge(l, v, MT), "B2": judge(l, v, MT, True)["st"]} for k, l in {**L2.MAP, **LINES}.items()}
-    L1.dump("NOWT", {k: {"A": w["B1"]["A"], "B1": w["B1"]["st"], "B2": w["B2"], "net": rnd(w["B1"].get("net"), 2), "b": w["B1"].get("b")} for k, w in W.items()})
-    L1.dump("HIST", {k: "".join({"up": "U", "mid": "M", "slow": "S", "down": "D", "na": "-"}[H[k][x][0]["st"]] for x in me[-60:]) for k in LN})
-    y = {n: change(Q[c], Q4)[0].iloc[-9:].round(1).tolist() for n, c in (("의약품 매출", "385|101|0"), ("의약품 영업이익", "385|104|0"))}; log("의약품 제조업 전년 대비(최근 9분기):", y, "영업이익률", (Q["385|104|0"] / Q["385|101|0"] * 100).iloc[-9:].round(1).tolist())
-    extra(J)
 
 
 def extra(J):
@@ -323,6 +329,8 @@ def extra(J):
     try:
         R = [x for x in J("ENR") if x.get("MONTH") == "Year" or re_num(x.get("MONTH"))]; k = lambda x: (x["YEAR"], x["MONTH"]); log("   메디케어 가입자", [(x["YEAR"], x["MONTH"], x["TOT_BENES"], x.get("MA_AND_OTH_BENES")) for x in R if x["MONTH"] in ("August", "Year")][-14:])
     except Exception as x: log("   가입자 자료 없음", str(x)[:80])
+    try: log("   메디케어 파트D", [(x["Brnd_Name"], x["Year"], x["Tot_Clms"], x["Tot_Spndng"], x["Avg_Spnd_Per_Clm"]) for x in J("PARTD") if x.get("Mftr_Name") == "Overall"])
+    except Exception as x: log("   파트D 자료 없음", str(x)[:80])
 
 
 def re_num(m):
@@ -351,5 +359,5 @@ def selftest():
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--data", default="/tmp/lab-data"); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
-    selftest() if a.selftest else main(a.data)
+    a = argparse.ArgumentParser(); a.add_argument("--data", default="/tmp/lab-data"); a.add_argument("--selftest", action="store_true"); a.add_argument("--now", action="store_true"); a = a.parse_args()
+    selftest() if a.selftest else main(a.data, a.now)
