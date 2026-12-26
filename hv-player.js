@@ -192,7 +192,7 @@
       var g = ev.target.closest("[data-go]"); if (g) { go(+g.dataset.go); if (!st.playing) play(true); return; }
       var b = ev.target.closest("[data-a]"); if (!b) return; var a = b.dataset.a;
       if (a === "x") close(); else if (a === "pp") { if (st.t >= total) { go(0); play(true); } else play(!st.playing); } else if (a === "re") { go(0); play(true); }
-      else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); sound(); btns(); }
+      else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); else if (st.playing && st.i >= 0) say(steps[st.i].say || steps[st.i].cap); sound(); btns(); }   // 녹음을 못 쓰는 기기는 소리를 켠 순간부터 읽어 준다(say는 녹음이 있으면 아무 일도 안 한다)
       else if (a === "fs") { try { var fp = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); if (fp && fp.catch) fp.catch(function () { }); } catch (e) { } }   // 거절돼도(끼워 넣은 화면 등) 조용히 넘어간다
       else if (a === "nx") playFn(n + 1);
     });
