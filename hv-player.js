@@ -112,6 +112,12 @@
       tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
       C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
+    // 자막은 한 줄. 폭보다 길면 글자를 조금 줄이고(14px까지), 그래도 길 때만 두 줄로 둔다 — 글꼴이 기기마다 달라 실제 폭으로 잰다
+    function capt(t) {
+      var c = $(".hvp-cap"); c.textContent = t; if (!v2) return;
+      c.style.fontSize = ""; c.style.whiteSpace = "nowrap"; var f = parseFloat(getComputedStyle(c).fontSize), r = c.clientWidth / c.scrollWidth;
+      if (r < 1) { f = Math.floor(f * r * 9.9) / 10; if (f >= 14) c.style.fontSize = f + "px"; else { c.style.fontSize = "14px"; c.style.whiteSpace = "normal"; } }
+    }
     var spots = [spot];
     function pose2() {
       var v = beat(), k = sc.set(page, st.i, st.b), jump = k !== st.scr || v.ms === 0; st.scr = k;
@@ -121,7 +127,7 @@
       while (spots.length < hs.length) { var n2 = page.ownerDocument.createElement("i"); n2.className = "hvp-spot"; page.appendChild(n2); spots.push(n2); }
       spots.forEach(function (sp, j) { var h = [].concat(hs[j] || []).map(q).filter(Boolean), b = h.length && ink(h); if (!b) { sp.style.opacity = 0; return; } sp.style.cssText = "left:" + (b.x - 8) + "px;top:" + (b.y - 5) + "px;width:" + (b.w + 16) + "px;height:" + (b.h + 10) + "px;opacity:1"; });
       var tp = q(v.tap); if (tp) { var t = box(tp); rip.style.transform = "translate(" + (ox + (C.tx + (t.x + Math.min(t.w * .5, 120)) * C.s) * fk).toFixed(1) + "px," + ((C.ty + (t.y + t.h * .5) * C.s) * fk).toFixed(1) + "px)"; }
-      rip.classList.toggle("pre", !!tp); $(".hvp-cap").textContent = v.cap || steps[st.i].cap;
+      rip.classList.toggle("pre", !!tp); capt(v.cap || steps[st.i].cap);
     }
     // 박자 넘기기 — 앞 박자에 누를 곳(tap)이 있었으면 파동을 보여 주고 바뀐 화면으로
     function toBeat(n) {
@@ -138,7 +144,7 @@
       if (tp) { var t = box(tp), x = C.tx + (t.x + Math.min(t.w * .5, 150)) * C.s, y = C.ty + (t.y + t.h * .55) * C.s; hand.style.transform = rip.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; hand.style.opacity = 1; } else hand.style.opacity = 0;
     }
     function ui() {
-      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap; $(".hvp-note").textContent = s.note || sc.note || "";
+      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; capt(s.cap); $(".hvp-note").textContent = s.note || sc.note || "";
       [].forEach.call(el.querySelectorAll(".hvp-steps li"), function (li, k) { li.className = k === st.i ? "on" : k < st.i ? "dn" : ""; });
     }
     function bar() {
