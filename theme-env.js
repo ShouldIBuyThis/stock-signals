@@ -46,7 +46,7 @@
       return { d: c[0], hi, id: c[1][0], name: w(c[1][0]), also: c[1].slice(1).map(w), val: val(x), lv: hi ? K("평소보다 높음", "above usual") : K("평소보다 낮음", "below usual"), when: when(x.o) };
     });
   }
-  const one = c => `${c.name}(${c.val}, ${c.lv})`;
+  const one = c => `${c.name}${EN() ? " " : ""}(${c.val}, ${c.lv})`;
   /* 자료 부족의 까닭 — 중립이나 악화로 바꿔 말하지 않는다 */
   const why = e => (e.stale ? K("통계 갱신이 멈춰 지금 상태를 말할 수 없어요", "Updates have stopped, so the current state is unknown") : e.lack && e.lack.length && e.of >= 3 ? K("새 발표를 기다리는 지표가 많아요", "Several indicators are waiting for new releases") : K("이 산업만 따로 센 공식 통계가 부족해요", "Too few official statistics cover this industry alone"));
   /* 한 줄 설명: 상태 + 핵심 원인. 평소 수준인 지표는 말하지 않는다 */
