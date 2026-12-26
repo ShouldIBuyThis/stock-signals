@@ -68,6 +68,10 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
         return { lost: ks.filter(t => !tx.includes(t) && !tx.includes(nm(t))), heads: b.querySelectorAll('.mu-sec').length };
       }, c); lost = lost.concat(r.lost); heads = Math.max(heads, r.heads); n++;
     }
+    /* 전 종목: 마지막 거래일에 꺼진 신호를 '켜져 있다'고 말하지 않고, 켜져 있는 신호를 꺼졌다고 하지 않음(혼자 · 여럿) */
+    const of = await p.evaluate(() => { const B = __brKit, C = __cuKit, off = [], on = [], bad = []; allStocks().filter(s => !s._benchmark).forEach(s => { const x = C.row(s), k = x && C.topKey(x); if (!k || s.earnings_hold) return; const o = x.on[k], z = o.last > 0 && o.now === false, l = B.brief(s).lead.join(' '); (z ? off : on).push(s); if (z ? /켜져 있/.test(l) || !/마지막 거래일에 꺼졌/.test(l) : /꺼졌/.test(l)) bad.push(s.ticker + ' ' + l); });
+      const o2 = allStocks().find(s => !s._benchmark && !C.topKey(C.row(s) || { on: {} })), c1 = off[0] ? B.compare([off[0], o2]).lead[0] : '', c2 = on[0] ? B.compare([on[0], o2]).lead[0] : ''; if (c1 && (/켜져 있/.test(c1) || !/꺼짐/.test(c1))) bad.push(c1); if (c2 && !/켜져 있|켜졌/.test(c2)) bad.push(c2); return { off: off.length, on: on.length, bad, c1, l1: off[0] ? B.brief(off[0]).lead[0] : '' }; });
+    ok(`꺼진 신호를 켜져 있다고 말하지 않음(켜짐 ${of.on} · 꺼짐 ${of.off}종목)`, !of.bad.length && of.on + of.off > 0, of.bad.slice(0, 3).join(' / ')); console.log('  ', of.l1, '|', of.c1);
     ok(`총평 근거에 기존 점검표 내용이 모두 있음(장바구니 ${n}가지)`, !lost.length && heads === 7, lost.join() + ' 구역 ' + heads);
     await p.context().close();
   };

@@ -193,9 +193,9 @@
   }
   function candText(P) {
     const R = cands(P, 8), one = a => `${a.name}(${a.s.ticker}) — ${a.lead.join(" ")}${a.good.length ? ` 긍정: ${a.gTop.map(q => q.t).join(" / ")}.` : ""}${a.bad.length ? ` 주의: ${a.bTop.map(q => q.t).join(" / ")}.` : ""}${a.hn ? ` [기록] ${a.rl} 뒤 5거래일 오른 비율 ${Math.round(a.hn.rate)}%(${a.hn.n}${K("건", " cases")}).` : " [기록] 없음."}`;
-    return `[사이트 후보 — 매수 신호가 켜져 있고 위험 신호가 없는 ${R.go.length}종목. 신호 단계 → 교차 → 과거 비율 순서로 줄만 세움(점수 아님)]\n${R.top.map((a, i) => `${i + 1}. ${one(a)}`).join("\n") || "지금은 조건에 맞는 종목이 없음"}${R.hold.length ? `\n신호는 켜졌지만 위험 신호가 함께 있어 뒤로 미룬 종목: ${R.hold.slice(0, 8).map(a => `${a.name}(${a.s.ticker})`).join(", ")}` : ""}`;
+    return `[사이트 후보 — 최근 3거래일 안에 매수 신호가 켜졌고 위험 신호가 없는 ${R.go.length}종목. 신호 단계 → 교차 → 과거 비율 순서로 줄만 세움(점수 아님)]\n${R.top.map((a, i) => `${i + 1}. ${one(a)}`).join("\n") || "지금은 조건에 맞는 종목이 없음"}${R.hold.length ? `\n신호는 켜졌지만 위험 신호가 함께 있어 뒤로 미룬 종목: ${R.hold.slice(0, 8).map(a => `${a.name}(${a.s.ticker})`).join(", ")}` : ""}`;
   }
-  const counts = () => { const w = {}; table().forEach(q => { const x = rowOf(q[0]), k = x && C.topKey(x); if (k) (w[k] = w[k] || []).push(q[0]); }); return `[켜져 있는 매수 신호 — 종목마다 대표 등급 하나로만 셈]\n${["gold", "strict", "multi", "strong"].map(k => `${L(k)} ${(w[k] || []).length}종목${w[k] ? ": " + w[k].map(s => `${nm(s)}(${s.ticker})`).join(", ") : ""}`).join("\n")}`; };
+  const counts = () => { const w = {}; table().forEach(q => { const x = rowOf(q[0]), k = x && C.topKey(x); if (k) (w[k] = w[k] || []).push([q[0], x.on[k].last > 0 && x.on[k].now === false]); }); return `[최근 3거래일 안에 켜진 매수 신호 — 종목마다 대표 등급 하나로만 셈 · '꺼짐'은 마지막 거래일에 꺼진 것]\n${["gold", "strict", "multi", "strong"].map(k => `${L(k)} ${(w[k] || []).length}종목${w[k] ? ": " + w[k].map(([s, z]) => `${nm(s)}(${s.ticker}${z ? "·꺼짐" : ""})`).join(", ") : ""}`).join("\n")}`; };
   const GLO = `[사이트 용어]
 - 강한매수: 상승 중 눌림목과 하락 뒤 반등을 따로 채점해 하나라도 가장 높은 5등급이면 켜짐
 - 다중신호: 강한매수 중 볼린저밴드 위치 68 이하이고 RSI 60 이하인 과열이 적은 자리
