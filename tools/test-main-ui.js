@@ -8,7 +8,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
   const open = async (w, opt = {}) => {
-    const c = await b.newContext({ viewport: { width: w, height: 844 } }), p = await c.newPage(); p.er = []; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 화면 폭을 바꿀 때 사파리가 내는 무해한 알림 — 오류가 아니다 */
+    const c = await b.newContext({ viewport: { width: w, height: 844 }, ...(opt.ua ? { userAgent: opt.ua } : {}) }), p = await c.newPage(); p.er = []; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 화면 폭을 바꿀 때 사파리가 내는 무해한 알림 — 오류가 아니다 */
     await p.route('**/*', async r => { const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (m && fs.existsSync(path.join(ROOT, m[1]))) return r.fulfill({ path: path.join(ROOT, m[1]), headers: { 'access-control-allow-origin': '*' } }); return /^http:\/\/localhost/.test(u) ? r.continue() : r.abort(); });
     if (opt.classic) await p.addInitScript(() => localStorage.setItem('ss-main-view', 'classic'));
     await p.goto(base + (opt.en ? '?lang=en' : '')); await p.waitForFunction(() => typeof state !== 'undefined' && state.data && allStocks().length > 0 && document.querySelector('.mu-seg'), null, { timeout: 60000 }); await p.waitForTimeout(opt.en ? 4000 : 600); return p;
@@ -110,29 +110,44 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.evaluate(() => [...document.querySelectorAll('.hx-sh .hx-r')].find(d => !d.querySelector('[data-hv="1"]')).querySelector('summary').click()); await p.waitForTimeout(500); const b = await get();
     ok(`${t}: STEP 영상만 기본 펼침 · 다른 줄을 열어도 그대로 · 넘침·오류 없음`, a.step && !a.others && b.step && b.others === 1 && a.over <= 0 && b.over <= 0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
-  /* STEP 01: 7장면 · 28초 · 자막 한 줄 · 장면마다 실제 화면 조각 · 저장값 변화 없음 */
+  /* STEP 01: 8장면 · 37.2초 · 자막 한 줄 · 장면마다 실제 화면 조각 · 저장값 변화 없음 */
   /* 녹음 소리 = 화면 시계와 같은 자리 · 건너뛰기·음소거·멈춤·닫기를 따라간다. 파일이 없거나 이 브라우저가 mp3를 못 틀면(리눅스 WebKit) 기기 음성으로 바뀌고 화면은 계속 나와야 한다 */
   const step1 = async (w, noFile) => {
     const p = await open(w), t = `${w}px STEP 01${noFile ? ' 소리 파일 없음' : ''}`; if (noFile) await p.route('**/hv-s01.mp3*', x => x.abort()); await p.click('#tabs [data-tab=help]'); await p.waitForSelector('[data-hv="1"]'); await p.evaluate(() => { window.__say = 0; try { (window.__ss = speechSynthesis).speak = () => { window.__say++; }; } catch (e) {} const A = window.Audio; window.Audio = function (u) { return (window.__au = new A(u)); }; });
     const mem = () => p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== "ss-ai-tip-seen").sort()))   /* AI 비서 말풍선의 '봤음' 표시는 영상과 무관 */, m0 = await mem(); ok(`${t}: 누르기 전에는 소리 파일을 받지 않음`, await p.evaluate(() => !window.__au && !performance.getEntriesByType('resource').some(x => /hv-s01/.test(x.name)))); await p.click('[data-hv="1"]'); await p.waitForFunction(() => window.hvScenes && window.hvScenes[1] && document.querySelector('.hvp-fr'));
     const r = await p.evaluate(async () => { const s = window.hvScenes[1], o = []; for (let i = 0; i < s.steps.length; i++) { document.querySelectorAll('.hvp .hvp-sg')[i].click(); await new Promise(q => setTimeout(q, 700)); const c = document.querySelector('.hvp-cap'), d = document.querySelector('.hvp-fr').contentDocument, v = d.querySelector('.hv1-s.on'); o.push([Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight)) <= 1, !!v && v.innerText.length > 40, c.textContent.trim().length > 4]); } return { n: s.steps.length, ms: s.steps.reduce((a, x) => a + x.d, 0), o, w: document.querySelector('.hvp-fr').offsetWidth }; });
-    ok(`${t}: 7장면 · 28초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 28000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r));
+    ok(`${t}: 8장면 · 37.2초 · 자막 한 줄 · 화면 있음`, r.n === 8 && r.ms === 37200 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r));
     const au = () => p.evaluate(() => { const a = window.__au, ck = document.querySelector('.hvp-ck'); return { t: +a.currentTime.toFixed(2), p: a.paused, m: a.muted, e: !!a.error, say: window.__say, mu: (document.querySelector('.hvp [data-a=mu]') || { getAttribute() {} }).getAttribute('aria-pressed') === 'true', ck: ck ? +ck.textContent.slice(2, 4) : -1 }; }), hit = k => p.evaluate(k => document.querySelector(`.hvp [data-a=${k}]`).click(), k);
     /* 소리 준비가 느린 브라우저: 화면이 소리를 기다린다. 소리가 나아가거나(차이 1.3초 안) 4초 뒤 기기 음성으로 바뀌거나, 둘 중 하나여야 한다 */
-    await p.evaluate(() => document.querySelectorAll('.hvp .hvp-sg')[4].click()); let a1, gone, far = 0; for (let k = 0; k < 32; k++) { await p.waitForTimeout(250); a1 = await au(); gone = a1.e || (a1.p && a1.say > 0); if (!gone && !a1.p) far = Math.max(far, Math.abs(a1.t - a1.ck)); if (k >= 5 && (gone ? a1.ck >= 17 : a1.t > 17)) break; }
+    await p.evaluate(() => document.querySelectorAll('.hvp .hvp-sg')[4].click()); let a1, gone, far = 0; for (let k = 0; k < 32; k++) { await p.waitForTimeout(250); a1 = await au(); gone = a1.e || (a1.p && a1.say > 0); if (!gone && !a1.p) far = Math.max(far, Math.abs(a1.t - a1.ck)); if (k >= 5 && (gone ? a1.ck >= 22 : a1.t > 22)) break; }
     if (gone || noFile) {
       /* 브라우저가 소리를 막으면(누른 지 오래됨 등) 스피커가 '꺼짐'으로 보여야 하고, 켜면 바로 읽어야 한다. 막히지 않았는데 조용하면 실패 */
       const blk = a1.mu; let aw = a1; if (blk) { await hit('mu'); await p.waitForTimeout(300); aw = await au(); }
-      ok(`${t}: 소리 파일을 못 틀면 기기 음성으로 바뀌고 화면은 계속${blk ? '(브라우저가 소리를 막음 → 스피커를 켜면 읽음)' : ''}`, gone && !aw.mu && (aw.say > 0 || !(await p.evaluate(() => 'speechSynthesis' in window))) && a1.ck >= 17, JSON.stringify([a1, aw]));
+      ok(`${t}: 소리 파일을 못 틀면 기기 음성으로 바뀌고 화면은 계속${blk ? '(브라우저가 소리를 막음 → 스피커를 켜면 읽음)' : ''}`, gone && !aw.mu && (aw.say > 0 || !(await p.evaluate(() => 'speechSynthesis' in window))) && a1.ck >= 22, JSON.stringify([a1, aw]));
     }
     else {
-      ok(`${t}: 소리와 화면이 같은 자리(5번째 장면)`, !a1.p && !a1.m && a1.say === 0 && a1.t > 17 && a1.t < 19.5 && far < 1.3, JSON.stringify([a1, far]));
+      ok(`${t}: 소리와 화면이 같은 자리(5번째 장면)`, !a1.p && !a1.m && a1.say === 0 && a1.t > 22 && a1.t < 24.5 && far < 1.3, JSON.stringify([a1, far]));
       await hit('mu'); const a2 = await au(); await hit('mu'); await hit('pp'); await p.waitForTimeout(200); const a3 = await au(); await p.waitForTimeout(500); const a4 = await au(); await hit('pp'); let a5; for (let k = 0; k < 16; k++) { await p.waitForTimeout(250); a5 = await au(); if (a5.t > a4.t) break; }
       ok(`${t}: 음소거 · 멈춤 · 이어 보기를 소리도 따라감`, a2.m && !a3.m && a3.p && Math.abs(a4.t - a3.t) < .05 && !a5.p && a5.t > a4.t, JSON.stringify([a2, a3, a4, a5]));
     }
+    /* 손가락 밀기: 오른쪽 = 같은 영상의 다음 구간, 왼쪽 = 이전 구간, 위아래·짧은 스침은 무시 */
+    const sw = await p.evaluate(async () => { const m = document.querySelector('.hvp-stage'), n = () => parseInt(document.querySelector('.hvp-ix').textContent, 10);
+      const s = (dx, dy) => { const e = (t, x, y) => { const o = { clientX: x, clientY: y }, v = new Event(t, { bubbles: true }); v.touches = t === 'touchend' ? [] : [o]; v.changedTouches = [o]; m.dispatchEvent(v); }; e('touchstart', 150, 300); e('touchend', 150 + dx, 300 + dy); return n(); };
+      document.querySelectorAll('.hvp .hvp-sg')[2].click(); const o = [n(), s(90, 5), s(90, -8), s(-90, 0), s(20, 0), s(60, 200)]; return o; });
+    ok(`${t}: 오른쪽으로 밀면 다음 구간 · 왼쪽은 이전 · 위아래와 짧은 스침은 그대로`, sw.join() === '3,4,5,4,4,4', sw.join());
     await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
     ok(`${t}: 닫힘 · 소리 멈춤 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp') && window.__au.paused) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
+  /* 절전모드 색 보정: 삼성 인터넷의 밝은 테마에만. 다크 테마와 다른 브라우저에는 아무 영향이 없어야 한다 */
+  const tone = async () => {
+    const f = p => p.evaluate(() => [document.documentElement.hasAttribute('data-sb'), /sbTone/.test(getComputedStyle(document.documentElement).filter), document.querySelectorAll('#sbTone').length]);
+    const p = await open(390, { ua: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36' }), q = await open(390), a = await f(p), n = await f(q);
+    const v = await p.evaluate(() => ['R', 'G', 'B'].map(k => { const t = document.querySelector('#sbTone feFunc' + k).getAttribute('tableValues').split(' ').map(Number), y = c => { const x = c / 255 * 32, i = Math.min(31, x | 0); return Math.round((t[i] + (t[i + 1] - t[i]) * (x - i)) * 255); }; return [y(31), y(255), y(128), t.every((x, i) => !i || x >= t[i - 1])]; }));
+    if (await p.evaluate(() => document.documentElement.dataset.theme !== 'dark')) await p.click('#themeBtn'); const d = await f(p);
+    ok('절전모드 색 보정: 삼성 인터넷 밝은 테마만 · 다크와 다른 브라우저는 그대로', a.join() === 'true,true,1' && d.join() === 'true,false,1' && n.join() === 'false,false,0' && !p.er.length, JSON.stringify([a, d, n]));
+    ok('절전모드 색 보정: 회색(31)은 남색(23·30·41)으로 · 흰색과 중간색은 그대로', v.every(x => x[1] === 255 && x[2] === 128 && x[3]) && [23, 30, 41].every((c, i) => Math.abs(v[i][0] - c) <= 1), JSON.stringify(v));
+    await p.context().close(); await q.context().close();
+  };
   await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]);
-  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep(), tone()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

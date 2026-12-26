@@ -1,4 +1,4 @@
-/* STEP 01 매수 신호 읽기 — 장면 파일(2026-12-26 · 7장면 28초 · 한 장면 한 행동 · 자막 한 문장).
+/* STEP 01 매수 신호 읽기 — 장면 파일(2026-12-27 · 8장면 37.2초 · 한 장면 한 행동 · 자막 한 줄).
    화면 조각은 2026-12-24 종가로 그린 실제 화면(첫 화면·전체순위 카드·장바구니)에서 떼어 낸 것이다. 수치 그대로이고, 접혀 있던 속내용만 뺐다.
    자막 = 내레이션(hv-s01.mp3 · tools/hv-voice.py가 한 번 녹음). 장면 길이(d)를 바꾸면 tools/hv-voice-s01.json의 at도 같이 바꾸고 다시 녹음한다.
    화면이 개편되면 조각과 steps의 선택자만 바꾼다 — 엔진(hv-player.js)은 그대로. */
@@ -8,7 +8,7 @@
     SH = "<div class=\"mu-sh\"><button type=\"button\" class=\"nm\"><b><span>금융 ETF</span><i class=\"mu-chev go\"></i></b><small>FXO</small></button><div class=\"pr\"><b>$60.84</b><small class=\"up\">▲ 1.03%</small></div></div>",
     RC = "<details class=\"mu-rc\" data-t=\"FXO\"><summary><span><u>과거 최고</u> · <u>3거래일 뒤 <b>상승 67%</b></u> · <u>16건</u></span><i class=\"mu-chev\"></i></summary><div class=\"mu-rec\"><p class=\"rh\"><span>이 종목 · 다중신호 뒤 오른 비율</span><small>16건</small></p> <div class=\"rg\"><div class><span>1거래일</span><b>17%</b><small>-0.1%</small></div><div class=\"top\"><span>3거래일</span><b>67%</b><small>+0.1%</small></div><div class><span>5거래일</span><b>50%</b><small>+0.4%</small></div><div class><span>7거래일</span><b>54%</b><small>+0.1%</small></div></div><p class=\"rn\">과거에 오른 비율이에요. 앞으로 오를 확률이 아니에요</p></div></details>";
   function sc(k, h) { return '<div class="hv1-s" data-sc="' + k + '">' + h + "</div>"; }
-  var MN = ".hv1-s[data-sc=main] ", FX = MN + ".mu-stk[data-t=FXO]", REC = FX + " .mu-rc", CMP = ".hv1-s[data-sc=cmp] ", RK = "[data-sc=rank] ", CT = "[data-sc=cart] ";
+  var MN = ".hv1-s[data-sc=main] ", FX = MN + ".mu-stk[data-t=FXO]", REC = FX + " .mu-rc", CMP = ".hv1-s[data-sc=cmp] ", HM = MN + '.mu-gs[data-t="011200.KS"] .mu-x', RK = "[data-sc=rank] ", CT = "[data-sc=cart] ";
   function G(t) { return MN + '.mu-gs[data-t="' + t + '"] .gr>span'; }
   (window.hvScenes = window.hvScenes || {})[1] = {
     v2: true,
@@ -27,12 +27,12 @@
       sc("cart", HD.replace(' class="on">테마랭킹', ">테마랭킹").replace("cart-main", "cart-main on") + '<div class="wrap"><section class="mu cu">' + "<div class=\"mu-h\"><h2>장바구니 <small>1/5</small></h2><div class=\"cu-ac\"><button type=\"button\">편집</button><button type=\"button\">닫기</button></div></div><p class=\"mu-bs\">미장 12.24 종가 기준</p>" + "<div class=\"cu-list\"><article class=\"cu-s\" data-t=\"FXO\"><div class=\"cu-hd\"><button type=\"button\" class=\"cu-h\" aria-expanded=\"false\"> <span class=\"nm\"><b><span>금융 ETF</span></b><small>FXO</small></span><span class=\"pr\"><b>$60.84</b><small class=\"up\">▲ 1.03%</small></span><i class=\"mu-chev\"></i></button> </div> <p class=\"cu-sg\"><i class=\"mu-dot b\"></i><b class>다중신호</b><span>오늘 켜짐</span></p><p class=\"cu-xl\"><i class=\"mu-dot g\"></i><b>교차 1개 충족</b><span>다중신호 × 반등 강한매수</span></p><div class=\"cu-q\"><svg class=\"edu-glyph\" width=\"49\" height=\"30\" viewBox=\"0 0 49 30\"><line x1=\"5\" x2=\"5\" y1=\"14.8\" y2=\"28.0\" stroke=\"#e5484d\" stroke-width=\"1.2\"/><rect x=\"2\" width=\"6\" y=\"23.8\" height=\"2.5\" fill=\"#e5484d\"/><line x1=\"14\" x2=\"14\" y1=\"19.0\" y2=\"25.5\" stroke=\"#e5484d\" stroke-width=\"1.2\"/><rect x=\"11\" width=\"6\" y=\"19.7\" height=\"2.8\" fill=\"#e5484d\"/><line x1=\"23\" x2=\"23\" y1=\"14.3\" y2=\"19.3\" stroke=\"#3b82f6\" stroke-width=\"1.2\"/><rect x=\"20\" width=\"6\" y=\"14.3\" height=\"2.0\" fill=\"#3b82f6\"/><line x1=\"32\" x2=\"32\" y1=\"11.8\" y2=\"15.4\" stroke=\"#e5484d\" stroke-width=\"1.2\"/><rect x=\"29\" width=\"6\" y=\"12.3\" height=\"1.2\" fill=\"#e5484d\"/><line x1=\"41\" x2=\"41\" y1=\"2.0\" y2=\"9.6\" stroke=\"#e5484d\" stroke-width=\"1.2\"/><rect x=\"38\" width=\"6\" y=\"2.6\" height=\"6.9\" fill=\"#e5484d\" stroke=\"var(--ink,#111)\" stroke-width=\"0.8\"/></svg><p><span>캔들 모양</span> <b><span>갭상승 양봉</span><span>(좋음)</span></b></p></div><div class=\"cu-r\"><p>다중신호 뒤 오른 비율<span>16건</span></p><ul><li class><em>1일</em><b>17%</b></li><li class><em>3일</em><b>67%</b></li><li class><em>5일</em><b>50%</b></li><li class><em>7일</em><b>54%</b></li></ul></div> </article></div>" + "<section class=\"cu-end\"><h3 class=\"cu-eh\">담은 종목 총평</h3><div class=\"cu-say\"><p class=\"hd\"><span>금융 ETF에 다중신호가 켜져 있고 교차 1개가 충족된 반등형 자리예요.</span> <span>20일선보다 0.8% 아래지만 과매도 뒤 MACD 골든크로스가 나와, 추세 약세보다 반등 시도에 가까워요.</span></p><div class=\"cu-gb\"><div><h4><i class=\"mu-dot b\"></i>긍정 요인</h4><ul><li>다중신호가 켜졌어요 (오늘 켜짐 · 반등형) · 교차 1개 충족(다중신호 × 반등 강한매수)</li></ul></div><div><h4><i class=\"mu-dot y\"></i>주의 요인</h4><ul><li class=\"z\">특별히 걸리는 점은 없어요</li></ul></div></div><div class=\"cu-fl\"><table><thead><tr><th scope=\"col\">장중 흐름</th><th scope=\"col\">VWAP</th><th scope=\"col\">30분</th><th scope=\"col\">15분</th><th scope=\"col\">5분</th></tr></thead><tbody><tr><th scope=\"row\">금융 ETF</th><td class=\"y\">아래</td><td class=\"y\">하락</td><td class=\"y\">지지 이탈</td><td class=\"n\">돌파 대기</td></tr></tbody></table><p>12.24 마지막 거래일 기준 · 적중률 55% 이상인 장중 매수 신호는 없었어요</p></div><details class=\"cu-d cu-why\"><summary><span>근거 보기</span><i class=\"mu-chev\"></i></summary></details></div><details class=\"cu-all\"><summary><span><b><span>담은 종목 전체 점검</span></b></span><i class=\"mu-chev\"></i></summary></details></section>" + "</section></div>") + "</div>",
     // i장면 b박자의 화면 상태. 되감기·건너뛰기를 해도 같은 상태가 나오게 매번 전부 정한다. 돌려주는 값 = 지금 보이는 화면 이름(바뀌면 엔진이 부드럽게 전환).
     set: function (p, i, b) {
-      var q = function (s) { return p.querySelector(s); }, k = i < 4 ? "main" : ["cmp", "rank", "cart"][i - 4];
+      var q = function (s) { return p.querySelector(s); }, k = i < 5 ? "main" : ["cmp", "rank", "cart"][i - 5];
       [].forEach.call(p.querySelectorAll(".hv1-s"), function (e) { var on = e.dataset.sc === k; if (on !== e.classList.contains("on")) e.classList.toggle("on", on); });
       q(".hv1-s[data-sc=main]").classList.toggle("hv1-dim", i > 0);
-      q(REC).open = i === 3 && b > 0;
+      q(REC).open = i === 4 && b > 0;
       [].forEach.call(p.querySelectorAll(CMP + ".mu-rc"), function (d) { d.open = true; });
-      var c = q(RK + ".cart"), on = i === 5 && b > 0; c.className = on ? "cart on" : "cart"; c.textContent = on ? "🛒✓" : "🛒"; q(RK + ".toast").className = on ? "toast on" : "toast";
+      var c = q(RK + ".cart"), on = i === 6 && b > 0; c.className = on ? "cart on" : "cart"; c.textContent = on ? "🛒✓" : "🛒"; q(RK + ".toast").className = on ? "toast on" : "toast";
       return k;
     },
     // say가 없으면 자막을 그대로 읽는다(녹음 파일을 못 받았을 때만 기기 음성).
@@ -41,8 +41,11 @@
         { at: 0, top: 0 }, { at: 500, f: MN + ".mu-sig", top: 14, ms: 800 }, { at: 1500, f: MN + ".mu-sig", top: 14, hl: [G("365340.KQ"), G("011200.KS")] }] },
       { t: "겹친 조건", d: 4000, cap: "다른 조건까지 겹친 종목을 골라요", b: [
         { at: 0, f: FX, top: 40, ms: 900 }, { at: 1000, f: FX, top: 40, hl: FX + " .mu-x .xs" }] },
-      { t: "켜진 이유", d: 4000, cap: "하락 뒤 반등 조건도 함께 나타났어요", b: [
+      { t: "켜진 이유", d: 3900, cap: "하락하고 나서 반등이 시작되는 종목인가 봐요", b: [
         { at: 0, f: FX, top: 40 }, { at: 400, f: FX, top: 40, hl: [[FX + " .mu-x .sn", FX + " .mu-x .w"]] }] },
+      { t: "오늘의 신호", d: 9300, cap: "오늘의 신호는 하락 뒤 반등뿐만 아니라", say: "오늘의 신호는 하락 뒤 반등뿐만 아니라, 5일선 20일선 골든크로스 등, 그날의 매수 신호를 알려줘요", b: [
+        { at: 0, f: FX, top: 40, hl: FX + " .mu-x .k" }, { at: 3450, f: HM, top: 40, ms: 700, cap: "5일선·20일선 골든크로스 등" }, { at: 4200, f: HM, top: 40, hl: HM + " .sn.s", cap: "5일선·20일선 골든크로스 등" },
+        { at: 6900, f: HM, top: 40, hl: [HM + " .sn:not(.s)", HM + " .sn.s"], cap: "그날의 매수 신호를 알려줘요" }] },
       { t: "과거 성과", d: 4500, cap: "과거엔 67%가 3거래일 뒤 올랐어요", note: "과거 신호 16건 · 미래 수익을 보장하지 않아요", b: [
         { at: 0, f: REC, tap: REC + ">summary", ms: 450 }, { at: 1000, f: REC }, { at: 1500, f: REC, hl: REC + " .top" }] },
       { t: "종목 비교", d: 3700, cap: "같은 신호도 종목마다 성적이 달라요", note: "다중신호 · 3거래일 뒤 오른 비율", b: [
