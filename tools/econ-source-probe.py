@@ -104,7 +104,7 @@ def imf():
 
 
 def eia_u():
-    t = page("https://www.eia.gov/uranium/production/quarterly/"); l = links(t, r"\.(?:xls|csv)"); r = [f"링크 {l[:6]}"]
+    t = page("https://www.eia.gov/uranium/production/quarterly/"); l = links(t, r"tbl1\.xls"); r = [f"링크 {l[:3]}"]
     if l:
         try:
             b = get(urllib.parse.urljoin("https://www.eia.gov/uranium/production/quarterly/", l[0]))[2]
@@ -177,7 +177,7 @@ def usa():
 def statcan():
     u = J(get("https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/16100019/en")[2])["object"]
     z = zipfile.ZipFile(io.BytesIO(get(u)[2])); L = z.read([n for n in z.namelist() if "Meta" not in n][0]).decode("utf-8-sig").splitlines()
-    w = [l for l in L if "ranium" in l]; return f"줄 {len(L)} 우라늄 {len(w)} 끝 {w[-2:]}"[:700]
+    w = [l for l in L if "ranium" in l]; v = sorted({l.split(",")[0].strip(chr(34)) for l in w}); return f"우라늄 {len(w)}줄 {v[0]}~{v[-1]} ({len(v)}개월) 끝 {w[-1][:200]}"
 
 
 def bea():
