@@ -112,7 +112,7 @@
   function old(s) { const mk = /\.K[SQ]$/.test(s.ticker) ? "kr" : "us", u = `history/${mk}/${s.date}.json`; if (!OK.has(u)) OK.set(u, fetch("https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/" + u).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => j.stocks || [], () => { OK.delete(u); return null; })); return OK.get(u).then(l => { s.row = l ? l.find(z => z.ticker === s.ticker) || null : undefined; return s; }); }
   function prep(P, ms) {
     const lim = ms || 6500, wt = (p, n) => Promise.race([p, new Promise(r => setTimeout(r, n))]), id = P.S.length && P.S.length <= 3 && (RX.broad.test(P.q) || !RX.narrow.test(P.q)) ? P.S.filter(s => !s._benchmark && !/\.HK$/.test(s.ticker) && !M.intraday(s)) : [];
-    return Promise.all([wt(B.ready(4500), 4800), ...id.map(s => { const p = C.idLoad(s); return wt(p && p.then ? p : new Promise(r => { let n = 0; const f = () => { if (CU.idErr.get(s.ticker) !== "…" || n++ > 30) r(); else setTimeout(f, 200); }; f(); }), lim); }), ...P.old.map(s => wt(old(s), lim))]).then(() => P, () => P);
+    return Promise.all([wt(B.ready(4500, P.S.map(s => s.category)), 4800), ...id.map(s => { const p = C.idLoad(s); return wt(p && p.then ? p : new Promise(r => { let n = 0; const f = () => { if (CU.idErr.get(s.ticker) !== "…" || n++ > 30) r(); else setTimeout(f, 200); }; f(); }), lim); }), ...P.old.map(s => wt(old(s), lim))]).then(() => P, () => P);
   }
   const N = v => (ok(v) ? v : null), num0 = v => (ok(v) ? Math.round(v) : "–"), pct = (a, b) => (ok(a) && ok(b) && b ? sg((a / b - 1) * 100) : "–"), nm = B.name, day = s => md(s.last_date);
   const ST = { none: ["해당 자료가 사이트에 없음", "the site has no such data"], wait: ["아직 확인하지 못함(불러오는 중)", "not checked yet (still loading)"], fail: ["확인하지 못함(불러오기 실패)", "not checked (loading failed)"] };
@@ -142,7 +142,17 @@
   function table(f) { const A = allStocks().filter(s => !s._benchmark), key = A.length + "|" + A.map(s => s.last_date + s.price).join().length + "|" + (A[0] || {}).last_date + (A[A.length - 1] || {}).last_date + K(0, 1); if (TB.k !== key) { TB.k = key; TB.v = A.map(s => [s, line(s)]); } return TB.v.filter(q => !f || f(q[0])); }
   const tb = (t, f) => { const l = table(f); return l.length ? `[${t} · ${l.length}종목]\n${HEAD}\n${l.map(q => q[1]).join("\n")}` : ""; };
   function themes(cs) { const TH = B.themes(), one = (l, w) => { const a = cs && cs.length ? l.filter(q => cs.includes(q.name)) : l; return a.length ? `[${w} 테마 하루 평균 순위 · 자금 유입액이 아님]\n${a.map(q => `${q.r}위/${q.n} ${TR(q.name)} ${sg(q.avg)}${q.b == null ? "" : ` (앞 4거래일 ${sg(q.b)}${q.turn > 0 ? ", 오름으로 바뀜★" : q.turn < 0 ? ", 내림으로 바뀜★" : ""})`}`).join("\n")}` : ""; }; return [one(TH.kr, "국장"), one(TH.us, "미장")].filter(Boolean).join("\n\n"); }
-  function econ(cs) {
+  /* 테마 경제 환경 — 공식 통계의 네 상태와 달라진 원인. 점수는 보내지 않고, 평소 수준은 이름만, 자료 부족은 모른다고 따로 적는다 */
+  const VK = () => { const k = window.__envKit; return k && k.get() ? k : null; };
+  function envs(cs) {
+    const k = VK(), h = "[테마 경제 환경 — 공식 통계가 최근 5년 평소와 다른지(관측 · 주가 예측 아님 · 점수 없음)]"; if (!k) return `${h}\n${window.__envKit && window.__envKit.state() === "fail" ? "확인하지 못함(불러오기 실패)" : "아직 확인하지 못함(불러오는 중)"}`;
+    const kr = "국장 업종: 자료 부족 — 한국 업종별 통계(관세청 수출입 등)를 사이트가 아직 모으지 못함. 미국 통계로 대신하지 않음", nmS = l => l.map(k.nameS).join(", ");
+    if (cs && cs.length) { const S = every().filter(s => cs.includes(s.category)), m = new Map(), o = []; S.filter(s => !M.isKr(s)).forEach(s => k.of(s, CU.cross ? C.links(s) : []).forEach(e => m.set(e.key, e))); m.forEach(e => o.push(`${e.st === "up" || e.st === "down" ? "★" : "-"} ${k.name(e)}: ${k.say(e, 3)}`)); if (S.some(s => M.isKr(s))) o.push("- " + kr); if (!m.size && S.some(s => !M.isKr(s))) o.push("- 미장: 자료 부족 — 이 테마에 맞는 공식 통계가 없음"); return `${h}\n${o.join("\n")}`; }
+    const G = k.group(), dt = l => l.map(e => `★ ${k.nameS(e)}: ${k.say(e, 2)}`).join("\n");
+    return `${h}\n미장 테마 ${k.keys.length}개 가운데 개선 ${G.up.length}, 평소 수준 ${G.mid.length}, 악화 ${G.down.length}, 자료 부족 ${G.na.length}\n${[dt(G.down), dt(G.up), G.mid.length ? `- 평소 수준: ${nmS(G.mid)}` : "", G.na.length ? `- 자료 부족(판단할 수 없음): ${nmS(G.na)}` : "", "- " + kr].filter(Boolean).join("\n")}`;
+  }
+  function econ(cs) { return [envs(cs), econR(cs)].filter(Boolean).join("\n\n"); }
+  function econR(cs) {
     const D = CU.eco; if (!D) return `[옵션·경제 순위]\n${CU.ecoTry === "fail" ? "확인하지 못함(불러오기 실패)" : "아직 확인하지 못함(불러오는 중)"}`; const cols = D.heat.cols, out = [];
     [["us", "미장"], ["kr", "국장"]].forEach(g => { let R = ((D.heat[g[0]] || {}).rows) || []; if (cs && cs.length) { const ks = new Set(every().filter(s => cs.includes(s.category) && M.isKr(s) === (g[0] === "kr")).flatMap(s => C.links(s).map(l => l.key))); R = R.filter(r => ks.has(r.key)); } if (R.length) out.push(`[${g[1]} 테마의 옵션·경제 순위(관측 · 숫자가 작을수록 상위)]\n${R.map(r => `${TR(r.name)}: ${cols.map(c => (r.cells[c.k] && r.cells[c.k].r ? `${TR(c.lab)} ${r.cells[c.k].r}/${r.cells[c.k].n}` : "")).filter(Boolean).join(", ")}`).filter(z => !/: $/.test(z)).join("\n")}`); });
     if (!cs || !cs.length) (D.core || []).forEach(q => { const r = (q.rows || []).slice(0, 5); if (r.length) out.push(`[핵심 순위: ${q.title}${q.ind && q.ind.win != null ? ` · 이 순위 방식의 과거 적중률 ${q.ind.win}%(${q.ind.n}${K("건", " cases")})[기록]` : ""}${q.abstain ? " · 이번 주는 관망" : ""}]\n${r.map(z => `${z.rank}위 ${TR(z.name || z.key)}${z.pick ? "(이번 선정)" : ""}`).join(", ")}`); }); return out.join("\n\n");
@@ -194,6 +204,7 @@
 - 대표 표시 순서: 황금신호 > 강한다중 > 다중신호 > 강한매수. 한 종목에 하나만 표시
 - 교차 충족: 최근 3거래일 안에 켜진 매수 신호 + 마지막 거래일에 뜬 오늘의 신호 또는 캔들 신호가 하나라도 겹친 것. 상승 확률이 아님
 - 적중률·오른 비율: 과거에 신호가 뜬 뒤 정해진 거래일 뒤 오른 비율(±1% 보합 제외). 앞으로의 확률이 아님
+- 테마 경제 환경: 그 산업의 공식 통계를 최근 5년 평소와 견준 상태. 개선·평소 수준·악화·자료 부족 네 가지뿐이고 점수가 아님. 자료 부족은 모른다는 뜻이고 주가 예측이 아님
 - 메뉴: 시그널 브리핑, 테마 흐름, 전체순위, 옵션·경제, 장바구니(최대 5종목), 고점판독기, 도움말`;
   /* '○○이 무슨 뜻이야' — AI를 못 쓸 때 사이트가 바로 답하는 용어 풀이. 신호 뜻은 위 용어와 같다 */
   const TERM = [
@@ -203,6 +214,7 @@
     [/다중\s*신호|multi signal/i, "다중신호는 강한매수 중에서 볼린저밴드 위치가 68 이하이고 RSI가 60 이하라 과열이 적은 자리예요.", "A Multi signal is a Strong Buy that is not overheated: Bollinger position 68 or below and RSI 60 or below."],
     [/강한\s*매수(?:\s*신호)?|strong buy/i, "강한매수는 상승 중 눌림목과 하락 뒤 반등을 따로 채점해, 하나라도 가장 높은 5등급이면 켜져요.", "Strong Buy scores a pullback in an uptrend and a rebound after a drop separately, and turns on when either reaches the top grade of 5."],
     [/적중률|승률|오른\s*비율|hit rate|win rate/i, "적중률은 과거에 신호가 켜진 뒤 정해진 거래일이 지났을 때 오른 비율이에요. ±1% 안으로 움직인 사례는 빼고, 앞으로의 확률은 아니에요.", "The hit rate is how often the price was higher a set number of trading days after past signals. Moves within ±1% are left out. It is not a forecast."],
+    [/(?:테마\s*)?(?:별\s*)?(?:경제\s*환경|실물\s*경제)|economic backdrop|real economy/i, "경제 환경은 그 산업의 공식 통계(주문·생산·판매·고용·가격)를 최근 5년 평소와 견준 상태예요. 개선·평소 수준·악화·자료 부족 네 가지로만 보여 주고, 주가 예측이 아니에요.", "The economic backdrop compares an industry's official data (orders, output, sales, jobs, prices) with its usual 5-year range. It is shown only as improving, usual, worsening or not enough data, and it is not a price forecast."],
     [/rsi/i, "RSI는 최근 오른 힘과 내린 힘을 0~100으로 나타낸 값이에요. 이 사이트는 30 이하를 과매도, 70 이상을 과열로 봐요.", "RSI shows recent buying versus selling strength from 0 to 100. This site treats 30 or below as oversold and 70 or above as overbought."],
     [/볼린저\s*밴드|볼밴|bollinger(?: bands?)?/i, "볼린저밴드는 20일 평균 위아래로 주가가 평소 움직이는 폭을 그린 띠예요. 위치 0은 띠 아래쪽, 100은 위쪽이에요.", "Bollinger Bands draw the usual range around the 20-day average. Position 0 is the lower band and 100 is the upper band."],
     [/macd|맥디/i, "MACD는 짧은 평균과 긴 평균의 차이로 추세가 바뀌는지 보는 지표예요. 시그널선을 위로 넘으면 골든크로스라고 해요.", "MACD compares a short and a long average to show turns in the trend. Crossing above its signal line is called a golden cross."],
@@ -221,6 +233,11 @@
       return { fix: 1, t: K(`과거 기록에서 ${L(k)} 뒤 ${h}거래일 오른 비율은 ${l.map(z => `${nm(z.s)} ${fm(z.v)}`).join(", ")}${l[l.length - 1].v ? "이에요" : ""}.${few ? " 모두 15건보다 적어 어느 쪽이 더 잘 맞는다고 보기는 어려워요." : some ? " 15건보다 적은 쪽은 믿기 어려워요." : ""}`, `Past rise rate ${h} trading days after ${L(k)}: ${l.map(z => `${nm(z.s)} ${fm(z.v)}`).join(", ")}.${few ? " Each has fewer than 15 cases, so this cannot settle which is better." : some ? " Rates from fewer than 15 cases are not reliable." : ""}`), table: { head: [K("종목", "Stock")].concat(H.slice(0, 3).map(d => K(`${L(k)} ${d}일 뒤`, `${d}d after ${L(k)}`))), rows: l.map(z => [nm(z.s)].concat(H.slice(0, 3).map(d => fm(c(z.s, d))))) } };
     }
     if (P.S.length || P.old.length || P.th.length) return null; const kr = /국장|한국|국내|코스피|코스닥|korea/i.test(q), us = /미장|미국|나스닥|\bus\b/i.test(q);
+    if (/실물|경제|economy|macro/i.test(q) && /테마|업종|섹터|theme|sector/i.test(q) && !/엇갈|미반영|못\s*(따라|오)|안\s*오|덜\s*오|옵션|순위|등수|diverg|lag|rank/i.test(q) && VK()) {
+      const k = VK(), lo = /나쁜|나빠|악화|안\s*좋|약한|하위|worst|weak|worse/i.test(q); if (kr && !us) return { fix: 1, t: K("국장은 업종별 통계(관세청 수출입 등)를 아직 모으지 못해 경제 환경을 판단할 수 없어요. 미국 통계로 대신하지 않아요.", "This site does not collect Korean sector statistics (customs trade data) yet, so the backdrop of Korean themes cannot be judged. US data is not used in its place.") };
+      const G = k.group(), net = e => (e.good - e.bad) / (e.n || 1), l = (lo ? G.down : G.up).slice().sort((a, b) => (net(b) - net(a)) * (lo ? -1 : 1)), nl = l.slice(0, 3).map(k.nameS), rest = l.length - nl.length;
+      return { ok: v => !l.length || l.some(e => v.includes(k.nameS(e))), t: l.length ? K(`공식 통계가 평소보다 ${lo ? "나쁜" : "좋은"} 미장 테마는 ${k.keys.length}개 중 ${l.length}개로 ${nl.join(", ")}${rest ? ` 등이에요` : ye(nl[nl.length - 1])}. 자료가 부족해 판단하지 못한 테마는 ${G.na.length}개예요. 주가가 오를 순서라는 뜻은 아니에요.`, `Official data is ${lo ? "worse" : "better"} than usual for ${l.length} of ${k.keys.length} US themes: ${nl.join(", ")}${rest ? ` and ${rest} more` : ""}. ${G.na.length} themes lack enough data. This is not a forecast of stock returns.`) : K(`공식 통계가 평소보다 ${lo ? "나쁜" : "좋은"} 미장 테마는 지금 없어요. 자료가 부족해 판단하지 못한 테마는 ${G.na.length}개예요.`, `No US theme has official data ${lo ? "worse" : "better"} than usual right now. ${G.na.length} themes lack enough data.`), table: l.length ? { head: [K("테마", "Theme"), K("경제 환경", "Backdrop"), K("평소와 달라진 원인", "What changed")], rows: l.slice(0, 5).map(e => [k.nameS(e), k.word(e.st), k.causes(e, 1, lo ? -1 : 1).map(c => `${c.name} ${c.val}`).join(", ")]) } : null };
+    }
     if (/실물|경제|economy|macro/i.test(q) && /테마|업종|섹터|theme|sector/i.test(q) && !/엇갈|미반영|못\s*(따라|오)|안\s*오|덜\s*오|옵션|diverg|lag/i.test(q) && CU.eco) {
       const m = kr && !us ? "kr" : "us", R = (((CU.eco.heat[m] || {}).rows) || []).filter(r => r.cells.econ && r.cells.econ.r), lo = /나쁜|안\s*좋|약한|하위|worst|weak/i.test(q), l = R.slice().sort((a, b) => (a.cells.econ.r - b.cells.econ.r) * (lo ? -1 : 1)).slice(0, 5); if (l.length < 3) return null; const g = l.slice(0, 3).map(r => `${TR(r.name)}(${K(r.cells.econ.r + "위", "#" + r.cells.econ.r)})`).join(", "), n0 = l[0].cells.econ.n;
       return { ok: has2(TR(l[0].name), TR(l[1].name)), t: K(`실물경제 순위가 ${lo ? "낮은" : "높은"} ${m === "kr" ? "국장" : "미장"} 테마는 ${n0}개 중 ${g}${ye(TR(l[2].name))}. 주가가 오를 순서라는 뜻은 아니에요.`, `By the real-economy rank of ${n0} themes, the ${lo ? "lowest" : "highest"} are ${g}. This is not a forecast of stock returns.`), table: { head: [K("테마", "Theme"), K("실물경제 순위", "Economy rank"), K("주가 흐름 순위", "Price trend rank")], rows: l.map(r => [TR(r.name), K(`${r.cells.econ.r}위/${r.cells.econ.n}`, `#${r.cells.econ.r}/${r.cells.econ.n}`), r.cells.tech && r.cells.tech.r ? K(`${r.cells.tech.r}위/${r.cells.tech.n}`, `#${r.cells.tech.r}/${r.cells.tech.n}`) : "–"]) } };
@@ -234,7 +251,7 @@
   }
   /* 질문 계획 → 보낼 글. more = 화면이 덧붙일 기존 조각(엇갈린 테마·과열 등) */
   function pack(P, talk, more) {
-    EVt = 0; P.S = P.S.map(s => get(s.ticker) || s); const o = [], F = P.F, A = allStocks(), d = k => { const s = A.find(z => !z._benchmark && M.isKr(z) === (k === "kr")); return s ? s.last_date : "–"; }, krS = P.S.some(s => M.isKr(s)) || P.old.some(s => /\.K[SQ]$/.test(s.ticker)), usS = P.S.some(s => !M.isKr(s)) || P.old.some(s => !/\.K[SQ]$/.test(s.ticker)), q = P.q, wantE = /실물|경제|옵션|엇갈|위성|수익성|macro|econom|option/i.test(q);
+    EVt = 0; P.S = P.S.map(s => get(s.ticker) || s); const o = [], F = P.F, A = allStocks(), d = k => { const s = A.find(z => !z._benchmark && M.isKr(z) === (k === "kr")); return s ? s.last_date : "–"; }, krS = P.S.some(s => M.isKr(s)) || P.old.some(s => /\.K[SQ]$/.test(s.ticker)), usS = P.S.some(s => !M.isKr(s)) || P.old.some(s => !/\.K[SQ]$/.test(s.ticker)), q = P.q, wantE = /실물|경제|환경|옵션|엇갈|위성|수익성|macro|econom|backdrop|option/i.test(q);
     o.push(`[자료 안내]\n기준일: 미장 ${d("us")} · 국장 ${d("kr")} 종가. ★ = 평소와 다른 점, [기록] = 과거 검증 결과, 표시 없는 값과 (관측)은 방향을 예측하지 않는 참고 자료.`);
     const L0 = []; if (P.S.length) L0.push(`찾은 종목: ${P.S.map(s => `${nm(s)}(${s.ticker})`).join(", ")}${P.from === "talk" ? " — 직전 대화의 종목" : P.from === "head" ? " — 화면에서 고른 종목" : ""}`); if (F.fix.length) L0.push(`고쳐 읽은 이름: ${F.fix.map(z => `${z[0]} → ${z[1]}`).join(", ")}`); if (P.old.length) L0.push(`관심종목에서 뺀 종목: ${P.old.map(s => s.name).join(", ")}`); if (F.no.length) L0.push(`사이트에 자료가 없는 이름: ${F.no.join(", ")}`); if (P.th.length) L0.push(`테마: ${P.th.join(", ")}`); if (P.ex.length) L0.push(`빼 달라고 한 종목: ${P.ex.map(s => nm(s)).join(", ")}`); if (L0.length) o.push("[질문에서 찾은 것]\n" + L0.join("\n"));
     if (talk && talk.length) o.push(`[직전 대화]\n${talk.slice(-3).map(z => `질문: ${z.q.slice(0, 200)}\n답: ${z.a.slice(0, 300)}`).join("\n")}`);
@@ -250,5 +267,5 @@
     if (wantE && P.mode !== "market" && P.mode !== "theme") o.push(econ()); if (P.mode !== "free" && /뜻|의미|뭐야|무엇|조건|기준|차이|mean|what is|explain/i.test(q)) o.push(GLO);
     (more || []).forEach(z => o.push(z)); const f = o.filter(Boolean).join("\n\n"); return f.length > 39000 ? f.slice(0, 39000) + "\n(뒤쪽 자료는 길이 때문에 뺌)" : f;
   }
-  window.__aiData = { find, plan, prep, pack, dossier, oldDossier, table, line, HEAD, themes, econ, env, cands, screen, said, term, get, every, hidden, old, RX, index, jamo, dist, OLD: oldL };
+  window.__aiData = { find, plan, prep, pack, dossier, oldDossier, table, line, HEAD, themes, econ, envs, env, cands, screen, said, term, get, every, hidden, old, RX, index, jamo, dist, OLD: oldL };
 })();

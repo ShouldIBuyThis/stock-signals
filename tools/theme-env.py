@@ -237,11 +237,18 @@ def stamp(base):
 
 
 def due(old, today):
-    """받을 출처: 처음이거나, 다음 기간 발표가 나왔을 때가 된 것."""
+    """받을 출처: 처음이거나, 다음 기간 발표가 나왔을 때가 된 것. 한두 계열만 늦는 출처는 이레에 한 번만 다시 본다(같은 파일을 날마다 받지 않는다)."""
     ind, out = (old or {}).get("ind") or {}, []
     for s in ("m3", "bls", "h8", "h15", "g19"):
         ids = [i for i, v in N.items() if v[6] == s and (v[7] or i == "x_curve")]
-        if any(i not in ind or not ind[i].get("o") or today >= mend(ind[i]["o"], 1) + dt.timedelta(days=WAIT.get(s) or bls_wait(i)) for i in ids):
+        if any(i not in ind or not ind[i].get("o") for i in ids):
+            new, lead, late = [i for i in ids if i not in ind], True, True
+        else:
+            new, top = [], max(ind[i]["o"] for i in ids)
+            late = [i for i in ids if today >= mend(ind[i]["o"], 1) + dt.timedelta(days=WAIT.get(s) or bls_wait(i))]
+            lead = any(ind[i]["o"] == top for i in late)
+        got = (((old or {}).get("src") or {}).get(s) or {}).get("got")
+        if new or late and (lead and (not got or got < today.isoformat()) or not got or today - dt.date.fromisoformat(got) >= dt.timedelta(days=7)):
             out.append(s)
     return out
 
@@ -436,6 +443,8 @@ def build(base, got, old, fail, today, ED):
         out[i] = q
     th = {k: state(l, val) for k, l in MAP.items()}
     th.update({k: {"n": 0, "of": 0, "st": "na", "cl": []} for k in NONE})
+    for k in th:
+        th[k]["nm"] = ED.TH[k]["name"]
     fin = {k: dict(state(l, val), nm=[ko, en]) for k, (ko, en, l) in FIN.items()}
     used = {t.lstrip("-") for l in list(MAP.values()) + [v[2] for v in FIN.values()] for t in l.split()}
     src = {}
