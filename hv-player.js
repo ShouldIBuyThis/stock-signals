@@ -9,14 +9,14 @@
   var HAND = '<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M10 4a3 3 0 0 1 6 0v12.6l2-.5a2.6 2.6 0 0 1 3.2 1.3l.8-.1a2.6 2.6 0 0 1 2.9 1.6l.6 0a2.5 2.5 0 0 1 2.5 2.5V27c0 3.6-1.9 5.7-4 7H12c-2.400-1.500-5.200-5.800-7.600-9.800a2.300 2.300 0 0 1 3.700-2.600l1.900 2.300z" fill="#fff" stroke="#1f2a44" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 34h13.500v4.500H11z" fill="#1f2a44"/><path d="M16 17v5M21 17.500v4.500M24.700 19v3.500" fill="none" stroke="#1f2a44" stroke-width="1.200" stroke-linecap="round"/></svg>';
   var IC = { play: '<path d="M8 5.500l11 6.500-11 6.500z" fill="currentColor" stroke="none"/>', pause: '<path d="M8.500 5.500v13M15.500 5.500v13"/>', re: '<path d="M5 12a7 7 0 1 0 2.200-5.100"/><path d="M4.500 4v4h4"/>', vol: '<path d="M5 10v4h3l4 3V7l-4 3z"/><path d="M15.500 9.500a3.500 3.500 0 0 1 0 5"/>', mute: '<path d="M5 10v4h3l4 3V7l-4 3z"/><path d="M16 10l4 4M20 10l-4 4"/>', fs: '<path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
   function ic(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + "</svg>"; }
-  var CSS = ".hvp{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--font);--hvp-dim:rgba(247,248,250,.68);--hvp-l:rgba(0,0,0,.08);--hvp-b:#2a74e0}" +
+  var CSS = ".hvp{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--font);--hvp-dim:rgba(247,248,250,.68);--hvp-l:#e8eaed;--hvp-b:#2a74e0}" +
     "html[data-theme=dark] .hvp{--hvp-dim:rgba(15,20,28,.7);--hvp-l:rgba(255,255,255,.1);--hvp-b:#6ea8ff}" +
     ".hvp-top{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 4px 0 16px;border-bottom:1px solid var(--hvp-l);background:var(--surface)}" +
     ".hvp-h{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}.hvp-no{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}.hvp-ti{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis}" +
     ".hvp-ix{flex:none;padding:3px 9px;border-radius:999px;background:rgba(49,130,246,.1);color:var(--hvp-b);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     ".hvp-i{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.hvp-i[hidden]{display:none}" +
     ".hvp-i:hover{background:var(--hvp-l)}.hvp-i:focus-visible,.hvp-sg:focus-visible,.hvp-bt:focus-visible{outline:2px solid #3182f6;outline-offset:-2px}.hvp-i svg{width:20px;height:20px}" +
-    ".hvp-main{flex:1;min-height:0;display:flex;flex-direction:column}.hvp-stage{flex:1;min-height:0;position:relative;overflow:hidden}" +
+    ".hvp-main{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:pan-y pinch-zoom}.hvp-stage{flex:1;min-height:0;position:relative;overflow:hidden}" +
     ".hvp-page{position:absolute;left:0;top:0;box-sizing:border-box;padding:12px 12px 56px;transform-origin:0 0;transition:transform .7s cubic-bezier(.3,.7,.2,1);pointer-events:none}" +
     ".hvp-spot{position:absolute;z-index:5;border-radius:14px;box-shadow:0 0 0 2px #3182f6,0 0 0 4000px var(--hvp-dim);opacity:0;transition:left .5s,top .5s,width .5s,height .5s,opacity .3s;pointer-events:none}" +
     ".hvp-hand{position:absolute;left:0;top:0;z-index:7;width:34px;height:42px;margin:-2px 0 0 -14px;opacity:0;transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .3s;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}" +
@@ -88,7 +88,7 @@
     // 작은 창에 사이트의 규칙(style·글꼴)과 밝기 설정을 그대로 옮겨 담는다. 같은 문서에서 복사하므로 새로 받는 자료가 없다.
     function frame() {
       var d = fr.contentDocument, h = document.documentElement, at = [].map.call(h.attributes, function (a) { return a.name === "style" ? "" : " " + a.name + '="' + a.value.replace(/"/g, "&quot;") + '"'; }).join("");
-      d.open(); d.write("<!doctype html><html" + at + '><head><meta name="viewport" content="width=device-width">' + [].map.call(document.querySelectorAll('style,link[rel="stylesheet"]'), function (e) { return e.outerHTML; }).join("") + "<style>html,body{margin:0;padding:0;overflow:hidden!important;height:100%;background:var(--bg)}</style></head><body class=\"" + document.body.className + '"><div class="hvp-v2"><div class="hvp-page">' + sc.html + '<i class="hvp-spot"></i></div></div></body></html>'); d.close();
+      d.open(); d.write("<!doctype html><html" + at + '><head><meta name="viewport" content="width=device-width">' + [].map.call(document.querySelectorAll('style,link[rel="stylesheet"]'), function (e) { return e.outerHTML; }).join("") + "<style>html{filter:none!important}html,body{margin:0;padding:0;overflow:hidden!important;height:100%;background:var(--bg)}</style></head><body class=\"" + document.body.className + '"><div class="hvp-v2"><div class="hvp-page">' + sc.html + '<i class="hvp-spot"></i></div></div></body></html>'); d.close();
       page = d.querySelector(".hvp-page"); spot = d.querySelector(".hvp-spot"); spots = [spot];
     }
     function cam(b, z) {
@@ -112,6 +112,14 @@
       tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
       C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
+    // 자막은 한 줄. 폭보다 길면 글자를 조금 줄이고(14px까지), 그래도 길 때만 두 줄로 둔다 — 글꼴이 기기마다 달라 실제 폭으로 잰다
+    function capt(t) {
+      var c = $(".hvp-cap"); c.textContent = t; if (!v2) return;
+      c.style.fontSize = ""; c.style.whiteSpace = "nowrap"; var f = parseFloat(getComputedStyle(c).fontSize);
+      // 글자 폭을 1px 단위로 반올림하는 화면에서는 조금 줄여도 폭이 그대로일 수 있어, 들어갈 때까지 되풀이한다
+      while (c.scrollWidth > c.clientWidth && f > 14) { f = Math.max(14, Math.min(f - .4, f * c.clientWidth / c.scrollWidth)); c.style.fontSize = f.toFixed(1) + "px"; }
+      if (c.scrollWidth > c.clientWidth) c.style.whiteSpace = "normal";
+    }
     var spots = [spot];
     function pose2() {
       var v = beat(), k = sc.set(page, st.i, st.b), jump = k !== st.scr || v.ms === 0; st.scr = k;
@@ -121,7 +129,7 @@
       while (spots.length < hs.length) { var n2 = page.ownerDocument.createElement("i"); n2.className = "hvp-spot"; page.appendChild(n2); spots.push(n2); }
       spots.forEach(function (sp, j) { var h = [].concat(hs[j] || []).map(q).filter(Boolean), b = h.length && ink(h); if (!b) { sp.style.opacity = 0; return; } sp.style.cssText = "left:" + (b.x - 8) + "px;top:" + (b.y - 5) + "px;width:" + (b.w + 16) + "px;height:" + (b.h + 10) + "px;opacity:1"; });
       var tp = q(v.tap); if (tp) { var t = box(tp); rip.style.transform = "translate(" + (ox + (C.tx + (t.x + Math.min(t.w * .5, 120)) * C.s) * fk).toFixed(1) + "px," + ((C.ty + (t.y + t.h * .5) * C.s) * fk).toFixed(1) + "px)"; }
-      rip.classList.toggle("pre", !!tp); $(".hvp-cap").textContent = v.cap || steps[st.i].cap;
+      rip.classList.toggle("pre", !!tp); capt(v.cap || steps[st.i].cap);
     }
     // 박자 넘기기 — 앞 박자에 누를 곳(tap)이 있었으면 파동을 보여 주고 바뀐 화면으로
     function toBeat(n) {
@@ -138,7 +146,7 @@
       if (tp) { var t = box(tp), x = C.tx + (t.x + Math.min(t.w * .5, 150)) * C.s, y = C.ty + (t.y + t.h * .55) * C.s; hand.style.transform = rip.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; hand.style.opacity = 1; } else hand.style.opacity = 0;
     }
     function ui() {
-      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; $(".hvp-cap").textContent = s.cap; $(".hvp-note").textContent = s.note || sc.note || "";
+      var s = steps[st.i]; $(".hvp-ix").textContent = pad(st.i + 1) + "/" + pad(steps.length) + " · " + s.t; capt(s.cap); $(".hvp-note").textContent = s.note || sc.note || "";
       [].forEach.call(el.querySelectorAll(".hvp-steps li"), function (li, k) { li.className = k === st.i ? "on" : k < st.i ? "dn" : ""; });
     }
     function bar() {
@@ -195,6 +203,15 @@
       else if (a === "mu") { st.mute = !st.mute; if (st.mute) quiet(); else if (st.playing && st.i >= 0) say(steps[st.i].say || steps[st.i].cap); sound(); btns(); }   // 녹음을 못 쓰는 기기는 소리를 켠 순간부터 읽어 준다(say는 녹음이 있으면 아무 일도 안 한다)
       else if (a === "fs") { try { var fp = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); if (fp && fp.catch) fp.catch(function () { }); } catch (e) { } }   // 거절돼도(끼워 넣은 화면 등) 조용히 넘어간다
       else if (a === "nx") playFn(n + 1);
+    });
+    // 손가락으로 밀기: 오른쪽 = 같은 영상의 다음 구간, 왼쪽 = 이전 구간(재생 중이면 이어서 재생). 위아래로 움직이거나 짧게 스치면 무시한다.
+    var tc = null, mn = $(".hvp-main");
+    mn.addEventListener("touchstart", function (ev) { var t = ev.touches[0]; tc = ev.touches.length === 1 && sc && st.i >= 0 && end.hidden ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    mn.addEventListener("touchcancel", function () { tc = null; });
+    mn.addEventListener("touchend", function (ev) {
+      if (!tc) return; var t = ev.changedTouches[0], dx = t.clientX - tc.x, dy = t.clientY - tc.y; tc = null;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx < 0) go(Math.max(0, st.i - 1)); else if (st.i + 1 < steps.length) go(st.i + 1); else { quiet(); finish(); }
     });
     st.key = function (ev) {
       if (ev.key === "Escape") { if (!document.fullscreenElement) close(); }

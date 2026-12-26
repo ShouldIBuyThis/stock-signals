@@ -2601,7 +2601,7 @@ html[data-theme="dark"] .ec{--lq1:#338ced;--lq2:#e76624;--lq3:#00a888}
 .mt-tbl th,.mt-tbl td{font-size:11px;line-height:1.45;vertical-align:top}
 .mt-tbl td:first-child{min-width:180px}
 /* ── 옵션·경제 새 화면(.oe 안에서만) ── */
-.oe{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#6b7684;--oe-text-tertiary:#8b95a1;--oe-divider:rgba(0,0,0,.07);--oe-border:rgba(0,0,0,.06);--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-neutral:#6b7684;--oe-rank-top:#d6eee4;--oe-rank-good:#e9f3ed;--oe-rank-text:#247453;--oe-rank-default:#f5f6f8;--oe-on:#fff;
+.oe{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#6b7684;--oe-text-tertiary:#8b95a1;--oe-divider:#ecedf0;--oe-border:rgba(0,0,0,.06);--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-neutral:#6b7684;--oe-rank-top:#d6eee4;--oe-rank-good:#e9f3ed;--oe-rank-text:#247453;--oe-rank-default:#f5f6f8;--oe-on:#fff;
   background:var(--oe-bg);color:var(--oe-text-primary);border-radius:16px;padding:24px 20px 20px;font-size:14px;line-height:1.6;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere}
 html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);--oe-text-primary:var(--ink);--oe-text-secondary:var(--muted);--oe-text-tertiary:#8490a4;--oe-divider:rgba(255,255,255,.09);--oe-border:rgba(255,255,255,.08);--oe-positive:#4cc38a;--oe-caution:#f08a74;--oe-neutral:var(--muted);--oe-rank-top:#24513f;--oe-rank-good:#1d382f;--oe-rank-text:#a5e0c6;--oe-rank-default:#222b39;--oe-on:#364257}
 .oe .num{font-variant-numeric:tabular-nums}
