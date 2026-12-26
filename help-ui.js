@@ -1,14 +1,14 @@
 /* help-ui.js — 도움말 v2(2026-12-24). 도움말 탭을 처음 열 때만 index.html이 이 파일을 받는다(첫 화면 요청 0).
    못 받거나 여기서 오류가 나면 index.html의 helpHtml()이 기존 renderHelp() 화면을 그대로 보여 준다.
    · 하는 일: 기존 renderHelp()가 만든 HTML을 받아 '접힌 줄'로 다시 묶는다. 들어가면 전부 닫혀 있고, 누른 줄만 펼쳐진다.
-     순서 = 황금신호 전시 → 개별주 성공사례(강한매수 · 강한다중 · 다중신호, 각각 접힘) → 적중률 세 줄(섹터 · 개별주 · 나스닥, 줄 오른쪽에 대표 숫자) → 기존 상세 도움말 → 방명록.
+     순서 = 황금신호 성공사례 → 개별주 성공사례(강한매수 · 강한다중 · 다중신호, 각각 접힘) → 적중률 세 줄(섹터 · 개별주 · 나스닥, 줄 오른쪽에 대표 숫자) → 기존 상세 도움말 → 방명록.
      2026-12-24 사용자 지시: 설명 문구(머리말 · 묶음 설명 · 구역 머리글 · 덧붙임)는 뺐다. 숫자·표·사례 카드·상태 표시(보류 · 관망)는 그대로다.
    · 황금신호·성공 사례·검증 표·상세 도움말의 안쪽 HTML은 기존 것을 그대로 옮긴다(삭제·수치 변경 없음).
    · 숫자는 전부 기존 함수·자료 파일에서 읽는다 — 산식·원장·순위 계산·정렬은 하나도 건드리지 않는다.
    · 색·글자·여백은 econ.js의 .oe 규격(--oe-*, --ep-*)과 같은 이름·같은 값이다. econ.js는 옵션·경제 탭을 처음 열 때만
      받기 때문에(지연 로딩) 그 CSS가 없는 화면에서도 똑같이 보이도록 토큰을 .hx-sh 안에만 따로 둔다.
    · .hx-inner = 기존 블록을 담는 칸. 글자 크기·줄 높이·자간을 페이지 기본값(body 14px, 640px 이하 13.5px)으로 되돌려 지금 사이트와 같은 모양으로 보이게 한다.
-   · STEP 영상 줄(2026-12-25 승인)은 접힌 채 싣는다. 펼치면 목록(hv-list.js)만, 카드를 눌러 재생할 때 엔진(hv-player.js)과 그 편(hv-s0N.js)만 받는다. */
+   · STEP 영상 줄은 펼친 채 싣는다(2026-12-26). 목록(hv-list.js)만 받고, 카드를 눌러 재생할 때 엔진(hv-player.js)과 그 편(hv-s0N.js)만 받는다. */
 (function () {
   if (window.__hxOn) return; window.__hxOn = 1;
   const E = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -20,9 +20,9 @@
 
   const CSS = `
 .hx-wrap{display:block}
-.hx-sh{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#6b7684;--oe-text-tertiary:#8b95a1;--oe-divider:rgba(0,0,0,.07);--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-rank-top:#d6eee4;--oe-rank-text:#247453;--ep-g:#d3d9e0;--ep-n:#3182f6;
+.hx-sh{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#5a6572;--oe-text-tertiary:#6c7683;--oe-divider:rgba(0,0,0,.09);--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-rank-top:#d6eee4;--oe-rank-text:#247453;--ep-g:#d3d9e0;--ep-n:#3182f6;
   background:var(--oe-bg);color:var(--oe-text-primary);border-radius:16px;padding:24px 20px 20px;margin:12px 0 0;font-size:14px;line-height:1.6;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere;min-width:0}
-html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface2);--oe-text-primary:var(--ink);--oe-text-secondary:var(--muted);--oe-text-tertiary:#8490a4;--oe-divider:rgba(255,255,255,.09);--oe-positive:#4cc38a;--oe-caution:#f08a74;--oe-rank-top:#24513f;--oe-rank-text:#a5e0c6;--ep-g:#46536a;--ep-n:#5b9dff}
+html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface2);--oe-text-primary:var(--ink);--oe-text-secondary:#b1bbca;--oe-text-tertiary:#96a1b4;--oe-divider:rgba(255,255,255,.13);--oe-positive:#4cc38a;--oe-caution:#f08a74;--oe-rank-top:#24513f;--oe-rank-text:#a5e0c6;--ep-g:#46536a;--ep-n:#5b9dff}
 .hx-sh :is(.hx-p,.hx-t,.hx-up,.hx-gh,.hx-g){margin:0}.hx-sh .num{font-variant-numeric:tabular-nums}
 .hx-sh button{font-family:inherit;letter-spacing:inherit}
 .hx-sh :is(button,summary,a):focus-visible{outline:2px solid var(--oe-positive);outline-offset:2px;border-radius:6px}
@@ -98,14 +98,20 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-g{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;font-weight:600;color:var(--oe-text-primary);margin:24px 0 8px!important}
 .hx-g small{font-size:12px;font-weight:400;color:var(--oe-text-secondary)}
 .hx-g+.hx-f{margin-top:0}
+.hx-r>summary{gap:12px;min-height:62px;padding:12px 0}.hx-r>summary::after,.hx-go::after{margin-right:6px!important}
+.hx-r>summary>span{flex:1}
+.hx-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--ib);color:var(--ii)}.hx-ic svg{width:20px;height:20px;display:block}
+.hx-mi{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--ii)}.hx-mi svg{width:16px;height:16px;display:block}
+.hx-sh{--c-blue:#2a74e0;--c-gold:#8a6a24;--c-mint:#0f8a66;--c-vio:#6b4eea;--c-gray:#5a6572}
+html[data-theme="dark"] .hx-sh{--c-blue:#8ab8ff;--c-gold:#d8bd84;--c-mint:#5fd3ae;--c-vio:#b3a4ff;--c-gray:#b1bbca}
+.hx-blue{--ii:var(--c-blue);--ib:rgba(49,130,246,.11)}.hx-gold{--ii:var(--c-gold);--ib:rgba(201,164,84,.2)}.hx-mint{--ii:var(--c-mint);--ib:rgba(18,170,128,.13)}.hx-vio{--ii:var(--c-vio);--ib:rgba(124,92,255,.12)}.hx-gray{--ii:var(--c-gray);--ib:rgba(107,118,132,.13)}
+html[data-theme="dark"] .hx-ic{--ib:rgba(255,255,255,.09)}html[data-theme="dark"] .hx-blue{--ib:rgba(91,157,255,.18)}html[data-theme="dark"] .hx-gold{--ib:rgba(216,189,132,.17)}html[data-theme="dark"] .hx-mint{--ib:rgba(76,195,138,.17)}html[data-theme="dark"] .hx-vio{--ib:rgba(150,130,255,.2)}
 .hx-r>summary b{font-size:15px}
 .hx-r>summary .sub{flex-basis:100%;line-height:1.5}.hx-r>summary .sub b{font-size:12px;font-weight:600;color:var(--oe-text-primary)}
-.hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:18px 0 0;padding:11px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin:18px 0 0;padding:12px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hx-go::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 0 auto;border:solid var(--oe-text-tertiary);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
-.hx-go i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:rgba(49,130,246,.1);color:var(--ep-n)}.hx-go svg{width:20px;height:20px;display:block}
 .hx-go span{min-width:0}.hx-go b{display:block;font-size:15px;font-weight:600}.hx-go small{display:block;font-size:12px;line-height:1.5;color:var(--oe-text-secondary)}
 .hx-go:active{opacity:.6}.hx-go+.hx-f{margin-top:0}
-html[data-theme="dark"] .hx-go i{background:rgba(91,157,255,.18);color:#8ab8ff}
 .hx-key{font-style:normal;font-size:12px;font-weight:700;line-height:1.6;border-radius:999px;padding:0 9px;background:rgba(250,204,21,.22);color:#8a6508;white-space:nowrap}
 .hx-n>summary>span{flex:1}
 .hx-rt{flex:none;font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--oe-text-primary);white-space:nowrap}
@@ -140,6 +146,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
  .hx-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 56px;align-items:center}.hx-top>div{min-width:0}.hx-top .hx-v{grid-template-columns:1fr 1fr;margin-top:20px}.hx-top .hx-v .wd{grid-column:1/-1}
  .hx-l{display:grid;grid-template-columns:1fr 1fr;gap:0 56px}}
 @media (prefers-reduced-motion:reduce){.hx-f>summary::after{transition:none}}
+@media (max-width:360px){.hx-r>summary,.hx-go{gap:10px}.hx-ic{width:32px;height:32px;border-radius:10px}.hx-ic svg{width:18px;height:18px}.hx-r>summary b{font-size:14.5px}.hx-r>summary .sub,.hx-r>summary .sub b{font-size:11.5px}.hx-rt{font-size:16px}}
 `;
   function css() { if (!document.getElementById("hx-css")) { const s = document.createElement("style"); s.id = "hx-css"; s.textContent = CSS; document.head.appendChild(s); } }
 
@@ -205,7 +212,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     try {
       const BT = (typeof VALID_BT !== "undefined" && VALID_BT && VALID_BT.table) ? VALID_BT : null, T = BT && BT.table, H = 3;
       if (!T) return null;
-      const base = T.baseline && T.baseline[H], rows = [["💡 강한다중", T.strict], ["🔵 다중신호", T.multi], ["🟢 강한매수", T.strongBuy]]
+      const base = T.baseline && T.baseline[H], rows = [["강한다중", T.strict], ["다중신호", T.multi], ["강한매수", T.strongBuy]]
         .map(([lab, o]) => ({ lab, c: o && o[H] })).filter(x => x.c && x.c.n && x.c.rate != null && base && base.rate != null)
         .map(x => Object.assign(x, { d: x.c.rate - base.rate })).filter(x => x.c.n >= 50 && x.d >= 5).sort((a, b) => b.d - a.d);
       return { BT, base, rows };
@@ -294,19 +301,39 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   const keyC = () => { const d = cData(3); if (!d) return ["", "", 0]; const s = d.rows.find(r => r.k === "s2").r; return [`${s[0]}~${s[1]}%`, `<span data-noi18n>${K(`강한 매수 우위 · 평소 ${d.b}% · 검증 미통과`, `Strong Buy edge · any day ${d.b}% · not validated`)}</span>`, 0]; };
 
   /* ── 묶기 — 줄 하나는 옵션·경제 접힘 줄 규격(48px + 꺾쇠). key = 화면 자료에서 읽은 짧은 한 마디 ── */
-  const row = (id, t, key, sub, body, cls) => `<details class="hx-f hx-r${cls ? " " + cls : ""}" data-hx="${id}"><summary><span><b>${t}</b>${key ? `<em class="hx-key num">${key}</em>` : ""}${sub ? `<span class="sub">${sub}</span>` : ""}</span></summary><div>${body}</div></details>`;
+  /* 줄 아이콘 — 전부 같은 크기의 선형 그림(2026-12-26). 색은 묶음 뜻: 블루=기술·안내, 샴페인 골드=황금신호, 민트=상승 사례·추세, 보라=실물경제, 회색=상세 설명 */
+  const SV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC = {
+    gold: ["gold", '<path d="M7.500 4.500h9L20.500 10 12 20 3.500 10z"/><path d="M3.500 10h17M9.200 10 12 20l2.800-10-2.800-5.500z"/>'],
+    cases: ["mint", '<path d="M4 16.500 9.500 11l3.500 3.500L20 7.500"/><path d="M15 7.500h5v5"/>'],
+    A: ["vio", '<path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/>'],
+    B: ["blue", '<path d="M7 4v3M7 14v3M17 7v3M17 17v3"/><rect x="4.800" y="7" width="4.400" height="7" rx="1"/><rect x="14.800" y="10" width="4.400" height="7" rx="1"/>'],
+    C: ["mint", '<path d="M3.500 18c3.500 0 4-6.500 7.500-6.500S15.500 14 20.500 6"/><path d="M3.500 21h17" opacity=".45"/>'],
+    hv: ["blue", '<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M10.300 9.200v5.600l4.700-2.800z" fill="currentColor"/>'],
+    way: ["gray", '<path d="M12 20v-6M12 14c0-4-6-3-6-8M12 14c0-4 6-3 6-8"/><path d="M3.700 8.200 6 5.500l2.300 2.700M15.700 8.200 18 5.500l2.300 2.700"/>'],
+    sig: ["gray", '<rect x="7.500" y="3" width="9" height="18" rx="4.500"/><circle cx="12" cy="7.500" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="16.500" r="1.300"/>'],
+    rule: ["gray", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
+    book: ["gray", '<path d="M12 6.500C10 5 7 4.800 4 5.300v13c3-.500 6-.300 8 1.200 2-1.500 5-1.700 8-1.200v-13c-3-.500-6-.300-8 1.200z"/><path d="M12 6.500v13"/>'],
+    strong: ["mint", '<path d="M12 19V6M6.500 11.500 12 6l5.500 5.500"/>'],
+    strict: ["blue", '<path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>'],
+    multi: ["blue", '<path d="m12 6 8 4-8 4-8-4zM4 14l8 4 8-4"/>']
+  };
+  const icon = k => `<i class="hx-ic hx-${IC[k][0]}" aria-hidden="true">${SV(IC[k][1])}</i>`, mini = k => `<i class="hx-mi hx-${IC[k][0]}" aria-hidden="true">${SV(IC[k][1])}</i>`;
+  const icD = t => /전략/.test(t) ? "way" : /오늘의 신호/.test(t) ? "sig" : /매겨|기준/.test(t) ? "rule" : "book";
+  const noEmo = t => t.replace(/^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\s)+/u, "");   // 제목 앞 이모지는 아이콘이 대신한다
+  const row = (id, t, key, sub, body, cls, ic, open) => `<details class="hx-f hx-r${cls ? " " + cls : ""}" data-hx="${id}"${open ? " open" : ""}><summary>${icon(ic || id)}<span><b>${t}</b>${key ? `<em class="hx-key num">${key}</em>` : ""}${sub ? `<span class="sub">${sub}</span>` : ""}</span></summary><div>${body}</div></details>`;
   const own = el => el ? [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join(" ").replace(/\s+/g, " ").trim() : "";   // 요소 바로 아래 글자만(안쪽 단추 글자는 뺀다)
-  const rowN = (id, t, k, body) => `<details class="hx-f hx-r hx-n" data-hx="${id}"><summary><span><b>${t}</b><span class="sub" id="hx${id}s">${k[1]}</span></span><i class="hx-rt num${k[2] ? " w" : ""}" id="hx${id}k">${k[0]}</i></summary><div>${body}</div></details>`;
+  const rowN = (id, t, k, body) => `<details class="hx-f hx-r hx-n" data-hx="${id}"><summary>${icon(id)}<span><b>${t}</b><span class="sub" id="hx${id}s">${k[1]}</span></span><i class="hx-rt num${k[2] ? " w" : ""}" id="hx${id}k">${k[0]}</i></summary><div>${body}</div></details>`;
 
   /* ── 개별주 성공사례 — 💪 강한매수(기존 블록 그대로) · 💡 강한다중 · 🔵 다중신호, 각각 접힘.
      강한다중·다중신호 카드 = 검증 표와 같은 원장 표본(strategyValidation()._phaseRows.multi · 신호일 종가 → 3거래일 뒤 종가 · 실적 영향권 제외분은 이미 빠져 있음)에서
      +1% 넘게 오른 것 중 수익률 순으로 국장 1 · 미장 1(강한매수 블록과 같은 고르는 법 · 황금신호 사례와 앞 묶음에서 이미 보여 준 것은 건너뜀).
      건수·상승 비율은 기존 집계값(_strict[3] · multi[3])을 그대로 읽는다 — 다중신호는 기존 표와 같이 강한+일반 합산. 새 산식·새 숫자 없음 */
-  function caseCard(x, ic, nm) {
+  function caseCard(x, nm) {
     const s = allStocks().find(k => k.ticker === x.ticker) || { ticker: x.ticker, name: x.ticker }, pct = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
-    let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, ic); } catch (e) { o = null; chart = ""; }
+    let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, "●").replace('font-size="13">●', 'font-size="11" fill="#a16207">●'); } catch (e) { o = null; chart = ""; }
     const name = (typeof GOLD_KR_LABEL !== "undefined" && GOLD_KR_LABEL[x.ticker]) || s.name || x.ticker;
-    return `<article class="gold-case"><div class="gc-head"><div><b>${E(name)}</b><span>${E(x.ticker)} · ${E(idMDsafe(x.date))} <bdi>${ic} ${nm}</bdi></span></div><em class="gc-badge">실시간 기록</em></div>
+    return `<article class="gold-case"><div class="gc-head"><div><b>${E(name)}</b><span>${E(x.ticker)} · ${E(idMDsafe(x.date))} <bdi>${nm}</bdi></span></div><em class="gc-badge">실시간 기록</em></div>
       ${chart ? `<div class="gold-chart">${chart}</div>` : ""}
       <div class="gc-stats"><div class="gc-stat"><b class="${x.ret >= 0 ? "up" : "down"}">${pct(x.ret)}</b><span>3거래일 후</span></div>${o && o.mfe != null ? `<div class="gc-stat"><b class="gold">${pct(o.mfe)}</b><span>${o.done5 ? "5일 안 최고" : "지금까지 최고"}</span></div>` : ""}</div>
       <p class="gc-line">신호일 종가 ${Number(x.buyPrice).toLocaleString()}에 샀다면 3거래일 뒤 ${pct(x.ret)}</p>
@@ -319,44 +346,43 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const key = x => x.ticker + "|" + idMDsafe(x.date);
     /* 강한매수 묶음에 이미 나온 종목·날짜는 뒤 묶음에서 다시 보여 주지 않는다(카드 머리글 '종목 · 월/일'에서 읽는다) */
     if (sHtml) { const t = document.createElement("div"); t.innerHTML = sHtml; t.querySelectorAll(".gc-head span").forEach(e => { const m = e.textContent.trim().match(/^(\S+) · (\S+)/); if (m) used.add(m[1] + "|" + m[2]); }); }
-    let total = sHtml ? sN : 0, out = sHtml ? fold(`<span aria-hidden="true">💪 </span>강한매수`, sN ? `사례 ${sN}건` : "", wrap(sHtml)) : "";
-    if (v) [[x => x.tier === 1, "💡", "강한다중", (v._strict || {})[3]], [() => true, "🔵", "다중신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
+    let out = sHtml ? fold(`${mini("strong")}강한매수`, sN ? `사례 ${sN}건` : "", wrap(sHtml)) : "";
+    if (v) [[x => x.tier === 1, "strict", "강한다중", (v._strict || {})[3]], [() => true, "multi", "다중신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
       let cards = "", n = 0;
       try {
         const ok = rows.filter(x => f(x) && x.ret > 1 && !gold.has(x.ticker + "|" + x.date) && !used.has(key(x))).sort((a, b) => b.ret - a.ret);
         const pick = [ok.find(isKr), ok.find(x => !isKr(x))].filter(Boolean);
-        cards = pick.map(x => caseCard(x, ic, nm)).join(""); n = pick.length; pick.forEach(x => used.add(key(x)));
+        cards = pick.map(x => caseCard(x, nm)).join(""); n = pick.length; pick.forEach(x => used.add(key(x)));
       } catch (e) { cards = ""; n = 0; }
-      total += n;
       const note = st && st.n ? `<p class="gh-note">원장 기록 ${st.n}건${st.rate != null ? ` 중 3일 후 상승 ${st.rate}%(±1% 보합 제외)${n ? " · 위는 그중 고른 사례예요" : ""}` : " · 아직 판단할 결과가 없어요"}</p>` : "";
-      out += fold(`<span aria-hidden="true">${ic} </span>${nm}`, n ? `사례 ${n}건` : "", wrap((n ? `<div class="gold-cases">${cards}</div>` : `<div class="hx-no">아직 결과가 나온 성공 사례가 없어요.</div>`) + note));
+      out += fold(`${mini(ic)}${nm}`, n ? `사례 ${n}건` : "", wrap((n ? `<div class="gold-cases">${cards}</div>` : `<div class="hx-no">아직 결과가 나온 성공 사례가 없어요.</div>`) + note));
     });
-    return out ? row("cases", "개별주 성공사례", total ? `사례 ${total}건` : "", "", out, "hx-gd") : "";
+    return out ? row("cases", "개별주 성공사례", "", "", out, "hx-gd") : "";
   }
   /* 실물경제 줄을 펼칠 때만 요약 자료를 받는다(다시 그려져 열린 채 돌아올 때도 같은 길로 온다). toggle은 위로 안 올라와서 캡처로 듣는다 */
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "A") loadDash(); }, true);
   /* 2026-12-25 사용자 지시 "모든 도움말 기본 접힘, 한 번에 한 항목만 펼치기, 영상은 펼친 후 재생할 때만 로딩".
      한 번에 한 항목만 펼친다 — 같은 단계에서 다른 줄을 열면 먼저 열려 있던 줄은 닫는다. 닫힐 때는 안쪽에 열어 둔 것도 같이 닫아, 다시 열면 접힌 상태로 시작한다.
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
-  let hvP = null;
+  let hvP = null, hvOpen = true;
   const hvMount = () => {
-    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=1"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=3"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
   };
   document.addEventListener("toggle", e => {
     const d = e.target; if (!d || !d.matches || !d.matches("details")) return;
     const root = d.closest(".hx-sh"); if (!root) return;
+    if (d.getAttribute("data-hx") === "hv") { hvOpen = d.open; if (d.open) hvMount(); return; }   /* STEP 영상은 기본 펼침(2026-12-26). 다른 줄을 열어도 닫지 않고, 목록만 받는다 — 재생 엔진·장면은 카드를 눌러 재생할 때 그 편만 받는다 */
     if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }
     const up = d.parentElement.closest("details"), top0 = d.getBoundingClientRect().top;
-    root.querySelectorAll("details[open]").forEach(o => { if (o !== d && !o.contains(d) && o.parentElement.closest("details") === up) o.open = false; });
+    root.querySelectorAll("details[open]").forEach(o => { if (o !== d && o.getAttribute("data-hx") !== "hv" && !o.contains(d) && o.parentElement.closest("details") === up) o.open = false; });
     const keep = () => { const dy = d.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); };
     keep(); requestAnimationFrame(keep);
-    if (d.getAttribute("data-hx") === "hv") hvMount();   /* 목록만 받는다. 재생 엔진·장면은 카드를 눌러 재생할 때 hv-list.js가 그 편만 받는다 */
   }, true);
 
   /* 추천기능 — 도움말 목록 첫 줄. 안내 창의 내용·동작은 기존 버튼(#recoGuideBtn)의 것을 그대로 연다(두 벌로 만들지 않는다) */
   const recoRow = () => { if (!document.getElementById("recoGuideBtn")) return ""; const en = window.__LANG === "en";
-    return `<button type="button" class="hx-go" data-hx-reco aria-haspopup="dialog" data-noi18n><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.2c.9 4.2 2.6 5.9 6.8 6.8-4.2.9-5.9 2.6-6.8 6.8-.9-4.2-2.6-5.9-6.8-6.8 4.2-.9 5.9-2.6 6.8-6.8Z"/><path d="M18.2 14.6c.4 2 1.2 2.8 3.2 3.2-2 .4-2.8 1.2-3.2 3.2-.4-2-1.2-2.8-3.2-3.2 2-.4 2.8-1.2 3.2-3.2ZM18 2.8c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></svg></i><span><b>${en ? "Recommended features" : "추천기능"}</b><small>${en ? "Worth trying first if you're new here" : "처음 왔다면 꼭 써볼 기능"}</small></span></button>`; };
+    return `<button type="button" class="hx-go" data-hx-reco aria-haspopup="dialog" data-noi18n><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.2c.9 4.2 2.6 5.9 6.8 6.8-4.2.9-5.9 2.6-6.8 6.8-.9-4.2-2.6-5.9-6.8-6.8 4.2-.9 5.9-2.6 6.8-6.8Z"/><path d="M18.2 14.6c.4 2 1.2 2.8 3.2 3.2-2 .4-2.8 1.2-3.2 3.2-.4-2-1.2-2.8-3.2-3.2 2-.4 2.8-1.2 3.2-3.2ZM18 2.8c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></svg></i><span><b>${en ? "Recommended features" : "추천기능"}</b><small>${en ? "Worth trying first if you're new here" : "처음 왔다면 꼭 써볼 기능"}</small></span></button>`; };
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-reco]")) { const b = document.getElementById("recoGuideBtn"); if (b) b.click(); } });
 
   window.hxHelp = function (origHtml) {
@@ -368,6 +394,9 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     css();
     let rows = recoRow(), sHtml = "", sN = 0;
     if (gold) {
+      /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
+      [[".gh-eyebrow", "gold"], [".gh-cases-h", "strong"]].forEach(([q, k]) => gold.querySelectorAll(q).forEach(e => { const n = e.firstChild; if (n && n.nodeType === 3 && /^\s*[🏆💪]/u.test(n.nodeValue)) { n.nodeValue = noEmo(n.nodeValue); e.insertAdjacentHTML("afterbegin", mini(k)); } }));
+      gold.querySelectorAll("svg text").forEach(t => { if (/^[🏆💪]$/u.test(t.textContent)) { t.textContent = "●"; t.setAttribute("font-size", "11"); t.setAttribute("fill", "#a16207"); } });
       /* 강한매수 반등 성공 사례 = 황금신호 블록 안의 [제목 줄 · 카드 묶음 · 설명] 세 덩어리. 글자가 아니라 구조로 찾아, 그대로 떼어 바로 다음 줄에 둔다 */
       const ch = [...gold.children]; let at = -1;
       for (let i = 0; i + 2 < ch.length; i++) if (ch[i].matches(".gh-cases-h") && ch[i + 1].matches(".gold-cases") && ch[i + 2].matches("p.gh-note")) at = i;
@@ -376,19 +405,21 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
         const r = document.createRange(); r.setStartBefore(ch[at]); r.setEndAfter(ch[at + 2]);
         const t = document.createElement("div"); t.appendChild(r.extractContents()); sHtml = t.innerHTML;
       }
-      /* 줄 옆 한 마디: 전체 건수('전체 N건 보기' 단추)와 큰 숫자 두 개(이름표·값)를 블록에서 그대로 읽는다 */
-      const all = gold.querySelector("details.gh-all>summary"), nAll = all ? (all.textContent.match(/\d[\d,]*/) || [])[0] : "";
+      /* 줄 옆 한 마디: 큰 숫자 두 개(이름표·값)를 블록에서 그대로 읽는다. 전체 건수·실패 기록은 펼친 안쪽에 그대로 있다 */
       const kp = [...gold.querySelectorAll(".gh-kpi")].map(k => { const b = k.querySelector("b"), sp = k.querySelector("span"), lb = sp && sp.firstChild && sp.firstChild.nodeType === 3 ? sp.firstChild.nodeValue.trim() : "";
-        return b && lb ? `${E(lb)} <b class="num">${E(b.textContent.trim())}</b>` : ""; }).filter(Boolean);
-      rows += row("gold", `<span aria-hidden="true">🏆 </span>황금신호`, nAll ? `전체 ${E(nAll)}건` : "", kp.join(" · "), `<div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
+        return b && lb ? `${E(lb.replace(/^[\u{1F1E6}-\u{1F1FF}]+\s*/u, ""))} <b class="num">${E(b.textContent.trim())}</b>` : ""; }).filter(Boolean);
+      rows += row("gold", "황금신호 성공사례", "", kp.join(" · "), `<div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
     }
     rows += casesRow(sHtml, sN);
     rows += `<p class="hx-g">적중률</p>`
       + rowN("A", "실물경제 · 섹터별 적중률", keyA(), secA()) + rowN("B", "기술적 신호 · 개별주 적중률", keyB(), secB(valid ? valid.outerHTML : "")) + rowN("C", "시장 흐름 · 나스닥 적중률", keyC(), secC());
     setTimeout(loadDash, 0);   /* 섹터 줄의 숫자를 채우려고 도움말을 열 때 요약 자료 1건을 받는다(한 번만 · 첫 화면 요청은 그대로 0) */
     /* STEP 영상 — 기본 접힘. 펼치기 전에는 아무 파일도 받지 않는다(hv-list.js → 재생 때 hv-player.js + 그 편 hv-s0N.js). 자막·화면이 한국어뿐이라 영어 화면에는 넣지 않는다. */
-    if (window.__LANG !== "en") rows += `<p class="hx-g">영상으로 배우기</p>` + row("hv", `<span aria-hidden="true">▶ </span>STEP 영상`, "", "따라 하며 배우기", `<div class="hx-inner"><div id="hxHv"></div></div>`);
-    if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => row("d", E(own(k.querySelector("h3")) || "상세 설명"), "", "", `<div class="hx-inner hx-raw">${k.outerHTML}</div>`)).join("");
+    if (window.__LANG !== "en") rows += `<p class="hx-g">영상으로 배우기</p>` + row("hv", "STEP 영상", "", "", `<div class="hx-inner"><div id="hxHv"></div></div>`, "", "", hvOpen);
+    if (window.__LANG !== "en" && hvOpen) setTimeout(hvMount, 0);
+    /* 펼친 안쪽 첫 제목이 바깥 줄 이름과 똑같으면 한 번만 보인다(설명 단추가 붙은 제목은 그대로 둔다) */
+    if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => { const h = k.querySelector("h3"), t = own(h) || "상세 설명"; if (h && !h.children.length) h.remove();
+      const p = window.__LANG === "en" ? [noEmo(t)] : noEmo(t).split(" — "); return row("d", E(p[0]), "", E(p.slice(1).join(" — ")), `<div class="hx-inner hx-raw">${k.outerHTML}</div>`, "", icD(t)); }).join("");
     return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><h2 class="hx-hl">데이터로 증명하는 지금이니</h2>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
   };
 })();

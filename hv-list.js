@@ -29,7 +29,7 @@
   function mmss(s) { return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
   var BASE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
   var got = {};
-  function load(f) { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = BASE + f; s.onload = ok; s.onerror = function () { delete got[f]; no(new Error(f)); }; document.head.appendChild(s); })); }
+  function load(f) { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = BASE + f + "?v=3"; s.onload = ok; s.onerror = function () { delete got[f]; no(new Error(f)); }; document.head.appendChild(s); })); }
   function play(n) {
     // 엔진 → 그 편의 장면 파일 순서로 받는다. 장면이 아직 없으면 엔진이 '준비 중' 안내만 보여 준다.
     return load("hv-player.js").then(function () { var st = STEPS[n - 1]; return (st.t ? load("hv-s0" + n + ".js") : Promise.resolve()).then(function () { window.hvPlayer.open(n, STEPS, play); }); })
