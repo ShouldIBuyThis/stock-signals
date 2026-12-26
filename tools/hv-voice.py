@@ -28,10 +28,12 @@ def call(path, body=None):
         return None, f"{e.code} {m.group(1) if m else ''} {lim}".replace(KEY, "***")
 
 
-def say(models, voice, lines):
+def say(models, voice, lines, style=None):
     # 연출 지시는 영어로 따로 적는다 — 한국어로 붙여 쓰면 지시문까지 소리 내어 읽는다(12-26 첫 녹음에서 확인).
     text = ("Synthesize speech for the TRANSCRIPT only. Never read these notes aloud.\n### NOTES\nVoice: a warm, friendly Korean woman narrating a short app tutorial, standard Seoul accent. "
             "Pace: calm and unhurried, about five syllables per second. Leave a full two-second silence between lines.\n### TRANSCRIPT\n" + "\n\n".join(lines))
+    if style:   # 이어 말하기(flow) — 문장마다 끊지 않고 한 번에. 장면 길이는 녹음에 맞춘다
+        text = "Synthesize speech for the TRANSCRIPT only. Never read these notes aloud.\n### NOTES\n" + style + "\n### TRANSCRIPT\n" + " ".join(lines)
     for m in models:
         d, e = call(f"models/{m}:generateContent", {"contents": [{"parts": [{"text": text}]}], "generationConfig": {
             "responseModalities": ["AUDIO"], "speechConfig": {"languageCode": "ko-KR", "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}})
@@ -77,13 +79,18 @@ def main():
     import imageio_ffmpeg
     ff, J = imageio_ffmpeg.get_ffmpeg_exe(), json.load(open(sys.argv[1], encoding="utf-8"))
     for v in sys.argv[2].split(","):
-        r = say(flash, v, lines); time.sleep(5)
+        r = say(flash, v, lines, J.get("style") if J.get("flow") else None); time.sleep(5)
         if not r:
             continue
         m, sr, raw = r; x = np.frombuffer(raw, np.int16).astype(float) / 32768
         print(f"+ {v} · {m} · {sr}Hz · {len(x) / sr:.1f}초")
         fl = base64.b64encode(subprocess.run([ff, "-loglevel", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-", "-f", "flac", "-"], input=raw, capture_output=True, check=True).stdout).decode()
         for i in range(0, len(fl), 6000): print(f"@@R {v} {i // 6000} {fl[i:i + 6000]}")      # 원본(무손실) — 다시 녹음하지 않고 고칠 수 있게
+        if J.get("flow"):
+            mp3 = subprocess.run([ff, "-loglevel", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-", "-c:a", "libmp3lame", "-b:a", "48k", "-f", "mp3", "-"], input=raw, capture_output=True, check=True).stdout
+            t, e = call("models/gemini-3.5-flash-lite:generateContent", {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(mp3).decode()}},
+                {"text": "이 녹음에서 들리는 말을 빠짐없이 그대로 받아 적고, 마지막 줄에 ①목소리 성별 ②옆 사람에게 말하듯 자연스러운 정도(1~10) ③낭독·광고처럼 들리는 곳 ④발음이 틀리거나 잘린 곳을 짧게 적어 주세요."}]}]})
+            print("  받아쓰기:", e or t["candidates"][0]["content"]["parts"][0]["text"].replace("\n", " / ")); continue
         g = cut(x, sr, len(lines))
         if not g: print("  문장을 나누지 못해 쓰지 않는다"); continue
         print("  문장(초):", [round(float(b - a), 2) for a, b in g])

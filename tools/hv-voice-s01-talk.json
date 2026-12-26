@@ -1,0 +1,13 @@
+{
+ "flow": true,
+ "style": "You are a warm, friendly Korean woman in her early thirties, sitting right next to a friend. Both of you are looking at the same phone while you casually show the app. This is a private chat, NOT an announcement, audiobook, or advertisement. Speak softly and close to the microphone, with a light smile, natural Seoul intonation, and gentle, varied sentence endings. Let the lines flow into each other in one take: short breath between sentences (about half a second), slightly longer before the last one. Relaxed everyday speaking pace, a little lively on '눈에 띄네요'. No dramatic emphasis.",
+ "lines": [
+  "먼저 브리핑을 보면, 오늘 시장의 흐름을 파악할 수 있어요.",
+  "그다음, 강한매수 종목과 캔들 신호를 살펴볼게요.",
+  "오늘은 오일 이십일선 골든크로스가 눈에 띄네요.",
+  "과거 승률을 펼치면, 종목별 상승 비율과 평균 수익률도 알 수 있어요.",
+  "티커를 누르면 전체순위로 연결되는데요.",
+  "개별 카드를 펼치면, 신호의 근거와 기술지표까지 볼 수 있죠.",
+  "관심 있는 종목은 장바구니에 담아볼게요."
+ ]
+}
