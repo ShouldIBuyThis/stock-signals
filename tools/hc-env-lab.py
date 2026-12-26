@@ -34,7 +34,7 @@ def quarterly(s):
     return p.reindex(pd.period_range(p.index[0], p.index[-1], freq="Q"))
 
 
-def change(s, tf):
+def change(s, tf, how="mean"):
     """원래 값 → 전년 대비 변화(운영과 같은 변환)."""
     if tf in (L2.Q4, L2.D4):
         p = quarterly(s); t = (p / p.shift(4) - 1) * 100 if tf == L2.Q4 else p - p.shift(4)
@@ -44,7 +44,7 @@ def change(s, tf):
         m = s.asfreq("MS").fillna(0) if len(s) and (s.index.to_series().diff().dt.days.median() < 40) else s
         n = 12 if (m.index.to_series().diff().dt.days.median() < 40) else 4
         a = m.rolling(n).sum(); return ((a / a.shift(n) - 1) * 100).replace([np.inf, -np.inf], np.nan).dropna(), n == 4
-    return ED.transform(ED.to_monthly(s), tf).dropna(), False
+    return ED.transform(ED.to_monthly(s, how), tf).dropna(), False
 
 
 def zz(t, qtr, yrs=5):
@@ -176,14 +176,18 @@ def gather(data):
     ids = sorted({i for l in list(L2.MAP.values()) + list(LINES.values()) for i, _ in L2.parse(l) if i not in N})
     tick = sorted({t for k in keys for t in ED.TH[k]["etf"] + ED.TH[k]["stocks"]} | set(FUND.values()) | {"FSPHX", "XLV", "XBI", "IHI", "IHF", "PPH"} | set(L1.XPX.values()) | {"SPY", "^SP500TR"})
     C = ED.closes(OX.fetch_prices(tick, "2000-01-03")).loc[:asof]
-    Z = {**L1.zset(raw, extra, today, tmp, False), **L1.xz(xr, C, today), **L2.z2(X)}
+    rw = dict(raw); Z0 = ED.build_indicators(rw, L1.REPO, tmp, today, dict(extra), False)[1]             # zset과 같은 호출 — 물가 반영 소매판매처럼 안에서 만들어지는 값을 rw에서 받는다
+    HOW = {r["id"]: r.get("how", "mean") for r in L1.REG0}; raw = rw
+    Z = {**Z0, **L1.xz(xr, C, today), **L2.z2(X)}
     miss = [i for i in ids if i not in Z]; log(f"기준일 {asof.date()} · 가격 {C.shape[1]}/{len(tick)} · 없는 지표 {miss}")
     if len(miss) > 5: sys.exit("지표가 6개 이상 빠졌다 — 계산하지 않고 멈춘다")
     tfs, T, MT, S, TF, bad = {r["id"]: r["tf"] for r in L1.XIND + L1.REG0}, {}, {}, {}, {}, []
     for i in ids:
         if i not in Z: continue
-        s = X[i] if i in X else C[L1.XPX[i]].dropna() if i in L1.XPX else xr[i] if i in xr else raw[i]; TF[i] = L2.N2[i][2] if i in X else tfs[i]; MT[i] = L2.meta(i)
-        T[i], q = change(s, TF[i]); S[i] = s; z = zz(T[i], q); j = pd.concat([z, Z[i]], axis=1).dropna()
+        s = X[i] if i in X else C[L1.XPX[i]].dropna() if i in L1.XPX else xr[i] if i in xr else raw.get(i)
+        if s is None or not len(s.dropna()): log("  원래 값 없음:", i); continue
+        TF[i] = L2.N2[i][2] if i in X else tfs[i]; MT[i] = L2.meta(i)
+        T[i], q = change(s, TF[i], HOW.get(i, "mean")); S[i] = s; z = zz(T[i], q); j = pd.concat([z, Z[i]], axis=1).dropna()
         if len(j) and (j.iloc[:, 0] - j.iloc[:, 1]).abs().iloc[-120:].max() > .02: bad.append((i, rnd((j.iloc[:, 0] - j.iloc[:, 1]).abs().iloc[-120:].max(), 2)))
     log("운영 z와 다른 지표(0이어야 정상):", bad)
     ND, J = newdata(data)

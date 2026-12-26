@@ -298,7 +298,38 @@ def pages():
     return "\n".join(r)
 
 
-JOBS = {"Census QFR·QSS·M3": census, "BEA": bea, "BLS": bls, "G17": g17, "FDA": fda, "ClinicalTrials": ctg, "Medicaid 약별 지출": sdud, "NADAC 약값": nadac, "CMS": cms, "Eurostat": euro, "CDC": cdc, "회사 분기 실적(야후)": firms, "다른 테마": other, "웹 페이지 조건": pages}
+def dates():
+    """실제 발표일: 파일 머리말·발표 일정표에서 읽는다."""
+    r = []
+    for c, zn in (("M3", "M3-mf"), ("QSS", "QSS-mf"), ("QFR", "QFR-mf"), ("MRTS", "MRTS-mf"), ("VIP", "VIP-mf")):
+        try:
+            z = zipfile.ZipFile(io.BytesIO(get(f"https://www.census.gov/econ_getzippedfile/?programCode={c}", to=120)[2])); n = z.namelist()[0]; x = z.open(n).read().decode("latin1"); r.append(f"  {c} {n} {re.findall(r'(?i)(?:data )?updated[^,;]{0,60}', x)[:2]} {[l for l in x.splitlines()[-6:] if l.strip()][-2:]}")
+        except Exception as e: r.append(f"  {c} 실패 {str(e)[:120]}")
+    for u in ("https://www.census.gov/economic-indicators/calendar-listview-2026.html", "https://www.census.gov/econ/qfr/release_schedule.html", "https://www.census.gov/services/release_schedule.html", "https://www.bls.gov/schedule/2026/12_sched_list.htm"):
+        try:
+            x = re.sub(r"\s+", " ", re.sub(r"(?s)<script.*?</script>|<style.*?</style>|<[^>]+>", " ", page(u))); h = [m.group(0) for m in re.finditer(r"(?i).{0,70}(?:December|November) \d{1,2}, 2026.{0,90}", x)]; r.append(f"  {u} {len(x)}자 {h[:40]}")
+        except Exception as e: r.append(f"  막힘 {u} {str(e)[:120]}")
+    for u in ("https://apps.bea.gov/national/Release/TXT/NipaDataM.txt", "https://www.federalreserve.gov/releases/g17/current/default.htm"):
+        try:
+            c, h, b = get(u, to=90)[:3]; x = b[:6000].decode("latin1"); r.append(f"  {u} 받은 형식 {str(h)[:300]} {re.findall(r'(?i)release date[^<]{0,60}', x)[:2]}")
+        except Exception as e: r.append(f"  막힘 {u} {str(e)[:120]}")
+    return "\n".join(r)
+
+
+def novo():
+    """노보 노디스크가 공개한 분기 실적 엑셀 — 제품별 매출이 있는지."""
+    import openpyxl
+    r = []; t = page("https://www.novonordisk.com/investors/financial-results.html"); f = sorted(set(re.findall(r'href="([^"]+financial-workbook\.xlsx)"', t))); r.append(f"  파일 {len(f)} {[x.split('/')[-1] for x in f]}")
+    b = get("https://www.novonordisk.com" + next(x for x in f if "Q3-2026" in x), to=90)[2]; wb = openpyxl.load_workbook(io.BytesIO(b), read_only=True, data_only=True); r.append(f"  시트 {wb.sheetnames}")
+    for ws in wb.worksheets:
+        for i, row in enumerate(ws.iter_rows(values_only=True)):
+            v = [x for x in row if x is not None]
+            if i > 250: break
+            if v and re.search(r"(?i)ozempic|wegovy|rybelsus|GLP-1|obesity|total sales|operating profit|Q3 20|2026", str(v[0])) and len(v) > 2: r.append(f"   {ws.title[:16]} | {[x if isinstance(x, str) else round(x, 1) if isinstance(x, (int, float)) else str(x)[:10] for x in v][:14]}")
+    return "\n".join(r[:90])
+
+
+JOBS = {"발표일": dates, "노보 실적 파일": novo, "Census QFR·QSS·M3": census, "BEA": bea, "BLS": bls, "G17": g17, "FDA": fda, "ClinicalTrials": ctg, "Medicaid 약별 지출": sdud, "NADAC 약값": nadac, "CMS": cms, "Eurostat": euro, "CDC": cdc, "회사 분기 실적(야후)": firms, "다른 테마": other, "웹 페이지 조건": pages}
 
 
 def one(k):
