@@ -184,9 +184,9 @@ def nadac():
 
 def cms():
     D = J(get("https://data.cms.gov/data.json", to=120)[2])["dataset"]; r, o = [f"  목록 {len(D)}"], {}
-    T = {d["title"].strip(): d for d in D}
+    T = {re.sub(r" : \d{4}-\d\d-\d\d$", "", d["title"].strip()): d for d in sorted(D, key=lambda d: d["title"])}          # 제목 끝에 관측월이 붙는다 → 가장 새 판
     for nm in T:
-        if re.search(r"Medicare Monthly Enrollment|Part [BD] Spending by Drug|Medical Loss|Market Saturation|Inpatient Hospitals - by Geo", nm):
+        if re.search(r"Medicare Monthly Enrollment|Part [BD] Spending by Drug|Medical Loss", nm):
             ds = T[nm].get("distribution") or []; api = [x for x in ds if x.get("format") == "API"]
             r.append(f"  {nm} 갱신 {T[nm].get('modified')} 기간 {T[nm].get('temporal')} API {len(api)} 판 {[x.get('title', '')[-24:] for x in ds][:6]}")
     try:
