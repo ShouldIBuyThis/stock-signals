@@ -719,7 +719,53 @@
   function normKey(s) { var n = []; var k = s.replace(NUM, function (x) { n.push(x); return '#'; }); return { k: k, n: n }; }
   var DX = Object.create(null);
   function addExact(src, val) { if (val == null) return; DX[normKey(src).k] = val; }
+  /* 전체순위 크리스탈 화면(2026-12-27) — 앞머리 그림글자를 뗀 문구. 이미 있는 뜻은 건드리지 않고 빈 것만 채운다. */
+  var CXD = {
+    '배지': 'Badges',
+    '모두 펼치기': 'Expand all',
+    '모두 접기': 'Collapse all',
+    '보유만': 'Holdings',
+    '종합 순': 'By overall',
+    '접기': 'Collapse',
+    '자세히 보기 (기술 상태·가격 위치)': 'More (technical state · price position)',
+    '초보자 보기 · 점수·순위와는 별개예요': 'Simple view · separate from score and rank',
+    '전문가 보기 · 막대 안의 선은 기준 구간이에요': 'Detailed view · lines inside the bars mark the reference zones',
+    '최근 60거래일 신호 흐름': 'Signal flow, last {} trading days',
+    '힘': 'Strength',
+    '상승 속도': 'Upward speed',
+    '단기 상승 여력': 'Short-term upside room',
+    '가격 위치': 'Price position',
+    '다른 쪽 보기': 'Show the other page',
+    '신호 히스토리': 'signal history',
+    '＋ 137종목 더 보기': '+ Show {} more',
+    '실적': 'Earnings',
+    '실적 일정': 'Earnings schedule',
+    '캘린더 품질': 'Calendar quality',
+    '장 시작 전': 'Before open',
+    '장 종료 후': 'After close',
+    '시간 미확인': 'Time unknown',
+    '시간 확인': 'Time confirmed',
+    '오늘': 'Today',
+    '이 날은 관심종목 실적 일정이 없어요': 'No watchlist earnings on this day',
+    '관심종목 실적 일정 없음': 'No watchlist earnings in this window',
+    '현재 보류된 종목이 없어요.': 'No stocks on hold right now.',
+    '매칭 8 · 시간확인 5 · 시간미확인 3 · fallback 해결 0 · 기간 내 일정 미확인 77/85': 'Matched {} · time confirmed {} · time unknown {} · resolved by fallback {} · no date found in window {}/{}',
+    '실적 조회 비대상 ETF·지수 20종목은 위 집계에서 제외': '{} ETFs and indexes are not checked for earnings and are left out above',
+    '실제 차트': 'Actual chart',
+    '카드 순서': 'Card order',
+    '📈 추세 순': '📈 By trend',
+    '🔄 반등 순': '🔄 By rebound',
+    '⚡ 거래량 순': '⚡ By volume',
+    '눈 부근': 'Near the eyes','가슴 부근': 'Near the chest','정수리 부근': 'Near the crown','발목 부근': 'Near the ankle','발끝 부근': 'Near the toes','고점권': 'near the high','중간권': 'mid-range','저점권': 'near the low','바닥권': 'at the bottom','경계 — 저항 임박 3.2%': 'Caution — resistance {}% away','누르면 크게': 'tap to enlarge','추세 순위': 'Trend rank','반등 순위': 'Rebound rank','거래량 순위': 'Volume rank','🇭🇰 홍콩 4종목 중': '🇭🇰 of {} Hong Kong stocks',
+    '홍콩끼리만 · 국장·미장 순위와 별개': 'Hong Kong only · separate from KR/US ranks'
+  };
+  Object.keys(CXD).forEach(function (k) { if (!(k in D)) D[k] = CXD[k]; });
   Object.keys(D).forEach(function (k) { addExact(k, D[k]); });
+  Object.keys(D).forEach(function (k) {
+    var re = /^(?:[\u2600-\u27BF\u2B00-\u2BFF]|\uD83C[\uDF00-\uDFFF]|[\uD83D\uD83E][\uDC00-\uDFFF]|\u25BE|\u25B4)\uFE0F?\s*/;
+    if (!re.test(k) || typeof D[k] !== 'string') return; var b = k.replace(re, ''), v = D[k].replace(re, '');
+    if (b && !(normKey(b).k in DX)) DX[normKey(b).k] = v;
+  });
   Object.keys(NM).forEach(function (k) { if (!(normKey(k).k in DX)) DX[normKey(k).k] = NM[k]; });
   Object.keys(TH).forEach(function (k) { if (!(normKey(k).k in DX)) DX[normKey(k).k] = TH[k]; });
   /* 조각 사전: 조각 + 이름·테마 + 숫자 없는 통째 문구 → 첫 글자별 목록(긴 것부터) */
