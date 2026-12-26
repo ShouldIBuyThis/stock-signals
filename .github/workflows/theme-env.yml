@@ -1,0 +1,59 @@
+name: 테마별 경제 환경 갱신
+
+# 표시 전용 자료(원장 아님) — backtest/theme_env.json 하나만 커밋한다. 순위·점수·신호 산식은 이 파일을 읽지 않는다(tools/theme-env.py).
+# 옵션·경제 일일 갱신이 끝나면 이어서 돈다. 이미 모으는 자료는 저장된 파일을 읽고, 여기서만 쓰는 자료(공장 주문·고용·물가·국채 금리·대출)는
+# 다음 발표가 나왔을 때가 된 것만 받는다. 바뀐 것이 없으면 첫 단계에서 바로 끝난다.
+# 받지 못하면 앞서 받은 값을 그대로 쓰고, 너무 오래된 값은 뺀다('자료 부족'). 실패해도 다른 갱신과 사이트에는 영향이 없다.
+# 화면이 main의 새 파일을 먼저 읽으므로 이 워크플로 뒤에 사이트를 다시 배포하지 않는다(tools/check-pages-routes.py NO_DEPLOY).
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["옵션·경제 일일 갱신", "금융산업 분기 실적 갱신"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: theme-env-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 할 일이 있는지
+        id: gate
+        run: |
+          python tools/theme-env.py --selftest
+          python tools/theme-env.py --gate >> "$GITHUB_OUTPUT"
+      - name: 받기·계산·커밋 (파일 하나만)
+        if: steps.gate.outputs.run == '1' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          pip install -q yfinance pandas numpy scipy exchange_calendars requests lxml xlrd openpyxl
+          BR="${GITHUB_REF_NAME}"
+          F=backtest/theme_env.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python tools/theme-env.py --out "$F" --print
+          if [ ! -s "$F" ]; then echo "자료 없음 — 커밋하지 않음"; exit 0; fi
+          cp "$F" "$RUNNER_TEMP/theme_env.json"
+          for i in 1 2 3 4; do
+            git checkout -- . 2>/dev/null || true
+            git clean -fdq backtest/theme_env.json
+            git fetch -q origin "$BR"
+            git switch -qC env-out "origin/$BR"
+            cp "$RUNNER_TEMP/theme_env.json" "$F"
+            git add "$F"
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -qm "auto: 테마별 경제 환경 [skip ci]"
+            if git push -q origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1

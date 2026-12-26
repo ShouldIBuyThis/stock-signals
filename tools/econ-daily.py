@@ -36,6 +36,10 @@ import econ_sources as ES
 _spec = importlib.util.spec_from_file_location("opexstudy", os.path.join(HERE, "opex-study.py"))
 OX = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(OX)            # 옵션 역산·그릭스·체인 정리·통계 함수 재사용(같은 계산을 두 번 짜지 않는다)
+_spec = importlib.util.spec_from_file_location("theme_env", os.path.join(HERE, "theme-env.py"))
+TE = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(TE)            # 표시 전용 '테마별 경제 환경'이 더 쓰는 계열 이름표(G17X·PXX)와 저장 함수 — 순위·점수 계산과 무관
+SIDE = {}                                # 이미 받은 파일에서 더 꺼낸 값(새 요청 없음) → theme_side.json
 
 ET = ZoneInfo("America/New_York")
 T0 = time.time()
@@ -907,6 +911,7 @@ def collect_econ(repo, out_dir, today, synth=False):
                        ("autos", "us_ret_autos"), ("building", "us_ret_building")):
             if k in r:
                 raw[iid] = r[k]
+        SIDE["x_ret_general"] = r.get("general")
     r = run("freddie", ES.freddie_pmms, "PMMS")
     if r is not None:
         raw["us_mortgage"] = r
@@ -921,7 +926,7 @@ def collect_econ(repo, out_dir, today, synth=False):
         if r is not None and len(r):
             raw[iid] = r
     extra["eu_kr"] = eu_kr(run)
-    r = run("fed", lambda: ES.fed_g17(sorted(set(G17.values()))), "G.17")
+    r = run("fed", lambda: ES.fed_g17(sorted(set(G17.values()) | set(TE.G17X.values()))), "G.17")
     if r:
         ser, names = r
         extra["g17_names"] = names
@@ -930,6 +935,7 @@ def collect_econ(repo, out_dir, today, synth=False):
                 raw[iid] = ser[code]
             else:
                 st["fed"]["fail"].append(f"{iid}: 계열 {code} 없음")
+        SIDE.update({iid: ser[code] for iid, code in TE.G17X.items() if code in ser})
     y = int(today[:4])
     r = run("bls", lambda: ES.bls_v1([v for v in BLS.values()], y - 9, y), "BLS")
     if r:
@@ -2284,6 +2290,11 @@ def main():
     if opt and "options" in parts:
         opt["summary"] = summ
         jsave(os.path.join(out, "option_daily.json"), opt)
+    if SIDE:                                 # 표시 전용 '테마별 경제 환경'(tools/theme-env.py)이 읽는다 — 위 점수·순위 계산에는 쓰지 않는다
+        try:
+            jsave(os.path.join(out, "theme_side.json"), TE.side(SIDE, C, today))
+        except Exception as e:
+            log(f"  theme_side.json 건너뜀 {type(e).__name__} {str(e)[:120]}")
     if econ:
         econ["summary"] = summ
         econ["errors"] = ERR

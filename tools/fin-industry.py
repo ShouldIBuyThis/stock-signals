@@ -37,6 +37,7 @@ QSS = "https://www.census.gov/econ_getzippedfile/?programCode=QSS"
 SUMS = ["ASSET", "EQTOT", "ERNAST", "NCLNLS", "LNLSGR", "LNCRCD", "NETINCQ", "NIMQ", "NONIIQ", "NONIXQ", "NTLNLSQ", "IGLTRDQ"]
 FED_S = {"carddel": "STFBQDCC%STFBAILCC_XEOP_MA.Q", "cardco": "STFBQCCC%STFBAILCC_MA.Q"}
 QSS_S = {"5223T": "pay", "5222T": "lend", "5231T": "broker", "5239T": "asset", "52321T": "exch", "5241T": "ins", "5242T": "insag"}
+QSS_X = {"5112T": "soft", "518T": "host", "5415T": "itsvc", "5418T": "ad", "5417T": "rnd", "62A": "health", "2211T": "elec", "5311T": "lease"}      # 같은 파일에서 더 꺼내는 업종 매출 — '테마별 경제 환경'(tools/theme-env.py) 전용
 KEYS = ["roe", "roa", "nim", "eff", "npl", "nco", "cet1", "trade", "cardloan", "bis", "croe", "carddel", "cardco"] + list(QSS_S.values())
 RANGE = {"roe": (-40, 40), "roa": (-4, 4), "nim": (.5, 8), "eff": (30, 110), "npl": (0, 12), "nco": (0, 8), "cet1": (4, 30), "bis": (6, 35), "carddel": (0, 15), "cardco": (0, 20)}
 _rb = {}
@@ -116,7 +117,7 @@ def ratios(rows):
         inc = None if g("NIMQ") is None or g("NONIIQ") is None else g("NIMQ") + g("NONIIQ")
         out[q] = dict(n=d.get("count"), roe=div(g("NETINCQ"), avg("EQTOT"), 400), roa=div(g("NETINCQ"), avg("ASSET"), 400), nim=div(g("NIMQ"), avg("ERNAST"), 400),
                       eff=div(g("NONIXQ"), inc, 100), npl=div(g("NCLNLS"), g("LNLSGR"), 100), nco=div(g("NTLNLSQ"), avg("LNLSGR"), 400),
-                      cet1=div(d.get("c1"), d.get("rw"), 100), bis=div(d.get("tc"), d.get("rw"), 100), trade=div(g("IGLTRDQ"), 1e6, 1), cardloan=div(g("LNCRCD"), 1e6, 1))
+                      cet1=div(d.get("c1"), d.get("rw"), 100), bis=div(d.get("tc"), d.get("rw"), 100), trade=div(g("IGLTRDQ"), 1e6, 1), tra=div(g("IGLTRDQ"), g("ASSET"), 400), cardloan=div(g("LNCRCD"), 1e6, 1))
     return out
 
 
@@ -148,7 +149,7 @@ def fed_series(blob):
     return out
 
 
-def qss_series(blob):
+def qss_series(blob, names=QSS_S):
     """분기 매출(QREV) · 계절조정 전 · 십억 달러. 비공개·미집계 표시는 null."""
     L = zipfile.ZipFile(io.BytesIO(blob)).read("QSS-mf.csv").decode("utf-8", "replace").splitlines()
     sec, T, rows, hdr = "", {}, [], None
@@ -163,7 +164,7 @@ def qss_series(blob):
             T[sec] = []
         elif r and sec:
             T[sec].append(r)
-    cat = {r[0]: QSS_S[r[1]] for r in T["CATEGORIES"] if len(r) > 2 and r[0].isdigit() and r[1] in QSS_S}
+    cat = {r[0]: names[r[1]] for r in T["CATEGORIES"] if len(r) > 2 and r[0].isdigit() and r[1] in names}
     typ = {r[0] for r in T["DATA TYPES"] if len(r) > 1 and r[1] == "QREV"}
     per = {r[0]: r[1] for r in T["TIME PERIODS"] if len(r) > 1 and r[0].isdigit()}
     out = {k: {} for k in cat.values()}
@@ -177,7 +178,7 @@ def qss_series(blob):
 
 
 # ── 합치기 · 검사 ───────────────────────────────────────
-def build(allr, cardr, fed, qss, today):
+def build(allr, cardr, fed, qss, today, more=None):
     S = {k: {q: v[k] for q, v in allr.items()} for k in ("roe", "roa", "nim", "eff", "npl", "nco", "cet1", "bis", "trade", "cardloan")}
     S["croe"] = {q: v["roe"] for q, v in cardr.items()}
     S.update(fed)
@@ -196,7 +197,9 @@ def build(allr, cardr, fed, qss, today):
     for k in ("roe", "nim", "nco", "cet1", "bis", "carddel", "ins"):
         if sum(v is None for _, v in s[k]) > 2:
             raise ValueError(k + " 빈 분기가 많음")
-    return {"meta": {"asof": asof, "banks": allr[asof]["n"], "cards": cardr[asof]["n"], "collected": today}, "s": s}
+    M = dict(more or {}, tra={q: v.get("tra") for q, v in allr.items()})
+    x = {k: [[q, v.get(q)] for q in qs] for k, v in M.items() if any(v.get(q) is not None for q in qs)}      # 없어도 되는 값 — 비어 있으면 빼기만 한다
+    return {"meta": {"asof": asof, "banks": allr[asof]["n"], "cards": cardr[asof]["n"], "collected": today}, "s": s, "x": x}
 
 
 def collect(today):
@@ -205,9 +208,10 @@ def collect(today):
     print("  FDIC", max(allr), "은행", allr[max(allr)]["n"], "카드 전문", cardr[max(cardr)]["n"])
     fed = fed_series(http(FED))
     print("  연준", {k: max(v) for k, v in fed.items()})
-    qss = qss_series(http(QSS))
+    blob = http(QSS)
+    qss, more = qss_series(blob), qss_series(blob, QSS_X)
     print("  인구조사국", {k: max(q for q, x in v.items() if x is not None) for k, v in qss.items()})
-    return build(allr, cardr, fed, qss, today)
+    return build(allr, cardr, fed, qss, today, more)
 
 
 def compare(new, old):
@@ -266,7 +270,7 @@ def main():
         old = json.load(open(a.out, encoding="utf-8")) if os.path.exists(a.out) else None
         if old and old["meta"]["asof"] > d["meta"]["asof"]:
             print("지금 파일이 더 최신 — 쓰지 않음")
-        elif old and old["s"] == d["s"]:
+        elif old and old["s"] == d["s"] and old.get("x") == d["x"]:
             print("바뀐 값 없음 — 쓰지 않음")
         else:
             with open(a.out, "w", encoding="utf-8") as f:
