@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=14"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=5" defer></script><script src="cart-ui.js?v=6" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=8" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=6" defer></script><script src="cart-ui.js?v=6" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=9" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -39,6 +39,8 @@ html[data-theme="dark"]{
   --neutral:#9aa5b8; --neutral-soft:#212a38; --reason:#d3dae6;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.25);
 }
+/* 삼성 인터넷이 밝은 화면을 회색으로 덧칠할 때(절전모드 등) 어두운 회색만 남색으로 — 아래 sbTone 참고 */
+html[data-sb]:not([data-theme="dark"]),html[data-sb]:not([data-theme="dark"]) .hvp:fullscreen{filter:url(#sbTone)}
 html[data-theme="dark"] .heat-item.h-up1{background:#3a1f22;border-color:#5c2f34}
 html[data-theme="dark"] .heat-item.h-up2{background:#26191c;border-color:#3c2429}
 html[data-theme="dark"] .heat-item.h-dn1{background:#1b2740;border-color:#2b3d63}
@@ -11186,6 +11188,14 @@ document.getElementById("themeBtn").onclick = () => {
   applyTheme(); save();
 };
 forcedDark = detectForcedDark();
+/* 2026-12-27 삼성 인터넷의 절전모드·다크는 사이트에 알리지 않고 밝은 화면을 회색(#1f1f1f)으로 덧칠만 한다(실제 기기 캡처로 확인 · 위 감지에 안 걸림).
+   그래서 삼성 인터넷의 밝은 테마에만, 아주 어두운 색을 다크 테마의 남색(#171e29)으로 옮기는 색 보정을 얹는다. 흰색·중간색은 그대로라 덧칠이 없으면 거의 티가 나지 않는다. */
+if (/SamsungBrowser/i.test(navigator.userAgent)) {
+  const tb = p => Array.from({ length: 33 }, (_, i) => { const x = i / 32 * 255; let k = 1; while (p[k][0] < x) k++; const [a, b] = p[k - 1], [c, d] = p[k]; return ((b + (d - b) * (x - a) / (c - a)) / 255).toFixed(3); }).join(" ");
+  const h = document.createElement("div"); h.setAttribute("aria-hidden", "true"); h.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+  h.innerHTML = `<svg width="0" height="0"><filter id="sbTone" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="${tb([[0,0],[16,11],[31,23],[48,41],[64,60],[80,78],[96,95],[112,112],[255,255]])}"/><feFuncG type="table" tableValues="${tb([[0,0],[16,15],[31,30],[48,47],[64,64],[255,255]])}"/><feFuncB type="table" tableValues="${tb([[0,0],[16,22],[31,41],[48,57],[64,71],[80,84],[96,98],[112,112],[255,255]])}"/></feComponentTransfer></filter></svg>`;
+  document.body.appendChild(h); document.documentElement.setAttribute("data-sb", "");
+}
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { forcedDark = detectForcedDark(); applyTheme(); }); } catch (e) {}
 
 /* 시작 */

@@ -20,7 +20,7 @@
 
   const CSS = `
 .hx-wrap{display:block}
-.hx-sh{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#5a6572;--oe-text-tertiary:#6c7683;--oe-divider:rgba(0,0,0,.09);--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-rank-top:#d6eee4;--oe-rank-text:#247453;--ep-g:#d3d9e0;--ep-n:#3182f6;
+.hx-sh{--oe-bg:#fff;--oe-surface:#f7f8fa;--oe-text-primary:#191f28;--oe-text-secondary:#5a6572;--oe-text-tertiary:#6c7683;--oe-divider:#e7e9ec;--oe-positive:#22a06b;--oe-caution:#e16a52;--oe-rank-top:#d6eee4;--oe-rank-text:#247453;--ep-g:#d3d9e0;--ep-n:#3182f6;
   background:var(--oe-bg);color:var(--oe-text-primary);border-radius:16px;padding:24px 20px 20px;margin:12px 0 0;font-size:14px;line-height:1.6;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere;min-width:0}
 html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface2);--oe-text-primary:var(--ink);--oe-text-secondary:#b1bbca;--oe-text-tertiary:#96a1b4;--oe-divider:rgba(255,255,255,.13);--oe-positive:#4cc38a;--oe-caution:#f08a74;--oe-rank-top:#24513f;--oe-rank-text:#a5e0c6;--ep-g:#46536a;--ep-n:#5b9dff}
 .hx-sh :is(.hx-p,.hx-t,.hx-up,.hx-gh,.hx-g){margin:0}.hx-sh .num{font-variant-numeric:tabular-nums}
@@ -372,7 +372,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
   let hvP = null, hvOpen = true;
   const hvMount = () => {
-    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=4"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=5"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
   };
   document.addEventListener("toggle", e => {
