@@ -1,7 +1,7 @@
 /* help-ui.js — 도움말 v2(2026-12-24). 도움말 탭을 처음 열 때만 index.html이 이 파일을 받는다(첫 화면 요청 0).
    못 받거나 여기서 오류가 나면 index.html의 helpHtml()이 기존 renderHelp() 화면을 그대로 보여 준다.
    · 하는 일: 기존 renderHelp()가 만든 HTML을 받아 '접힌 줄'로 다시 묶는다. 들어가면 전부 닫혀 있고, 누른 줄만 펼쳐진다.
-     순서 = 황금신호 성공사례 → 개별주 성공사례(강한매수 · 강한다중 · 다중신호, 각각 접힘) → 적중률 세 줄(섹터 · 개별주 · 나스닥, 줄 오른쪽에 대표 숫자) → 기존 상세 도움말 → 방명록.
+     순서 = 황금신호 성공사례 → 개별주 대표사례(강한매수 · 강한다중 · 다중신호, 각각 접힘) → 적중률 세 줄(섹터 · 개별주 · 나스닥, 줄 오른쪽에 대표 숫자) → 기존 상세 도움말 → 방명록.
      2026-12-24 사용자 지시: 설명 문구(머리말 · 묶음 설명 · 구역 머리글 · 덧붙임)는 뺐다. 숫자·표·사례 카드·상태 표시(보류 · 관망)는 그대로다.
    · 황금신호·성공 사례·검증 표·상세 도움말의 안쪽 HTML은 기존 것을 그대로 옮긴다(삭제·수치 변경 없음).
    · 숫자는 전부 기존 함수·자료 파일에서 읽는다 — 산식·원장·순위 계산·정렬은 하나도 건드리지 않는다.
@@ -69,6 +69,7 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-lim li::before{content:"";position:absolute;left:1px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--oe-caution)}
 .hx-lim b{font-weight:600;color:var(--oe-text-primary)}
 .hx-t{font-size:12px;line-height:1.6;color:var(--oe-text-secondary);margin-top:10px!important}
+.hx-rest{font-size:11px;line-height:1.5;color:var(--oe-text-secondary);margin:8px 2px 0}
 .hx-no{background:var(--oe-surface);border-radius:14px;padding:16px;margin:14px 0 0;font-size:13px;color:var(--oe-text-secondary)}
 .hx-f{border-top:1px solid var(--oe-divider);margin:18px 0 0}.hx-f+.hx-f{margin-top:0}
 .hx-f>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 0;font-size:14px;line-height:1.45}
@@ -325,10 +326,11 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   const own = el => el ? [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join(" ").replace(/\s+/g, " ").trim() : "";   // 요소 바로 아래 글자만(안쪽 단추 글자는 뺀다)
   const rowN = (id, t, k, body) => `<details class="hx-f hx-r hx-n" data-hx="${id}"><summary>${icon(id)}<span><b>${t}</b><span class="sub" id="hx${id}s">${k[1]}</span></span><i class="hx-rt num${k[2] ? " w" : ""}" id="hx${id}k">${k[0]}</i></summary><div>${body}</div></details>`;
 
-  /* ── 개별주 성공사례 — 💪 강한매수(기존 블록 그대로) · 💡 강한다중 · 🔵 다중신호, 각각 접힘.
+  /* ── 개별주 대표사례 — 💪 강한매수(기존 블록 그대로) · 💡 강한다중 · 🔵 다중신호, 각각 접힘.
      강한다중·다중신호 카드 = 검증 표와 같은 원장 표본(strategyValidation()._phaseRows.multi · 신호일 종가 → 3거래일 뒤 종가 · 실적 영향권 제외분은 이미 빠져 있음)에서
      +1% 넘게 오른 것 중 수익률 순으로 국장 1 · 미장 1(강한매수 블록과 같은 고르는 법 · 황금신호 사례와 앞 묶음에서 이미 보여 준 것은 건너뜀).
-     건수·상승 비율은 기존 집계값(_strict[3] · multi[3])을 그대로 읽는다 — 다중신호는 기존 표와 같이 강한+일반 합산. 새 산식·새 숫자 없음 */
+     건수·상승 비율은 기존 집계값(_strict[3] · multi[3])을 그대로 읽는다 — 다중신호는 기존 표와 같이 강한+일반 합산. 새 산식 없음.
+     '이 밖에' 한 줄 = 같은 원장 표본에서 위에 보여 준 것을 뺀 나머지의 +1% 초과·-1% 미만 건수(원장에 있는 기간만 · 과거 소급 자료와 섞지 않는다) */
   function caseCard(x, nm) {
     const s = allStocks().find(k => k.ticker === x.ticker) || { ticker: x.ticker, name: x.ticker }, pct = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
     let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, "●").replace('font-size="13">●', 'font-size="11" fill="#a16207">●'); } catch (e) { o = null; chart = ""; }
@@ -346,18 +348,22 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const key = x => x.ticker + "|" + idMDsafe(x.date);
     /* 강한매수 묶음에 이미 나온 종목·날짜는 뒤 묶음에서 다시 보여 주지 않는다(카드 머리글 '종목 · 월/일'에서 읽는다) */
     if (sHtml) { const t = document.createElement("div"); t.innerHTML = sHtml; t.querySelectorAll(".gc-head span").forEach(e => { const m = e.textContent.trim().match(/^(\S+) · (\S+)/); if (m) used.add(m[1] + "|" + m[2]); }); }
-    let out = sHtml ? fold(`${mini("strong")}강한매수`, sN ? `사례 ${sN}건` : "", wrap(sHtml)) : "";
+    /* 아주 작게 한 줄: 대표로 고른 것 말고도 오른 사례·내린 사례가 몇 건인지 */
+    const rest = (rs, pick) => { const r = (rs || []).filter(x => !pick.has(key(x))), d = (rs || []).map(x => x.date).sort(), up = r.filter(x => x.ret > 1).length, dn = r.filter(x => x.ret < -1).length;
+      return up + dn ? `<p class="hx-rest">이 밖에 3거래일 뒤 1% 넘게 오른 사례 ${up}건 · 내린 사례 ${dn}건 (${E(idMDsafe(d[0]))}~${E(idMDsafe(d[d.length - 1]))} 기록)</p>` : ""; };
+    const sR = ((v && v._phaseRows || {}).strongBuy || {})[3];
+    let out = sHtml ? fold(`${mini("strong")}강한매수`, sN ? `대표 ${sN}건` : "", wrap(sHtml + rest(sR, new Set(used)))) : "";
     if (v) [[x => x.tier === 1, "strict", "강한다중", (v._strict || {})[3]], [() => true, "multi", "다중신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
-      let cards = "", n = 0;
+      let cards = "", n = 0; const mine = new Set();
       try {
         const ok = rows.filter(x => f(x) && x.ret > 1 && !gold.has(x.ticker + "|" + x.date) && !used.has(key(x))).sort((a, b) => b.ret - a.ret);
         const pick = [ok.find(isKr), ok.find(x => !isKr(x))].filter(Boolean);
-        cards = pick.map(x => caseCard(x, nm)).join(""); n = pick.length; pick.forEach(x => used.add(key(x)));
+        cards = pick.map(x => caseCard(x, nm)).join(""); n = pick.length; pick.forEach(x => { used.add(key(x)); mine.add(key(x)); });
       } catch (e) { cards = ""; n = 0; }
       const note = st && st.n ? `<p class="gh-note">원장 기록 ${st.n}건${st.rate != null ? ` 중 3일 후 상승 ${st.rate}%(±1% 보합 제외)${n ? " · 위는 그중 고른 사례예요" : ""}` : " · 아직 판단할 결과가 없어요"}</p>` : "";
-      out += fold(`${mini(ic)}${nm}`, n ? `사례 ${n}건` : "", wrap((n ? `<div class="gold-cases">${cards}</div>` : `<div class="hx-no">아직 결과가 나온 성공 사례가 없어요.</div>`) + note));
+      out += fold(`${mini(ic)}${nm}`, n ? `대표 ${n}건` : "", wrap((n ? `<div class="gold-cases">${cards}</div>` : `<div class="hx-no">아직 결과가 나온 사례가 없어요.</div>`) + note + rest(rows.filter(f), mine)));
     });
-    return out ? row("cases", "개별주 성공사례", "", "", out, "hx-gd") : "";
+    return out ? row("cases", "개별주 대표사례", "", "", out, "hx-gd") : "";
   }
   /* 실물경제 줄을 펼칠 때만 요약 자료를 받는다(다시 그려져 열린 채 돌아올 때도 같은 길로 온다). toggle은 위로 안 올라와서 캡처로 듣는다 */
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "A") loadDash(); }, true);
@@ -366,7 +372,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
   let hvP = null, hvOpen = true;
   const hvMount = () => {
-    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=3"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=4"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
   };
   document.addEventListener("toggle", e => {

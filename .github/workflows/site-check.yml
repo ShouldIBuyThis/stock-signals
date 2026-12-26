@@ -24,6 +24,7 @@ on:
       - 'head-ui.js'
       - 'i18n*.js'
       - 'hv-*.js'
+      - 'hv-*.mp3'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'

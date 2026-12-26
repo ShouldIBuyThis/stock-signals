@@ -1,10 +1,11 @@
 /* 첫 화면(main-ui.js · head-ui.js) 회귀 시험 — 표시만 본다. 사용: (저장소 루트에서) node tools/test-main-ui.js
    신호가 하나도 없는 날도 통과해야 한다. 외부 주소는 전부 끊고 저장소 파일만 쓴다. */
 const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
-const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' };
+const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml', mp3: 'audio/mpeg' };
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패', n, x); };
 (async () => {
-  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
+  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } const g = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || ''); if (g) { const z = g[2] ? +g[2] : b.length - 1; r.writeHead(206, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream', 'accept-ranges': 'bytes', 'content-range': `bytes ${g[1]}-${z}/${b.length}` }); return r.end(b.subarray(+g[1], z + 1)); }   /* 소리 파일 건너뛰기(운영 서버와 같은 구간 요청) */
+    r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
   const open = async (w, opt = {}) => {
     const c = await b.newContext({ viewport: { width: w, height: 844 } }), p = await c.newPage(); p.er = []; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });   /* 화면 폭을 바꿀 때 사파리가 내는 무해한 알림 — 오류가 아니다 */
@@ -105,18 +106,28 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     const p = await open(w), t = `${w}px${dark ? ' 다크' : ''} 도움말`; if (dark) await p.click('#themeBtn'); await p.click('#tabs [data-tab=help]'); await p.waitForSelector('.hx-sh [data-hv="1"]');
     const get = () => p.evaluate(() => { const S = document.querySelector('.hx-sh'), R = [...S.querySelectorAll('.hx-go,.hx-r>summary')], I = R.map(r => r.querySelector('.hx-ic')), st = S.querySelector('[data-hv="1"]').closest('details'); return { n: R.length, ic: I.filter(x => x && x.querySelector('svg')).length, sz: [...new Set(I.map(x => Math.round(x.getBoundingClientRect().width)))], x: [...new Set(I.map(x => Math.round(x.getBoundingClientRect().left)))], tx: R.map(r => r.innerText).join(' '), step: st.open, others: [...S.querySelectorAll('.hx-r')].filter(d => d !== st && d.open).length, over: document.documentElement.scrollWidth - innerWidth }; });
     const a = await get(); ok(`${t}: 줄마다 같은 크기·같은 자리의 아이콘`, a.n >= 9 && a.ic === a.n && a.sz.length === 1 && a.x.length === 1, `${a.n}줄 ${a.sz}px`);
-    ok(`${t}: 이름 '황금신호 성공사례·개별주 성공사례' · 건수 배지와 이모지 없음`, /황금신호 성공사례/.test(a.tx) && /개별주 성공사례/.test(a.tx) && !/전체 \d+건|사례 \d+건/.test(a.tx) && !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(a.tx));
+    ok(`${t}: 이름 '황금신호 성공사례·개별주 대표사례' · 건수 배지와 이모지 없음`, /황금신호 성공사례/.test(a.tx) && /개별주 대표사례/.test(a.tx) && !/전체 \d+건|사례 \d+건/.test(a.tx) && !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(a.tx));
     await p.evaluate(() => [...document.querySelectorAll('.hx-sh .hx-r')].find(d => !d.querySelector('[data-hv="1"]')).querySelector('summary').click()); await p.waitForTimeout(500); const b = await get();
     ok(`${t}: STEP 영상만 기본 펼침 · 다른 줄을 열어도 그대로 · 넘침·오류 없음`, a.step && !a.others && b.step && b.others === 1 && a.over <= 0 && b.over <= 0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
-  /* STEP 01: 7장면 · 42초 · 자막 한 줄 · 장면마다 실제 화면 조각 · 저장값 변화 없음 */
-  const step1 = async w => {
-    const p = await open(w), t = `${w}px STEP 01`; await p.click('#tabs [data-tab=help]'); await p.waitForSelector('[data-hv="1"]'); await p.evaluate(() => { try { speechSynthesis.speak = () => {}; } catch (e) {} });
-    const mem = () => p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== "ss-ai-tip-seen").sort()))   /* AI 비서 말풍선의 '봤음' 표시는 영상과 무관 */, m0 = await mem(); await p.click('[data-hv="1"]'); await p.waitForFunction(() => window.hvScenes && window.hvScenes[1] && document.querySelector('.hvp-fr'));
+  /* STEP 01: 7장면 · 28초 · 자막 한 줄 · 장면마다 실제 화면 조각 · 저장값 변화 없음 */
+  /* 녹음 소리 = 화면 시계와 같은 자리 · 건너뛰기·음소거·멈춤·닫기를 따라간다. 파일이 없거나 이 브라우저가 mp3를 못 틀면(리눅스 WebKit) 기기 음성으로 바뀌고 화면은 계속 나와야 한다 */
+  const step1 = async (w, noFile) => {
+    const p = await open(w), t = `${w}px STEP 01${noFile ? ' 소리 파일 없음' : ''}`; if (noFile) await p.route('**/hv-s01.mp3*', x => x.abort()); await p.click('#tabs [data-tab=help]'); await p.waitForSelector('[data-hv="1"]'); await p.evaluate(() => { window.__say = 0; try { speechSynthesis.speak = () => { window.__say++; }; } catch (e) {} const A = window.Audio; window.Audio = function (u) { return (window.__au = new A(u)); }; });
+    const mem = () => p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== "ss-ai-tip-seen").sort()))   /* AI 비서 말풍선의 '봤음' 표시는 영상과 무관 */, m0 = await mem(); ok(`${t}: 누르기 전에는 소리 파일을 받지 않음`, await p.evaluate(() => !window.__au && !performance.getEntriesByType('resource').some(x => /hv-s01/.test(x.name)))); await p.click('[data-hv="1"]'); await p.waitForFunction(() => window.hvScenes && window.hvScenes[1] && document.querySelector('.hvp-fr'));
     const r = await p.evaluate(async () => { const s = window.hvScenes[1], o = []; for (let i = 0; i < s.steps.length; i++) { document.querySelectorAll('.hvp .hvp-sg')[i].click(); await new Promise(q => setTimeout(q, 700)); const c = document.querySelector('.hvp-cap'), d = document.querySelector('.hvp-fr').contentDocument, v = d.querySelector('.hv1-s.on'); o.push([Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight)) <= 1, !!v && v.innerText.length > 40, c.textContent.trim().length > 4]); } return { n: s.steps.length, ms: s.steps.reduce((a, x) => a + x.d, 0), o, w: document.querySelector('.hvp-fr').offsetWidth }; });
-    ok(`${t}: 7장면 · 42초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 42000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r)); await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
-    ok(`${t}: 닫힘 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp')) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
+    ok(`${t}: 7장면 · 28초 · 자막 한 줄 · 화면 있음`, r.n === 7 && r.ms === 28000 && r.o.every(x => x.every(Boolean)) && r.w <= 400, JSON.stringify(r));
+    const au = () => p.evaluate(() => { const a = window.__au, ck = document.querySelector('.hvp-ck'); return { t: +a.currentTime.toFixed(2), p: a.paused, m: a.muted, e: !!a.error, say: window.__say, ck: ck ? +ck.textContent.slice(2, 4) : -1 }; }), hit = k => p.evaluate(k => document.querySelector(`.hvp [data-a=${k}]`).click(), k);
+    await p.evaluate(() => document.querySelectorAll('.hvp .hvp-sg')[4].click()); await p.waitForTimeout(1500); const a1 = await au();
+    if (a1.e || noFile) ok(`${t}: 소리 파일을 못 틀면 기기 음성으로 바뀌고 화면은 계속`, a1.e && (a1.say > 0 || !(await p.evaluate(() => 'speechSynthesis' in window))) && a1.ck >= 17, JSON.stringify(a1));
+    else {
+      ok(`${t}: 소리와 화면이 같은 자리(5번째 장면)`, !a1.p && !a1.m && a1.say === 0 && a1.t > 17 && a1.t < 19.5 && Math.abs(a1.t - a1.ck) < 1.3, JSON.stringify(a1));
+      await hit('mu'); const a2 = await au(); await hit('mu'); await hit('pp'); await p.waitForTimeout(200); const a3 = await au(); await p.waitForTimeout(500); const a4 = await au(); await hit('pp'); await p.waitForTimeout(500); const a5 = await au();
+      ok(`${t}: 음소거 · 멈춤 · 이어 보기를 소리도 따라감`, a2.m && !a3.m && a3.p && Math.abs(a4.t - a3.t) < .05 && !a5.p && a5.t > a4.t, JSON.stringify([a2, a3, a4, a5]));
+    }
+    await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
+    ok(`${t}: 닫힘 · 소리 멈춤 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp') && window.__au.paused) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
-  await Promise.all([help(390), help(344, true)]);
+  await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]);
   await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
