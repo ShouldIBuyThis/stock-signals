@@ -39,6 +39,11 @@ on:
       - 'tools/test-fin-ui.js'
       - 'tools/test-theme-env.js'
       - 'tools/fin-industry.py'
+      - 'tools/ai_freeze.py'
+      - 'tools/ai-freeze.json'
+      - 'tools/lead-research.py'
+      - 'tools/liquidity-research.py'
+      - 'tools/econ-daily.py'
       - 'tools/ai-worker-test.mjs'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
@@ -77,6 +82,8 @@ jobs:
         run: python tools/check-inline-js.py
       - name: 뉴스 보도량 검색어(CI 수집 = 브라우저 보완)
         run: python tools/test-gdelt-queries.py
+      - name: AI 종합 분석 v2 고정 정의(승인 없이 모델·입력·문턱·관망 규칙이 바뀌지 않았는지)
+        run: python tools/ai_freeze.py
       - name: 원장 연속성 관문(일봉 누락 재발 방지)
         run: python tools/test-ledger-gate.py
       - name: 화면 블록 = 연구 블록 대조
