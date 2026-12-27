@@ -1,0 +1,49 @@
+name: 테마별 공식 실물 자료 모음(관찰용)
+
+# 관찰용 자료(원장 아님). 한 주에 한 번 공식 통계를 받아 backtest/theme_watch.json 하나만 커밋한다(tools/theme-watch.py).
+# 테마 경제 환경 판정·AI 종합 분석·순위·점수·매수 신호는 이 파일을 읽지 않는다. 화면도 아직 읽지 않는다.
+# 못 받은 항목은 지난 값을 두고 '못 받음'으로 적는다. 절반도 못 받으면 이전 파일을 그대로 둔다. 실패해도 update.yml·econ-daily·사이트에는 영향이 없다.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 4'     # 목요일 14:23 KST
+
+permissions:
+  contents: write
+
+concurrency:
+  group: theme-watch-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 수집·커밋 (파일 하나만)
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"
+          F=backtest/theme_watch.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pip install -q numpy pandas openpyxl xlrd requests scipy lxml
+          python tools/theme-watch.py --selftest
+          python tools/theme-watch.py --out "$F"
+          cp "$F" /tmp/theme_watch_out.json
+          for i in 1 2 3 4; do
+            git checkout -- . 2>/dev/null || true
+            git fetch origin "$BR"
+            git switch -f -C tw-out "origin/$BR"
+            cp /tmp/theme_watch_out.json "$F"
+            git add backtest/theme_watch.json
+            if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+            git commit -m "auto: 테마별 공식 실물 자료(관찰용) [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1

@@ -57,7 +57,7 @@ W = {
     "eia_batt": ("새로 켜진 배터리 저장장치 용량(미국)", "eia8", "m12", "MW", ["ess"], "", "발전소에 붙는 ESS를 그대로 센 값이에요"),
     "eu_batt": ("리튬이온 배터리 수입", "eu", "m3", "유로", ["ess"], "", "전기차용이 함께 들어 있어요"),
     "eia_solar": ("새로 켜진 태양광 발전소 용량(미국)", "eia8", "m12", "MW", ["solar"], "", "대형 태양광 발전소를 그대로 센 값이에요"),
-    "eu_rob": ("산업용 로봇 수입", "eu", "m3", "유로", ["robotics"], "", "로봇 팔 자체예요"),
+    "eu_rob": ("산업용 로봇 수출입", "eu", "m3", "유로", ["robotics"], "", "EU가 사고판 산업용 로봇 팔 금액이에요"),
     "waymo": ("웨이모 로보택시 운행 횟수(캘리포니아)", "cpuc", "m3", "회", ["autonomous"], "", "운전자 없이 손님을 태운 횟수예요"),
     "eu_uran": ("우라늄 수입", "eu", "m12", "유로", ["uranium"], "", "천연·농축 우라늄 금액이에요"),
     "us_dod": ("미국 국방부 계약", "usa", "m12", "달러", ["defense"], "", "군인 급여·연금이 빠진, 회사와 맺은 계약이에요"),
@@ -65,7 +65,7 @@ W = {
     "us_uas": ("미국 정부 드론 구매", "usa", "m12", "달러", ["drone"], "", "정부가 산 드론이에요"),
     "eu_uas": ("드론 수입", "eu", "m3", "유로", ["drone"], "", "0.25~25kg 드론이에요"),
     "us_cyb": ("미국 정부 정보보안 계약", "usa", "m12", "달러", ["cyber"], "", "정부 계약만이에요. 기업 구독 매출은 빠져 있어요"),
-    "us_qnt": ("미국 정부 양자 관련 계약", "usa", "m12", "달러", ["quantum"], "", "계약 설명에 양자컴퓨팅·양자정보가 적힌 것만이에요"),
+    "us_qnt": ("미국 정부 양자 관련 계약", "usa", "m12", "달러", ["quantum"], "", "계약 설명에 양자컴퓨팅·양자정보가 적힌 것만이에요. 금액이 작아 크게 출렁여요"),
     "eu_mag": ("희토류 영구자석 수입", "eu", "m3", "유로", ["rare_earth"], "", "모터에 쓰는 자석이에요"),
     "eia_sale": ("전력 판매액(미국)", "eia6", "m3", "달러", ["utilities"], "", "전력회사가 전기를 팔아 받은 돈이에요"),
     "eia_vol": ("전력 판매량(미국)", "eia6", "m3", "MWh", ["utilities"], "", "실제로 팔린 전기의 양이에요"),
@@ -89,7 +89,7 @@ W = {
     "mcd_weg": ("위고비 처방(메디케이드)", "mcd", "q", "건", ["obesity"], "glp", "노보 노디스크의 비만약이에요"),
 }
 EU = {"eu_mem": "m854232", "eu_gpu": "m847180", "eu_srv": "m847150", "eu_fib": "m854470", "eu_net": "m851762", "eu_seq": "m848620 x848620", "eu_trf": "m850421 m850422 m850423 m853720", "eu_batt": "m850760",
-      "eu_rob": "m847950 m842870", "eu_uran": "m284420 m284410", "eu_uas": "m880622 m880623", "eu_mag": "m850511", "eu_dev": "m901890", "eu_mab": "m300215"}
+      "eu_rob": "m847950 m842870 x847950 x842870", "eu_uran": "m284420 m284410", "eu_uas": "m880622 m880623", "eu_mag": "m850511", "eu_dev": "m901890", "eu_mab": "m300215"}
 TWS = {"tw_dram": ("2408", "2344"), "tw_tsmc": ("2330",), "tw_srv": ("2382", "6669", "3231"), "tw_net": ("2345",), "tw_trf": ("1519",)}
 USQ = {"us_dod": "dod", "us_space": "space", "us_uas": "uas", "us_cyb": "cyb", "us_qnt": "qnt"}
 
@@ -113,12 +113,32 @@ def judge(g, q):
     """평소와 비교. q=분기 자료. 비교 기간이 3년(36개월·12분기)보다 짧으면 자료 부족."""
     k = sorted(g)
     if not k: return None
-    v = g[k[-1]]; a = [g[d] for d in k[-(20 if q else 60):]]; o = {"o": k[-1][:7], "v": round(v, 1), "n": len(a), "h": [round(g[d], 1) for d in k[-24:]]}
+    v = g[k[-1]]; a = [g[d] for d in k[-(20 if q else 60):]]; o = {"o": k[-1][:7], "v": round(v, 1), "c": len(a), "h": [round(g[d], 1) for d in k[-24:]]}
     if len(a) < (12 if q else 36): o["st"] = "na"; return o
     md = sta.median(a); sd = sta.median([abs(x - md) for x in a]) * 1.4826
     o.update(md=round(md, 1), lo=round(md - .5 * sd, 1), hi=round(md + .5 * sd, 1))
     o["st"] = "shrink" if v < 0 else "slow" if v < md - .5 * sd else "fast" if v > md + .5 * sd else "mid"
     return o
+
+
+def census(b):
+    """인구조사국 경제지표 압축 파일(QSS·QFR). (업종 이름표, 자료 이름표, {(업종, 자료, 계절조정): {관측월: 값}}). 오차 자료 줄은 뺀다."""
+    z = zipfile.ZipFile(io.BytesIO(b)); sec, T, rows, hdr = "", {}, [], None
+    for r in csv.reader(z.read(next(n for n in z.namelist() if n.lower().endswith(".csv"))).decode("utf-8", "replace").splitlines()):
+        if sec == "DATA":
+            if hdr is None: hdr = r
+            elif len(r) == len(hdr): rows.append(r)
+        elif len([x for x in r if x]) == 1 and re.fullmatch(r"[A-Z][A-Z /-]+", r[0]): sec = r[0]; T[sec] = []
+        elif r and sec: T[sec].append(r)
+    ix = {h: i for i, h in enumerate(hdr)}; tab = lambda k: {r[0]: (r[1], r[2]) for r in T[k] if len(r) > 2 and r[0].isdigit()}; cat, typ, per, o = tab("CATEGORIES"), tab("DATA TYPES"), {}, {}
+    for r in T["TIME PERIODS"]:
+        q = len(r) > 1 and re.fullmatch(r"Q([1-4])\D?(\d{4})", r[1])
+        if q: per[r[0]] = f"{q[2]}-{int(q[1]) * 3:02d}-01"
+    for r in rows:
+        if ("et_idx" in ix and r[ix["et_idx"]] != "0") or r[ix["cat_idx"]] not in cat or r[ix["dt_idx"]] not in typ: continue
+        v, d = r[ix["val"]].replace(",", ""), per.get(r[ix["per_idx"]])
+        if d and re.fullmatch(r"-?\d+(\.\d+)?", v): o.setdefault((cat[r[ix["cat_idx"]]][0], typ[r[ix["dt_idx"]]][0], r[ix["is_adj"]]), {})[d] = float(v)
+    return cat, typ, o
 
 
 # ── 받기 ──────────────────────────────────────────────────────────────
@@ -184,17 +204,17 @@ def load(out):
         if not o: raise RuntimeError("월별 운행 횟수를 찾지 못함")
         S["waymo"] = o
 
-    def census():
-        L2 = mod("lab2", "econ-score-lab2.py"); f = lambda s: {f"{d:%Y-%m}-01": float(v) for d, v in s.dropna().items()}
-        c, t, Q = L2.census_zip("QSS")
+    def cens():
+        zp = lambda c: census(get(f"https://www.census.gov/econ_getzippedfile/?programCode={c}", cap=400_000_000, to=180)[2])
+        c, t, Q = zp("QSS")
         for i, k in (("qss_hr", ("622A", "QREV")), ("qss_hd", ("622A", "INPAT")), ("qss_ar", ("621A", "QREV"))):
             m = [s for (a, b, *x), s in Q.items() if a == k[0] and b == k[1] and "yes" not in x and "1" not in x]
-            if m: S[i] = f(max(m, key=len))
+            if m: S[i] = max(m, key=len)
             else: ERR[i] = "QSS 계열 없음"
-        c, t, Q = L2.census_zip("QFR"); ph = [a for a, b in c.values() if re.search(r"(?i)pharmaceutical", b)]; print("  QFR 의약품", ph, [(a, b[:40]) for a, b in t.values()][:14])
+        c, t, Q = zp("QFR"); ph = [a for a, b in c.values() if re.search(r"(?i)pharmaceutical", b)]; print("  QFR 의약품", ph, [(a, b[:40]) for a, b in t.values()][:14])
         for i, pat in (("qfr_ph", r"(?i)^net sales, receipts"), ("qfr_op", r"(?i)^income \(loss\) from operations")):
             tp = [a for a, b in t.values() if re.search(pat, b.strip())]; m = [s for (a, b, *_), s in Q.items() if a in ph and b in tp]; print("   ", i, tp, [len(x) for x in m])
-            if m: S[i] = f(max(m, key=len))
+            if m: S[i] = max(m, key=len)
             else: ERR[i] = "QFR 계열 없음"
 
     def bea():
@@ -245,6 +265,13 @@ def load(out):
             for k, pat in (("qfr", r"Quarterly Financial Report--Manufacturing"), ("qss", r"Quarterly Services Survey|Quarterly Services")):
                 c = [dd(*m) for m in re.findall(pat + r".{0,90}?([A-Z][a-z]+) (\d{1,2}), (20\d\d)", x) if m[0] in mm]; c = [q for q in c if q <= NOW.isoformat()]
                 if c and k not in REL: REL[k] = max(c)
+        # 분기 서비스업 조사는 별도 일정표(속보·본보고), 소비지출은 경제분석국 자료 쪽의 '이번 발표' 날짜
+        any_ = lambda x: [q for q in (dd(*m) for m in re.findall(r"([A-Z][a-z]+) (\d{1,2}), (20\d\d)", x) if m[0] in mm) if q <= NOW.isoformat()]
+        for k, u, pat in (("qss", "https://www.census.gov/services/release_schedule.html", r"Quarterly Services Report 20.*"), ("bea", SRC["bea"][2], r"(?i)current release.{0,80}")):
+            try:
+                x = T.txt(page(u)); m = re.search(pat, x, re.S); c = any_(m.group(0)) if m else []; print("  발표일", k, c[-3:], (m.group(0) if m else x)[:160].replace("\n", " "))
+                if c: REL[k] = max(c)
+            except Exception as e: print("  발표일", k, str(e)[:80])
         for y, m in ((NOW.year, NOW.month), ((NOW.replace(day=1) - dt.timedelta(1)).year, (NOW.replace(day=1) - dt.timedelta(1)).month)):
             try: x = T.txt(page(f"https://www.bls.gov/schedule/{y}/{m:02d}_sched_list.htm"))
             except Exception as e: print("  일정표 노동통계국", str(e)[:80]); continue
@@ -261,7 +288,7 @@ def load(out):
         try: return dt.datetime.strptime(x[5:16], "%d %b %Y").date().isoformat()
         except Exception: return None
 
-    JB = {"eu": eu, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": census, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
+    JB = {"eu": eu, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": cens, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
 
     def run(k):
         t = time.time()
@@ -280,7 +307,7 @@ def build(S, REL, ERR, RAW, old):
     for i, (nm, s, tf, u, th, hc, say) in W.items():
         b = {"n": nm, "s": s, "t": tf, "u": u, "th": th, "say": say, **({"hc": hc} if hc else {})}; j = judge(growth(S[i], tf), tf == "q") if S.get(i) else None; p = P.get(i, {})
         if j: j["a"] = float(f"{S[i][j['o'] + '-01']:.4g}"); I[i] = {**b, **j, "ok": True, "got": today, "r": REL.get(s) or (p.get("r") if p.get("o") == j["o"] else None)}
-        else: I[i] = {**{k: p[k] for k in ("o", "v", "n", "h", "md", "lo", "hi", "st", "a", "got", "r") if k in p}, **b, "ok": False, "err": ERR.get(i) or ERR.get("#" + {"qfr": "qss"}.get(s, s)) or "계산할 자료 없음"}; I[i].setdefault("st", "na")
+        else: I[i] = {**{k: p[k] for k in ("o", "v", "c", "h", "md", "lo", "hi", "st", "a", "got", "r") if k in p}, **b, "ok": False, "err": ERR.get(i) or ERR.get("#" + {"qfr": "qss"}.get(s, s)) or "계산할 자료 없음"}; I[i].setdefault("st", "na")
     return {"meta": {"ver": "2026-12-27", "gen": today, "use": "관찰용 — 테마 판정·순위·점수·매수 신호에 쓰지 않음", "ok": sum(x["ok"] for x in I.values()), "all": len(I)},
             "src": {k: list(v) for k, v in SRC.items()}, "i": I, "raw": raw}
 
@@ -293,8 +320,10 @@ def selftest():
     a = dict(s); a.pop(sorted(a)[-2]); assert sorted(a)[-1] not in growth(a, "m3"), "빈 달을 채워 셈함"
     assert judge(growth({k: s[k] for k in sorted(s)[:30]}, "m3"), False)["st"] == "na"
     o = build({"eu_mem": s}, {"eu": "2026-12-16"}, {"#eia8": "HTTPError"}, {"tw_tsmc": {"2026-11-01": 2.0, "2025-11-01": 1.0}}, {"i": {"eia_batt": {"v": 5.0, "st": "mid", "o": "2026-09", "got": "2026-12-01"}}, "raw": {"tw_tsmc": {"2025-11-01": 1.6}}})
-    I = o["i"]; assert I["eu_mem"]["ok"] and I["eu_mem"]["r"] == "2026-12-16"; assert not I["eia_batt"]["ok"] and I["eia_batt"]["v"] == 5.0 and I["eia_batt"]["got"] == "2026-12-01" and I["eia_batt"]["err"] == "HTTPError"
+    I = o["i"]; assert I["eu_mem"]["n"] == W["eu_mem"][0] and I["eu_mem"]["c"] == 60, "이름이 덮임"; assert I["eu_mem"]["ok"] and I["eu_mem"]["r"] == "2026-12-16"; assert not I["eia_batt"]["ok"] and I["eia_batt"]["v"] == 5.0 and I["eia_batt"]["got"] == "2026-12-01" and I["eia_batt"]["err"] == "HTTPError"
     assert I["tw_tsmc"]["v"] == 25.0 and I["tw_tsmc"]["st"] == "na", I["tw_tsmc"]; assert "v" not in I["waymo"] and I["waymo"]["st"] == "na"
+    b = io.BytesIO(); z = zipfile.ZipFile(b, "w"); z.writestr("Q-mf.csv", "CATEGORIES\ncat_idx,cat_code,cat_desc,cat_indent\n1,622A,Hospitals,0\n\nDATA TYPES\ndt_idx,dt_code,dt_desc,dt_unit\n1,QREV,Revenue,M\n\nTIME PERIODS\nper_idx,per_name\n1,Q3-2026\n\nDATA\nper_idx,cat_idx,dt_idx,et_idx,geo_idx,is_adj,val\n1,1,1,0,1,0,477800\n1,1,1,1,1,0,9.9\n"); z.close()
+    assert census(b.getvalue())[2] == {("622A", "QREV", "0"): {"2026-09-01": 477800.0}}, census(b.getvalue())
     assert set(EU) | set(TWS) | set(USQ) <= set(W) and all(w[1] in SRC for w in W.values()); print("자체 시험 통과 — 상태 5가지·빈 달·지난 값 보존·받은 달 안 고침")
 
 
