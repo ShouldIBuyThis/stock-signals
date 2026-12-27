@@ -13,7 +13,7 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
 .pk p{margin:0}
 .pk-hd{display:flex;align-items:center;gap:8px;min-height:44px}
 .pk-hd b{font-size:17px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
-.pk-hd small{flex:1;font-size:12px;color:var(--muted);white-space:nowrap}
+.pk-hd small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted);white-space:nowrap}
 .pk-hd .n{font-size:12.5px;color:var(--muted);white-space:nowrap}.pk-hd .n i{font-style:normal;font-weight:700;color:var(--cx-ac)}
 .holdpanel .pk .pk-run{flex:none;min-height:40px;padding:0 17px;border-radius:12px;background:var(--pk-b);color:#fff;font-size:14px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
 .holdpanel .pk .pk-run.re{padding:0 0 0 4px;background:none;color:var(--cx-ac);font-size:12.5px}
@@ -37,7 +37,7 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
 .pk-rep dt{font-size:12px;color:var(--muted)}.pk-rep dd{margin:0;font-size:16px;line-height:1.35;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pk-w{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--reason)}.pk-w:first-child{border-top:0;padding-top:0}.pk-w b{display:block;font-weight:600;color:var(--ink)}
 .pk-t{width:100%;border-collapse:collapse;font-size:12px}.pk-t th,.pk-t td{padding:5px 0 5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}.pk-t th{font-weight:600}.pk-t :is(th,td):first-child{padding-left:0;text-align:left;white-space:normal}
-@media (max-width:380px){.pk-r .h{font-size:12.5px}.pk-r .h small{font-size:11px;margin-left:3px}}
+@media (max-width:380px){.pk-hd{gap:5px}.pk-hd b{font-size:16px}.pk-hd small,.pk-hd .n,.holdpanel .pk .pk-run.re{font-size:11.5px}.holdpanel .pk .pk-run.re{padding-left:2px}.pk-r .h{font-size:12.5px}.pk-r .h small{font-size:11px;margin-left:3px}}
 .holdpanel .pk .pk-more{display:block;width:100%;min-height:46px;text-align:center;font-size:13px;font-weight:600;color:var(--cx-ac)}
 .pk-b{padding:0 0 2px}.pk-b>.pk-f:last-of-type{border-bottom:0}.pk-b .pk-f>summary{min-height:40px;font-size:13px;font-weight:500;color:var(--reason)}.pk-b .pk-f>div>.pk-s:first-child{border-top:0}
 .pk-s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}

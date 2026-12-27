@@ -82,8 +82,8 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
     /* 별표 해제가 바로 반영 · 닫았다 열어도 결과 유지 · 종목 카드로 이동 · 별표 없음 */
     const h = await p.evaluate(() => { const n = () => holdPanel.querySelectorAll('#pkList .pk-it').length, a = n(); holdPanel.querySelector('[data-remove-hold]').click(); const b = n(); toggleHoldPanel(false); toggleHoldPanel(true); return [a, b, n()]; });
     ok(`${t}: 별표를 빼면 바로 줄고, 닫았다 열어도 그대로`, h[1] === h[0] - 1 && h[2] === h[1], h.join());
-    const go = await p.evaluate(() => { const k = document.querySelector('[data-pkrow]').dataset.pkrow; if (__pkKit.PK.open !== k) document.querySelector('[data-pkrow]').click(); document.querySelector('.pk-go').click(); return [k, holdPanel.classList.contains('hidden')]; }); await p.waitForTimeout(1200);
-    ok(`${t}: '종목 카드'를 누르면 전체순위의 그 종목으로`, go[1] && await p.evaluate(k => { const c = document.querySelector(`.stock[data-tk="${k}"]`), q = c && c.getBoundingClientRect(); return !!q && q.top < innerHeight && q.bottom > 0; }, go[0]), go[0]);
+    const go = await p.evaluate(() => { const k = document.querySelector('[data-pkrow]').dataset.pkrow; if (__pkKit.PK.open !== k) document.querySelector('[data-pkrow]').click(); document.querySelector('.pk-go').click(); return [k, holdPanel.classList.contains('hidden')]; }); const t0 = Date.now(), at = await p.waitForFunction(k => { const c = document.querySelector(`.stock[data-tk="${k}"]`), q = c && c.getBoundingClientRect(); return !!q && q.top < innerHeight && q.bottom > 0; }, go[0], { timeout: 8000 }).then(() => true, () => false);   /* 느린 컴퓨터에서는 순위 화면을 그리는 데 1초 넘게 걸린다 */
+    ok(`${t}: '종목 카드'를 누르면 전체순위의 그 종목으로`, go[1] && at, `${go[0]} ${Date.now() - t0}ms`);
     const e = await p.evaluate(() => { state.holdings = []; toggleHoldPanel(true); return [holdPanel.querySelector('[data-pkrun]').disabled, holdPanel.querySelector('.pk').innerText]; });
     ok(`${t}: 별표가 없으면 안내만 · 오류 없음`, e[0] && /별표로 담은 종목이 없어요/.test(e[1]) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
