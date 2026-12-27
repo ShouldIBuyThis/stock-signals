@@ -25,11 +25,13 @@ def mod(n, f):
 # 출처: 기관, 자료 이름, 주소, 갱신 주기
 SRC = {
     "eu": ("유럽연합 통계국(Eurostat)", "제품별 무역 통계(EU 27개국과 그 밖의 나라 사이)", "https://ec.europa.eu/eurostat/web/international-trade-in-goods/database", "매달"),
+    "eup": ("유럽연합 통계국(Eurostat)", "업종별 공장 생산 지수", "https://ec.europa.eu/eurostat/web/short-term-business-statistics", "매달"),
     "eus": ("유럽연합 통계국(Eurostat)", "서비스업 매출 지수(EU 27개국)", "https://ec.europa.eu/eurostat/web/short-term-business-statistics", "매달"),
     "eia8": ("미국 에너지정보청(EIA)", "발전소 등록 자료(EIA-860M)", "https://www.eia.gov/electricity/data/eia860m/", "매달"),
     "eia6": ("미국 에너지정보청(EIA)", "전력 판매 자료(EIA-861M)", "https://www.eia.gov/electricity/data/eia861m/", "매달"),
     "usa": ("미국 재무부 USAspending", "연방정부 계약 기록", "https://www.usaspending.gov/", "매일(국방부는 약 90일 늦게 공개)"),
     "cpuc": ("캘리포니아 공공사업위원회(CPUC)", "로보택시 분기 운행 보고", "https://www.cpuc.ca.gov/regulatory-services/licensing/transportation-licensing-and-analysis-branch/autonomous-vehicle-programs/quarterly-reporting", "분기"),
+    "nsf": ("미국 국립과학재단(NSF)", "연구 과제 선정 기록", "https://www.nsf.gov/awardsearch/", "매일"),
     "twse": ("대만증권거래소", "상장사 월매출 공시", "https://openapi.twse.com.tw/", "매달"),
     "qfr": ("미국 인구조사국", "분기 기업 재무 조사(QFR)", "https://www.census.gov/econ/qfr/", "분기"),
     "qss": ("미국 인구조사국", "분기 서비스업 조사(QSS)", "https://www.census.gov/services/", "분기"),
@@ -97,11 +99,34 @@ W = {
     "eu_glp": ("호르몬 의약품 수입", "eu", "m3", "유로", ["obesity"], "glp", "인슐린을 뺀 호르몬 약이에요. 비만약만 따로 세지 않아요"),
     "mcd_zep": ("젭바운드 처방(메디케이드)", "mcd", "q", "건", ["obesity"], "glp", "릴리의 비만약이에요"),
     "mcd_weg": ("위고비 처방(메디케이드)", "mcd", "q", "건", ["obesity"], "glp", "노보 노디스크의 비만약이에요"),
+    # 3차 추가(docs/2026-12-27-theme-direct3-result.md): 최근 60개월(20분기)에 빈 칸이 없는 것만
+    "eu_mem_kr": ("한국산 메모리 반도체 수입(EU)", "eu", "m3", "유로", ["hbm"], "", "EU가 한국에서 산 메모리 칩이에요. HBM만 따로 세지 않아요"),
+    "nl_seq": ("네덜란드의 한국·대만행 반도체 장비 수출", "eu", "m3", "유로", ["semi_equip"], "", "노광장비가 들어 있는 품목이에요. 몇 대에 크게 출렁여요"),
+    "eu_acc": ("컴퓨터 부품·가속기 보드 수입", "eu", "m3", "유로", ["ai_infra"], "", "AI 서버용 보드와 일반 컴퓨터 부품이 함께 들어 있어요"),
+    "tw_cool": ("대만 서버 냉각·전원 회사 매출(AVC·델타)", "twse", "m1", "대만달러", ["ai_infra", "datacenter"], "", "AI 서버의 냉각 장치와 전원 장치를 만드는 회사예요"),
+    "eu_fibr": ("광섬유 수입", "eu", "m3", "유로", ["optical"], "", "광케이블을 만드는 재료예요"),
+    "tw_opt": ("대만 광부품 회사 매출(5개사)", "twse", "m1", "대만달러", ["optical"], "", "광모듈에 들어가는 레이저·칩을 만드는 회사예요"),
+    "eu_trfp": ("변압기·전동기 공장 생산(EU)", "eup", "m3", "지수", ["grid"], "", "값이 아니라 생산한 양이에요. 전동기가 함께 들어 있어요"),
+    "eu_hv": ("고압 전선 수입", "eu", "m3", "유로", ["grid"], "", "1,000볼트가 넘는 전선이에요"),
+    "eu_fuel": ("원전 연료 수출입", "eu", "m12", "유로", ["nuclear", "smr", "uranium"], "", "EU가 사고판 원전용 핵연료예요. SMR만 따로 세지 않아요"),
+    "eu_lift": ("운반·하역 기계 공장 생산(EU)", "eup", "m3", "지수", ["robotics"], "", "물류 자동화 기계와 크레인이 함께 들어 있어요. 로봇만 따로 세지 않아요"),
+    "tw_rob": ("대만 로봇 부품 회사 매출(하이윈·에어텍)", "twse", "m1", "대만달러", ["robotics"], "", "로봇이 움직이는 데 쓰는 부품을 만드는 회사예요"),
+    "eu_lidar": ("레이더·거리 측정기 수입", "eu", "m3", "유로", ["autonomous"], "", "라이다가 들어 있는 품목이에요. 자동차용만 따로 세지 않아요"),
+    "us_cyb2": ("미국 정부 사이버보안 계약(설명 기준)", "usa", "m12", "달러", ["cyber"], "", "계약 설명에 사이버보안이 적힌 것이에요. 기업 구독 매출은 빠져 있어요"),
+    "nsf_qnt": ("미국 양자컴퓨팅 새 연구 과제", "nsf", "q", "건", ["quantum"], "", "정부가 지원하는 연구 과제 수예요. 기업 매출이 아니에요"),
+    "ctg_p1": ("회사가 새로 등록한 1상 임상시험", "ctg", "q", "건", ["biotech"], "bio", "신약 개발의 첫 단계 임상 수예요"),
+    "dk_php": ("덴마크 의약품 공장 생산", "eup", "m3", "지수", ["obesity"], "glp", "위고비를 만드는 노보 노디스크가 있는 나라예요. 다른 약도 들어 있어요"),
+    "eu_medp": ("의료용 전자기기 공장 생산(EU)", "eup", "m3", "지수", ["healthcare"], "dev", "영상 진단기 같은 전자 의료기기의 생산량이에요"),
 }
 EU = {"eu_mem": "m854232", "eu_gpu": "m847180", "eu_srv": "m847150", "eu_fib": "m854470", "eu_net": "m851762", "eu_seq": "m848620 x848620", "eu_trf": "m850421 m850422 m850423 m853720", "eu_batt": "m850760",
       "eu_rob": "m847950 m842870 x847950 x842870", "eu_uran": "m284420 m284410", "eu_uas": "m880622 m880623", "eu_mag": "m850511", "eu_dev": "m901890", "eu_mab": "m300215",
       "eu_cpu": "m854231", "eu_wfr": "m381800", "eu_rx": "m840140", "eu_li": "m283691 m282520", "eu_cu": "m740311", "eu_sat": "x880260", "eu_glp": "m300439"}
-TWS = {"tw_dram": ("2408", "2344"), "tw_tsmc": ("2330",), "tw_srv": ("2382", "6669", "3231"), "tw_net": ("2345",), "tw_trf": ("1519",)}
+# 나라를 정해 받는 무역 [(보고국, 상대국, 1 수입 / 2 수출, 품목)] — 더해서 쓴다
+_E, _X = "EU27_2020", "EXT_EU27_2020"
+EUX = {"eu_mem_kr": [(_E, "KR", 1, "854232")], "nl_seq": [("NL", "KR", 2, "848620"), ("NL", "TW", 2, "848620")], "eu_acc": [(_E, _X, 1, "847330")], "eu_fibr": [(_E, _X, 1, "900110")], "eu_hv": [(_E, _X, 1, "854460")],
+       "eu_fuel": [(_E, _X, 1, "840130"), (_E, _X, 2, "840130")], "eu_lidar": [(_E, _X, 1, "852610"), (_E, _X, 1, "901510")]}
+EUP = {"eu_trfp": (_E, "C2711"), "eu_lift": (_E, "C2822"), "eu_medp": (_E, "C266"), "dk_php": ("DK", "C21")}      # 공장 생산 지수(업종)
+TWS = {"tw_cool": ("3017", "2308"), "tw_opt": ("2455", "3450", "3081", "4979", "3363"), "tw_rob": ("2049", "1590"), "tw_dram": ("2408", "2344"), "tw_tsmc": ("2330",), "tw_srv": ("2382", "6669", "3231"), "tw_net": ("2345",), "tw_trf": ("1519",)}
 USQ = {"us_dod": "dod", "us_space": "space", "us_uas": "uas", "us_cyb": "cyb", "us_qnt": "qnt"}
 
 
@@ -169,6 +194,30 @@ def load(out):
     def eus():
         T.eusvc(); D = J("EUSVC"); REL["eus"] = D.pop("_upd", None); S["eu_sw"], S["eu_dat"] = D["M|J62|CA"], D["M|J63|CA"]
 
+    def jst(u):
+        j = json.loads(get(u, to=120)[2]); ti = j["dimension"]["time"]["category"]["index"]; return {t + "-01": j["value"][str(k)] for t, k in ti.items() if j["value"].get(str(k)) is not None}, str(j.get("updated"))[:10]
+
+    def eux():
+        for i, L in EUX.items():
+            try: P = [jst(f"https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/ds-045409?format=JSON&lang=en&freq=M&reporter={a}&partner={b}&flow={c}&indicators=VALUE_IN_EUROS&product={p}&sinceTimePeriod={NOW.year - 9}-01")[0] for a, b, c, p in L]; S[i] = {t: sum(p[t] for p in P) for t in sorted(set.intersection(*[set(p) for p in P]))}
+            except Exception as e: ERR[i] = f"{type(e).__name__} {str(e)[:80]}"
+
+    def eup():
+        for i, (g, n) in EUP.items():
+            for ad in ("CA", "SCA", "NSA"):
+                try: v, up = jst(f"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sts_inpr_m?format=JSON&lang=en&freq=M&nace_r2={n}&s_adj={ad}&unit=I21&geo={g}&sinceTimePeriod={NOW.year - 9}")
+                except Exception as e: ERR[i] = f"{type(e).__name__} {str(e)[:80]}"; continue
+                if v: S[i] = v; REL["eup"] = up; break
+
+    def nsf():
+        o = {}
+        for y in range(NOW.year - 7, NOW.year + 1):
+            for k in range(4):
+                a, b = dt.date(y, k * 3 + 1, 1), dt.date(y, k * 3 + 3, (31, 30, 30, 31)[k])
+                if b >= NOW: continue
+                o[f"{y}-{k * 3 + 3:02d}-01"] = int(json.loads(get(f"https://api.nsf.gov/services/v1/awards.json?keyword=%22quantum+computing%22&dateStart={a:%m/%d/%Y}&dateEnd={b:%m/%d/%Y}&printFields=id&rpp=1")[2])["response"]["metadata"]["totalCount"]); time.sleep(.35)
+        S["nsf_qnt"] = o; REL["nsf"] = NOW.isoformat()
+
     def eia8():
         T.eia860(); D = J("EIA860"); REL["eia8"] = httpdate(D.get("_mod")); end = max(D["Operating|solar"])
         for i, k in (("eia_batt", "Operating|batt"), ("eia_solar", "Operating|solar")):
@@ -192,11 +241,19 @@ def load(out):
         for i, k in USQ.items():
             if k in D: S[i] = {d: v for d, v in D[k].items() if d <= (cut if k in ("dod", "space", "uas", "qnt") else shift(cut, 2))}
             else: ERR[i] = "계약 기록 응답 없음"
+        try:                                                                 # 설명에 cybersecurity가 적힌 계약. 국방부 몫이 늦게 공개돼 최근 석 달은 뺀다
+            v = {}
+            for x in json.loads(get("https://api.usaspending.gov/api/v2/search/spending_over_time/", {"group": "month", "filters": {"keywords": ["cybersecurity"], "award_type_codes": ["A", "B", "C", "D"], "time_period": [{"start_date": f"{NOW.year - 9}-10-01", "end_date": NOW.isoformat()}]}}, to=120)[2])["results"]:
+                fy, m = int(x["time_period"]["fiscal_year"]), int(x["time_period"]["month"]); v[f"{fy - 1 if m <= 3 else fy}-{(m + 8) % 12 + 1:02d}-01"] = float(x["aggregated_amount"])
+            S["us_cyb2"] = {d: a for d, a in v.items() if d <= cut}
+        except Exception as e: ERR["us_cyb2"] = f"{type(e).__name__} {str(e)[:80]}"
         REL["usa"] = NOW.isoformat()
 
     def twse():
         R = list(csv.DictReader(io.StringIO(get("https://mopsfin.twse.com.tw/opendata/t187ap05_L.csv")[2].decode("utf-8-sig", "replace"))))
         ym = R[0]["資料年月"]; d = f"{int(ym[:-2]) + 1911}-{ym[-2:]}-01"; od = R[0]["出表日期"]; REL["twse"] = f"{int(od[:-4]) + 1911}-{od[-4:-2]}-{od[-2:]}"; by = {r["公司代號"].strip(): r for r in R}
+        try: by.update({r["公司代號"].strip(): r for r in csv.DictReader(io.StringIO(get("https://mopsfin.twse.com.tw/opendata/t187ap05_O.csv")[2].decode("utf-8-sig", "replace"))) if r["資料年月"] == ym})      # 장외 시장. 같은 달 자료만
+        except Exception as e: print("  대만 장외", type(e).__name__, str(e)[:80])
         for i, cs in TWS.items():
             try: RAW[i] = {d: sum(float(by[c]["營業收入-當月營收"]) for c in cs) * 1000, shift(d, -12): sum(float(by[c]["營業收入-去年當月營收"]) for c in cs) * 1000}
             except Exception as e: ERR[i] = f"{type(e).__name__} {str(e)[:60]}"
@@ -249,13 +306,16 @@ def load(out):
         if D["dev"].get("err"): S.pop("fda_dev"); ERR["fda_dev"] = "일부 해를 못 받음"
 
     def ctg():
+        S["ctg_p23"], S["ctg_p1"] = ctgq("PHASE2 OR PHASE3"), ctgq("PHASE1"); REL["ctg"] = NOW.isoformat()
+
+    def ctgq(ph):
         b = "https://clinicaltrials.gov/api/v2/studies?countTotal=true&pageSize=1&fields=NCTId&filter.advanced="; o = {}
         for y in range(NOW.year - 7, NOW.year + 1):
             for k in range(4):
                 a, e = f"{y}-{k * 3 + 1:02d}-01", f"{y}-{k * 3 + 3:02d}-{(31, 30, 30, 31)[k]}"
                 if e >= NOW.isoformat(): continue
-                o[f"{y}-{k * 3 + 3:02d}-01"] = H.J(get(b + H.q(f"AREA[StudyFirstPostDate]RANGE[{a},{e}] AND AREA[LeadSponsorClass]INDUSTRY AND AREA[Phase](PHASE2 OR PHASE3)"))[2])["totalCount"]; time.sleep(.35)
-        S["ctg_p23"] = o; REL["ctg"] = NOW.isoformat()
+                o[f"{y}-{k * 3 + 3:02d}-01"] = H.J(get(b + H.q(f"AREA[StudyFirstPostDate]RANGE[{a},{e}] AND AREA[LeadSponsorClass]INDUSTRY AND AREA[Phase]({ph})"))[2])["totalCount"]; time.sleep(.35)
+        return o
 
     def mcd():
         I = H.mcat("State Drug Utilization Data"); ys = {int(m[1]): v for t, v in I.items() for m in [re.search(r"State Drug Utilization Data (20\d\d)$", t.strip())] if m}
@@ -302,7 +362,7 @@ def load(out):
         try: return dt.datetime.strptime(x[5:16], "%d %b %Y").date().isoformat()
         except Exception: return None
 
-    JB = {"eu": eu, "eus": eus, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": cens, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
+    JB = {"eu": eu, "eux": eux, "eup": eup, "nsf": nsf, "eus": eus, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": cens, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
 
     def run(k):
         t = time.time()
@@ -338,7 +398,7 @@ def selftest():
     assert I["tw_tsmc"]["v"] == 25.0 and I["tw_tsmc"]["st"] == "na", I["tw_tsmc"]; assert "v" not in I["waymo"] and I["waymo"]["st"] == "na"
     b = io.BytesIO(); z = zipfile.ZipFile(b, "w"); z.writestr("Q-mf.csv", "CATEGORIES\ncat_idx,cat_code,cat_desc,cat_indent\n1,622A,Hospitals,0\n\nDATA TYPES\ndt_idx,dt_code,dt_desc,dt_unit\n1,QREV,Revenue,M\n\nTIME PERIODS\nper_idx,per_name\n1,Q3-2026\n\nDATA\nper_idx,cat_idx,dt_idx,et_idx,geo_idx,is_adj,val\n1,1,1,0,1,0,477800\n1,1,1,1,1,0,9.9\n"); z.close()
     assert census(b.getvalue())[2] == {("622A", "QREV", "0"): {"2026-09-01": 477800.0}}, census(b.getvalue())
-    assert set(EU) | set(TWS) | set(USQ) <= set(W) and all(w[1] in SRC for w in W.values()); print("자체 시험 통과 — 상태 5가지·빈 달·지난 값 보존·받은 달 안 고침")
+    assert set(EU) | set(EUX) | set(EUP) | set(TWS) | set(USQ) <= set(W) and all(w[1] in SRC for w in W.values()); print("자체 시험 통과 — 상태 5가지·빈 달·지난 값 보존·받은 달 안 고침")
 
 
 if __name__ == "__main__":
