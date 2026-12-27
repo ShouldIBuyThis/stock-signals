@@ -151,7 +151,41 @@ def selftest():
     assert sum(len(v[0].split()) for v in TWO.values()) == 35; print("자체 시험 통과")
 
 
+# ── 3차: 새 직접 자료와 지금 쓰는 간접 지표 — 사전 등록 docs/2026-12-27-theme-direct3-prereg.md ──────────────
+THREE = {"eu_mem_kr": ("y3", ["hbm"]), "nl_seq": ("y3", ["semi_equip"]), "eu_acc": ("y3", ["ai_infra", "ai_semi"]), "eu_fibp": ("y3", ["optical"]), "eu_fibr": ("y3", ["optical"]), "eu_trfp": ("y3", ["grid"]), "eu_hv": ("y3", ["grid"]),
+         "eu_fuel": ("s12", ["nuclear", "smr", "uranium"]), "eu_lift": ("y3", ["robotics"]), "eu_lidar": ("y3", ["autonomous"]), "us_cyb2": ("s12", ["cyber"]), "nsf_qnt": ("q", []), "bls_bio": ("y3", ["biotech"]), "ctg_p1": ("q", ["biotech"]),
+         "ie_pep": ("s12", ["obesity"]), "dk_glp": ("s12", ["obesity"]), "dk_php": ("y3", ["obesity"]), "eu_medp": ("y3", ["healthcare"])}
+
+
+def three(p):
+    H.newdata = lambda _p: ({}, None)
+    asof, keys, C, T, Z, MT, S, TF, _ = H.gather(p); D = json.load(open(f"{p}/THIRD.json")); now = pd.Timestamp.now().normalize(); this = now.replace(day=1); R, V = [], []
+    cls = json.load(open(os.path.join(HERE, "theme-direct-rel1.json")))["cls"]
+    for i, (tf, ths) in THREE.items():
+        if not D.get(i): log(f"\n■ {i} 자료 없음"); V.append([i, None]); continue
+        s = H.ser(D[i]); s = s[s.index < ((now - pd.Timedelta(days=95)).replace(day=1) if i == "us_cyb2" else this)]
+        if tf == "q": y = (s / s.shift(4) - 1) * 100
+        else:
+            s = s.asfreq("MS"); a = s.rolling(12).sum() if tf == "s12" else s.rolling(3).mean(); y = (a / a.shift(12) - 1) * 100
+        y = y.replace([np.inf, -np.inf], np.nan).dropna()
+        if not len(y): log(f"\n■ {i} 셀 수 있는 달 없음"); V.append([i, None]); continue
+        w = y.iloc[-(20 if tf == "q" else 60):]; V.append([i, f"{y.index[0]:%Y-%m}", f"{y.index[-1]:%Y-%m}", round(float(y.iloc[-1]), 1), round(float(w.median()), 1), len(w)])
+        log(f"\n■ {i} {V[-1][1:]} · 1년 전/반년 전 {[round(float(y.iloc[-k]), 1) for k in ((5, 3) if tf == 'q' else (13, 7)) if len(y) >= k]}")
+        if tf == "q": y = monthly(y, True)
+        for th in ths:
+            for it in TE.MAP[th].split():
+                k = it.lstrip("-")
+                if cls.get(th, {}).get(k) != "P" or k not in T: continue
+                x = monthly(T[k], MT[k][2] is not None and TF[k] in (L2.Q4, L2.D4)) * (-1 if it[0] == "-" else 1)
+                j = pd.concat([x, y], axis=1).dropna(); a, b = j[j.index < CUT], j[j.index >= CUT]; ra, rb = rho(a), rho(b); g = grade(ra, rb, len(a), len(b))
+                log(f"   {th:<10} {k:<13} {(TE.N.get(k) or TE.U.get(k))[0][:22]:<22} 앞 {ra:+.2f}({len(a)}) 뒤 {rb:+.2f}({len(b)}) 뒤 90% {ci(b)} → {g}")
+                R.append([i, th, k, None if ra != ra else round(ra, 2), len(a), None if rb != rb else round(rb, 2), len(b), g])
+    n = {}
+    for r in R: n[r[7]] = n.get(r[7], 0) + 1
+    log(f"\n짝 {len(R)}개 {n}"); log("JSON3 " + json.dumps({"R": R, "V": V}, ensure_ascii=False, separators=(",", ":")))
+
+
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--data"); a.add_argument("--two", action="store_true"); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument("--data"); a.add_argument("--two", action="store_true"); a.add_argument("--three", action="store_true"); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
     if a.selftest: selftest()
-    else: (two if a.two else main)(a.data)
+    else: (three if a.three else two if a.two else main)(a.data)

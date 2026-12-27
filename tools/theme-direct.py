@@ -267,7 +267,74 @@ def eusvc():
     save("EUSVC", D); return "\n".join(r)
 
 
-JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc, "DEFS": defs, "SHAPES": shapes, "EUSVC": eusvc}
+# ── 9. 3차 후보(사전 등록 docs/2026-12-27-theme-direct3-prereg.md) — 나라별 무역, 업종별 공장 생산, 회사 월매출, 과제·임상·고용
+XT = {  # 이름: [(보고국, 상대국, 1 수입 / 2 수출, 품목)] — 더해서 쓴다
+    "eu_mem_kr": [("EU27_2020", "KR", 1, "854232")], "nl_seq": [("NL", "KR", 2, "848620"), ("NL", "TW", 2, "848620")], "eu_acc": [("EU27_2020", "EXT_EU27_2020", 1, "847330")],
+    "eu_fibr": [("EU27_2020", "EXT_EU27_2020", 1, "900110")], "eu_hv": [("EU27_2020", "EXT_EU27_2020", 1, "854460")], "eu_fuel": [("EU27_2020", "EXT_EU27_2020", 1, "840130"), ("EU27_2020", "EXT_EU27_2020", 2, "840130")],
+    "eu_lidar": [("EU27_2020", "EXT_EU27_2020", 1, "852610"), ("EU27_2020", "EXT_EU27_2020", 1, "901510")], "ie_pep": [("IE", "US", 2, "293719")], "dk_glp": [("DK", "US", 2, "300439")]}
+XP = {"eu_fibp": ("EU27_2020", "C2731"), "eu_trfp": ("EU27_2020", "C2711"), "eu_lift": ("EU27_2020", "C2822"), "eu_medp": ("EU27_2020", "C266"), "dk_php": ("DK", "C21")}      # 산업생산 지수(물량)
+XW = {"tw_cool": ("3017", "2308"), "tw_opt": ("2455", "3450", "3081", "4979", "3363"), "tw_rob": ("2049", "1590")}
+
+
+def gap(d, q=False):
+    """최근 60개월(분기는 20분기)에 비어 있는 칸 수. 끝은 그 자료의 마지막 관측월."""
+    k = sorted(d)
+    if not k: return None
+    y, m, n = int(k[-1][:4]), int(k[-1][5:7]), 0
+    for _ in range(20 if q else 60):
+        n += f"{y}-{m:02d}-01" not in d; m -= 3 if q else 1
+        if m < 1: y, m = y - 1, m + 12
+    return n
+
+
+def third():
+    r, D = [], {}
+    def put(i, d, q=False): D[i] = d; r.append(f"  {i} {cov(d)} · 최근 구간 빈 칸 {gap(d, q)}")
+    for i, L in XT.items():
+        P = []
+        for rp, pt, fl, c in L:
+            u = f"https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/ds-045409?format=JSON&lang=en&freq=M&reporter={rp}&partner={pt}&flow={fl}&indicators=VALUE_IN_EUROS&product={c}&sinceTimePeriod=2010-01"
+            try: j = json.loads(get(u, to=120)[2]); ti = j["dimension"]["time"]["category"]["index"]; P.append({t + "-01": j["value"][str(k)] for t, k in ti.items() if j["value"].get(str(k)) is not None})
+            except Exception as e: r.append(f"  {i} {rp} {pt} {c} 실패 {type(e).__name__} {str(e)[:140]}")
+        if len(P) == len(L): put(i, {t: sum(p[t] for p in P) for t in sorted(set.intersection(*[set(p) for p in P]))})
+    for i, (g, n) in XP.items():
+        for ad in ("CA", "SCA", "NSA"):
+            u = f"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/sts_inpr_m?format=JSON&lang=en&freq=M&nace_r2={n}&s_adj={ad}&unit=I21&geo={g}&sinceTimePeriod=2009"
+            try: j = json.loads(get(u, to=90)[2]); ti = j["dimension"]["time"]["category"]["index"]; v = {t + "-01": j["value"][str(k)] for t, k in ti.items() if str(k) in j["value"]}
+            except Exception as e: r.append(f"  {i} {n} {ad} 실패 {type(e).__name__} {str(e)[:120]}"); continue
+            if v: put(i, v); D["_upd_p"] = str(j.get("updated"))[:10]; break
+            r.append(f"  {i} {n} {ad} 값 없음")
+    import csv
+    R = {}
+    for nm, u in (("상장", "https://mopsfin.twse.com.tw/opendata/t187ap05_L.csv"), ("장외", "https://mopsfin.twse.com.tw/opendata/t187ap05_O.csv")):
+        try: X = list(csv.DictReader(io.StringIO(get(u)[2].decode("utf-8-sig", "replace")))); R.update({x["公司代號"].strip(): x for x in X}); r.append(f"  대만 {nm} {len(X)}개사 {X[0]['資料年月']}")
+        except Exception as e: r.append(f"  대만 {nm} 실패 {type(e).__name__} {str(e)[:120]}")
+    for i, cs in XW.items(): r.append(f"  {i} 있음 {[c for c in cs if c in R]} 없음 {[c for c in cs if c not in R]}"); D["_" + i] = {c: R[c] for c in cs if c in R}
+    try:
+        j = json.loads(get("https://api.usaspending.gov/api/v2/search/spending_over_time/", {"group": "month", "filters": {"keywords": ["cybersecurity"], "award_type_codes": ["A", "B", "C", "D"], "time_period": [{"start_date": "2011-10-01", "end_date": NOW.isoformat()}]}}, to=120)[2]); v = {}
+        for x in j["results"]:
+            fy, m = int(x["time_period"]["fiscal_year"]), int(x["time_period"]["month"]); mm = (m + 8) % 12 + 1; v[f"{fy - 1 if m <= 3 else fy}-{mm:02d}-01"] = float(x["aggregated_amount"])
+        put("us_cyb2", v)
+    except Exception as e: r.append(f"  us_cyb2 실패 {type(e).__name__} {str(e)[:140]}")
+    def quarters(i, y0, f):
+        o = {}
+        for y in range(y0, NOW.year + 1):
+            for k in range(4):
+                a, b = dt.date(y, k * 3 + 1, 1), dt.date(y, k * 3 + 3, (31, 30, 30, 31)[k])
+                if b >= NOW: continue
+                try: o[f"{y}-{k * 3 + 3:02d}-01"] = f(a, b)
+                except Exception as e: r.append(f"  {i} {y} {k + 1}분기 실패 {type(e).__name__} {str(e)[:100]}"); return put(i, o, True)
+                time.sleep(.35)
+        put(i, o, True)
+    quarters("nsf_qnt", 2012, lambda a, b: int(json.loads(get(f"https://api.nsf.gov/services/v1/awards.json?keyword=%22quantum+computing%22&dateStart={a:%m/%d/%Y}&dateEnd={b:%m/%d/%Y}&printFields=id&rpp=1")[2])["response"]["metadata"]["totalCount"]))
+    quarters("ctg_p1", 2012, lambda a, b: json.loads(get(f"https://clinicaltrials.gov/api/v2/studies?countTotal=true&pageSize=1&fields=NCTId&filter.advanced=AREA%5BStudyFirstPostDate%5DRANGE%5B{a}%2C{b}%5D%20AND%20AREA%5BLeadSponsorClass%5DINDUSTRY%20AND%20AREA%5BPhase%5DPHASE1")[2])["totalCount"])
+    try:
+        o, _ = mod("es", "econ_sources.py").bls_v1(["CES6054171401"], 2009, NOW.year); put("bls_bio", {f"{d:%Y-%m}-01": float(v) for d, v in o["CES6054171401"].dropna().items()})
+    except Exception as e: r.append(f"  bls_bio 실패 {type(e).__name__} {str(e)[:140]}")
+    save("THIRD", D); return "\n".join(r)
+
+
+JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc, "DEFS": defs, "SHAPES": shapes, "EUSVC": eusvc, "THIRD": third}
 
 
 def one(k):
