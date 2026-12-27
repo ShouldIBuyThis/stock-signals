@@ -14,6 +14,8 @@ on:
       - 'nb-detail.js'
       - 'themeflow.js'
       - 'theme-env.js'
+      - 'expert-view.js'
+      - 'backtest/theme_rel*.json'
       - 'help-ui.js'
       - 'main-ui.js'
       - 'cart-ui.js'
@@ -38,6 +40,10 @@ on:
       - 'tools/test-ai-ui.js'
       - 'tools/test-fin-ui.js'
       - 'tools/test-theme-env.js'
+      - 'tools/test-expert-ui.js'
+      - 'tools/test-expert-view.py'
+      - 'tools/theme-env.py'
+      - 'tools/econ-dash.py'
       - 'tools/fin-industry.py'
       - 'tools/ai_freeze.py'
       - 'tools/ai-freeze.json'
@@ -132,6 +138,12 @@ jobs:
           python tools/theme-env.py --selftest
           node tools/test-theme-env.js
           BROWSER=webkit node tools/test-theme-env.js
+      - name: 전문가 요약(네 모델 순위·적중률이 자료 그대로 · 자동 전환 없음 · 초보자 화면 그대로 · 펼침과 팝업 전부 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/test-expert-view.py
+          node tools/test-expert-ui.js
+          BROWSER=webkit node tools/test-expert-ui.js
       - name: 모바일·PC 표시
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |

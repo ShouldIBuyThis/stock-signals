@@ -14,10 +14,11 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.addInitScript(m => localStorage.setItem('id_mode', m), o.mode || 'pro');
     await p.goto(base + (o.en ? '?lang=en' : '')); await p.waitForFunction(() => typeof state !== 'undefined' && state.data && window.__brKit && window.__aiData, null, { timeout: 60000 }); return p;
   };
-  const econ = async p => { await p.click('#tabs [data-tab="econ"]'); await p.waitForSelector('#ecTab .ev-bar', { timeout: 30000 }); await p.waitForTimeout(800); };
+  const econ = async (p, sel = '#ecTab .ev-bar') => { await p.click('#tabs [data-tab="econ"]'); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(800); };
   const cnt = d => { const o = { up: 0, mid: 0, down: 0, na: 0 }; return ks => { ks.forEach(k => o[d.th[k].st]++); return o; }; };
   const main = async mode => {
-    const p = await open({ mode }); await econ(p); const t = await p.innerText('#ecTab'); ok(mode + ' 옵션·경제에 예전 점수 없음', !OLD.test(t), (t.match(OLD) || [])[0]);
+    /* 전문가 요약은 2026-12-27부터 expert-view.js가 그린다(그림자 뿌리 안이라 글자를 따로 읽는다) */
+    const p = await open({ mode }); await econ(p, mode === 'pro' ? '#ecTab xv-view[part=top] .xv-h' : undefined); const t = await p.evaluate(() => document.querySelector('#ecTab').innerText + (window.__xv ? ['top', 'rec'].map(x => __xv.root(x).textContent.replace(/^[^]*?<\/style>/, '')).join(' ') : '')); ok(mode + ' 옵션·경제에 예전 점수 없음', !OLD.test(t), (t.match(OLD) || [])[0]);
     const G = await p.evaluate(() => { const g = __envKit.group(); return [__envKit.keys, Object.fromEntries(Object.entries(g).map(z => [z[0], z[1].length]))]; }); ok(mode + ' 30개 테마 네 상태 개수가 자료와 같음', G[0].length === 30 && JSON.stringify(G[1]) === JSON.stringify(cnt(D)(G[0])), G[1]);
     ok(mode + ' 가로 넘침·오류 없음', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.er.length, p.er); return p;
   };
