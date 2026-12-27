@@ -83,6 +83,18 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'signals.json'), 'utf8')), all = JSON.stringify(d).match(/"earnings":\s*\{[^}]*?"date":\s*"\d{4}-\d\d-\d\d"/g) || [], next = all.map(x => x.match(/"date":\s*"([\d-]+)"/)[1]).sort().pop();
     if (next) { const e = await run(next + 'T15:00:00Z'); ok(`실적 캘린더(${next}로 시계만 옮김): 일정 있는 날 표시 · 발표 시간 구분`, e.n > 0 && !e.bad.length && e.over <= 0 && !e.er.length, JSON.stringify(e)); }
   };
-  const G = { card: () => Promise.all([all(390)(), all(344, true)(), all(884)()]), menu: () => Promise.all([menu(), cal()]) }, want = process.argv.slice(2);   /* 인자 없으면 전부(CI) */
+  /* 위쪽 세 줄은 첫 화면에서만 — 전체순위·도움말·옵션·경제(초보자·전문가) 모두 접고 본문이 메뉴 바로 아래에서 시작한다. 켜 둔 장중 모니터링은 어디를 다녀와도 그대로 */
+  const top3 = (w, dark) => async () => {
+    const p = await open(w, { dark }), t = `${w}px${dark ? ' 다크' : ''}`, R = {}, seg = m => p.locator('#main .oe-seg button', { hasText: m }).first();
+    const see = () => p.evaluate(() => { const v = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().height > 0, hd = document.querySelector('header').getBoundingClientRect().bottom, b = document.querySelector('#main .cx .filters, #main .hx-sh, #main #ecTab'); return { n: [document.querySelector('.wrap>.strip'), document.getElementById('idBar'), document.querySelector('.principle'), document.getElementById('idPanel')].map(v).map(Number).join(''), on: ID.on && document.getElementById('idToggle').getAttribute('aria-checked') === 'true', gap: b ? Math.round(b.getBoundingClientRect().top - hd) : null, over: document.documentElement.scrollWidth > innerWidth }; });
+    const go = async (tab, s) => { await p.click(`#tabs [data-tab=${tab}]`); await p.waitForSelector(s, { state: 'attached', timeout: 20000 }); await p.evaluate(() => window.scrollTo(0, 0)); return see(); };
+    const home = () => go('theme', '#main [data-mu=basis]');
+    await home(); await p.click('#idToggle'); R.home = await see(); R.all = await go('all', '#main .cx .filters'); R.help = await go('help', '#main .hx-sh'); R.econ = await go('econ', '#main #ecTab .oe-seg button');
+    await seg('전문가').click(); await p.waitForTimeout(500); await p.evaluate(() => window.scrollTo(0, 0)); R.pro = await see(); await seg('초보자').click(); R.back = await home();
+    const sub = [R.all, R.help, R.econ, R.pro], top = [R.home, R.back];
+    ok(`${t} 위쪽 세 줄은 첫 화면에서만 · 다른 탭은 메뉴 바로 아래에서 본문 시작`, sub.every(x => x.n === '0000' && x.gap >= 0 && x.gap <= 16 && !x.over) && top.every(x => x.n === '0111'), JSON.stringify(R));
+    ok(`${t} 켜 둔 장중 모니터링은 탭을 옮겨도 켜진 그대로`, sub.concat(top).every(x => x.on)); ok(`${t} 위쪽 세 줄: 화면 오류 없음`, !p.er.length, p.er.slice(0, 2).join(' / ')); await p.context().close();
+  };
+  const G = { card: () => Promise.all([all(390)(), all(344, true)(), all(884)()]), menu: () => Promise.all([menu(), cal()]), top: () => Promise.all([top3(390)(), top3(344, true)(), top3(884)()]) }, want = process.argv.slice(2);   /* 인자 없으면 전부(CI) */
   for (const k of want.length ? want : Object.keys(G)) await G[k](); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
