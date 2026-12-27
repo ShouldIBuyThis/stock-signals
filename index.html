@@ -1480,11 +1480,12 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <style id="cxStyle">
 /* ══ 전체순위 크리스탈 화이트(2026-12-27 사용자 확정) — .cx 안에서만 적용. 다른 탭·도움말 영상의 옛 카드 모양은 건드리지 않는다. ══ */
 html[data-cx="1"]:not([data-theme="dark"]){--bg:#fff}
-/* 첫 화면에 이미 있는 위쪽 세 줄(종가 기준 안내 · 장중 모니터링 · 신호를 봤다면)은 전체순위에서만 감춘다(2026-12-27 사용자 지시).
+/* 위쪽 세 줄(종가 기준 안내 · 장중 모니터링 · 신호를 봤다면)은 테마랭킹 첫 화면에서만 보인다 — 전체순위·도움말·옵션·경제에서는 자리와 여백까지 접는다(2026-12-27 사용자 지시).
    켜 둔 장중 모니터링은 끄지 않는다 — 조회와 결과는 그대로 두고 자리만 접는다. 폭은 남겨야 조회 중 화면을 옮겨도 차트 크기가 맞는다(display:none 금지). */
-html[data-cx="1"] body>div.wrap>:is(.strip,.idbar,.principle){display:none}   /* 순위 안의 .strip(숨긴 종목 복원 등)은 건드리지 않는다 */
+html[data-sub="1"] body>div.wrap>:is(.strip,.idbar,.principle){display:none}   /* 순위 안의 .strip(숨긴 종목 복원 등)은 건드리지 않는다 */
 html[data-cx="1"] #main{padding-top:14px}
-html[data-cx="1"] .id-panel{visibility:hidden;height:0;overflow:hidden;margin-block:0;padding-block:0;border-block-width:0}
+@media (max-width:599px){html[data-sub="1"] .hx-wrap>.hx-sh:first-child{margin-top:0}}   /* 도움말 — 좁은 화면에서는 메뉴 바로 아래에 붙인다(옵션·경제와 같게) */
+html[data-sub="1"] .id-panel{visibility:hidden;height:0;overflow:hidden;margin-block:0;padding-block:0;border-block-width:0}
 .cx{--surface:#fff;--surface2:#f5f7fa;--card:#fff;--bg2:#f5f7fa;--ink:#191f28;--text:#191f28;--reason:#333d4b;--muted:#566170;--faint:#6b7684;--line:#e5e9ef;--shadow:none;
   --buy:#1b7a4b;--buy-soft:#eaf5ef;--sell:#a65a12;--sell-soft:#faf3ea;--neutral-soft:#f2f4f7;--navy:#3565b0;--navy-soft:#eef4fc;--cx-ac:#3565b0;--cx-soft:#eef4fc;--cx-off:#c3ccd8;--cx-dot:#3565b0;--cx-ul:#3565b0;--cx-link:#bccbe4;--cx-near:#7f9fd0;--cx-gold:#8a6a24;--cx-goldbg:#f7f3ea;color:var(--ink)}
 html[data-theme="dark"] .cx{--surface:#1a212d;--surface2:#242d3b;--card:#1a212d;--bg2:#242d3b;--ink:#fff;--text:#fff;--reason:#e6ebf3;--muted:#bcc6d4;--faint:#a5b0c0;--line:#313c4d;
@@ -9442,6 +9443,7 @@ function render(){
   }
 
   document.documentElement.dataset.cx = state.tab === "all" ? "1" : "";   /* 전체순위에서만 바탕을 순백색으로 */
+  document.documentElement.dataset.sub = state.tab === "theme" ? "" : "1";   /* 첫 화면이 아닌 탭 — 위쪽 세 줄을 접는다 */
   const main = document.getElementById("main");
   if (!state.data){ main.innerHTML = `<div class="empty-state">데이터를 불러오는 중이에요…</div>`; return; }
   state._ranks = state.data ? computeRanks() : null;
