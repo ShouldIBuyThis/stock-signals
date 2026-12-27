@@ -177,6 +177,24 @@ def _index(C, etfs, stocks, since="2016-06-30"):
 def theme_index(C, key):
     return _index(C, TH[key]["etf"], TH[key]["stocks"])
 
+def theme_year(C, asof):
+    """테마별 S&P500 대비 초과수익률(표시 전용): 20·60·120·250거래일 차이(%p)와 250거래일 테마 수익률(%). 순위·점수에는 쓰지 않는다."""
+    if C is None or "SPY" not in C or not asof:
+        return None
+    spy = C["SPY"].dropna().loc[:asof]
+    if len(spy) < 251:
+        return None
+    ch = lambda s, n: (s.iloc[-1] / s.iloc[-n - 1] - 1) * 100
+    out = {"from": str(spy.index[-251].date()), "to": str(spy.index[-1].date()), "n": 250, "spy": round(float(ch(spy, 250)), 1), "th": {}}
+    for k in TH:
+        s, _ = theme_index(C, k)
+        s = s.loc[:asof].dropna() if s is not None else None
+        if s is None or len(s) < 251 or s.index[-1] != spy.index[-1]:
+            continue
+        out["th"][k] = [round(float(ch(s, n) - ch(spy, n)), 1) for n in (20, 60, 120, 250)] + [round(float(ch(s, 250)), 1)]
+    return out
+
+
 # ═════════════════════════ 1. 일일 옵션 수급 추적 ═════════════════════════
 SNAP_F = ["spot", "oi_call", "oi_put", "vol_call", "vol_put", "pcr_oi", "pcr_vol", "gexA_adv", "gexB_adv", "gexD_adv", "dexA_adv",
           "flipA", "flipA_gap", "call_wall", "call_wall_gap", "put_wall", "put_wall_gap", "max_pain_gap", "iv30", "iv90", "rv20",
@@ -696,6 +714,19 @@ def rz(x, win=60, minn=24):
         return (a[-1] - med) / sd if sd > 1e-9 else 0.0
     return x.rolling(win, min_periods=minn).apply(f, raw=True).clip(-3, 3)
 
+def usual(t, win=60, minn=24):
+    """평소 범위(표시 전용): 최근 5년 가운데 값, 흩어진 정도의 절반만큼 아래·위, 10년 가운데 값(10년이 다 있을 때만). rz와 같은 중앙값·MAD."""
+    x = t.dropna()
+    a = x.iloc[-win:]
+    if len(a) < minn:
+        return None
+    md = float(a.median())
+    sd = float((a - md).abs().median() * 1.4826)
+    sd = sd if sd > 1e-9 else float(np.std(a.values))
+    r = lambda v: round(v, 2) + 0.0
+    return [r(md), r(md - .5 * sd), r(md + .5 * sd)] + ([r(float(x.iloc[-2 * win:].median()))] if len(x) >= 2 * win else [])
+
+
 NORM5 = ("us_crude_stk", "us_ng_stor", "us_crude_prod")
 GPR_C = ("USA", "CHN", "TWN", "KOR", "JPN", "RUS", "UKR", "ISR", "SAU", "TUR", "IND", "DEU")
 def norm5(s):
@@ -1034,6 +1065,7 @@ def build_indicators(raw, repo, out_dir, today, extra, synth):
                    # lo는 그달 1일이라 MonthEnd(1)은 같은 달 말일이다 → 다음 달 말일은 MonthEnd(2)(2026-12-24 수정: 받은 지표에 지연 경고가 잘못 떴다)
                    # 감사 D(2026-12-16): release_est는 '이미 받은 달'의 추정 발표일이라 지난 날짜다 → 화면은 다음 달 추정(release_next)을 쓴다.
                    release_next=str((lo + pd.offsets.MonthEnd(2) + pd.Timedelta(days=r["lag"])).date()),
+                   usual=usual(t),               # 표시 전용(tools/theme-env.py → 전문가 화면). 점수에는 쓰지 않는다
                    spark=[[d.strftime("%Y-%m"), rnd(v, 3)] for d, v in md.tail(36).items()],
                    tspark=[[d.strftime("%Y-%m"), rnd(v, 2)] for d, v in td.tail(36).items()])
         if iid in NORM5:
@@ -2292,7 +2324,12 @@ def main():
         jsave(os.path.join(out, "option_daily.json"), opt)
     if SIDE:                                 # 표시 전용 '테마별 경제 환경'(tools/theme-env.py)이 읽는다 — 위 점수·순위 계산에는 쓰지 않는다
         try:
-            jsave(os.path.join(out, "theme_side.json"), TE.side(SIDE, C, today))
+            side, yr = TE.side(SIDE, C, today), None
+            try:
+                yr = theme_year(C, cross and cross.get("asof"))
+            except Exception as e:
+                log(f"  1년 초과수익률 건너뜀 {type(e).__name__} {str(e)[:120]}")
+            jsave(os.path.join(out, "theme_side.json"), dict(side, yr=yr))
         except Exception as e:
             log(f"  theme_side.json 건너뜀 {type(e).__name__} {str(e)[:120]}")
     if econ:
