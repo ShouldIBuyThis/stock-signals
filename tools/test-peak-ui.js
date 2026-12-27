@@ -39,6 +39,10 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
   };
   const sig = p => p.evaluate(() => allStocks().map(s => [s.ticker, JSON.stringify(prJudge(s))]));
 
+  /* 넘쳤을 때만 — 어느 요소가 몇 px 밖으로 나갔는지 적는다(판정에는 안 쓴다) */
+  const wide = p => p.evaluate(() => { const R = holdPanel.getBoundingClientRect(), lim = R.left + holdPanel.clientLeft + holdPanel.clientWidth, o = []; if (holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth) return '';
+    holdPanel.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > lim + .3 && !e.closest('.pk-ov *')) o.push(`${e.tagName}.${e.getAttribute('class') || ''} +${(b.right - lim).toFixed(1)} "${(e.textContent || '').trim().slice(0, 40)}"`); }); return ` 폭 ${holdPanel.scrollWidth}/${holdPanel.clientWidth} · 화면 ${document.documentElement.scrollWidth}/${innerWidth} ${o.slice(0, 12).join(' | ')}`; });
+
   /* ① 화면과 동작 */
   const one = async (w, dark) => {
     const p = await open(w, { dark }), t = `${w}px${dark ? ' 다크' : ''}`; p.rq.length = 0;
@@ -68,7 +72,7 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
     /* 맨 아래 자료를 전부 펼쳐도 깨지지 않음 */
     const op = async q => { await p.evaluate(q => holdPanel.querySelectorAll(q).forEach(d => { d.open = true; }), q); await p.waitForTimeout(700); };
     await op('.pk-f.lab'); await op('.pk-f.lab .pk-f'); const lab = await p.evaluate(() => [...holdPanel.querySelectorAll('.pk-f.lab .pk-f')].map(d => d.lastElementChild.innerText.trim().length));
-    ok(`${t}: 과거 사례·차트·성적·연구 방법·전체 종목이 모두 열림 · 넘침 없음`, lab.length === 6 && lab.every(n => n > 60) && await p.evaluate(() => holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth), lab.join());
+    ok(`${t}: 과거 사례·차트·성적·연구 방법·전체 종목이 모두 열림 · 넘침 없음`, lab.length === 6 && lab.every(n => n > 60) && await p.evaluate(() => holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth), lab.join() + await wide(p));
     /* 별표 해제가 바로 반영 · 닫았다 열어도 결과 유지 · 종목 카드로 이동 · 별표 없음 */
     const h = await p.evaluate(() => { const n = () => holdPanel.querySelectorAll('#pkList .pk-it').length, a = n(); holdPanel.querySelector('[data-remove-hold]').click(); const b = n(); toggleHoldPanel(false); toggleHoldPanel(true); return [a, b, n()]; });
     ok(`${t}: 별표를 빼면 바로 줄고, 닫았다 열어도 그대로`, h[1] === h[0] - 1 && h[2] === h[1], h.join());

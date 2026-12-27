@@ -112,12 +112,12 @@
       tx = mx >= 0 ? mx / 2 : Math.max(mx, Math.min(0, tx)); ty = my >= 0 ? 0 : Math.max(my, Math.min(0, ty));
       C = { s: s, tx: tx, ty: ty }; page.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
-    // 자막은 한 줄. 폭보다 길면 글자를 조금 줄이고(14px까지), 그래도 길 때만 두 줄로 둔다 — 글꼴이 기기마다 달라 실제 폭으로 잰다
+    // 자막은 한 줄. 폭보다 길면 글자를 조금 줄이고(13px까지), 그래도 길 때만 두 줄로 둔다 — 글꼴이 기기마다 달라 실제 폭으로 잰다
     function capt(t) {
       var c = $(".hvp-cap"); c.textContent = t; if (!v2) return;
       c.style.fontSize = ""; c.style.whiteSpace = "nowrap"; var f = parseFloat(getComputedStyle(c).fontSize);
       // 글자 폭을 1px 단위로 반올림하는 화면에서는 조금 줄여도 폭이 그대로일 수 있어, 들어갈 때까지 되풀이한다
-      while (c.scrollWidth > c.clientWidth && f > 14) { f = Math.max(14, Math.min(f - .4, f * c.clientWidth / c.scrollWidth)); c.style.fontSize = f.toFixed(1) + "px"; }
+      while (c.scrollWidth > c.clientWidth && f > 13) { f = Math.max(13, Math.min(f - .4, f * c.clientWidth / c.scrollWidth)); c.style.fontSize = f.toFixed(1) + "px"; }
       if (c.scrollWidth > c.clientWidth) c.style.whiteSpace = "normal";
     }
     // 제목도 자막처럼 — 길면 12.5px까지 줄여 끝까지 보인다(짧은 제목은 그대로)
