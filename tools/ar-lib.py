@@ -135,6 +135,19 @@ def basket(P, W, idle, cost=C_ETF):
     return on, dy, inv, n
 
 
+def baskets(P, Ws, idles, cost=C_ETF, t0=0):
+    """basket을 여러 계좌에 한꺼번에(계산은 같음). idles = 계좌별 (밤, 낮, 비용 여부). → (계좌, 날) 밤·낮·투자 비중, 계좌별 매매 수."""
+    A, (T, N) = len(Ws), P.O.shape; w, z, on, dy, inv, n = np.zeros((A, N)), np.ones(A), np.zeros((A, T)), np.zeros((A, T)), np.zeros((A, T)), np.zeros(A, int); io, ic, fee = np.stack([i[0] for i in idles]), np.stack([i[1] for i in idles]), np.array([bool(i[2]) for i in idles]); by = {}
+    for k, W in enumerate(Ws):
+        for t, v in W.items(): by.setdefault(t, []).append((k, v))
+    for t in range(t0, T):
+        a = w * (1 + P.on[t]); b = z * (1 + io[:, t]); v = a.sum(1) + b; on[:, t] = v / (w.sum(1) + z) - 1; w, z = a / v[:, None], b / v; m = np.ones(A)
+        if t - 1 in by and t - 1 >= t0:
+            i = np.array([k for k, _ in by[t - 1]]); tg = np.stack([v for _, v in by[t - 1]]); q = np.abs(tg - w[i]); r = 1 - tg.sum(1); f = q.sum(1) + np.where(fee[i], np.abs(r - z[i]), 0); n[i] += (q > .005).sum(1); w[i], z[i] = tg, r; m[i] = 1 - f * cost
+        a = w * (1 + P.id[t]); b = z * (1 + ic[:, t]); v = a.sum(1) + b; dy[:, t] = v * m - 1; w, z = a / v[:, None], b / v; inv[:, t] = w.sum(1)
+    return on, dy, inv, n
+
+
 def splice(g, parts, cost=C_ETF, confirm=1):
     """국면마다 다른 기본 자산. g = 하루별 국면, parts = {국면: (밤, 낮, 이름)}. 전날 종가 국면으로 오늘 시가에 바꾼다. confirm=2면 이틀 연속 같을 때만."""
     T = len(g); on, dy, sw = np.zeros(T), np.zeros(T), 0; cur = None; use = np.zeros(T, int)
