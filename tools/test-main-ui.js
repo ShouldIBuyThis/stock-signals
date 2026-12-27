@@ -152,6 +152,15 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
     ok(`${t}: 닫힘 · 소리 멈춤 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp') && window.__au.paused) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
+  /* STEP 02 · 03: 장면 수 · 길이 · 자막 한 줄 · 장면마다 화면 있음 · 누르기 전 소리 0 · 저장값(장바구니·별표) 변화 없음 */
+  const stepN = async (n, cnt, ms, w, dark) => {
+    const p = await open(w), t = `${w}px STEP 0${n}${dark ? ' 다크' : ''}`; if (dark) await p.click('#themeBtn'); await p.click('#tabs [data-tab=help]'); await p.waitForSelector(`[data-hv="${n}"]`);
+    const mem = () => p.evaluate(() => JSON.stringify([Object.entries(localStorage).filter(([k]) => k !== 'ss-ai-tip-seen').sort(), state.cart, state.holdings])), m0 = await mem(), pre = await p.evaluate(n => performance.getEntriesByType('resource').filter(x => x.name.includes('hv-s0' + n)).length, n);
+    await p.click(`[data-hv="${n}"]`); await p.waitForFunction(n => window.hvScenes && window.hvScenes[n] && document.querySelector('.hvp-fr'), n);
+    const r = await p.evaluate(async n => { const s = window.hvScenes[n], bad = []; for (let i = 0; i < s.steps.length; i++) { document.querySelectorAll('.hvp .hvp-sg')[i].click(); await new Promise(q => setTimeout(q, 450)); const c = document.querySelector('.hvp-cap'), d = document.querySelector('.hvp-fr').contentDocument, v = [...d.body.querySelectorAll('.on')].some(e => e.innerText && e.innerText.trim().length > 40) || d.body.innerText.trim().length > 40, one = Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight)) <= 1 && c.scrollWidth <= c.clientWidth; if (!v || !one || c.textContent.trim().length < 5) bad.push([i + 1, v, one, c.textContent]); } return { n: s.steps.length, ms: s.steps.reduce((a, x) => a + x.d, 0), bad }; }, n);
+    ok(`${t}: ${cnt}장면 · ${ms / 1000}초 · 자막 한 줄 · 화면 있음 · 누르기 전에는 받지 않음`, !pre && r.n === cnt && r.ms === ms && !r.bad.length, JSON.stringify([pre, r]));
+    await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300); ok(`${t}: 닫힘 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp')) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
+  };
   /* 절전모드 색 보정: 삼성 인터넷의 밝은 테마에만. 다크 테마와 다른 브라우저에는 아무 영향이 없어야 한다 */
   const tone = async () => {
     const f = p => p.evaluate(() => [document.documentElement.hasAttribute('data-sb'), /sbTone/.test(getComputedStyle(document.documentElement).filter), document.querySelectorAll('#sbTone').length]);
@@ -163,6 +172,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.context().close(); await q.context().close();
   };
   /* 인자로 묶음 이름을 주면 그 묶음만(로컬에서 나눠 돌릴 때). 인자가 없으면 전부 — CI는 항상 전부 돈다 */
-  const G = { help: async () => { await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]); }, one: () => Promise.all([one(390), one(884), one(390, true)]), reco: () => Promise.all([reco(344), reco(884), reco(390, true)]), jump: () => Promise.all([classic(), jump(), jump(true), rep(), tone()]), fold: () => Promise.all([fold(390), fold(344, true), fold(884)]) }, want = process.argv.slice(2);
-  for (const k of want.length ? want : Object.keys(G)) await G[k](); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  const G = { help: async () => { await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]); await G.steps(); }, steps: () => Promise.all([stepN(2, 7, 39900, 390), stepN(3, 17, 62600, 390), stepN(3, 17, 62600, 344, true)]), one: () => Promise.all([one(390), one(884), one(390, true)]), reco: () => Promise.all([reco(344), reco(884), reco(390, true)]), jump: () => Promise.all([classic(), jump(), jump(true), rep(), tone()]), fold: () => Promise.all([fold(390), fold(344, true), fold(884)]) }, want = process.argv.slice(2);
+  for (const k of want.length ? want : Object.keys(G).filter(k => k !== 'steps')) await G[k]();   /* steps는 help 안에서 돈다 */
+  await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
