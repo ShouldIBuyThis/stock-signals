@@ -20,7 +20,7 @@ page.runInPage(`
       const row = [e.grade, e.revGrade, e.pullGrade, e.revScore, e.pullScore, 0, 0, 0, 0, 0, '', ew.blocked.has(r.last_date) ? 1 : 0, 0];
       if (i - last <= __WIN) {   /* 강한매수 뒤 12거래일까지만 — 로봇이 보는 구간 */
         r.sig = e; r.earnings_hold = false; r.ext_pair = null; r.ext_root = null; r.category = s.category; r.ticker = s.ticker;
-        if (e.grade === __STRONG) { const m = multiSignalRank([r])[0]; row[5] = m ? (m._multiTier === 1 ? 3 : 2) : 1; row[12] = validationWindowTouchesEarnings(ew.affected, hs, i, 7) ? 1 : 0; }
+        if (e.grade === __STRONG) { const m = multiSignalRank([r])[0]; row[5] = m ? (m._multiTier === 1 ? 3 : 2) : 1; row[12] = (validationWindowTouchesEarnings(ew.affected, hs, i, 7) ? 1 : 0) + (validationWindowTouchesEarnings(ew.affected, hs, i, 5) ? 2 : 0); }
         const it = sbItemsFor(r, { main: true }).filter(x => !x.site), w = patternWidgetRows([r])[0], c = w ? w.code : null;
         row[6] = new Set(it.filter(x => (x.kind === 'green' || x.kind === 'blue') && x.code !== c).map(x => x.code)).size;   /* 오늘의 신호(상승 쪽) — 캔들 신호와 같은 코드는 한 번만 */
         row[7] = w && w.p >= 3 ? 1 : 0;                                                                                       /* 캔들·패턴 신호 '살 만함' */
