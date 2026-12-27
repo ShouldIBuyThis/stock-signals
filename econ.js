@@ -279,10 +279,10 @@
     if (id === "a4") return null;      // 네 가지 상태가 바로 아래에 있어 같은 말을 되풀이하지 않는다
     if (id === "a5" && cx) {
       const tri = cxRows(cx, "triple"), lead = cxRows(cx, "lead"), hot = cxRows(cx, "hot"), weak = cxRows(cx, "weak");
-      return { now: `셋 다 강함 ${tri.length}개 · 실물만 강함(선행 발굴) ${lead.length}개 · 주가만 앞서 감 ${hot.length}개 · 셋 다 약함 ${weak.length}개.`,
+      return { now: `셋 다 강함 ${tri.length}개 · 실물만 강함(선행 발굴) ${lead.length}개 · 주의 관찰 ${hot.length}개 · 셋 다 약함 ${weak.length}개.`,
         watch: tri.length ? `${bn(tri)} (${T("inter", "교집합")})` : lead.length ? bn(lead) : "",
         why: "기술(주가)·옵션·실물경제 순위가 같은 쪽을 가리키는 테마는 근거가 겹쳐요" + (lead.length ? ` · ${jo(bn(lead.slice(0, 2)), "은", "는")} 실물이 앞서 있어 주가가 따라오는지 볼 후보예요(검증 전)` : "") + ".",
-        risk: (hot.length ? `${jo(bn(hot), "은", "는")} 주가가 실물경제보다 앞서 가 있어 되돌림에 주의(괴리)` : "") + (weak.length ? `${hot.length ? " · " : ""}셋 다 약한 ${bn(weak)}도 주가 선행형이면 바닥을 먼저 만들 수 있어요(ⓘ)` : "") };
+        risk: (hot.length ? `${jo(bn(hot), "은", "는")} ${hotWhy(hot)}(하락 예측은 아니에요)` : "") + (weak.length ? `${hot.length ? " · " : ""}셋 다 약한 ${bn(weak)}도 주가 선행형이면 바닥을 먼저 만들 수 있어요(ⓘ)` : "") };
     }
     if (id === "a6") {
       const v = S.data.cx && S.data.cx.validation;
@@ -467,11 +467,14 @@
       out.push(`<span>변동성은 ${VIXW[b][1]}이${hot ? "지만" : "고,"} 세계 긴장도는 ${{ "낮음": "낮아요", "보통": "보통이에요", "주의": "주의할 수준이에요", "높음": "높아요", "매우 높음": "매우 높아요" }[gprW(gp)]}.</span>`); }
     return out.join(" ");
   }
+  /* 주의 관찰에 든 실제 이유 — 분류 규칙(주가 흐름 상위 1/4이면서 실물경제 점수 40 이하 또는 옵션 변동성 위험 상위 20%)을 그 테마 값으로 되짚는다. 하락 예측이 아니다 */
+  const hotWhy = rows => { const e = rows.filter(r => ok(r.econ_score) && r.econ_score <= 40).length;
+    return "주가 흐름은 강한데 " + (!rows.length || (e && e < rows.length) ? "실물경제 점수가 낮거나 옵션 변동성이 커요" : e ? "실물경제 점수가 낮아요" : "옵션 변동성이 커요"); };
   function oeObs(D) {
     const R = (((D.heat || {}).us || {}).rows) || [], k = R.some(r => r.strong >= 3) ? 3 : 2, good = R.filter(r => r.strong >= k);
     const cx = lite("cx"), hot = cxRows(cx, "hot");
     const box = (cls, h, rows, why) => `<div class="oe-ob ${cls}"><span class="h">${h}</span>${rows.length ? rows.slice(0, 2).map(r => `<b>${esc(r.name)}</b>`).join("") : `<b class="none">지금은 없어요</b>`}<small>${why}${rows.length > 2 ? ` · 외 ${rows.length - 2}개` : ""}</small></div>`;
-    return `<div class="oe-obs">${box("p", "긍정적 관찰", good, `다섯 지표 중 ${k}개 이상이 상위 25%`)}${box("c", "주의 관찰", hot, "주가가 실물경제보다 앞서 있어요")}</div>`;
+    return `<div class="oe-obs">${box("p", "긍정적 관찰", good, `다섯 지표 중 ${k}개 이상이 상위 25%`)}${box("c", "주의 관찰", hot, hotWhy(hot))}</div>`;
   }
   function oeNewsTop(N) {
     const li = (r, i) => `<li><i>${i + 1}</i><a href="${/^https?:/.test(r.url) ? esc(r.url) : "#"}" target="_blank" rel="noopener noreferrer" title="${esc(`대표 기사: ${r.title} · 기사 ${r.n}건(평소 ${Math.round(r.usual)}건)`)}">${esc(window.__LANG === "en" ? r.title : r.name)}</a><span class="num">평소의 ${r.x.toFixed(1)}배</span></li>`;
@@ -636,7 +639,7 @@
   /* ── 결과 교차 비교 — 핵심 예측 순위 TOP5(4개 모델 합집합) × 지금 교차 분석 진단(cross_analysis.json의 checks). 새 점수·새 판정 없음 ── */
   const OX_SH = { "에너지저장장치(ESS)": "ESS", "금(금광주)": "금광주", "은(은광주)": "은광주" };      // 좁은 칸용 짧은 이름(전체 이름은 title)
   const oxNm = n => OX_SH[n] || n;
-  const OX = [["lead", "경제 선행"], ["rebound", "반등 진행"], ["flow", "옵션 선행"], ["hot", "괴리 주의"]];
+  const OX = [["lead", "경제 선행"], ["rebound", "반등 진행"], ["flow", "옵션 선행"], ["hot", "주의 관찰"]];
   const OX_T = { lead: "leadfind", flow: "optflow" };                                                // 이미 있는 용어 풀이만 연결(없는 것은 아래 설명 줄로)
   const OX_M = { c3: "AI", c1: "실물", c2: "초기", c4: "다중" };
   function oxData(D, cx) {
@@ -2187,7 +2190,7 @@
 
   /* ⑤ 초보자 */
   const XE = { triple: ["셋 다 강함", "주가 흐름·옵션·실물경제가 모두 상위권"], lead: ["경제는 좋은데 주가는 아직", "실물경제 지표는 좋은데 주가 흐름 순위는 아래쪽 — 먼저 찾아보는 후보(검증 전)"],
-    flow: ["옵션 분위기가 먼저 좋아짐", "옵션 수급은 좋은데 주가 흐름 순위는 아래쪽"], hot: ["과열·괴리 주의", "주가는 상위권인데 실물경제가 약하거나 급등락 대비가 몰림"],
+    flow: ["옵션 분위기가 먼저 좋아짐", "옵션 수급은 좋은데 주가 흐름 순위는 아래쪽"], hot: ["주의 관찰", "주가 흐름은 상위권인데 실물경제 점수가 낮거나 옵션 변동성이 큼"],
     rebound: ["바닥에서 반등 중", "20거래일 전 하위권에서 빠르게 올라옴"], weak: ["셋 다 약함", "주가·실물경제·옵션이 함께 하위권"] };
   function a5e(cx) {
     if (S.mk === "kr") {
@@ -2209,7 +2212,7 @@
     return seg([btn("mk:us", "🇺🇸 미국", true), btn("mk:kr", "🇰🇷 한국", false)]) + ezBox(`주가 흐름(${T("tech", "기술 순위")})·옵션·실물경제 세 가지를 겹쳐 테마를 여섯 묶음으로 나눴어요(기준 ${esc(cx.asof || "—")}). 미리 정한 규칙으로 고른 관찰 목록이에요.`,
       `<div class="ec-cards">${cards}</div><div class="ec-h3">그래프로 보기</div>${seg(vzE.map(([k, lab]) => btn("vz:" + k, lab, S.vz === k)))}${safe(() => viz(cx))}`,
       ["'경제는 좋은데 주가는 아직'(선행 후보)이 나중에 실제로 올랐는지는 '교집합 및 과거 검증' 안 선행 테마 연구에서 따로 검증해요."],
-      ["'과열·괴리 주의' 테마는 좋은 소식이 이미 가격에 반영됐을 수 있어요.", "묶음은 미리 정한 규칙(상위 1/3 등)으로 나눈 관찰이에요 — 오를 확률이 아니에요."],
+      ["'주의 관찰'은 주가 흐름은 강한데 실물경제 점수가 낮거나 옵션 변동성이 큰 테마예요 — 내린다는 예측이 아니에요.", "묶음은 미리 정한 규칙(상위 1/3 등)으로 나눈 관찰이에요 — 오를 확률이 아니에요."],
       "교차 분석 전체 표(테마별 기존·기술·옵션·실물경제 순위와 정렬)는");
   }
 
