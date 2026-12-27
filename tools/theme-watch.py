@@ -267,7 +267,7 @@ def load(out):
                 if c and k not in REL: REL[k] = max(c)
         # 분기 서비스업 조사는 별도 일정표(속보·본보고), 소비지출은 경제분석국 자료 쪽의 '이번 발표' 날짜
         any_ = lambda x: [q for q in (dd(*m) for m in re.findall(r"([A-Z][a-z]+) (\d{1,2}), (20\d\d)", x) if m[0] in mm) if q <= NOW.isoformat()]
-        for k, u, pat in (("qss", "https://www.census.gov/services/release_schedule.html", r"Quarterly Services Report 20.*"), ("bea", SRC["bea"][2], r"(?i)current release.{0,80}")):
+        for k, u, pat in (("qss", "https://www.census.gov/services/release_schedule.html", r"Quarterly Services Report 20.*"), ("bea", SRC["bea"][2], r"Current release:(?:&nbsp;|\s)*[A-Z][a-z]+ \d{1,2}, 20\d\d")):
             try:
                 x = T.txt(page(u)); m = re.search(pat, x, re.S); c = any_(m.group(0)) if m else []; print("  발표일", k, c[-3:], (m.group(0) if m else x)[:160].replace("\n", " "))
                 if c: REL[k] = max(c)
