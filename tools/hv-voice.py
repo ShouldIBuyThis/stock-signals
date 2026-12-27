@@ -94,6 +94,7 @@ def main():
     flash = sorted([m for m in models if "flash" in m], reverse=True)
     import imageio_ffmpeg
     ff, J = imageio_ffmpeg.get_ffmpeg_exe(), json.load(open(sys.argv[1], encoding="utf-8"))
+    if J.get("model"): flash = [J["model"]]   # 앞 편과 같은 소리 모델만 쓴다(한도가 차면 다른 모델로 넘어가지 않고 멈춤)
     for v in sys.argv[2].split(","):
         r = say(flash, v, lines, J.get("style") if J.get("flow") else None, **({"pace": J["pace"]} if J.get("pace") else {})); time.sleep(5)
         if not r:
