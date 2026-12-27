@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""테마별 '직접 지표' 수집(관찰용 · CI 전용). 테마 경제 환경 판정·순위·점수·신호 산식은 이 도구도, 이 도구의 결과도 읽지 않는다.
+
+  python tools/theme-direct.py --out /tmp/td                 # 전부 받아 /tmp/td/*.json, 화면에는 기간과 개수만
+  python tools/theme-direct.py --out /tmp/td --only 'EIA|FT'
+- 값이 아니라 기간·개수만 찍는다(비교 시험의 사전 등록 전에 결과를 보지 않으려고). --show를 주면 최근 값도 찍는다.
+- 주소마다 실패해도 계속 간다. 웹 페이지는 robots.txt를 먼저 보고, 거절(403·429)은 다시 시도하지 않는다.
+- 못 받으면 못 받았다고 적는다. 추정값으로 채우지 않는다.
+"""
+import argparse, collections, concurrent.futures as cf, datetime as dt, importlib.util, io, json, os, re, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def mod(n, f):
+    s = importlib.util.spec_from_file_location(n, os.path.join(HERE, f)); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+
+
+PR = mod("probe", "econ-source-probe.py")
+get, page = PR.get, PR.page
+OUT, SHOW = "/tmp/td", False
+NOW = dt.date.today()
+
+
+def save(n, o):
+    with open(f"{OUT}/{n}.json", "w") as f: json.dump(o, f, ensure_ascii=False)
+
+
+def cov(d):
+    k = sorted(d)
+    return "없음" if not k else f"{k[0]}~{k[-1]} {len(k)}개" + (f" 최근 {d[k[-1]]:,.4g}" if SHOW else "")
+
+
+def months(y0, y1):
+    return [f"{y}-{m:02d}" for y in range(y0, y1 + 1) for m in range(1, 13) if dt.date(y, m, 1) <= NOW]
+
+
+# ── 1. EU가 전 세계에서 사 온 제품별 금액(HS 6자리, 매달) — 제품 자체를 센 값. 지역은 EU 27개국
+HS = {"854231": "연산용 반도체(프로세서)", "854232": "메모리 반도체", "847150": "서버·컴퓨터 본체", "847180": "그래픽카드 등 컴퓨터 부품 장치", "847170": "저장장치", "851762": "통신·네트워크 장비",
+      "854470": "광섬유 케이블", "850421": "소형 변압기", "850422": "중형 변압기", "850423": "대형 변압기", "853720": "고압 배전반", "870380": "전기차", "870360": "충전식 하이브리드차", "847950": "산업용 로봇(2021년까지 전체)", "842870": "산업용 로봇(2022년부터)",
+      "850760": "리튬이온 배터리", "854143": "태양광 모듈", "854140": "태양광 등 광소자(2021년까지)", "284420": "농축 우라늄", "284410": "천연 우라늄", "848620": "반도체 제조장비", "848640": "반도체 후공정 장비",
+      "293719": "펩타이드 호르몬 원료", "300439": "호르몬 의약품", "300490": "기타 의약품", "300215": "항체 의약품", "300241": "백신", "901890": "의료기기", "902214": "의료 영상장비", "880240": "대형 항공기", "850511": "금속 영구자석(희토류)", "280530": "희토류 금속", "284690": "희토류 화합물",
+      "880622": "드론 0.25~7kg", "880623": "드론 7~25kg", "903082": "반도체 검사장비", "850131": "소형 모터"}
+
+
+def comext():
+    r, D = [], {}
+    for fl, nm in ((1, "수입"), (2, "수출")):
+        ks = list(HS)
+        for i in range(0, len(ks), 9):
+            part = ks[i:i + 9]
+            u = ("https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/ds-045409?format=JSON&lang=en&freq=M&reporter=EU27_2020&partner=EXT_EU27_2020"
+                 f"&flow={fl}&indicators=VALUE_IN_EUROS&sinceTimePeriod=2010-01" + "".join(f"&product={c}" for c in part))
+            try: j = json.loads(get(u, to=120)[2])
+            except Exception as e: r.append(f"  {nm} {part[0]}… 실패 {type(e).__name__} {str(e)[:160]}"); continue
+            ids, sz = j["id"], j["size"]; pi, ti = (j["dimension"][k]["category"]["index"] for k in ("product", "time"))
+            for c in part:
+                if c not in pi: r.append(f"  {nm} {c} {HS[c]} 없음"); continue
+                v = {t + "-01": j["value"].get(str(pi[c] * len(ti) + n)) for t, n in ti.items()}
+                v = {k: x for k, x in v.items() if x is not None}; D[f"{'m' if fl == 1 else 'x'}{c}"] = v
+                r.append(f"  {nm} {c} {HS[c]} {cov(v)}")
+            D["_upd"] = str(j.get("updated"))[:10]
+    save("COMEXT", D); return "\n".join(r)
+
+
+# ── 2. 미국 무역통계 보도자료 부속표(매달 최신 파일) — 최종 용도별 수입·수출
+def ft900():
+    r = []
+    for u in ("https://www.census.gov/foreign-trade/Press-Release/current_press_release/exh8.xlsx", "https://www.census.gov/foreign-trade/Press-Release/2024pr/06/exh8.xlsx", "https://www.census.gov/foreign-trade/Press-Release/2016pr/06/exh8.xls",
+              "https://www.census.gov/foreign-trade/Press-Release/2024pr/06/ft900xlsx/exh8.xlsx", "https://www.census.gov/foreign-trade/Press-Release/ft900/ft900_2610.xlsx", "https://www.census.gov/foreign-trade/statistics/historical/index.html"):
+        try:
+            s, t, b, _ = get(u); r.append(f"  {u.split('gov/')[1]} {s} {t} {len(b)}바이트")
+            if t and "html" not in t:
+                import pandas as pd
+                d = pd.read_excel(io.BytesIO(b), header=None, engine=None if u.endswith("x") else "xlrd")
+                r.append("    " + " / ".join(str(x)[:40] for x in d[0].dropna().tolist()[:14]))
+        except Exception as e: r.append(f"  {u.split('gov/')[1]} 실패 {type(e).__name__} {str(e)[:120]}")
+    return "\n".join(r)
+
+
+# ── 3. 미국 에너지정보청 — 발전소 등록 자료(배터리·태양광·원전 용량이 켜진 달), 전력 판매, 우라늄
+def plain(u, to=120):
+    import urllib.request, sys
+    q = urllib.request.Request(u, headers={"User-Agent": "Python-urllib/%d.%d" % sys.version_info[:2]})
+    with urllib.request.urlopen(q, timeout=to) as f: return f.read(), f.headers.get("Last-Modified")
+
+
+def eia860():
+    import pandas as pd
+    mn = "january february march april may june july august september october november december".split()
+    for back in range(0, 5):
+        m = (NOW.replace(day=1) - dt.timedelta(days=31 * back)).replace(day=1)
+        for base in ("https://www.eia.gov/electricity/data/eia860m/xls/", "https://www.eia.gov/electricity/data/eia860m/archive/xls/"):
+            u = f"{base}{mn[m.month - 1]}_generator{m.year}.xlsx"
+            try: b, lm = plain(u)
+            except Exception as e: err = f"{type(e).__name__} {str(e)[:80]}"; continue
+            if b[:2] != b"PK": continue
+            x = pd.ExcelFile(io.BytesIO(b)); D, r = {"_file": u.split("/")[-1], "_mod": lm}, [f"  {u} {len(b):,}바이트 · 갱신 {lm} · 시트 {x.sheet_names}"]
+            for sh in ("Operating", "Planned", "Retired"):
+                raw = x.parse(sh, header=None, nrows=6); h = next(i for i in range(6) if any("Technology" == str(c).strip() for c in raw.iloc[i]))
+                d = x.parse(sh, header=h); d.columns = [str(c).strip() for c in d.columns]
+                r.append(f"    {sh} {len(d)}행 · 열 {[c for c in d.columns if re.search('Year|Month|Capacity|Status', c)][:14]}")
+                cap = next(c for c in d.columns if "Nameplate Capacity" in c); yc = next((c for c in d.columns if re.search("Operating Year|Planned Operation Year|Planned Operating Year", c)), None); mc = next((c for c in d.columns if re.search("Operating Month|Planned Operation Month|Planned Operating Month", c)), None)
+                d[cap] = pd.to_numeric(d[cap], errors="coerce")
+                for tech, key in (("Batteries", "batt"), ("Solar Photovoltaic", "solar"), ("Nuclear", "nuc"), ("Onshore Wind Turbine", "wind"), ("Natural Gas Fired Combined Cycle", "gascc"), ("Natural Gas Fired Combustion Turbine", "gasct")):
+                    g = d[d["Technology"] == tech].dropna(subset=[cap]);
+                    if yc and mc:
+                        g = g[pd.to_numeric(g[yc], errors="coerce").notna() & pd.to_numeric(g[mc], errors="coerce").notna()]
+                        s = g.groupby(g[yc].astype(int).astype(str) + "-" + g[mc].astype(int).astype(str).str.zfill(2) + "-01")[cap].sum()
+                        D[f"{sh}|{key}"] = {k: float(v) for k, v in s.items() if k >= "2000"}
+                        r.append(f"      {tech} {cov(D[f'{sh}|{key}'])}")
+            save("EIA860", D); return "\n".join(r)
+    return "  실패 " + err
+
+
+def eia861():
+    import pandas as pd
+    r, D = [], {}
+    for u in ("https://www.eia.gov/electricity/data/eia861m/xls/sales_revenue.xlsx", "https://www.eia.gov/electricity/data/state/sales_revenue.xlsx"):
+        try: b, lm = plain(u)
+        except Exception as e: r.append(f"  {u} 실패 {type(e).__name__} {str(e)[:80]}"); continue
+        x = pd.ExcelFile(io.BytesIO(b)); r.append(f"  {u} {len(b):,}바이트 · 갱신 {lm} · 시트 {x.sheet_names}")
+        for sh in x.sheet_names[:3]:
+            d = x.parse(sh, header=None); r.append(f"    {sh} {d.shape} " + " | ".join(str(v)[:18] for v in d.iloc[2].tolist()[:20]))
+            if "US" in sh.upper() or "Monthly" in sh:
+                d = d.iloc[3:]
+                g = d[d[0].apply(lambda v: str(v).split(".")[0].isdigit())]
+                save("EIA861_" + re.sub(r"\W", "", sh), {"head": [[str(v) for v in x.parse(sh, header=None).iloc[i].tolist()] for i in range(3)], "rows": [[None if v != v else v for v in q] for q in g.values.tolist()][:60000]})
+        break
+    for u in ("https://www.eia.gov/uranium/production/quarterly/excel/qupd.xls", "https://www.eia.gov/uranium/production/quarterly/excel/qupdtable1.xls", "https://www.eia.gov/uranium/marketing/excel/umartableS1.xls", "https://www.eia.gov/electricity/monthly/xls/table_6_07_b.xlsx"):
+        try: b, lm = plain(u, 40); r.append(f"  {u.split('gov/')[1]} {len(b):,}바이트 갱신 {lm} {b[:2]}")
+        except Exception as e: r.append(f"  {u.split('gov/')[1]} 실패 {type(e).__name__} {str(e)[:80]}")
+    return "\n".join(r)
+
+
+# ── 4. 대만증권거래소 공시 — 상장사 월매출(다음 달 10일까지 의무 공시)
+TW = {"2330": "TSMC", "2382": "콴타", "6669": "위윈", "3231": "위스트론", "2317": "폭스콘", "2345": "액톤", "2408": "난야(D램)", "2344": "윈본드(D램)", "2337": "매크로닉스", "1519": "포춘 일렉트릭(변압기)", "1503": "스린(변압기)", "1513": "중싱(중전기)", "2308": "델타(전원·냉각)", "3017": "AVC(냉각)", "2049": "하이윈(로봇 부품)", "1590": "에어텍(자동화)", "4958": "ZDT(기판)", "3037": "유니마이크론(기판)", "3711": "ASE(후공정)"}
+
+
+def twse():
+    r = []
+    try: r.append(f"  최신월 공개자료 t187ap05_L {len(get('https://mopsfin.twse.com.tw/opendata/t187ap05_L.csv')[2]):,}바이트")
+    except Exception as e: r.append(f"  최신월 실패 {type(e).__name__} {str(e)[:100]}")
+    for u in ("https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_113_10_0.html", "https://mops.twse.com.tw/nas/t21/sii/t21sc03_113_10_0.html"):
+        try: b = page(u); b = b if isinstance(b, (bytes, str)) else b[2]; r.append(f"  지난 달 표 {u.split('/')[2]} 받음 {len(b):,}")
+        except Exception as e: r.append(f"  지난 달 표 {u.split('/')[2]} 실패 {type(e).__name__} {str(e)[:160]}")
+    try:
+        j = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/18419")[2]); r.append("  정부 공개자료 18419 " + json.dumps(j, ensure_ascii=False)[:400])
+    except Exception as e: r.append(f"  정부 공개자료 실패 {type(e).__name__} {str(e)[:100]}")
+    return "\n".join(r)
+
+
+# ── 5. 로봇·장비: 일본 경제산업성 생산동태통계, 일본 재무성 주요 품목 무역
+def japan():
+    r = []
+    for u in ("https://www.meti.go.jp/statistics/tyo/seidou/result/ichiran/08_seidou.html", "https://www.meti.go.jp/statistics/tyo/seidou/result/ichiran/resourceData/08_kikai.html"):
+        try:
+            b = page(u); b = b if isinstance(b, (bytes, str)) else b[2]; h = b.decode("utf-8", "replace") if isinstance(b, bytes) else b
+            L = re.findall(r'href="([^"]+\.(?:xlsx?|csv|zip))"', h); r.append(f"  {u} {len(h):,}자 · 파일 {len(L)}개 {L[:8]}")
+        except Exception as e: r.append(f"  {u} 실패 {type(e).__name__} {str(e)[:120]}")
+    for u in ("https://www.customs.go.jp/toukei/suii/html/data/d62ca001.csv", "https://www.customs.go.jp/toukei/suii/html/data/d42ca001.csv", "https://www.customs.go.jp/toukei/suii/html/data/d61ca001.csv"):
+        try:
+            b = get(u)[2]; t = b.decode("cp932", "replace"); L = t.splitlines(); r.append(f"  {u.split('/')[-1]} {len(b):,}바이트 {len(L)}줄 | " + " ¦ ".join(x[:170] for x in L[:4])); open(f"{OUT}/{u.split('/')[-1]}", "wb").write(b)
+        except Exception as e: r.append(f"  {u.split('/')[-1]} 실패 {type(e).__name__} {str(e)[:120]}")
+    return "\n".join(r)
+
+
+# ── 6. 자율주행: 캘리포니아 로보택시 운행 보고, 미국 도로교통안전국 자율주행 사고 신고
+def auto():
+    r = []
+    u = "https://www.cpuc.ca.gov/regulatory-services/licensing/transportation-licensing-and-analysis-branch/autonomous-vehicle-programs/quarterly-reporting"
+    try:
+        b = page(u); b = b if isinstance(b, (bytes, str)) else b[2]; h = b.decode("utf-8", "replace") if isinstance(b, bytes) else b
+        L = re.findall(r'href="([^"]+)"[^>]*>([^<]{3,90})', h); L = [(a, t.strip()) for a, t in L if re.search(r"\.(zip|csv|xlsx?)|media/", a, re.I)]
+        r.append(f"  캘리포니아 공공사업위원회 {len(h):,}자 · 파일 {len(L)}개"); r += [f"    {t} → {a[:150]}" for a, t in L[:14]]
+    except Exception as e: r.append(f"  캘리포니아 실패 {type(e).__name__} {str(e)[:160]}")
+    for u in ("https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADS.csv",):
+        try: b = get(u)[2]; t = b.decode("utf-8", "replace").splitlines(); r.append(f"  도로교통안전국 자율주행 사고 신고 {len(b):,}바이트 {len(t)}줄 | {t[0][:300]}"); open(f"{OUT}/sgo.csv", "wb").write(b)
+        except Exception as e: r.append(f"  도로교통안전국 실패 {type(e).__name__} {str(e)[:120]}")
+    return "\n".join(r)
+
+
+# ── 7. 우주·보안·양자·드론
+def misc():
+    r = []
+    try:
+        j = json.loads(get("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")[2]); c = collections.Counter(v["dateAdded"][:7] + "-01" for v in j["vulnerabilities"]); save("KEV", c); r.append(f"  사이버보안국 악용 취약점 목록 {cov(c)}")
+    except Exception as e: r.append(f"  사이버보안국 실패 {type(e).__name__} {str(e)[:120]}")
+    for u in ("https://www.faa.gov/data_research/commercial_space_data/launches", "https://www.faa.gov/data_research/commercial_space_data/licenses"):
+        try:
+            b = page(u); b = b if isinstance(b, (bytes, str)) else b[2]; h = b.decode("utf-8", "replace") if isinstance(b, bytes) else b
+            dts = re.findall(r"(?:19|20)\d\d-\d\d-\d\d|\d{1,2}/\d{1,2}/(?:19|20)\d\d", h); r.append(f"  연방항공청 {u.split('/')[-1]} {len(h):,}자 · 날짜 {len(dts)}개 {dts[:3]}")
+        except Exception as e: r.append(f"  연방항공청 {u.split('/')[-1]} 실패 {type(e).__name__} {str(e)[:120]}")
+    U = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
+    Q = {"dod": ("국방부 계약", {"agencies": [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}]}), "uas": ("드론 구매(품목 1550)", {"psc_codes": ["1550"]}),
+         "space": ("우주 발사체·우주선 구매(품목 1810·AR)", {"psc_codes": ["1810", "1820", "1830", "V126", "AR11", "AR12", "AR13"]}), "nasa": ("항공우주국 계약", {"agencies": [{"type": "awarding", "tier": "toptier", "name": "National Aeronautics and Space Administration"}]}),
+         "cyb": ("보안 서비스 계약(품목 DJ01·DJ10)", {"psc_codes": ["DJ01", "DJ10"]}), "qnt": ("양자 관련 계약(낱말)", {"keywords": ["quantum computing", "quantum information"]}), "robot": ("로봇 관련 계약(낱말)", {"keywords": ["robotic", "robotics"]})}
+    D = {}
+    for k, (nm, f) in Q.items():
+        try:
+            j = json.loads(get(U, {"group": "month", "filters": {**f, "award_type_codes": ["A", "B", "C", "D"], "time_period": [{"start_date": "2011-10-01", "end_date": NOW.isoformat()}]}}, to=120)[2])
+            v = {}
+            for x in j["results"]:
+                fy, m = int(x["time_period"]["fiscal_year"]), int(x["time_period"]["month"]); mm = (m + 8) % 12 + 1; v[f"{fy - 1 if m <= 3 else fy}-{mm:02d}-01"] = float(x["aggregated_amount"])
+            D[k] = v; r.append(f"  연방 계약 {nm} {cov(v)}")
+        except Exception as e: r.append(f"  연방 계약 {nm} 실패 {type(e).__name__} {str(e)[:160]}")
+    save("USA", D); return "\n".join(r)
+
+
+JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc}
+
+
+def one(k):
+    t = time.time()
+    try: r = JOBS[k]()
+    except Exception as e: r = f"  실패 {type(e).__name__}: {str(e)[:260]}"
+    return f"■ {k} ({time.time() - t:.0f}초)\n{r}"
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser(); a.add_argument("--out", default=OUT); a.add_argument("--only", default=""); a.add_argument("--show", action="store_true"); a = a.parse_args(); OUT, SHOW = a.out, a.show; os.makedirs(OUT, exist_ok=True)
+    with cf.ThreadPoolExecutor(8) as ex:
+        for r in ex.map(one, [k for k in JOBS if not a.only or re.search(a.only, k)]): print(r, flush=True)
