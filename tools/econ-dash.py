@@ -151,13 +151,14 @@ def market(bt, repo):
 
 
 # ── 순위 카드 ──
-def rows_of(L, n=10, th=False):
+def rows_of(L, n=10, th=False, full=False):
     out = []
     for r in (L or {}).get("rows") or []:
         if len(out) >= n:
             break
         o = {"rank": r.get("rank"), "prev": r.get("prev"), "key": r.get("key"), "name": r.get("name"),
              "reps": (r.get("reps") or r.get("rep") or [])[:3], "why": (r.get("why") or [])[:2], "risk": (r.get("risk") or [])[:1]}
+        full and o.update(score=num(r.get("score")), whys=r.get("why") or [], risks=r.get("risk") or [])       # 전문가 화면의 순위 팝업용 — 원본 그대로
         if "pick" in r or "picked" in r:
             o["pick"] = bool(r.get("pick") if "pick" in r else r.get("picked"))
         if th and isinstance(r.get("th"), dict) and r["th"].get("n"):
@@ -174,7 +175,7 @@ def lx_card(lx, cid, iid, title, defn, use):
     h = f.get("h")
     b = g(R, "baseline_all", "hold", str(h)) or {}
     bw = g(R, "baseline_all", "dev", str(h)) or {}
-    rows = rows_of(L)
+    rows = rows_of(L, full=True)
     picks = sum(1 for r in rows if r.get("pick"))
     return {"id": cid, "title": title, "def": defn, "use": use, "src": f"lead-intersect.json · {iid}", "model": L.get("ko") or I.get("ko"),
             "asof": R.get("live_date"), "h": h, "rule": f, "adopted": bool(L.get("adopted")), "champion": bool(L.get("champion")),
@@ -192,7 +193,7 @@ def lq_card(lqr, cid, fam, title, defn, use):
     h = D.get("h") or L.get("h")
     s = g(R, "selected", fam, str(h)) or {}
     b = g(R, "baselines", str(h)) or {}
-    rows = rows_of(L, th=True)
+    rows = rows_of(L, th=True, full=True)
     return {"id": cid, "title": title, "def": defn, "use": use, "src": f"liquidity-research.json · {fam}", "model": L.get("model_ko"),
             "asof": R.get("live_date"), "h": h, "rule": {"h": h, "q": D.get("q")}, "adopted": bool(D.get("adopted")),
             "why_not": s.get("why") or [],
