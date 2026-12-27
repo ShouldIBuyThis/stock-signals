@@ -91,5 +91,67 @@ def main(p):
     log(f"\n짝 {n}개 · " + json.dumps(R, ensure_ascii=False))
 
 
+
+# ── 2차: 1차에서 시험 못 한 대체 지표 — 사전 등록 docs/2026-12-27-theme-direct2-prereg.md ──────────────
+TWO = {  # 테마: (시험할 지표, 견줄 자료 = 지금 쓰는 지표 이름 또는 EU 무역 열쇠)
+    "datacenter": ("us_ip_power h_host", "q_host"), "bigtech": ("q_ad us_ip_comp us_emp_csd", "q_soft"), "software": ("q_itsvc x_ip_itequip us_emp_csd", "q_soft"),
+    "fintech": ("us_ret_nonstore x_revolving f_carddel f_cardco", "q_pay"), "biotech": ("m_vs_pharma us_ip_pharma q_rnd h_pharma", "@m300215 x300215"), "obesity": ("us_ip_pharma", "@m300439 x300439"),
+    "critical_min": ("us_ip_copper", "@m283691 m282520"), "copper": ("m_no_anm m_no_eleq h_metal", "@m740311"), "gold": ("h_metal", "x_px_gold"), "silver": ("h_metal", "x_px_silver"),
+    "homebuilder": ("us_emp_resbuild m_vs_cms", "us_newsales"), "reit": ("x_cre h_re", "q_lease"), "financials": ("us_emp_fin", "x_loans"), "discretionary": ("us_ip_autos x_revolving", "us_retail"),
+    "oil": ("m_no_og us_emp_oilgas", "us_wti"), "industrials": ("us_c30_mfg us_ip_total us_jolts_mfg", "m_no_nxa")}
+
+
+def merge(g):
+    """한 지표에 견줄 자료가 여럿일 때: 하나라도 쓸 만함 → 약함 → 모두 맞지 않음 → 나머지는 보류."""
+    return next((k for k in ("쓸 만함", "약함") if k in g), "맞지 않음" if g and set(g) == {"맞지 않음"} else "보류")
+
+
+def keepline(line, cls, G, hold):
+    ok = {"쓸 만함", "약함"} | ({"보류"} if hold else set())
+    return " ".join(it for it in line.split() if cls.get(it.lstrip("-")) != "P" or G.get(it.lstrip("-"), "보류") in ok)
+
+
+def two(p):
+    H.newdata = lambda _p: ({}, None)
+    asof, keys, C, T, Z, MT, S, TF, _ = H.gather(p); E = json.load(open(f"{p}/COMEXT.json")); this = pd.Timestamp.now().normalize().replace(day=1); R = []
+    q = lambda i: MT[i][2] is not None and TF[i] in (L2.Q4, L2.D4)
+    for th, (ids, tr) in TWO.items():
+        if tr[0] == "@":
+            s = None
+            for k in tr[1:].split(): v = H.ser(E.get(k) or {"2010-01-01": np.nan}); s = v if s is None else s.add(v, fill_value=0)
+            s = s[s.index < this].asfreq("MS").rolling(3).mean(); y = ((s / s.shift(12) - 1) * 100).replace([np.inf, -np.inf], np.nan).dropna()
+        elif tr in T: y = monthly(T[tr], q(tr)).dropna()
+        else: log(th, tr, "견줄 자료 없음"); continue
+        if not len(y): log(th, tr, "견줄 자료가 비었음"); continue
+        log(f"\n■ {th} ← {tr} {y.index[0]:%Y-%m}~{y.index[-1]:%Y-%m} · 최근 {y.iloc[-1]:+.1f} · 5년 가운데 {y.iloc[-60:].median():+.1f}")
+        L = {i.lstrip("-"): i[0] == "-" for i in TE.MAP[th].split()}
+        for i in ids.split():
+            if i not in T: log("   과거 값 없음", i); R.append([th, i, tr, None, 0, None, 0, "보류(표본 부족)"]); continue
+            j = pd.concat([monthly(T[i], q(i)) * (-1 if L[i] else 1), y], axis=1).dropna(); a, b = j[j.index < CUT], j[j.index >= CUT]; ra, rb = rho(a), rho(b); g = grade(ra, rb, len(a), len(b))
+            log(f"   {i:<15} 앞 {ra:+.2f}({len(a)}) 뒤 {rb:+.2f}({len(b)}) 뒤 90% {ci(b)} → {g}"); R.append([th, i, tr, None if ra != ra else round(ra, 2), len(a), None if rb != rb else round(rb, 2), len(b), g])
+    one = json.load(open(os.path.join(HERE, "theme-direct-rel1.json"))); G = {k: [g.split("(")[0] for g in v] for k, v in one["r1"].items()}
+    for r in R: G.setdefault(f"{r[0]}|{r[1]}", []).append(r[7].split("(")[0])
+    G = {k: merge(v) for k, v in G.items()}; d = pd.Timestamp.now().normalize(); now = json.load(open(os.path.join(HERE, "..", "backtest", "theme_env.json")))["th"]; W, n = [], {}
+    for th, line in TE.MAP.items():
+        cls = one["cls"].get(th, {}); g = {i: G.get(f"{th}|{i}", "보류") for i, c in cls.items() if c == "P"}
+        for v in g.values(): n[v] = n.get(v, 0) + 1
+        f = lambda l: H.judge(l, H.avail([i.lstrip("-") for i in l.split()], d, T, Z, MT), MT)["A"] if l else "na"
+        a, b = keepline(line, cls, g, True), keepline(line, cls, g, False)
+        W.append([th, now.get(th, {}).get("st"), f(line), f(a), f(b), len(line.split()), len(a.split()), len(b.split()), sum(c == "D" for c in cls.values())])
+    log("\n대체 지표 묶음", n, "\n[테마, 화면 판정, 다시 계산, 맞지 않음만 뺌, 보류도 뺌, 지표 수, 남은 수, 남은 수, 직접]"); [log("  ", w) for w in W]
+    log("화면과 다시 계산이 다른 테마(0이어야 정상)", [w[0] for w in W if w[1] and w[1] != w[2]])
+    log("JSON2 " + json.dumps({"R": R, "W": W, "G": G}, ensure_ascii=False, separators=(",", ":")))
+
+
+def selftest():
+    assert merge(["맞지 않음", "약함"]) == "약함" and merge(["맞지 않음", "보류"]) == "보류" and merge(["맞지 않음"]) == "맞지 않음" and merge([]) == "보류" and merge(["약함", "쓸 만함"]) == "쓸 만함"
+    assert keepline("a -b c d", {"a": "D", "b": "P", "c": "P", "d": "P"}, {"b": "약함", "c": "맞지 않음"}, True) == "a -b d" and keepline("a -b c d", {"a": "D", "b": "P", "c": "P", "d": "P"}, {"b": "약함", "c": "맞지 않음"}, False) == "a -b"
+    for th, (ids, tr) in TWO.items():
+        M = [i.lstrip("-") for i in TE.MAP[th].split()]; assert all(i in M for i in ids.split()), th; assert tr[0] == "@" or tr in M, (th, tr)
+    assert sum(len(v[0].split()) for v in TWO.values()) == 35; print("자체 시험 통과")
+
+
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--data", required=True); main(a.parse_args().data)
+    a = argparse.ArgumentParser(); a.add_argument("--data"); a.add_argument("--two", action="store_true"); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
+    if a.selftest: selftest()
+    else: (two if a.two else main)(a.data)
