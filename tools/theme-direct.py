@@ -208,7 +208,50 @@ def misc():
     save("USA", D); return "\n".join(r)
 
 
-JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc}
+# ── 8. 뜻 확인: 지금 쓰는 통계가 무엇을 세는지(공식 정의), 새 출처의 표 모양
+def txt(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", h)))
+
+
+def defs():
+    r = []
+    try:
+        cat = mod("lab2", "econ-score-lab2.py").census_zip("M3")[0]; r.append("  M3 분류 " + " / ".join(f"{a}={b}" for a, b in cat.values() if a in ("34B", "CRP", "34A", "35C", "35D", "33E", "33I", "33M", "MVP", "34J", "34D", "34K", "33C", "33H", "TGP", "35A", "35B", "25B", "33D", "36Z", "34C")))
+    except Exception as e: r.append(f"  M3 분류 실패 {type(e).__name__} {str(e)[:120]}")
+    for u, pat in (("https://www.census.gov/construction/c30/definitions.html", r"(?i).{0,60}\bPower\b.{0,420}"), ("https://www.census.gov/naics/?input=334112&year=2022&details=334112", r"(?i).{0,40}334112.{0,700}"), ("https://www.census.gov/naics/?input=335999&year=2022&details=335311", r"(?i).{0,40}335311.{0,500}"),
+                   ("https://www.census.gov/naics/?input=541810&year=2022&details=541810", r"(?i).{0,40}541810.{0,400}"), ("https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/172476/view", r".{0,80}메모리.{0,200}"), ("https://www.jara.jp/e/data/index.html", r"(?i).{0,80}quarter.{0,160}"),
+                   ("https://www.itstat.go.kr/", r".{0,40}수출.{0,120}"), ("https://www.seaj.or.jp/english/statistics/index.html", r"(?i).{0,60}billing.{0,160}")):
+        try:
+            h = page(u); t = txt(h); m = list(dict.fromkeys(re.findall(pat, t)))[:4]; r.append(f"  ▷ {u} {len(t):,}자"); r += ["     " + x.strip()[:700] for x in m]
+            L = [a for a in re.findall(r'href="([^"]+\.(?:pdf|xlsx?|csv|hwpx?|zip))', h, re.I)][:6]; r += ["     파일 " + " ".join(x[:130] for x in L)] if L else []
+        except Exception as e: r.append(f"  ▷ {u} 실패 {type(e).__name__} {str(e)[:140]}")
+    return "\n".join(r)
+
+
+def shapes():
+    import pandas as pd, zipfile
+    r = []
+    b = get("https://www.census.gov/foreign-trade/Press-Release/current_press_release/exh8.xlsx")[2]; x = pd.ExcelFile(io.BytesIO(b)); r.append(f"  무역통계 부속표 8 시트 {x.sheet_names}")
+    for sh in x.sheet_names[:3]:
+        d = x.parse(sh, header=None); r.append(f"    {sh} {d.shape}"); r += ["      " + " | ".join(str(v)[:22] for v in d.iloc[i].tolist()[:12]) for i in range(0, 9)]
+        r += ["      " + " | ".join(str(v)[:26] for v in q[:1]) for q in d.values.tolist() if re.search("omputer|emiconduct|elecom|enerat|lectric app|harmac|uclear|edicin|utomotive|ndustrial mach", str(q[0]))][:24]
+    c = get("https://mopsfin.twse.com.tw/opendata/t187ap05_L.csv")[2].decode("utf-8-sig", "replace").splitlines(); r.append("  대만 월매출 " + c[0][:300]); r += ["    " + l[:200] for l in c[1:] if any(f',"{k}",' in l or f",{k}," in l for k in ("2330", "1519"))][:3]
+    base = "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/consumer-protection-and-enforcement-division/documents/tlab/av-programs/"
+    for f in ("waymo-deployment-2026q3.zip", "waymo-dep-dec-2024--public_2.zip"):
+        try:
+            z = zipfile.ZipFile(io.BytesIO(get(base + f)[2])); r.append(f"  로보택시 {f} " + " / ".join(f"{i.filename[-60:]}({i.file_size:,})" for i in z.infolist()[:14]))
+            for i in z.infolist():
+                if re.search(r"(?i)month|vmt|summary|aggreg|trip", i.filename) and i.filename.lower().endswith(".csv") and i.file_size < 3e8:
+                    L = z.read(i).decode("utf-8", "replace").splitlines(); r += [f"     {i.filename[-60:]} {len(L)}줄", "       " + L[0][:600]] + ["       " + l[:300] for l in L[1:3]]
+        except Exception as e: r.append(f"  로보택시 {f} 실패 {type(e).__name__} {str(e)[:140]}")
+    import csv, collections as co
+    t = get("https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADS.csv")[2].decode("utf-8", "replace"); R = list(csv.DictReader(io.StringIO(t)))
+    c = co.defaultdict(set)
+    for q in R: c[q.get("Incident Date", "")].add(q.get("Same Incident ID") or q.get("Report ID"))
+    r.append(f"  자율주행 사고 신고 {len(R)}건 · 달 {len(c)} 예 {list(c)[:3]}"); save("SGO", {k: len(v) for k, v in c.items()})
+    return "\n".join(r)
+
+
+JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc, "DEFS": defs, "SHAPES": shapes}
 
 
 def one(k):
