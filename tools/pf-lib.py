@@ -110,7 +110,7 @@ class Data:
         r = s.rows.get(i)
         if r is None:
             f = lambda a: a[i].tolist(); w = s.last[i]
-            r = s.rows[i] = {"d": f(s.di), "O": f(s.O), "H": f(s.H), "L": f(s.L), "C": f(s.C), "V": f(s.V), "buy": bool(s.buy[i, 1]), "so": f(s.so), "sc": f(s.sc), "cs": f(s.cs), "cb": float(s.cb[i]), "slip": float(s.slip[i]), "st": f(s.stage), "x": f(s.x), "t": s.t[i], "z": s.E["sector"].iat[i], "last": int(w), "mult": float(s.mult[i])}
+            r = s.rows[i] = {"d": f(s.di), "O": f(s.O), "H": f(s.H), "L": f(s.L), "C": f(s.C), "V": f(s.V), "buy": bool(s.buy[i, 1]), "so": f(s.so), "sc": f(s.sc), "cs": f(s.cs), "cb": float(s.cb[i]), "slip": float(s.slip[i]), "st": f(s.stage), "x": f(s.x), "t": s.t[i], "z": s.E["sector"].iat[i] if isinstance(s.E["sector"].iat[i], str) else None, "last": int(w), "mult": float(s.mult[i])}
         return r
 
 
@@ -178,12 +178,12 @@ def account(s, sel, mk, part, hold=7, tp=False, swap=None, how="고정", maxpos=
         nonlocal cash, fee
         i = o["i"]; r = s.row(i)
         if not r["buy"] or r["d"][1] != d: miss["못 삼"] += 1; cash += o["money"]; return
-        cb = r["cb"] + (XS if o["old"] is not None else 0); want = min(W[i] * eqo * (.5 if o["half"] else 1), .25 * eqo)
-        if control: want = min(want, max(0., o["cap"] * eqo - sum(p["q"] * p["r"]["O"][min(p["k"], p["r"]["last"])] for p in pos)))
+        cb = r["cb"] + (XS if o["old"] is not None else 0); want = min(W[i] * eqo * o["unit"], .25 * eqo)
+        if control: want = min(want, max(0., o["cap"] * eqo - sum(p["q"] * p.get("mark", p["p1"]) for p in pos)))
         have = cash + o["money"]; amt = min(want, have); u = r["mult"]; px = r["O"][1]; a1 = amt * (.5 if dip else 1.); q = math.floor(a1 / (px * u * (1 + cb)) + 1e-9) * u; cash = have
         if q <= 0: miss["한 주 미만·현금 부족"] += 1; return
         c = q * px * (1 + cb); cash -= c; fee += q * px * cb; rest = min(cash, amt - c) if dip else 0.; cash -= rest
-        pos.append({"i": i, "r": r, "k": 1, "q": q, "q0": q, "cost": c, "got": 0., "p1": px, "dip": rest, "tp": 0, "pend": None, "out": [], "done": False, "new": True, "half": False, "unit": .5 if o["half"] else 1., "cb": cb, "sw": o["old"]})
+        pos.append({"i": i, "r": r, "k": 1, "q": q, "q0": q, "cost": c, "got": 0., "p1": px, "dip": rest, "tp": 0, "pend": None, "out": [], "done": False, "new": True, "half": False, "unit": o["unit"], "cb": cb, "sw": o["old"]})
         if o["old"] is not None: swaps[o["old"]]["new"] = i
     for n_, d in enumerate(D):
         # 시가: 어제 정한 매도 → 매수
@@ -192,11 +192,15 @@ def account(s, sel, mk, part, hold=7, tp=False, swap=None, how="고정", maxpos=
             while p["k"] <= r["last"] and r["d"][p["k"]] < d: p["k"] += 1          # 지수 달력에 없는 날은 건너뛴다
             p["on"] = p["k"] <= r["last"] and r["d"][p["k"]] == d
             if p["on"] and p["pend"] and r["so"][p["k"]]:
-                kind, to = p["pend"]; p["pend"] = None; sell(p, p["q"] / 2 if kind == "절반" else p["q"], r["O"][p["k"]], p["k"], "교체" if to else "지연", 0., to if to and not lag else None)
+                kind, to = p["pend"]; p["pend"] = None; sell(p, math.floor(p["q"] / 2 / r["mult"] + 1e-9) * r["mult"] if kind == "절반" else p["q"], r["O"][p["k"]], p["k"], "교체" if to else "지연", 0., to if to and not lag else None)
                 if to: swaps[to["old"]]["px"] = r["O"][p["k"]]; swaps[to["old"]]["k"] = p["k"]; to["ready"] = True
         eqo = eq[-1] if eq else base; nq = []
         for o in buyq:
-            if o["old"] is not None and not o.get("ready"): cash += o["money"]; swaps[o["old"]]["void"] = True; continue       # 기존 종목을 못 팔았으면 교체 취소
+            if o["old"] is not None and not o.get("ready"):      # 기존 종목을 못 팔았으면 교체 취소 — 원래 계획대로 계속 든다
+                swaps[o["old"]]["void"] = True
+                for p in pos:
+                    if p["pend"] and p["pend"][1] is o: p["pend"] = None; p["half"] = False; p["unit"] = o["back"]
+                continue
             if o["old"] is not None and lag and not o.get("wait"): o["wait"] = True; nq.append(o); continue
             enter(o, d, eqo) if not lag or o["old"] is None else enter_late(s, o, d, eqo, enter)
         buyq = nq; fast.append((cash, sum(p["q"] * (p["r"]["O"][p["k"]] if p.get("on", True) and p["r"]["O"][p["k"]] == p["r"]["O"][p["k"]] else p["mark"]) for p in pos if p["q"] > 0)))
@@ -229,7 +233,7 @@ def account(s, sel, mk, part, hold=7, tp=False, swap=None, how="고정", maxpos=
         # 내일 주문
         L_ = by.get(d)
         if not L_ or n_ + 1 >= len(D): continue
-        held = {p["r"]["t"] for p in pos} | {s.t[o["i"]] for o in buyq}; stay = [p for p in pos if not p["pend"]]; free = maxpos - sum(p["unit"] for p in stay) - sum(1 for o in buyq); zs = {}
+        held = {p["r"]["t"] for p in pos} | {s.t[o["i"]] for o in buyq}; stay = [p for p in pos if not p["pend"]]; free = maxpos - sum(p["unit"] for p in stay) - sum(o["unit"] for o in buyq); zs = {}
         for p in stay: zs[p["r"]["z"]] = zs.get(p["r"]["z"], 0) + 1
         g = G[n_]; cap = 1.
         if control: ec = ecf(d); cap = {1: 1., 0: .7, -1: .4}[g] * (.7 if ec is None or ec <= 0 else 1.)
@@ -239,7 +243,7 @@ def account(s, sel, mk, part, hold=7, tp=False, swap=None, how="고정", maxpos=
             if control and (not s.ev[4][i, 0] or sum(p["q"] * p["mark"] for p in pos) + sum(W[o["i"]] * e for o in buyq) >= cap * e - 1e-9): miss["현금 조절"] += 1; continue
             if free >= 1 - 1e-9:
                 if z is not None and zs.get(z, 0) >= zcap: miss["업종 한도"] += 1; continue
-                buyq.append({"i": i, "money": 0., "old": None, "half": False, "cap": cap}); free -= 1; held.add(r["t"]); zs[z] = zs.get(z, 0) + 1; continue
+                buyq.append({"i": i, "money": 0., "old": None, "unit": 1., "cap": cap}); free -= 1; held.add(r["t"]); zs[z] = zs.get(z, 0) + 1; continue
             if not swap: miss["자리"] += 1; continue
             me = (r["st"][0], r["x"][0]); best = None
             for p in stay:
@@ -251,8 +255,8 @@ def account(s, sel, mk, part, hold=7, tp=False, swap=None, how="고정", maxpos=
                 if swap == "절반" and p["q"] / p["r"]["mult"] < 2: ok = False
                 if ok and (best is None or now < best[0]): best = (now, p, u)
             if best is None: miss["자리"] += 1; continue
-            _, p, u = best; o = {"i": i, "money": 0., "old": len(swaps), "half": swap == "절반", "cap": cap}; swaps.append({"d": d, "old": p["i"], "new": None, "u": u, "now": best[0], "me": me}); p["pend"] = ("절반" if swap == "절반" else "전부", o); buyq.append(o); held.add(r["t"])
-            if swap == "절반": p["half"] = True; p["unit"] = .5
+            _, p, u = best; o = {"i": i, "money": 0., "old": len(swaps), "unit": p["unit"] / 2 if swap == "절반" else p["unit"], "back": p["unit"], "cap": cap}; swaps.append({"d": d, "old": p["i"], "new": None, "u": u, "now": best[0], "me": me}); p["pend"] = ("절반" if swap == "절반" else "전부", o); buyq.append(o); held.add(r["t"])
+            if swap == "절반": p["half"] = True; p["unit"] /= 2
             else: zs[p["r"]["z"]] = zs.get(p["r"]["z"], 1) - 1
             zs[z] = zs.get(z, 0) + 1
     ie = np.r_[0., inv]; f = np.array([b / (a + b) if a + b > 0 else 0. for a, b in fast]); pc = np.r_[IC[0], IC[:-1]]; on = IO / pc - 1; on[0] = 0; ir = IC / pc - 1; ir[0] = IC[0] / IO[0] - 1; same = (1 + ie[:-1] * on) * (1 + f * (IC / IO - 1)) - 1; eq = np.array(eq); rr = eq / np.r_[base, eq[:-1]] - 1
