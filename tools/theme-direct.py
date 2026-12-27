@@ -41,7 +41,8 @@ HS = {"854231": "연산용 반도체(프로세서)", "854232": "메모리 반도
       "854470": "광섬유 케이블", "850421": "소형 변압기", "850422": "중형 변압기", "850423": "대형 변압기", "853720": "고압 배전반", "870380": "전기차", "870360": "충전식 하이브리드차", "847950": "산업용 로봇(2021년까지 전체)", "842870": "산업용 로봇(2022년부터)",
       "850760": "리튬이온 배터리", "854143": "태양광 모듈", "854140": "태양광 등 광소자(2021년까지)", "284420": "농축 우라늄", "284410": "천연 우라늄", "848620": "반도체 제조장비", "848640": "반도체 후공정 장비",
       "293719": "펩타이드 호르몬 원료", "300439": "호르몬 의약품", "300490": "기타 의약품", "300215": "항체 의약품", "300241": "백신", "901890": "의료기기", "902214": "의료 영상장비", "880240": "대형 항공기", "850511": "금속 영구자석(희토류)", "280530": "희토류 금속", "284690": "희토류 화합물",
-      "880622": "드론 0.25~7kg", "880623": "드론 7~25kg", "903082": "반도체 검사장비", "850131": "소형 모터"}
+      "880622": "드론 0.25~7kg", "880623": "드론 7~25kg", "903082": "반도체 검사장비", "850131": "소형 모터",
+      "283691": "탄산리튬", "282520": "수산화리튬", "740311": "정련 구리", "880260": "우주선·위성·발사체", "840110": "원자로", "840140": "원자로 부품", "381800": "반도체 웨이퍼"}
 
 
 def comext():
@@ -251,7 +252,22 @@ def shapes():
     return "\n".join(r)
 
 
-JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc, "DEFS": defs, "SHAPES": shapes}
+def eusvc():
+    """EU 서비스업 매출 지수(물가 안 뺌). J62 = 소프트웨어 개발·IT 서비스, J631 = 데이터 처리·호스팅. 달 자료가 없으면 분기 자료."""
+    r, D = [], {}
+    for ds, fq in (("sts_setu_m", "M"), ("sts_setu_q", "Q")):
+        for n in ("J62", "J63", "J631", "J582"):
+            for ad in ("NSA", "CA", "SCA"):
+                u = f"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{ds}?format=JSON&lang=en&freq={fq}&indic_bt=NETTUR&nace_r2={n}&s_adj={ad}&unit=I21&geo=EU27_2020&sinceTimePeriod=2010"
+                try: j = json.loads(get(u, to=90)[2]); ti = j["dimension"]["time"]["category"]["index"]; v = {t: j["value"][str(k)] for t, k in ti.items() if str(k) in j["value"]}
+                except Exception as e: r.append(f"  {ds} {n} {ad} 실패 {type(e).__name__} {str(e)[:120]}"); continue
+                v = {(t if fq == "M" else f"{t[:4]}-{int(t[-1]) * 3:02d}") + "-01": x for t, x in v.items()}
+                r.append(f"  {ds} {n} {ad} {cov(v)} · 갱신 {str(j.get('updated'))[:10]}")
+                if v: D[f"{fq}|{n}|{ad}"] = v; D["_upd"] = str(j.get("updated"))[:10]
+    save("EUSVC", D); return "\n".join(r)
+
+
+JOBS = {"COMEXT": comext, "FT900": ft900, "EIA860": eia860, "EIA861": eia861, "TWSE": twse, "JAPAN": japan, "AUTO": auto, "MISC": misc, "DEFS": defs, "SHAPES": shapes, "EUSVC": eusvc}
 
 
 def one(k):

@@ -58,7 +58,14 @@
     ".mu-st .g b{color:var(--mu-gold)}",
     "@media (max-width:359px){.mu-st{grid-template-columns:1fr 1fr;row-gap:14px}.mu-st>div:nth-child(3){border-left:0;padding-left:0}}",
     ".mu-new{font-size:13px;color:var(--mu-t2);margin-top:12px!important;word-break:keep-all}.mu-new em{font-style:normal;color:var(--mu-t1);font-weight:500}",
-    ".mu-gold-slot:empty{display:none}",
+    ".mu-gold-slot:empty{display:none}.mu-gold-slot{margin-top:18px}.mu-gold-slot+.mu-sb{margin-top:0}.mu-sb>.mu-sub:first-child{margin-top:22px!important}",
+    ".mu{--k-gold:#b39b61;--k-strict:#3f5fae;--k-multi:#5b86d0;--k-strong:#67a58b;--kt-gold:#8a6c2c;--kt-strict:#34519a;--kt-multi:#3a69bd;--kt-strong:#33755b}html[data-theme=\"dark\"] .mu{--k-gold:#c9ae72;--k-strict:#8fb0f2;--k-multi:#6f9ee8;--k-strong:#6fbf9d;--kt-gold:#dcc288;--kt-strict:#a9c3f7;--kt-multi:#8db6f5;--kt-strong:#86d0b0}",
+    ".mu-bar{display:flex;gap:4px;margin:14px 0 2px}.mu-bar i{display:block;flex:1 1 0;min-width:10px;height:7px;border-radius:4px}.mu-bar .k-gold{background:var(--k-gold)}.mu-bar .k-strict{background:var(--k-strict)}.mu-bar .k-multi{background:var(--k-multi)}.mu-bar .k-strong{background:var(--k-strong)}",
+    ".mu-c3 .c3{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--mu-dv)}.mu-c3 .ct{flex:none;width:82px}.mu-c3 .ct .tn{display:block;border:0;background:none;padding:2px 0;margin:-2px 0 0;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;cursor:pointer;text-align:left}.mu-c3 .ct p{display:flex;align-items:baseline;gap:6px}.mu-c3 .ct p b{font-size:25px;font-weight:700;line-height:1.2;letter-spacing:-.03em}.mu-c3 .ct small{font-size:12px;color:var(--mu-t2);white-space:nowrap}",
+    ".mu-c3 .k-gold .ct b,.mu-c3 .k-gold .tn{color:var(--kt-gold)}.mu-c3 .k-strict .ct b,.mu-c3 .k-strict .tn{color:var(--kt-strict)}.mu-c3 .k-multi .ct b,.mu-c3 .k-multi .tn{color:var(--kt-multi)}.mu-c3 .k-strong .ct b,.mu-c3 .k-strong .tn{color:var(--kt-strong)}",
+    ".mu-c3 .nms{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 14px}.mu-c3 .nms button{border:0;background:none;padding:3px 0;text-align:left;cursor:pointer;color:var(--mu-t1);max-width:100%}.mu-c3 .nms b{display:block;font-size:14.5px;font-weight:600;line-height:1.35;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-c3 .nms small{display:block;font-size:11px;line-height:1.35;color:var(--mu-t3);letter-spacing:0}@media (hover:hover){.mu-c3 .nms button:hover b{text-decoration:underline;text-underline-offset:3px}}",
+    ".mu-c3 .jp{flex:none;border:0;background:none;width:36px;height:44px;margin-right:-10px;display:flex;align-items:center;justify-content:center;cursor:pointer}.mu-cv{flex:none;width:12px;height:12px;color:var(--mu-t3);transition:transform .15s}.mu-cv.go{transform:rotate(-90deg);margin-left:-2px}.mu-x .xs .mu-cv{margin-left:auto;margin-right:1px}details[open]>summary .mu-cv:not(.go){transform:rotate(180deg)}.mu-c3 .jp .mu-cv{width:15px;height:15px}.g2 .gx .mu-cv{color:var(--mu-gold)}.g2 .gx[aria-expanded=true] .mu-cv{transform:rotate(180deg)}",
+    ".mu-new.f{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;margin-top:9px!important}@media (max-width:599px){.mu-sg .mu-big{font-size:22.5px}}@media (max-width:374px){.mu-sg .mu-big{font-size:20.5px}}.mu-new .tn{border:0;background:none;padding:4px 0;font-size:inherit;font-weight:500;color:var(--mu-t2);cursor:pointer}.mu-new span{white-space:nowrap}.mu-hi{animation:muHi 1.4s ease-out}@keyframes muHi{0%,45%{box-shadow:0 0 0 3px rgba(91,134,208,.35)}100%{box-shadow:0 0 0 3px rgba(91,134,208,0)}}.mu-stk.mu-hi{border-radius:12px}@media (prefers-reduced-motion:reduce){.mu-hi{animation:none}}",
     ".mu-gc{background:var(--mu-goldbg);border:1px solid var(--mu-goldln);border-radius:20px;padding:20px 20px 6px;margin:0 0 22px;color:var(--mu-t1)}",
     ".mu-gc .gh{display:flex;align-items:center;gap:8px;color:var(--mu-gold)}.mu-gc .gh b{flex:1;font-size:15px;font-weight:600;letter-spacing:-.02em}.mu-gc .gh span{font-size:13px;color:var(--mu-t3)}",
     ".mu-sp{flex:none;display:block}.mu-gc .gh .mu-sp{animation:muTw 3.6s ease-in-out infinite}@keyframes muTw{0%,100%{opacity:1}50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.mu-gc .gh .mu-sp{animation:none}}",
@@ -163,6 +170,8 @@
     ".mu-bx{margin-top:14px}.mu-bx .xs{white-space:nowrap}.mu-bx .xs span{white-space:normal;min-width:0;word-break:keep-all}.mu-x>summary .xs{min-height:32px}.mu-x .xs .mu-chev{margin-right:3px}.mu-xg.one{grid-template-columns:1fr}.mu-xg.one .bd{display:flex;gap:14px;align-items:center;margin-top:4px}.mu-xg.one .bd>div{min-width:0;flex:1}.mu-xg.one .sb-thumb{margin:0;flex:none}.mu-xm{font-size:12px;color:var(--mu-t3);line-height:1.6;margin-top:8px!important}",
     ".mu-gc{padding:18px 16px 6px}.mu-gc .gh b{font-size:19px;font-weight:700;line-height:1.4;letter-spacing:-.03em;color:var(--mu-t1)}.mu-gc .gl{border-top:0;padding-top:4px}.mu-gs{padding:4px 0 12px}.mu-gs+.mu-gs{border-top:1px solid var(--mu-goldln);padding-top:8px}.mu-gc .gr{align-items:flex-start}.mu-gc .gr .pr{flex:none;text-align:right}.mu-gc .gr .pr b{font-size:16px;font-weight:600;line-height:1.6}.mu-gc .gr .pr .up{color:var(--up,#e5484d)}.mu-gc .gr .pr .down{color:var(--down,#3b82f6)}.mu-gc .gr>i{transform:rotate(135deg);margin:8px 3px 0 2px;transition:transform .2s}.mu-gc .gr[aria-expanded=true]>i{transform:rotate(-45deg);margin-top:12px}",
     ".mu-gs .mu-bx{margin-top:2px}.mu-gs .mu-rec,.mu-gs .sb-thumb,.mu-gs .mu-chart{background:var(--mu-bg)!important}html[data-theme=\"dark\"] .mu-gs .mu-rec,html[data-theme=\"dark\"] .mu-gs .sb-thumb,html[data-theme=\"dark\"] .mu-gs .mu-chart,html[data-theme=\"dark\"] .mu-gs .mu-btn{background:rgba(255,255,255,.05)!important}.mu-gs .mu-card{padding-top:14px}.mu-gs .mu-btn{background:var(--mu-bg)}.mu-gs .mu-tl li.on::after{background:var(--mu-blue)}.mu-gs .mu-tl li.gd::after{background:var(--mu-gold)}",
+    ".mu-gc.c2{margin:0;padding:15px 16px 4px;border-radius:18px}.mu-gs.g2{padding:8px 0 4px}.g2 .gn{display:flex;align-items:flex-start;gap:10px}.g2 .nm{flex:1;min-width:0;border:0;background:none;padding:2px 0;text-align:left;color:var(--mu-t1);cursor:pointer}.g2 .nm b{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:700;line-height:1.35;letter-spacing:-.03em}.g2 .nm b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g2 .gx .xs{white-space:nowrap}.g2 .nm small{display:block;font-size:12.5px;line-height:1.45;color:var(--mu-t3)}.g2 .pr{flex:none;text-align:right}.g2 .pr b{display:block;font-size:16.5px;font-weight:650;line-height:1.45}.g2 .pr small{display:block;font-size:12.5px;line-height:1.45}.g2 .pr .up{color:var(--up,#e5484d)}.g2 .pr .down{color:var(--down,#3b82f6)}",
+    ".g2 .gx{display:block;width:100%;margin:0;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer}.g2 .gx .xs{display:flex;align-items:center;min-height:42px}.g2 .gx .xs span{white-space:normal;min-width:0;word-break:keep-all}.g2 .mu-gb{border-top:1px solid var(--mu-goldln);padding-top:10px}.g2 .mu-gb .mu-bx{margin-top:6px}.g2 .mu-tl{margin-top:12px}",
     ".mu-sub small{display:inline-block;white-space:nowrap;font-size:12.5px;font-weight:400;color:var(--mu-t3);letter-spacing:-.02em}@media (prefers-reduced-motion:reduce){.mu-an{animation:none}.mu-chev,.mu-gc .gr>i{transition:none}}",
     "body.mu-on .mu-topstrip{display:none}"
   ].join("");
@@ -419,7 +428,8 @@
   function xLab(S) { const st = xState(S), t = XT[st]; if (st === "ok" || st === "sig") { const a = xParts(S), n = a.length - 1; return ["g", K(`교차 ${n}개 충족`, `${n} overlap${n > 1 ? "s" : ""}`), a.join(" × "), ""]; } return [t[0], K(t[1], t[2]), t[4] ? K(t[4], t[5]) : "", t[3]]; }
   const XT = { ok: ["g", "교차 충족", "Overlap", ""], sig: ["g", "교차 충족", "Overlap", ""], today: ["n", "교차 미충족", "Not met", " off", "오늘의 신호만", "today's signal only"], candle: ["n", "교차 미충족", "Not met", " off", "캔들 신호만", "candle signal only"],
     both: ["n", "교차 미충족", "Not met", " off", "최근 매수 신호 없음", "no recent buy signal"], none: ["n", "교차 없음", "Neither", " off"], clash: ["r", "방향 불일치", "Signals conflict", " no"], un: ["y", "확인 불가", "Cannot confirm", " un"] };
-  const xLine = (S, chev) => { const t = xLab(S); return `<p class="xs${t[3]}" data-noi18n>${dot(t[0])}${t[1]}${t[2] ? `<span>${t[2]}</span>` : ""}${chev ? '<i class="mu-chev" aria-hidden="true"></i>' : ""}</p>`; };
+  const CV = c => `<svg class="mu-cv${c || ""}" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 4.3 6 7.7l3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;   /* 테두리로 그린 화살표는 절전모드에서 흐려진다 → 글자색 그림 */
+  const xLine = (S, chev) => { const t = xLab(S); return `<p class="xs${t[3]}" data-noi18n>${dot(t[0])}${t[1]}${t[2] ? `<span>${t[2]}</span>` : ""}${chev ? CV() : ""}</p>`; };
   /* 신호가 무엇을 보고 켜졌는지 한 줄(정의는 pattern_flags.py 그대로 · 종류: ma 이동평균선 / shape 캔들 모양 / ind 지표). 전체 조건·원문은 신호 이름을 누르면 나온다 */
   const SH = {
     SITE_rev: ["하락 뒤 반등 조건", "Rebound after a fall", "ind"], SITE_pull: ["상승 중 눌림목 조건", "Dip in an uptrend", "ma"],
@@ -481,7 +491,7 @@
     const open = MU.b1.has(s.ticker);
     return `<details class="mu-x mu-b1" data-t="${E(s.ticker)}"${open ? " open" : ""}><summary>${xLine(S, true)}<div class="mu-xg mu-xn"><div>${kT}${tn}</div><div>${kC}${cn}</div></div></summary>${open ? full() : ""}</details>${risk}`;
   }
-  /* 첫 화면의 교차 칸 — 판정(xState·xRows)은 위와 같은 것을 읽고 펼침 기본값만 다르다: 교차가 1개 이상이면 실제로 뜬 신호의 근거를 펼치고, 0개면 한 줄만.
+  /* 첫 화면의 교차 칸 — 판정(xState·xRows)은 위와 같은 것을 읽고 기본은 한 줄만(접힘)이고, 누르면 실제로 뜬 신호의 근거를 펼친다.
      안 뜬 신호는 작은 한 줄. 주의·과열·하락 신호는 접혀 있어도 항상 보인다. (장바구니·총평은 기존 xBlk 그대로) */
   function xBody(x, S) {
     const s = x.s, R = xRows(S), pw = S.pw, hit = ["ok", "sig"].includes(xState(S)), a = R.up[0] || (hit ? null : R.dn[0]), c = pw && !R.dupC && (S.cBull || !hit) ? pw : null, cell = (k, th, b) => `<div><p class="k" data-noi18n>${k}</p><div class="bd">${th}<div>${b}</div></div></div>`, A = [], M = [];
@@ -493,12 +503,16 @@
     return `<div class="xb">${A.length ? `<div class="mu-xg${A.length < 2 ? " one" : ""}">${A.join("")}</div>` : ""}${M.length ? `<p class="mu-xm" data-noi18n>${M.join(" · ")}</p>` : ""}</div>`;
   }
   function xBrief(x, S) {
-    const s = x.s, st = xState(S), R = xRows(S), pw = S.pw, hit = st === "ok" || st === "sig", kd = q => (isBull(q.kind) ? "g" : q.kind === "caution" ? "y" : "r");
+    const s = x.s, st = xState(S), R = xRows(S), pw = S.pw, hit = st === "ok" || st === "sig";
     if (st === "none" && !R.up.length && !R.dn.length && !pw) return `<div class="mu-x mu-bx"><p class="xs off" data-noi18n>${dot("n")}${K("교차 없음", "Neither")}<span>${K("오늘의 신호·캔들 신호 모두 없음", "no today's signal, no candle signal")}</span></p></div>`;
+    const open = MU.xo.get(s.ticker) === true;   /* 2026-12-26 사용자 요청: 근거는 기본 접힘 */
+    return `<details class="mu-x mu-bx${hit ? " ok" : ""}" data-t="${E(s.ticker)}" data-d="0"${open ? " open" : ""}><summary>${xLine(S, true)}</summary>${open ? xBody(x, S) : ""}</details>${xRisk(x, S)}`;
+  }
+  /* 주의·과열·하락 신호 한 줄 — 접혀 있어도 항상 보인다 */
+  function xRisk(x, S) {
+    const s = x.s, R = xRows(S), pw = S.pw, kd = q => (isBull(q.kind) ? "g" : q.kind === "caution" ? "y" : "r");
     const bad = R.dn.map(q => ["t", q.code, clean(q.name), kd(q)]).concat(pw && !R.dupC && !S.cBull ? [["c", pw.code, pwName(pw), "r"]] : []);
-    const risk = bad.length ? `<p class="mu-xr">${bad.map((q, i) => `${i ? T(" · ", " · ") : dot(bad.some(z => z[3] === "r") ? "r" : q[3])}<button type="button" data-mu-sig="${q[0]}" data-t="${E(s.ticker)}" data-c="${E(q[1])}">${N(q[2])}</button>`).join("")}</p>` : "";
-    const open = MU.xo.has(s.ticker) ? MU.xo.get(s.ticker) : hit;
-    return `<details class="mu-x mu-bx${hit ? " ok" : ""}" data-t="${E(s.ticker)}" data-d="${hit ? 1 : 0}"${open ? " open" : ""}><summary>${xLine(S, true)}</summary>${open ? xBody(x, S) : ""}</details>${risk}`;
+    return bad.length ? `<p class="mu-xr">${bad.map((q, i) => `${i ? T(" · ", " · ") : dot(bad.some(z => z[3] === "r") ? "r" : q[3])}<button type="button" data-mu-sig="${q[0]}" data-t="${E(s.ticker)}" data-c="${E(q[1])}">${N(q[2])}</button>`).join("")}</p>` : "";
   }
   /* 접힌 근거는 펼칠 때 만든다 */
   function xFill(d) { if (d.querySelector(":scope>.mu-xg")) return; const x = sigRows().find(r => r.s.ticker === d.dataset.t); if (!x) return; const t = mk("div", "", xBlk(x, x.S)), g = t.querySelector("details>.mu-xg:not(.mu-xn)"); if (g) d.appendChild(g); }
@@ -549,8 +563,8 @@
   function stockHtml(x) {
     const s = x.s, H = x.H, S = x.S, I = intraday(s), open = MU.det.has(s.ticker), gIdx = H.gold.slice(0, 3).indexOf("on"), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length);
     let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
-    return `<article class="mu-stk" data-t="${E(s.ticker)}">
-      <div class="mu-sh"><button type="button" class="nm" data-rankgoto="${E(s.ticker)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || s.ticker)}</span>${gIdx >= 0 ? SPK(15) : ""}<i class="mu-chev go" aria-hidden="true"></i></b><small data-noi18n>${E(s.ticker)}</small></button><div class="pr" data-noi18n>${price}</div></div>
+    return `<article class="mu-stk" data-t="${E(s.ticker)}" data-k="${S.buy || ""}">
+      <div class="mu-sh"><button type="button" class="nm" data-rankgoto="${E(s.ticker)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || s.ticker)}</span>${gIdx >= 0 ? SPK(15) : ""}${CV(" go")}</b><small data-noi18n>${E(s.ticker)}</small></button><div class="pr" data-noi18n>${price}</div></div>
       ${tlHtml(x)}${xBrief(x, S)}${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}
       <details class="mu-det" data-t="${E(s.ticker)}"${open ? " open" : ""}><summary><span data-noi18n>${K("자세히", "Details")}</span><span class="mu-chev"></span></summary>${open ? detHtml(x, x.C, I, auto) : ""}</details>
     </article>`;
@@ -587,8 +601,11 @@
       <div class="gl">${G.map(x => {
         const s = x.s, S = x.S, t = s.ticker, c = x.on.gold.last === 0 ? cd.get(t) : null, open = MU.gs === t, I = intraday(s), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length), k = c ? tierKey(c.tier) : ["strict", "multi", "strong"].find(q => x.on[q]), R = xRows(S);
         let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
-        return `<article class="mu-gs" data-t="${E(t)}"><button type="button" class="gr" data-mu-gs="${E(t)}" aria-expanded="${open}"><span><b>${E(s.name || t)}</b><small data-noi18n>${E(t)}${k ? " · " + K("일봉 ", "Daily ") + L(k) : ""}${x.on.gold.last > 0 ? K(` · ${md(dt(x))} 발생`, ` · fired ${md(dt(x))}`) : ""}</small>${c && c.red && !R.dn.length && !S.cRisk ? `<small data-noi18n>${dot("r")}${K("위험 패턴도 함께 떴어요", "A risk pattern is also on")}</small>` : ""}</span><span class="pr" data-noi18n>${price}</span><i aria-hidden="true"></i></button>
-        ${xBrief(x, S)}${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}${open ? `<div class="mu-gb">${tlHtml(x)}${detHtml(x, x.C, I, auto)}</div>` : ""}</article>`; }).join("")}</div>`;
+        /* 기본: 이름·티커·현재가·등락률·교차 여부와 핵심 근거(+위험 신호). 나머지는 화살표를 눌렀을 때 전부 */
+        return `<article class="mu-gs g2" data-t="${E(t)}"><div class="gn"><button type="button" class="nm" data-rankgoto="${E(t)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || t)}</span>${CV(" go")}</b><small data-noi18n>${E(t)}${x.on.gold.last > 0 ? K(` · ${md(dt(x))} 발생`, ` · fired ${md(dt(x))}`) : ""}</small></button><div class="pr" data-noi18n>${price}</div></div>
+        <button type="button" class="gx mu-x" data-mu-gs="${E(t)}" aria-expanded="${open}" title="${E(K("오늘의 신호·과거 성적·일봉 펼치기", "Show today's signal, past results and daily chart"))}">${xLine(S, true)}</button>
+        ${c && c.red && !R.dn.length && !S.cRisk ? `<p class="mu-xr" data-noi18n>${dot("r")}${K("위험 패턴도 함께 떴어요", "A risk pattern is also on")}</p>` : ""}${xRisk(x, S)}
+        ${open ? `<div class="mu-gb">${k ? `<p class="mu-line" data-noi18n>${K("일봉 ", "Daily ") + L(k)}</p>` : ""}<div class="mu-x mu-bx ok">${xBody(x, S)}</div>${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}${tlHtml(x)}${detHtml(x, x.C, I, auto)}</div>` : ""}</article>`; }).join("")}</div>`;
   }
   const noCup = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.indexOf("🏆") >= 0) n.nodeValue = n.nodeValue.replace(/🏆\s*/g, ""); };
 
@@ -601,6 +618,8 @@
     if (MU.goldPlace) MU.goldPlace(); paintSig();
   }
   const segHtml = m => `<div class="mu-seg" role="group" aria-label="${E(K("첫 화면 보기 방식", "Home view"))}" data-noi18n><button type="button" data-mu-mode="brief" aria-pressed="${m === "brief"}">${K("브리핑", "Briefing")}</button><button type="button" data-mu-mode="classic" aria-pressed="${m === "classic"}">${K("클래식", "Classic")}</button></div>`;
+  /* 2026-12-26 C형 초압축 — [맨 위 집계, 아래 종목별 보기]. 집계는 황금신호가 있어도 항상 맨 위. 세는 기준(대표 등급 하나)은 그대로다 */
+  const KO4 = ["gold", "strict", "multi", "strong"];
   function sigHtml() {
     const rows = sigRows().filter(x => inM(x.s)), list = visible().filter(s => !s._benchmark && inM(s)), mz = mkOf(), mn = K(MKT[mz][0], MKT[mz][1]);
     const T1 = k => rows.filter(x => x.S.buy === k), cnt = k => T1(k).length, now = k => T1(k).filter(x => x.on[k].now === true).length, fresh = k => T1(k).filter(x => x.on[k].known && x.on[k].from === 0).length;   /* 대표 등급 = 황금 > 강한다중 > 다중 > 강한매수(buyNear) */
@@ -608,17 +627,21 @@
     const basis = Object.keys(dates).map(k => k + " " + md(dates[k])).join(" · ");
     const nA = rows.filter(x => ["ok", "sig"].includes(xState(x.S))).length, nUn = rows.filter(x => !x.on.gold && x.cand >= 0).length;
     const lead = !list.length ? K("표시할 종목이 없어요", "No stocks to show") : rows.length ? K(`${mz === "all" ? "" : mn + " "}${rows.length}종목에서 매수 신호가 켜졌어요`, `Buy signals turned on for ${rows.length} ${mz === "all" ? "" : mn + " "}stocks`) : mz === "all" ? K("켜진 매수 신호가 없어요", "No buy signal is on") : K(`${mn}에는 켜진 매수 신호가 없어요`, `No buy signal is on for ${mn} stocks`);
-    /* 신호 이름을 누르면 짧은 설명 팝업(상세보기에서 기존 설명 창으로 이어진다) */
-    const tile = (k, cls) => `<div class="${cls || ""}"><button type="button" class="tn${EN() ? " en" : ""}" data-mu-pop="${k}" aria-haspopup="dialog" aria-expanded="false" title="${E(K("신호 설명 보기", "What this signal means"))}">${L(k)}</button><b>${cnt(k)}</b><small>${K("오늘 ", "today ")}${now(k)}</small></div>`;
-    const KS = ["strong", "strict", "multi", "gold"], fr = KS.filter(k => fresh(k)).map(k => `${L(k)} <em>${fresh(k)}</em>`).join(" · ");
+    /* 신호 이름을 누르면 짧은 설명 팝업(상세보기에서 기존 설명 창으로 이어진다) · 종목 이름은 전체순위 카드 · 화살표는 아래 자세한 줄로 */
+    const tn = k => `<button type="button" class="tn" data-mu-pop="${k}" aria-haspopup="dialog" aria-expanded="false" title="${E(K("신호 설명 보기", "What this signal means"))}">${L(k)}</button>`;
+    const has1 = KO4.filter(k => cnt(k)), zero = KO4.filter(k => !cnt(k));
+    const nmB = s => `<button type="button" data-rankgoto="${E(s.ticker)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b>${E(s.name || s.ticker)}</b><small data-noi18n>${E(s.ticker)}</small></button>`;
+    const line3 = k => `<div class="c3 k-${k}" data-k="${k}"><div class="ct" data-noi18n>${tn(k)}<p><b>${cnt(k)}</b><small>${K("오늘 ", "today ")}${now(k)}</small></p></div><div class="nms">${(k === "gold" ? goldRows().filter(x => inM(x.s)) : T1(k)).map(x => nmB(x.s)).join("")}</div><button type="button" class="jp" data-mu-jump="${k}" aria-label="${E(K(`${KD[k][0]} 종목 자세히 보기`, `See ${KD[k][1]} stocks in detail`))}">${CV(" go")}</button></div>`;
+    const fr = KO4.filter(k => fresh(k)).map(k => `${L(k)} <em>${fresh(k)}</em>`).join(" · ");
     const rest = rows.filter(x => !MU.goldIn.has(x.s.ticker)), nG = rows.length - rest.length, show = MU.all ? rest : rest.slice(0, NV()), mix = ["gold", "strict", "multi", "strong"].map(k => [k, rest.filter(x => x.S.buy === k).length]).filter(q => q[1]).map(q => L(q[0]) + " " + q[1]).join(" · ");
-    return `<p class="mu-big" data-noi18n>${lead}</p>
+    return [`<p class="mu-big" data-noi18n>${lead}</p>
       <p class="mu-bs" data-noi18n>${K("최근 3거래일 · ", "Last 3 trading days · ")}${E(basis)} ${K("종가 기준", "close")}</p>
-      <div class="mu-st" data-noi18n>${tile("strong")}${tile("strict")}${tile("multi")}${tile("gold", "g")}</div>
-      ${rows.length ? `<p class="mu-new" data-noi18n>${K("교차 충족 ", "Overlap met on ")}<em>${nA}</em>${K("종목", "")}${fr ? K(" · 오늘 새로 켜짐 ", " · new today ") + fr : ""}</p>` : ""}
-      ${rest.length ? `<p class="mu-sub" data-noi18n>${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}<small>${mix}</small></p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
+      ${has1.length ? `<div class="mu-bar" role="img" data-noi18n aria-label="${E(has1.map(k => K(KD[k][0], KD[k][1]) + " " + cnt(k)).join(" · "))}">${has1.map(k => `<i class="k-${k}" style="flex-grow:${cnt(k)}"></i>`).join("")}</div>
+      <div class="mu-c3">${has1.map(line3).join("")}</div>` : ""}
+      <p class="mu-new f" data-noi18n>${zero.map(k => `<span class="z0" data-k="${k}">${tn(k)} <em>0</em> ${K("오늘 ", "today ")}${now(k)}</span>`).concat(rows.length ? [`<span>${K("교차 충족 ", "Overlap met on ")}<em>${nA}</em>${K("종목", "")}</span>`] : [], fr ? [`<span>${K("오늘 새로 켜짐 ", "New today ")}${fr}</span>`] : []).join("")}</p>`,
+      `${rest.length ? `<p class="mu-sub" data-noi18n>${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}<small>${mix}</small></p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
       <details class="mu-how" data-h="sig"${MU.how.has("sig") ? " open" : ""}><summary><span data-noi18n>${K("숫자 읽는 법", "How to read the numbers")}</span><span class="mu-chev"></span></summary><ul data-noi18n>
-        <li>${K("종목마다 최근 3거래일에 켜진 신호 중 가장 높은 것 하나로만 세요(황금신호 > 강한다중 > 다중신호 > 강한매수). 네 칸을 더하면 종목 수와 같아요. 함께 켜진 아래 단계 신호는 ‘자세히’에 있어요.", "Each stock is counted once, at its highest signal of the last 3 trading days (Golden > Strong Multi > Multi signal > Strong Buy), so the four boxes add up to the number of stocks. Lower signals that were also on are under “Details”.")}</li>
+        <li>${K("종목마다 최근 3거래일에 켜진 신호 중 가장 높은 것 하나로만 세요(황금신호 > 강한다중 > 다중신호 > 강한매수). 네 신호의 종목 수를 더하면 전체 종목 수와 같아요. 함께 켜진 아래 단계 신호는 ‘자세히’에 있어요.", "Each stock is counted once, at its highest signal of the last 3 trading days (Golden > Strong Multi > Multi signal > Strong Buy), so the four counts add up to the number of stocks. Lower signals that were also on are under “Details”.")}</li>
         <li>${K("황금신호는 확정된 것만 세요.", "Only confirmed golden signals are counted.")}${nUn ? K(` 장중 자료가 없어 확정하지 못한 날이 있는 ${nUn}종목은 뺐어요.`, ` ${nUn} stock(s) with an unconfirmed day (no intraday data) are left out.`) : ""}</li>
         <li>${K("‘과거 최고’는 그 종목만의 과거 기록에서 오른 비율이 가장 높았던 기간이에요. 앞으로 오를 확률이 아니에요. 신호 이름 아래 적중률은 같은 신호가 뜬 모든 종목의 기록이에요. 검증한 기간 중 가장 높았던 기간의 값이라 신호 이름을 누르면 다른 기간도 볼 수 있어요.", "“Past best” is the period with the highest share of rises in that stock's own record, not a chance of rising. The hit rate under a signal name covers every stock with that signal, for its best validated period. Tap the name for other periods.")}</li>
         <li>${K("‘과거 최고’의 오른 비율은 ±1% 안의 보합을 빼고 계산하지만 건수에는 보합도 들어 있어요. 15건보다 적으면 흐리게 적어요.", "For “Past best”, flat moves within ±1% are excluded from the share but included in the case count. Fewer than 15 cases are shown in a lighter tone.")}</li>
@@ -626,7 +649,7 @@
         <li>${K("교차는 최근 3거래일 안에 켜진 매수 신호에, 오늘 뜬 오늘의 신호나 캔들 신호가 겹친 수예요. 오를 확률을 뜻하지 않아요.", "An overlap means a buy signal from the last 3 trading days is joined by today's signal or a candle signal. It is not a probability of rising.")}</li>
         <li>${K("신호마다 따로 검증한 값이라 서로 더하거나 곱하지 않아요.", "Each signal is validated on its own; rates are never combined.")}</li>
         <li>${K("하루 한 번, 장이 끝난 뒤 종가로 갱신해요(미국장 05:40~06:40 · 한국장 16:40). 몇십 분 늦을 수 있고 프리장·장중 값은 쓰지 않아요.", "Updated once a day from closing prices (US 05:40–06:40, Korea 16:40 KST). It can be some tens of minutes late; pre-market and intraday prices are not used.")}${state.data && state.data.generated_at ? K(" 마지막 갱신 ", " Last update ") + E(state.data.generated_at) : ""}</li></ul></details>
-      <p class="mu-note" data-noi18n>${K("참고용 정보예요. 매수·매도 추천이 아니에요.", "For reference only — not a recommendation to buy or sell.")}</p>`;
+      <p class="mu-note" data-noi18n>${K("참고용 정보예요. 매수·매도 추천이 아니에요.", "For reference only — not a recommendation to buy or sell.")}</p>`];
   }
   /* ══ 신호 설명 ══ 제목 옆 ⓘ → 버튼 6개 → 설명 팝업 하나. 전부 누를 때 만들고 닫으면 지운다. 자료를 새로 받지 않는다.
      조건 숫자는 index.html의 판정 코드(generalMultiGate · generalTierGate · multiSignalRank · sbGoldCands · sbItemsFor · patternWidgetRows)를 말로 옮긴 것 — 산식을 바꾸면 여기도 고친다. */
@@ -714,9 +737,11 @@
   function paintSig() {
     const n = main.querySelector(".mu-sb"); if (!n) return;
     let h; try { h = sigHtml(); } catch (e) { if (window.console) console.error("main-ui", e); return; }
-    if (n._muH === h) return;
+    const g = main.querySelector(".mu-sg");
+    if (g && g._muH !== h[0]) { if (popBy && g.contains(popBy)) closePop(false); g._muH = h[0]; g.innerHTML = h[0]; }
+    if (n._muH === h[1]) return;
     if (popBy && n.contains(popBy)) closePop(false);
-    n._muH = h; n.innerHTML = h; drawCharts(n);
+    n._muH = h[1]; n.innerHTML = h[1]; drawCharts(n);
   }
 
   /* ── 마켓 브리핑: 해석과 요약만. 자세한 표·순위·위험 수치는 옵션·경제 탭에 있으므로 여기서 반복하지 않는다.
@@ -786,17 +811,17 @@
     try {
       const bench = kids.find(n => n.matches("details.market-bench") && n.id !== "hkWatch"), hk = main.querySelector(":scope > #hkWatch"),
         hl = kids.find(n => n.matches("details.hl-box")), rs = kids.find(n => n.matches("details.rs-box"));
-      const sig = mk("section", "mu mu-sig", `<div class="mu-h"><div class="mu-ht"><h2 data-noi18n>${K("시그널 브리핑", "Signal briefing")}</h2><button type="button" class="mu-i" data-mu-info aria-expanded="false" aria-label="${E(K("신호 설명", "Signal guide"))}">${IC.info}</button>${mkBtn()}</div>${segHtml("brief")}</div><div class="mu-gold-slot sb-board"></div><div class="mu-sb"></div>`), mkt = mk("section", "mu mu-mkt");
+      const sig = mk("section", "mu mu-sig", `<div class="mu-h"><div class="mu-ht"><h2 data-noi18n>${K("시그널 브리핑", "Signal briefing")}</h2><button type="button" class="mu-i" data-mu-info aria-expanded="false" aria-label="${E(K("신호 설명", "Signal guide"))}">${IC.info}</button>${mkBtn()}</div>${segHtml("brief")}</div><div class="mu-sg"></div><div class="mu-gold-slot sb-board"></div><div class="mu-sb"></div>`), mkt = mk("section", "mu mu-mkt");
       /* 황금신호: 확정된 줄(.sb-goldrow.on)이 있을 때만 카드를 만들고 기존 상자를 통째로 카드의 아코디언 안에 둔다. 없으면 카드 전체가 없고 기존 상자는 원래 자리에 그대로. */
       const slot = sig.querySelector(".mu-gold-slot"), wrap = board.querySelector(".sb-gold-wrap"), home = document.createComment("mu-gold");
       if (wrap) { wrap.parentNode.insertBefore(home, wrap);
-        const note = mk("p", "mu-goldnote", K("황금신호는 화면 맨 위에 모아 보여요.", "Golden signals are shown at the top of the page.")); note.setAttribute("data-noi18n", "");
+        const note = mk("p", "mu-goldnote", K("황금신호는 시그널 브리핑에 모아 보여요.", "Golden signals are shown in the Signal briefing.")); note.setAttribute("data-noi18n", "");
         /* 카드 = 최근 3거래일 안에 황금신호가 확정된 종목. 기존 상자는 오늘 확정된 줄(.sb-goldrow.on)이 있을 때만 카드의 아코디언 안으로 옮기고, 아니면 원래 자리에 둔다 */
         const back = () => { if (wrap.parentNode !== home.parentNode) { if (note.parentNode) note.parentNode.removeChild(note); home.parentNode.insertBefore(wrap, home.nextSibling); } };
         const place = () => {
           const on = !!wrap.querySelector(".sb-goldrow.on"), all = goldRows(), G = all.filter(x => inM(x.s)); MU.goldIn = new Set(all.map(x => x.s.ticker));
           if (!on && !all.length) { back(); slot.innerHTML = ""; return; }
-          let c = slot.querySelector(".mu-gc"); if (!c) { c = mk("div", "mu-gc", '<div class="gtop"></div>'); slot.appendChild(c); }
+          let c = slot.querySelector(".mu-gc"); if (!c) { c = mk("div", "mu-gc c2", '<div class="gtop"></div>'); slot.appendChild(c); }
           const gd = c.querySelector(".mu-gd");
           if (on && !gd) { const d = mk("details", "mu-gd", `<summary><span data-noi18n>${K("발생 근거 및 과거 검증", "Why it fired and past validation")}</span><span class="mu-chev"></span></summary>`); d.open = MU.gd; c.appendChild(d); d.appendChild(wrap); home.parentNode.insertBefore(note, home.nextSibling); }
           else if (!on && gd) { back(); gd.remove(); }
@@ -865,6 +890,9 @@
     /* 황금신호 종목 이름 — 기존 상세 분석 펼치기/접기 */
     const gs = t.closest("[data-mu-gs]");
     if (gs) { const k = gs.dataset.muGs, q = () => main.querySelector(`[data-mu-gs="${k}"]`); stay(q, () => { MU.gs = MU.gs === k ? "" : k; if (MU.goldPlace) MU.goldPlace(); const n = q(), z = n && n.closest(".mu-gs").querySelector(".mu-gb"); if (n) n.focus({ preventScroll: true }); if (z) z.classList.add("mu-an"); }); return; }
+    const jp = t.closest("[data-mu-jump]");
+    if (jp) { const k = jp.dataset.muJump, q = () => main.querySelector(k === "gold" ? ".mu-gc:not([hidden])" : `.mu-stk[data-k="${k}"]`); if (!q() && !MU.all) { MU.all = true; paintSig(); }
+      const n = q(); if (n) { const hd = document.querySelector("header"), hs = hd && /sticky|fixed/.test(getComputedStyle(hd).position) ? hd.offsetHeight : 0; window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - hs - 14, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); n.classList.remove("mu-hi"); void n.offsetWidth; n.classList.add("mu-hi"); } return; }
     const ib = t.closest("[data-mu-info]"); if (ib) { toggleInfo(ib); return; }
     const pb = t.closest("[data-mu-pop]"); if (pb) { popKind(pb, pb.dataset.muPop); return; }
     const sg = t.closest("[data-mu-sig]"); if (sg) { popSig(sg); return; }

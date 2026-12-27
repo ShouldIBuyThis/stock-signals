@@ -15,10 +15,10 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
   };
   const one = async (w, en) => {
     const p = await open(w, { en }), t = `${w}px${en ? ' EN' : ''}`;
-    const a = await p.evaluate(() => ({ stk: [...document.querySelectorAll('.mu-stk')].map(x => !!x.querySelector('.mu-x .xs')), sig: document.querySelectorAll('#main .mu-sig').length, tiles: document.querySelectorAll('.mu-st [data-mu-pop]').length, gx: !!document.querySelector('.mu-gx'), t5: document.querySelector('.mu-top5').open, sec: document.querySelectorAll('.sectorlist').length }));
-    ok(`${t} 브리핑 한 개 · 집계 4칸 · 카드마다 교차 여부`, a.sig === 1 && a.tiles === 4 && a.stk.every(Boolean), `카드 ${a.stk.length}`);
+    const a = await p.evaluate(() => ({ stk: [...document.querySelectorAll('.mu-stk')].map(x => !!x.querySelector('.mu-x .xs')), sig: document.querySelectorAll('#main .mu-sig').length, tiles: new Set([...document.querySelectorAll('.mu-sg [data-mu-pop]')].map(x => x.dataset.muPop)).size, gx: !!document.querySelector('.mu-gx'), t5: document.querySelector('.mu-top5').open, sec: document.querySelectorAll('.sectorlist').length }));
+    ok(`${t} 브리핑 한 개 · 집계 네 신호 · 카드마다 교차 여부`, a.sig === 1 && a.tiles === 4 && a.stk.every(Boolean), `카드 ${a.stk.length}`);
     ok(`${t} 처음에는 설명 버튼·TOP 5 접힘 · 테마별 종목 있음`, !a.gx && !a.t5 && a.sec > 0);
-    const mk = []; for (let i = 0; i < 4; i++) { if (i) { await p.click('[data-mu-mkt]'); await p.waitForTimeout(150); } mk.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig .mu-h').getBoundingClientRect(); return { m: document.querySelector('[data-mu-mkt]').dataset.muMkt, n: [...document.querySelectorAll('.mu-st b')].map(x => +x.textContent), h: h.height, g: state.market }; })); }
+    const mk = []; for (let i = 0; i < 4; i++) { if (i) { await p.click('[data-mu-mkt]'); await p.waitForTimeout(150); } mk.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig .mu-h').getBoundingClientRect(); return { m: document.querySelector('[data-mu-mkt]').dataset.muMkt, n: ['strong', 'strict', 'multi', 'gold'].map(k => { const a = document.querySelector(`.mu-c3 .c3[data-k=${k}] .ct b`), z = document.querySelector(`.mu-sg .z0[data-k=${k}] em`); return !a === !z ? NaN : +(a || z).textContent; }), h: h.height, g: state.market }; })); }
     ok(`${t} 시장 전환: 전체 → 미장 → 국장 → 전체 · 미장+국장 = 전체 · 기존 시장 필터 그대로`, mk.map(x => x.m).join() === 'all,us,kr,all' && mk[0].n.every((v, i) => v === mk[1].n[i] + mk[2].n[i] && v === mk[3].n[i]) && mk.every(x => x.h < 40 && x.g === 'all'), mk.map(x => x.n.join('/')).join(' · ') + ' · 줄 높이 ' + mk.map(x => Math.round(x.h)).join('/'));
     if (w === 390) {   /* 제목 줄은 좁은 폰에서도 한 줄 — 글꼴 폭이 달라도 버티게 남는 폭까지 본다 */
       const row = []; for (const v of [360, 375, 384, 390, 402, 412]) { await p.setViewportSize({ width: v, height: 844 }); await p.waitForTimeout(80); row.push(await p.evaluate(() => { const h = document.querySelector('.mu-sig>.mu-h'), H = h.getBoundingClientRect(), k = [...h.children].map(x => x.getBoundingClientRect().width); return { h: Math.round(H.height), s: Math.round(H.width - k[0] - k[1] - parseFloat(getComputedStyle(h).columnGap)) }; })); }
@@ -49,33 +49,42 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
   const rep = async () => {
     const p = await open(390, {}), T = ['gold', 'strict', 'multi', 'strong'], out = [];
     for (let i = 0; i < 3; i++) {
-      out.push(await p.evaluate(T => { const z = document.querySelector('.mu-st'), t = [...z.children].map(d => +d.querySelector('b').textContent), M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), mk = document.querySelector('[data-mu-mkt]').dataset.muMkt;
+      out.push(await p.evaluate(T => { const t = ['strong', 'strict', 'multi', 'gold'].map(k => { const a = document.querySelector(`.mu-c3 .c3[data-k=${k}] .ct b`), z = document.querySelector(`.mu-sg .z0[data-k=${k}] em`); return !a === !z ? NaN : +(a || z).textContent; }), M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), mk = document.querySelector('[data-mu-mkt]').dataset.muMkt;
         const L = allStocks().filter(s => !s._benchmark && (mk === 'all' || (mk === 'kr') === /\.K[SQ]$/.test(s.ticker))).map(s => M.rowOf(s, mm)).filter(x => x && T.some(k => x.on[k])), top = x => T.find(k => x.on[k]), want = ['strong', 'strict', 'multi', 'gold'].map(k => L.filter(x => top(x) === k).length);
-        return { mk, t, want, n: L.length, sum: t.reduce((a, b) => a + b, 0), under: L.filter(x => T.filter(k => x.on[k]).length > 1).length, dup: [...document.querySelectorAll('.mu-tl li')].filter(l => l.querySelectorAll('button').length > 1).length }; }, T));
+        const nm = ['strong', 'strict', 'multi', 'gold'].map(k => [...document.querySelectorAll(`.mu-c3 .c3[data-k=${k}] .nms [data-rankgoto]`)].map(b => b.dataset.rankgoto).sort().join()), wn = ['strong', 'strict', 'multi', 'gold'].map(k => L.filter(x => top(x) === k).map(x => x.s.ticker).sort().join()), td = ['strong', 'strict', 'multi', 'gold'].every(k => { const e = document.querySelector(`.mu-c3 .c3[data-k=${k}] .ct small, .mu-sg .z0[data-k=${k}]`); return +e.textContent.match(/오늘 (\d+)/)[1] === L.filter(x => top(x) === k && x.on[k].now === true).length; }), bar = [...document.querySelectorAll('.mu-bar i')].map(e => +e.style.flexGrow).join();
+        return { mk, t, nm: nm.join('|') === wn.join('|'), td, bar: bar === ['gold', 'strict', 'multi', 'strong'].map(k => want[['strong', 'strict', 'multi', 'gold'].indexOf(k)]).filter(Boolean).join(), want, n: L.length, sum: t.reduce((a, b) => a + b, 0), under: L.filter(x => T.filter(k => x.on[k]).length > 1).length, dup: [...document.querySelectorAll('.mu-tl li')].filter(l => l.querySelectorAll('button').length > 1).length }; }, T));
       await p.click('[data-mu-mkt]'); await p.waitForTimeout(300);
     }
-    ok(`대표 등급 네 칸의 합 = 신호가 있는 종목 수(전체·미장·국장)`, new Set(out.map(o => o.mk)).size === 3 && out.every(o => o.sum === o.n && o.t.join() === o.want.join()), JSON.stringify(out.map(o => [o.mk, o.t, o.n])));
+    ok('종류별 종목 이름 = 실제 집계 종목(빠짐·중복 없음) · 오늘 건수 · 막대 비율', out.every(o => o.nm && o.td && o.bar), JSON.stringify(out.map(o => [o.nm, o.td, o.bar])));
+    ok(`대표 등급 네 신호의 합 = 신호가 있는 종목 수(전체·미장·국장)`, new Set(out.map(o => o.mk)).size === 3 && out.every(o => o.sum === o.n && o.t.join() === o.want.join()), JSON.stringify(out.map(o => [o.mk, o.t, o.n])));
     ok('타임라인은 날짜마다 신호 하나 · 아래 등급 기록은 남아 있음', out.every(o => !o.dup) && !p.er.length, JSON.stringify(out.map(o => [o.dup, o.under])));
     await p.context().close();
   };
-  /* 승률 한 줄 접기 · 황금신호는 위 카드에만 · 교차 기본 펼침(2026-12-26). 신호가 없는 날에는 있는 만큼만 본다 */
+  /* 집계가 맨 위 · 황금신호는 그 아래 카드에만(기본 접힘, 누르면 기존 정보 전부) · 교차 근거 기본 접힘 · 승률 한 줄(2026-12-26). 신호가 없는 날에는 있는 만큼만 본다 */
   const fold = async (w, dark) => {
     const p = await open(w, {}), t = `${w}px${dark ? ' 다크' : ''}`; if (dark) { await p.click('#themeBtn'); await p.waitForTimeout(200); }
+    const o0 = await p.evaluate(() => { const g = document.querySelector('.mu-sg'), c = document.querySelector('.mu-gc:not([hidden])'), b = document.querySelector('.mu-sb'), Y = e => e.getBoundingClientRect(); return { ord: c ? Y(g).bottom <= Y(c).top + 1 && Y(c).bottom <= Y(b).top + 1 : Y(g).bottom <= Y(b).top + 1, fold: [...document.querySelectorAll('.mu-gs')].every(e => !e.querySelector('.mu-gb,.sb-thumb,.mu-rc') && e.querySelector('.gx .xs') && e.querySelector('.nm small') && e.querySelector('.pr b')) }; });
+    ok(`${t} 집계 → 황금신호 → 종목별 순서 · 황금신호는 기본 접힘(이름·티커·가격·교차만)`, o0.ord && o0.fold, JSON.stringify(o0));
+    const gN = await p.locator('.mu-gs .gx').count(); let full = true;
+    for (let i = 0; i < gN; i++) { await p.locator('.mu-gs .gx').nth(i).click(); await p.waitForTimeout(250); full = full && await p.evaluate(i => { const e = document.querySelectorAll('.mu-gs')[i], q = s => e.querySelector(s); return document.querySelectorAll('.mu-gb').length === 1 && q('.gx').getAttribute('aria-expanded') === 'true' && !!q('.sb-thumb') && !!(q('.mu-rc') || q('.mu-c0')) && !!q('.mu-tl') && !!q('.mu-tb') && !!q('.mu-daily'); }, i); }
+    ok(`${t} 황금신호 화살표 → 오늘의 신호·승률·3거래일·과거 성적·일봉이 모두 나옴(한 번에 하나)`, full, `${gN}종목`);
     const a = await p.evaluate(() => { const M = window.__muKit, mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), by = new Map(allStocks().map(s => [s.ticker, s])), T = ['strict', 'multi', 'strong'];
       const G = [...document.querySelectorAll('.mu-gs[data-t]')].map(e => e.dataset.t), S = [...document.querySelectorAll('.mu-stk')].map(e => e.dataset.t), all = allStocks().filter(s => !s._benchmark).map(s => M.rowOf(s, mm)).filter(Boolean);
       const rc = [...document.querySelectorAll('.mu-rc')].map(d => { const x = M.rowOf(by.get(d.dataset.t), mm), R = M.recOf(x.s), r = R[T.find(k => x.on[k])], hs = [1, 2, 3, 5, 7, 10].filter(h => r[h] && r[h].n && r[h].rate != null), mx = Math.max(...hs.map(h => r[h].rate)), q = d.querySelector('summary').innerText.match(/(\d+)거래일 뒤 상승 ([\d.]+)% · (\d+)건/), h = q && +q[1];
         return !!q && !d.open && r[h].rate === mx && +q[2] === mx && +q[3] === r[h].n && d.querySelectorAll('.rg>div').length === hs.length && d.querySelectorAll('.rg .top').length === 1 && [...d.querySelectorAll('.rg>div b')].every((b, i) => parseFloat(b.textContent) === r[hs[i]].rate) && /표본 부족/.test(d.querySelector('summary').innerText) === (r.signals < 15 || r[h].n < 15); });
-      const xs = [...document.querySelectorAll('.mu-bx')].map(d => { const e = d.closest('[data-t]'), x = M.rowOf(by.get(e.dataset.t), mm), k = M.xState(x.S); return { t: e.dataset.t, k, open: d.open, want: k === 'ok' || k === 'sig' }; });
+      const xs = [...document.querySelectorAll('details.mu-bx')].map(d => { const e = d.closest('[data-t]'), x = M.rowOf(by.get(e.dataset.t), mm), k = M.xState(x.S); return { t: e.dataset.t, k, open: d.open, want: false }; });
       return { G, dup: G.filter(k => S.includes(k)), gw: all.filter(x => x.on.gold).map(x => x.s.ticker).sort().join(), rc, xs, n: G.length + S.length }; });
     ok(`${t} 황금신호 종목은 위 카드에만 · 기록에서 켜진 종목과 같음`, !a.dup.length && a.G.slice().sort().join() === a.gw, `${a.G.join()} · 아래 목록과 겹침 ${a.dup.length}`);
     ok(`${t} 승률은 접힌 한 줄 · 값은 기록의 최고 비율과 건수 그대로`, a.rc.every(Boolean), `${a.rc.length}종목`);
-    ok(`${t} 교차가 있으면 펼침 · 없으면 접힘`, a.xs.every(x => x.open === x.want), a.xs.filter(x => x.open !== x.want).map(x => x.t + x.k).join());
+    ok(`${t} 교차 근거는 기본 접힘`, a.xs.every(x => x.open === x.want), a.xs.filter(x => x.open !== x.want).map(x => x.t + x.k).join());
+    const xq = await p.evaluate(async () => { const d = [...document.querySelectorAll('details.mu-bx')]; for (const e of d) e.querySelector('summary').click(); await new Promise(r => setTimeout(r, 300)); const r = d.every(e => e.open && e.querySelector('.xb')); for (const e of d) e.querySelector('summary').click(); await new Promise(r => setTimeout(r, 200)); return r && d.every(e => !e.open); });
+    ok(`${t} 교차 줄을 누르면 근거가 나오고 다시 누르면 접힘`, xq);
     const L = await p.locator('.mu-rc>summary').count(); let one = true, still = true;
     for (let i = 0; i < Math.min(L, 4); i++) { const e = p.locator('.mu-rc>summary').nth(i); await e.scrollIntoViewIfNeeded(); const y = await e.evaluate(n => n.getBoundingClientRect().top); await e.evaluate(n => n.click()); await p.waitForTimeout(350); const r = await e.evaluate(n => [document.querySelectorAll('.mu-rc[open]').length, n.parentNode.open, n.getBoundingClientRect().top]); if (r[0] !== 1 || !r[1]) one = false; if (Math.abs(r[2] - y) > 2) still = false; }
     if (L) { const e = p.locator('.mu-rc[open]>summary'); await e.evaluate(n => n.click()); await p.waitForTimeout(300); one = one && !await p.locator('.mu-rc[open]').count(); }
     ok(`${t} 한 번에 하나만 펼침 · 다시 누르면 접힘 · 누른 줄이 제자리`, one && still, `눌러 본 줄 ${Math.min(L, 4)}`);
     const c = await p.evaluate(() => { const L = q => { const v = q.match(/[\d.]+/g).map(Number).slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, bg = e => { while (e) { const c = getComputedStyle(e).backgroundColor; if (!/, 0(\.\d+)?\)$|transparent/.test(c)) return c; e = e.parentElement; } return 'rgb(255,255,255)'; };
-      return [...document.querySelectorAll('.mu-sig .mu-tl em,.mu-sig .mu-stk .nm small,.mu-sig .mu-rc summary,.mu-sig .mu-xm')].map(e => { const a = L(getComputedStyle(e).color), b = L(bg(e)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); });
+      return [...document.querySelectorAll('.mu-c3 small,.mu-c3 .tn,.mu-c3 .ct b,.mu-new,.g2 .nm small,.g2 .xs span,.mu-sig .mu-tl em,.mu-sig .mu-stk .nm small,.mu-sig .mu-rc summary,.mu-sig .mu-xm')].map(e => { const a = L(getComputedStyle(e).color), b = L(bg(e)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); });
     ok(`${t} 보조 글씨 대비 4.5 이상`, c.every(v => v >= 4.5), c.length ? `최저 ${Math.min(...c).toFixed(2)}` : '');
     ok(`${t} 접기 화면 넘침·오류 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
@@ -86,10 +95,15 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
         if (['ok', 'sig'].includes(k) !== (a.length > 1 && k !== 'clash')) bad.push(s.ticker + ' 개수'); const bear = S.cRisk || S.risk.some(g => ['orange', 'red'].includes(g[0].kind)), hit = !S.tUn && !S.cUn && !bear && !!(S.buy || R.up.some(q => q.site)) && (R.up.length > 0 || S.cBull); if (hit !== ['ok', 'sig'].includes(k)) bad.push(s.ticker + ' 규칙'); if (new Set(a).size !== a.length) bad.push(s.ticker + ' 중복'); });
       return { n, bad }; });
     ok(`${t} 교차 = 최근 3거래일 매수 신호 + 오늘의 신호·캔들 신호(전 종목 ${r.n})`, r.n > 100 && !r.bad.length, r.bad.slice(0, 5).join());
+    const jp = await p.evaluate(async () => { const o = []; for (const b of document.querySelectorAll('.mu-c3 .jp')) { scrollTo(0, 0); await new Promise(r => setTimeout(r, 120)); const k = b.dataset.muJump; b.click(); await new Promise(r => setTimeout(r, 900)); const n = document.querySelector(k === 'gold' ? '.mu-gc:not([hidden])' : `.mu-stk[data-k="${k}"]`), y = n && n.getBoundingClientRect().top; o.push([k, !!n && y > -2 && y < innerHeight * .6]); } return o; });
+    ok(`${t} 집계 화살표 → 아래 그 신호 종목 자리로 이동`, jp.every(x => x[1]), JSON.stringify(jp));
     const b = p.locator('.mu-stk .nm').first(); if (!await b.count()) { ok(`${t} 이름을 누르면 전체순위 카드로 이동(오늘 카드 없음 — 건너뜀)`, true); await p.context().close(); return; }
     const k = await b.getAttribute('data-rankgoto'); await p.locator(`.mu-stk .nm[data-rankgoto="${k}"]`).first().click();   /* 자료가 늦게 오면 첫 화면이 한 번 더 그려진다 — 누르는 순간의 단추를 다시 찾는다 */ await p.waitForTimeout(1500);
     const g = await p.evaluate(k => { const f = [...document.querySelectorAll('.focus, .card')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return { tab: state.tab, open: state.expanded.includes(k), seen: !!f }; }, k);
-    ok(`${t} 이름을 누르면 전체순위의 그 종목 카드로 이동해 펼침`, g.tab === 'all' && g.open && g.seen && !p.er.length, JSON.stringify(g) + p.er.join().slice(0, 120)); await p.context().close();
+    ok(`${t} 이름을 누르면 전체순위의 그 종목 카드로 이동해 펼침`, g.tab === 'all' && g.open && g.seen && !p.er.length, JSON.stringify(g) + p.er.join().slice(0, 120));
+    for (const q of ['.mu-c3 .nms button', '.g2 .nm']) { await p.evaluate(() => { document.querySelector('#tabs [data-tab=theme]').click(); scrollTo(0, 0); }); await p.waitForTimeout(700); const e = p.locator(q).last(); if (!await e.count()) continue; const k2 = await e.getAttribute('data-rankgoto'); await e.click();
+      const g2 = await p.waitForFunction(k => { const f = [...document.querySelectorAll('.focus, .card, .stock')].find(e => e.innerText && e.innerText.includes(k) && e.getBoundingClientRect().top > -5 && e.getBoundingClientRect().top < innerHeight / 2); return state.tab === 'all' && state.expanded.includes(k) && !!f; }, k2, { timeout: 6000 }).then(() => true, () => false); ok(`${t} ${q === '.g2 .nm' ? '황금신호' : '집계'}의 종목 이름 → 전체순위 카드 펼침`, g2, k2); }
+    await p.context().close();
   };
   /* 추천기능: 도움말 목록 첫 줄에만 있고, 누르면 기존 안내 창이 열린다. 머리글·떠 있는 버튼은 없다 */
   const reco = async (w, en) => {
@@ -148,6 +162,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok('절전모드 색 보정: 회색(31)은 남색(23·30·41)으로 · 흰색과 중간색은 그대로', v.every(x => x[1] === 255 && x[2] === 128 && x[3]) && [23, 30, 41].every((c, i) => Math.abs(v[i][0] - c) <= 1), JSON.stringify(v));
     await p.context().close(); await q.context().close();
   };
-  await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]);
-  await Promise.all([one(390), one(884), one(390, true)]); await Promise.all([reco(344), reco(884), reco(390, true)]); await Promise.all([classic(), jump(), jump(true), rep(), tone()]); await Promise.all([fold(390), fold(344, true), fold(884)]); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
+  /* 인자로 묶음 이름을 주면 그 묶음만(로컬에서 나눠 돌릴 때). 인자가 없으면 전부 — CI는 항상 전부 돈다 */
+  const G = { help: async () => { await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]); }, one: () => Promise.all([one(390), one(884), one(390, true)]), reco: () => Promise.all([reco(344), reco(884), reco(390, true)]), jump: () => Promise.all([classic(), jump(), jump(true), rep(), tone()]), fold: () => Promise.all([fold(390), fold(344, true), fold(884)]) }, want = process.argv.slice(2);
+  for (const k of want.length ? want : Object.keys(G)) await G[k](); await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -33,11 +33,17 @@ on:
       - 'tools/test-ledger-gate.py'
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
+      - 'tools/test-rank-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-ai-ui.js'
       - 'tools/test-fin-ui.js'
       - 'tools/test-theme-env.js'
       - 'tools/fin-industry.py'
+      - 'tools/ai_freeze.py'
+      - 'tools/ai-freeze.json'
+      - 'tools/lead-research.py'
+      - 'tools/liquidity-research.py'
+      - 'tools/econ-daily.py'
       - 'tools/ai-worker-test.mjs'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
@@ -76,6 +82,8 @@ jobs:
         run: python tools/check-inline-js.py
       - name: 뉴스 보도량 검색어(CI 수집 = 브라우저 보완)
         run: python tools/test-gdelt-queries.py
+      - name: AI 종합 분석 v2 고정 정의(승인 없이 모델·입력·문턱·관망 규칙이 바뀌지 않았는지)
+        run: python tools/ai_freeze.py
       - name: 원장 연속성 관문(일봉 누락 재발 방지)
         run: python tools/test-ledger-gate.py
       - name: 화면 블록 = 연구 블록 대조
@@ -95,6 +103,11 @@ jobs:
         run: |
           node tools/test-main-ui.js
           BROWSER=webkit node tools/test-main-ui.js
+      - name: 전체순위(카드 정보·누르는 곳 분리 · 3거래일 점 = 60거래일 팝업 · 기술 상태 전환 · 실적 캘린더)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-rank-ui.js
+          BROWSER=webkit node tools/test-rank-ui.js
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |

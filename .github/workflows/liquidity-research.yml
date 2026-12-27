@@ -1,6 +1,7 @@
 name: 유동성 국면·복합 모형 연구 (주간)
 
-# 연구 자료(원장 아님) — backtest/liquidity-research.json과 backtest/liquidity-forward.json만 커밋한다.
+# 연구 자료(원장 아님) — backtest/liquidity-research.json · liquidity-forward.json · ai-model-versions.json만 커밋한다.
+# AI 종합 분석 v2(미장)는 모델·문턱·관망 규칙을 고정했다(2026-12-27 · tools/ai-freeze.json). 매주 순위만 새로 계산하고 다른 모델로 바꾸지 않는다.
 # signals.json·history/·index.html은 건드리지 않는다. 2026-12-16 원호스트 허락 요청.
 # 사전 등록: docs/2026-12-16-liquidity-research.md (tools/liquidity-research.py의 PREREG2와 같다).
 # 규칙(분할·선택·채택 기준)은 결과를 본 뒤 바꾸지 않는다. 주 1회 같은 규칙으로 다시 돈다.
@@ -37,7 +38,8 @@ jobs:
         run: |
           python tools/liquidity-research.py --repo . \
             --out "$RUNNER_TEMP/liquidity-research.json" \
-            --forward-out "$RUNNER_TEMP/liquidity-forward.json"
+            --forward-out "$RUNNER_TEMP/liquidity-forward.json" \
+            --versions-out "$RUNNER_TEMP/ai-model-versions.json"
       - name: 결과만 커밋
         shell: bash
         run: |
@@ -45,6 +47,7 @@ jobs:
           BR="${GITHUB_REF_NAME}"
           O="$RUNNER_TEMP/liquidity-research.json"
           F="$RUNNER_TEMP/liquidity-forward.json"
+          V="$RUNNER_TEMP/ai-model-versions.json"
           if [ ! -s "$O" ]; then echo "결과 파일 없음"; exit 1; fi
           # 두 시장 모두 실패한 결과는 올리지 않는다(이전 결과 유지)
           if ! python3 - "$O" <<'PY'
@@ -63,6 +66,7 @@ jobs:
             cp "$O" backtest/liquidity-research.json
             git add backtest/liquidity-research.json
             if [ -s "$F" ]; then cp "$F" backtest/liquidity-forward.json; git add backtest/liquidity-forward.json; fi
+            if [ -s "$V" ]; then cp "$V" backtest/ai-model-versions.json; git add backtest/ai-model-versions.json; fi
             if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
             git commit -m "auto: 유동성 국면·복합 모형 연구 결과 [skip ci]"
             if git push origin HEAD:"$BR"; then exit 0; fi
