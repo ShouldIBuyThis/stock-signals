@@ -54,7 +54,11 @@ def main():
     ok = np.isfinite(X[:, 6]); bad = int((np.abs(X[ok, 6] / C0[ok] - 1) > 1e-9).sum()); print(f"사건 {len(X)} · 못 붙인 것 {miss} · 종가가 매매표와 다른 것 {bad}")
     print("있는 비율 " + " · ".join(f"{k} {np.isfinite(X[ok, i]).mean():.0%}" for i, k in enumerate(COL[:6]))); assert bad == 0 and miss < len(X) * .01
     if a.selftest:                                  # §9-1 뒤를 잘라도 같은가
-        cut = "2023-06-30"; ts = sorted(T["E"]["t"].unique())[::9]; Y, _ = build(T, raw, cut=cut, only=set(ts)); w = (T["E"]["t"].isin(ts) & (T["E"]["d"] <= cut)).to_numpy(); r = np.allclose(X[w], Y[w], equal_nan=True, rtol=1e-12); print(f"[시험 1] 뒤를 잘라도 같은가: {int(w.sum())}건 → {'통과' if r else '실패'}"); assert r and w.sum() > 100
+        cut = "2023-06-30"; ts = sorted(T["E"]["t"].unique())[::9]; Y, _ = build(T, raw, cut=cut, only=set(ts)); w = (T["E"]["t"].isin(ts) & (T["E"]["d"] <= cut)).to_numpy(); n0 = {t: sum(x.strftime("%Y-%m-%d") <= cut for x in raw["stocks"][t]["df"].index) for t in ts if t in raw["stocks"]}; short = T["E"]["t"].map(lambda t: n0.get(t, 0) < 130).to_numpy() & w; w &= ~short
+        D = ~np.isclose(X[w], Y[w], equal_nan=True, rtol=1e-12); r = not D.any(); print(f"[시험 1] 뒤를 잘라도 같은가: {int(w.sum())}건 → {'통과' if r else '실패'} · 자른 뒤 130일이 안 돼 뺀 사건 {int(short.sum())}(종목 {T['E']['t'][short].nunique()})")
+        if not r:
+            q = np.flatnonzero(D.any(1)); e = T["E"][w].iloc[q]; print("다른 사건", len(q), "· 열별", dict(zip(COL, D.sum(0).tolist())), "· 종목", e["t"].value_counts().head(8).to_dict()); [print(" ", e["t"].iat[k], e["d"].iat[k], n0.get(e["t"].iat[k]), X[w][q[k]].tolist(), Y[w][q[k]].tolist()) for k in range(min(6, len(q)))]
+        assert r and w.sum() > 100
     pickle.dump(X, open(os.path.join(a.out, "lev.pkl"), "wb"), protocol=4)
 
 
