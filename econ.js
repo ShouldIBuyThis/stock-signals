@@ -4,7 +4,7 @@
    - 기존 판정(evaluate)·매수/매도·테마 점수·전체순위·과거 승률·원장에 아무것도 더하지 않는다.
    - 순위는 전부 '서술형 관찰 순위'다. 검증(⑥)을 통과하기 전에는 상승 확률이라고 쓰지 않는다.
    - 값이 없으면 0이 아니라 '수집 불가'·'준비 중'·'누적 중'·'순위 산출 불가'로 쓴다(아래로 밀지 않는다).
-   - 미국·한국은 따로 보여 준다. 네 마녀의 날 패널(opex.js)은 ② 아코디언 안에서만 그린다(중복 렌더링 없음).
+   - 미국·한국은 따로 보여 준다. 옵션만기일 패널(opex.js)은 ② 아코디언 안에서만 그린다(중복 렌더링 없음).
    - ⑦ 미국 유동성 추적기 = backtest/liquidity.json(tools/liquidity.py · .github/workflows/liquidity.yml) +
      liquidity-research.json(tools/liquidity-research.py · liquidity-research.yml). 펼칠 때만 받는다. */
 (function () {
@@ -75,7 +75,7 @@
     ["근월물", "front"], ["변동성 지수", "vix"], ["VIX", "vix"], ["백분위", "pctl"], ["표준점수", "z"], ["전년 대비", "yoy"], ["가속도", "accel"],
     ["표본 외", "oos"], ["사전 등록", "prereg"], ["사전등록", "prereg"], ["초과수익", "exc"], ["신뢰구간", "ci"], ["관망", "abstain"],
     ["역레포", "rrp"], ["TGA", "tga"], ["순유동성", "nl"], ["SOFR", "sofr"], ["지급준비금", "res"], ["GPR", "gpr"], ["안전자산", "safe"],
-    ["상대강도", "rs"], ["생존 편향", "surv"], ["민감도", "sens"], ["GSCPI", "gscpi"], ["MDD", "mdd"], ["네 마녀의 날", "witch"],
+    ["상대강도", "rs"], ["생존 편향", "surv"], ["민감도", "sens"], ["GSCPI", "gscpi"], ["MDD", "mdd"], ["옵션만기일", "witch"],
     ["워크포워드", "wf"], ["숨긴 과거", "hold"], ["교집합", "inter"], ["기준선", "base"], ["챔피언", "champ"], ["p값", "pval"],
     ["실물경제 지표", "econind"], ["선행 발굴", "leadfind"], ["옵션 수급", "optflow"], ["악재 선반영", "reverse"], ["경기 바닥", "bottom"],
     ["유동성", "liq"], ["시장 국면", "mregime"], ["선행·후행", "leadlag"]];
@@ -125,7 +125,7 @@
           const cm = k === "bn" || k === "nuc" ? "default" : "no-cache";   // 뉴스 배너 자료는 첫 화면이 이미 받아 둔 사본을 쓴다
           const r = await fetch(urls[i], ctl ? { cache: cm, signal: ctl.signal } : { cache: cm });
           if (!r.ok) continue;
-          const d = PTS[k] ? noPts(await r.json()) : await r.json();
+          const j = JSON.parse((await r.text()).replace(/네 ?마녀의 날( 특별 ?분석)?/g, "옵션만기일 직전 주가흐름")), d = PTS[k] ? noPts(j) : j;
           if (SHAPE[k](d)) { got = d; gotAt = i; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
         } catch (e) { /* 다음 주소 */ } finally { if (tm) clearTimeout(tm); }
       }
@@ -324,11 +324,7 @@
         why: "실물경제가 바닥권이어도 주가가 먼저 움직이는 업종은 악재가 이미 가격에 들어가 있을 수 있어요.",
         risk: `검증을 통과한 조합이 없어요 · 테마 전체 기준 60거래일 안 −10% 추가 하락 확률 ${ok(B60.p_dd10) ? B60.p_dd10 + "%" : "—"}(최대낙폭 평균 ${ok(B60.mdd60) ? B60.mdd60 + "%" : "—"}).` };
     }
-    if (id === "a2") {
-      const ph = typeof window.opexPhaseInfo === "function" ? window.opexPhaseInfo() : null;
-      return ph ? { now: `${esc(ph.label || "분기 동시만기")}${ph.active ? " — 만기 전후 구간이에요." : " — 아직 만기 구간 밖이에요."}`, watch: ph.active ? "만기일 전후 지수 흐름과 미결제약정이 몰린 가격대(옵션 벽)." : "",
-        why: "만기 전후에는 옵션 포지션 정리로 가격이 특정 가격대에 붙거나 튀는 일이 있어요(과거 통계 참고).", risk: "만기 효과는 해마다 달라 평균만 믿으면 안 돼요." } : null;
-    }
+    /* a2(옵션만기일)는 패널 맨 위의 한 줄 해석이 그 일을 한다(opex.js wxTop) — 같은 말을 두 번 하지 않는다 */
     return null;
   }
   /* 나스닥 중장기 전망 카드(1·3·6·12개월 + 하락장 탈출 가능성) — 재사용 부품. 예측기가 아직 없어 화면에는 나오지 않는다.
@@ -425,7 +421,7 @@
         <td>${cell(x.ind || x.all)}</td><td>${cell(x.wf)}</td><td class="ec-mut">${esc(x.metric || "")}<div>${esc(x.src || "")} · ${esc(md(x.asof))}</div></td>
         <td>${x.adopted ? TAG.va : ""} ${esc(x.verdict || "—")}</td><td><b>${u[0]}</b><div class="ec-mut">${u[1]}</div></td></tr>`; }).join("")}</tbody></table></div>
       ${rows.length > 20 ? `<button class="ec-more" data-ec="more:mtab">${S.more.mtab ? "20개만 ▲" : `전체 ${rows.length}개 보기 ▼`}</button>` : ""}
-      <div class="ec-mut ec-unit">독립 검증 = 규칙을 정할 때 안 본 기간(연구마다 2005~2011 숨긴 과거 · 2021~ 표본 외 · 2024~ 고정 산식 등). 표본 외 칸이 없는 연구(교차 분석·경기 바닥·네 마녀·국면)는 전체 기간 값을 같은 칸에 두고 그렇게 적었어요.
+      <div class="ec-mut ec-unit">독립 검증 = 규칙을 정할 때 안 본 기간(연구마다 2005~2011 숨긴 과거 · 2021~ 표본 외 · 2024~ 고정 산식 등). 표본 외 칸이 없는 연구(교차 분석·경기 바닥·옵션만기일·국면)는 전체 기간 값을 같은 칸에 두고 그렇게 적었어요.
         낙폭은 연구마다 정의가 달라 이름을 나눴어요 — <b>MDD</b> = 겹치지 않게 이은 픽 곡선의 최대 낙폭(0%는 이은 구간에 손실이 없었다는 뜻, 픽이 적을 때 흔함) · <b>MDD(누적)</b> = 누적 초과수익 곡선의 낙폭(%p) · <b>평균 낙폭</b> = 신호마다 보유 기간 안 최저가 낙폭의 평균. 서로 다른 값이라 직접 비교하지 마세요(이름에 마우스를 올리면 설명).
         활용도(주관)는 '이 사이트에서 어떻게 쓰면 좋을지'에 대한 의견이에요 — 검증 통과면 높음, 독립 표본 50+에서 기준선보다 3%p 넘게 높으면 보통, 나머지는 낮음. 통계 판정과 따로 보세요.
         새 연구가 결과 파일에 model_cards를 넣으면 이 표에 자동으로 붙어요. 사이트 원장(실제 기록) 승률은 소급 연구와 섞지 않아 이 표에 없어요.</div>`;
@@ -624,10 +620,10 @@
     const pro = PRO(), ph = typeof window.opexPhaseInfo === "function" ? window.opexPhaseInfo() : { active: false }, sc = id => { const c = (D.sub || []).find(x => x.id === id); return c ? safe(() => dkCard(c, pro)) : ""; };
     const cards = ids => `<h4 class="oe-h4">보조 순위</h4><div class="oe-cards">${ids.map(sc).join("")}</div><h4 class="oe-h4">상세 자료</h4>`;
     return `<section class="oe-s oe-det" aria-label="상세 분석"><h3 class="oe-h">상세 분석</h3><div class="oe-ms">
-      ${menu("o1", ph.active ? `네 마녀의 날 ${String(ph.label || "").match(/D[+−-]?\d+/) || "구간"}` : "", "옵션 수급 · 감마", "기관 수급과 옵션 포지셔닝", () => cards(["s2"])
+      ${menu("o1", ph.active ? "옵션만기일 구간" : "", "옵션 수급 · 감마", "기관 수급과 옵션 포지셔닝", () => cards(["s2"])
         + acc("a3", "", "일일 옵션 상세 추적", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))} · 지수 옵션 표·개선/악화/변동성 위험 순위` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))
-        + acc("a2", "", "네 마녀의 날 특별분석", esc(ph.active ? `미국 분기 동시만기 ${ph.label || ""} — 만기 전후(D−5~D+5)라 자동으로 펼쳤어요` : `평소에는 접혀 있어요 · ${ph.label || "다음 분기 만기 D−5부터 자동 펼침"}`),
-            () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">네 마녀의 날 패널을 불러오지 못했어요.</div>`, ph.active))}
+        + acc("a2", "", "옵션만기일 직전 주가흐름", esc(ph.label || ""),
+            () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">옵션만기일 직전 주가흐름을 불러오지 못했어요.</div>`, ph.active))}
       ${menu("o2", "", "선행 발굴 · 악재 선반영", "바닥권 및 선행 신호 탐색", () => acc("a9", "", "경기 바닥·악재 선반영 발굴", S.data.tl ? `기준 ${esc(md((S.data.tl.screen || {}).asof))} · 연구 후보 · 검증 미통과는 참고용 · 주택건설 시차` : "실물경제 하위권에서 주가가 먼저 바닥을 만드는지 · 주택건설 시차 · 펼치면 불러와요", () => need("tl") ? a9(S.data.tl) : wait("tl"))
         + acc("aT", "", "테마별 선행·후행 연구", S.data.tl ? `테마 ${Object.keys(S.data.tl.themes || {}).length}개 · 실물경제·유동성·옵션·금리·신용·지정학 중 무엇이 먼저 움직였나 · 검증 ${Object.values(S.data.tl.themes || {}).filter(t => t.verified).length}개` : "주가·실물경제·유동성·옵션·금리 중 무엇이 먼저 움직였나 · 펼치면 불러와요", () => need("tl") ? tlAcc(S.data.tl) : wait("tl"))
         + acc("a5", "", "교집합 및 과거 검증", cx ? `기준 ${esc(md(cx.asof))} · 기술×옵션×실물경제 교차 · 과거 적중률·통계 검증 · 선행 테마 연구(표본 외)` : "불러오는 중", () => xvAcc(alt)))}
@@ -2924,7 +2920,7 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
     document.head.appendChild(s);
   }
 
-  /* ── 이벤트(탭 안에서만 · 네 마녀 패널(#oxPanel) 안의 클릭은 opex.js가 처리) ── */
+  /* ── 이벤트(탭 안에서만 · 옵션만기일 패널(#oxPanel) 안의 클릭은 opex.js가 처리) ── */
   function openAcc(id) { S.open[id] = true; }
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-ec]");

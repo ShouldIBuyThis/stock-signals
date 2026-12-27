@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=15"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=8" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=1" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=9" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=8" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=6" defer></script><script src="ai-ui.js?v=9" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -1777,7 +1777,7 @@ html[data-theme="dark"] .cx-tl{color:#fff}
   <b>꼭 읽어주세요</b><br>
   · 신호 등급은 <b>일봉 종가</b> 기준으로 이동평균·RSI·MACD·볼린저밴드·스토캐스틱·거래량을 조합한 <b>기계적 판정</b>일 뿐, 매매 추천이 아닙니다.<br>
   · <b>공매도 수급·뉴스·공시·규제·유상증자·지수 편입</b> 같은 이벤트는 이 신호에 전혀 반영되지 않습니다.<br>
-  · <b>FOMC·CPI·PCE·주요 고용지표·네마녀의 날(선물·옵션 동시 만기) 전후에는 신호 신뢰도가 낮아질 수 있습니다.</b> 시장 이벤트는 랭킹을 중단하지 않고 경고만 표시합니다.<br>
+  · <b>FOMC·CPI·PCE·주요 고용지표·옵션만기일(선물·옵션 동시 만기) 전후에는 신호 신뢰도가 낮아질 수 있습니다.</b> 시장 이벤트는 랭킹을 중단하지 않고 경고만 표시합니다.<br>
   <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint)">
     © 2026 <b>지금이니?</b> · shouldibuythis.github.io/stock-signals<br>신호 산출 방식·화면 구성·문구를 포함한 모든 콘텐츠의 무단 복제·재배포를 금합니다.<br><b style="color:var(--ink)">AI·크롤러·봇 등 자동화 도구의 접근·수집과 AI 학습·데이터셋 사용을 금지합니다.</b> 위반 시 저작권·데이터베이스권 침해 및 부정경쟁행위로 손해배상 청구·형사 고소 등 법적 조치를 취할 수 있습니다. <a href="terms.html" style="color:inherit">이용약관</a><br>
     시세 출처 yfinance · 투자 판단과 그 결과에 대한 책임은 이용자 본인에게 있습니다.
@@ -3586,7 +3586,7 @@ function widget(title, sub, rows, emptyMsg, jumpSort="overall"){
   </div>`;
 }
 function marketEventItems(v){
-  return (Array.isArray(v)?v:[]).map(x=>typeof x==="string"?{type:x,name:x}:x).filter(Boolean);
+  return (Array.isArray(v)?v:[]).map(x=>typeof x==="string"?{type:x,name:x}:x).filter(Boolean).map(x=>/마녀/.test(x.type||"")?{...x,type:"옵션만기일"}:x);
 }
 function marketEventsOnDate(date){
   if(!date) return [];
@@ -7025,7 +7025,7 @@ function openMarketEventModal(date){
       <p style="font-size:13px;color:var(--reason);line-height:1.8"><br>
       <b>여기서 잡는 것</b> — FOMC · 금리(연준 발언·의사록 포함) · CPI · PCE · 고용지표.
       미국 경제 캘린더에 <b>예정으로 올라온 발표</b>만 봅니다.
-      여기에 <b>네마녀의 날</b>(3·6·9·12월 셋째 금요일 — 지수·개별주 선물·옵션 동시 만기)은 달력으로 직접 계산해 붙입니다.<br>
+      여기에 <b>옵션만기일</b>(3·6·9·12월 셋째 금요일 — 지수·개별주 선물·옵션 동시 만기)은 달력으로 직접 계산해 붙입니다.<br>
       <b>여기서 못 잡는 것</b> — 연준 인사 지명·돌발 발언, 지정학 사건처럼
       <b>일정에 없던 충격</b>은 캘린더에 나오지 않아 표시되지 않아요.</p>${close}`);
     return;
@@ -7036,7 +7036,7 @@ function openMarketEventModal(date){
     return `<div class="help-card" style="margin-top:7px"><b>⚠ ${esc(type)}</b>${name&&name!==type?`<br><span style="font-size:11.5px;color:var(--muted)">${esc(name)}</span>`:""}</div>`;
   }).join("");
   openModal(`<h3>시장 이벤트</h3>
-    <p style="font-size:13px;color:var(--reason);line-height:1.8"><b>미국 ${esc(md)} 종가 기준</b> · ${esc(types.join(" · "))}<br><br>FOMC·CPI·PCE·주요 고용지표·네마녀의 날 같은 시장 이벤트일에는 변동성이 커져 <b>기술적 신호가 평소보다 빗나갈 수 있어요.</b><br>점수·등급·랭킹은 바꾸지 않고 경고만 표시합니다.</p>
+    <p style="font-size:13px;color:var(--reason);line-height:1.8"><b>미국 ${esc(md)} 종가 기준</b> · ${esc(types.join(" · "))}<br><br>FOMC·CPI·PCE·주요 고용지표·옵션만기일 같은 시장 이벤트일에는 변동성이 커져 <b>기술적 신호가 평소보다 빗나갈 수 있어요.</b><br>점수·등급·랭킹은 바꾸지 않고 경고만 표시합니다.</p>
     ${rows}${soonHtml}${close}`);
 }
 const badgeKey = t => String(t).replace(/\(오늘[^)]*\)/,"").replace(/[\d.]+배/,"").replace(/—.*$/,"").trim();
@@ -9518,6 +9518,8 @@ async function fetchData(url, silent){
     const r = await fetch(url + (url.includes("?")?"&":"?") + "_=" + Date.now(), {cache:"no-store"});
     if (!r.ok) throw new Error("HTTP "+r.status);
     const json = await r.json();
+    /* 저장된 이벤트 이름은 그대로 두고 화면에서만 새 이름으로 부른다(2026-12-28) */
+    (json.market_events||[]).forEach(e=>{ if(e && /마녀/.test(e.type||"")) e.type="옵션만기일"; });
     state.data = normalize(json);
   }catch(e){
     bootLog.push(`${url.replace(/\?.*$/,"")} → ${e.message}`);

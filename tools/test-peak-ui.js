@@ -29,12 +29,13 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
     await p.goto(base + (o.en ? '?lang=en' : ''));
     await p.waitForFunction(old => typeof state !== 'undefined' && state.data && allStocks().length > 0 && document.querySelector('.mu-seg') && (old || window.__pkKit), !!o.old, { timeout: 60000 });
     await p.waitForTimeout(o.en ? 4000 : 800); await p.evaluate(TXT);
-    /* 별표: 신호가 켜진 종목 둘 · 급등 구간이지만 꺼진 종목 · 대상 아닌 종목 · 자료 없는 종목 · 목록에서 빠진 종목 */
+    /* 별표: 조합이 완성된 종목(있으면, 아래에서 추가) · 신호가 켜진 종목 둘 · 급등 구간은 아니지만 지표가 켜진 종목 · 급등 구간이지만 꺼진 종목 · 대상 아닌 종목 · 자료 없는 종목 · 목록에서 빠진 종목 */
     p.tk = await p.evaluate(() => {
       const A = allStocks().filter(s => !s._benchmark), run = s => s.peak_reader && (s.peak_reader.run || s.peak_reader.run_recent), on = s => Object.keys((s.peak_reader || {}).on || {}).length;
-      const L = [...A.filter(s => run(s) && on(s)).sort((a, b) => on(b) - on(a)).slice(0, 2), A.find(s => run(s) && !on(s)), A.find(s => s.peak_reader && !run(s)), A.find(s => !s.peak_reader)].filter(Boolean).map(s => s.ticker);
+      const L = [...new Set([...A.filter(s => run(s) && on(s)).sort((a, b) => on(b) - on(a)).slice(0, 2), A.find(s => !run(s) && on(s)), A.find(s => run(s) && !on(s)), A.find(s => s.peak_reader && !run(s)), A.find(s => !s.peak_reader)])].filter(Boolean).map(s => s.ticker);
       state.holdings = [...L, 'ZZZZ']; return state.holdings.slice();
     });
+    if (!o.old) p.tk = await p.evaluate(j => { const had = PR_HL; PR_HL = j; const c = allStocks().filter(s => prHlMatch(s).length).slice(0, 2).map(s => s.ticker); PR_HL = had; state.holdings = [...new Set([...c, ...state.holdings])]; return state.holdings.slice(); }, JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest/peak-highlights.json'), 'utf8')));
     return p;
   };
   const sig = p => p.evaluate(() => allStocks().map(s => [s.ticker, JSON.stringify(prJudge(s))]));
@@ -50,34 +51,39 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
     const a = await p.evaluate(() => ({ run: holdPanel.querySelector('[data-pkrun]').textContent, old: holdPanel.querySelectorAll('[data-peakreader]').length, list: !!document.getElementById('pkList') }));
     ok(`${t}: 누르기 전에는 '판독하기'만 · 받은 자료 0`, a.run === '판독하기' && !a.old && !a.list && !p.rq.length, JSON.stringify([a, p.rq]));
     await p.click('[data-pkrun]'); await p.waitForSelector('#pkList .pk-it');
-    const r = await p.evaluate(() => { const { PK, pkMine } = __pkKit, L = pkMine(); return { n: PK.n, tk: [...document.querySelectorAll('[data-pkrow]')].map(x => x.dataset.pkrow), st: L.map(x => x.st), sg: L.map(x => x.sig.length), q: [...document.querySelectorAll('#pkList .q')].map(x => x.textContent), num: +holdPanel.querySelector('.pk-n b').textContent, tx: __T(holdPanel.querySelector('.pk').innerHTML), lab: holdPanel.querySelector('.pk-f.lab').open }; });
-    ok(`${t}: 별표 종목만 · 신호 있는 종목 먼저 · 상단 수 = 신호 켜진 종목 수`, r.tk.length === p.tk.length && r.num === r.st.filter(x => x === 'on').length && r.st.join().replace(/on,?/g, '').indexOf('on') < 0 && r.st.lastIndexOf('on') === r.num - 1, JSON.stringify([r.num, r.st, r.sg]));
-    ok(`${t}: 신호 없음 · 판독 대상 아님 · 자료 부족을 따로 표시`, r.st.every((s, i) => r.q[i] === ({ on: `신호 ${r.sg[i]}개`, none: '신호 없음', out: '판독 대상 아님', na: '자료 부족' })[s]) && r.st.includes('na') && r.st.includes('out'), r.q.join());
-    ok(`${t}: 기본 화면에 연구 용어·이모지 없음 · 검증 자료는 접힘`, !r.tx.some(x => DEV.test(x) || EMO.test(x)) && !r.lab, r.tx.filter(x => DEV.test(x) || EMO.test(x)).join());
+    const r = await p.evaluate(() => { const { PK, pkMine } = __pkKit, L = pkMine(); return { n: PK.n, tk: [...document.querySelectorAll('[data-pkrow]')].map(x => x.dataset.pkrow), st: L.map(x => x.st), co: L.map(x => x.co.length), on: L.map(x => x.on.length), lit: L.map(x => Object.keys((x.s.peak_reader || {}).on || {}).length),
+      rows: [...document.querySelectorAll('#pkList .pk-r')].map(x => ({ h: (x.querySelector('.h') || {}).textContent || '', q: (x.querySelector('.q') || {}).textContent || '', k: x.querySelector('.k').textContent, fs: parseFloat(getComputedStyle(x.querySelector('.k')).fontSize) })), num: holdPanel.querySelector('.pk-hd .n').textContent, tx: __T(holdPanel.querySelector('.pk').innerHTML), p: holdPanel.querySelectorAll('.pk p').length, lab: holdPanel.querySelector('.pk-f.lab').open }; });
+    const done = r.co.filter(Boolean).length;
+    ok(`${t}: 별표 종목만 · 조합 완성 종목 먼저 · 상단 수 = 조합 완성 수`, r.tk.length === p.tk.length && r.num === `조합 완성 ${done}/${p.tk.length}` && r.co.every((c, i) => !!c === i < done), JSON.stringify([r.num, r.co, r.on]));
+    ok(`${t}: 완성 종목만 대표 결과와 과거 성적 · 나머지는 회색 지표 한 줄`, r.rows.every((x, i) => (r.co[i] ? x.h && /\d+건$/.test(x.q) : !x.h && !x.q) && x.fs <= 12.5), JSON.stringify(r.rows).slice(0, 300));
+    ok(`${t}: 켜진 지표는 급등 구간이 아니어도 전부 셈(셋까지 이름, 나머지 외 n개)`, r.on.join() === r.lit.join() && r.rows.every((x, i) => r.on[i] ? x.k.split(' · ').length === Math.min(3, r.on[i]) && (r.on[i] > 3) === x.k.endsWith(` 외 ${r.on[i] - 3}개`) : /^(켜진 지표 없음|판독 자료 없음|갱신 중단 종목)$/.test(x.k)), r.rows.map(x => x.k).join(' / '));
+    ok(`${t}: 기본 화면에 설명 문단·연구 용어·이모지 없음 · 자료는 접힘`, !r.p && !r.tx.some(x => DEV.test(x) || EMO.test(x) || /요\.$/.test(x)) && !r.lab, r.tx.filter(x => DEV.test(x) || EMO.test(x)).join());
     const f1 = [...new Set(p.rq)].sort().join(); await p.click('[data-pkrun]'); await p.waitForTimeout(200);
     ok(`${t}: 별표 종목만 계산 · 다시 눌러도 다시 계산하거나 받지 않음 · 연구 자료는 아직 안 받음`, r.n === p.tk.length - 1 && await p.evaluate(() => __pkKit.PK.n) === r.n && [...new Set(p.rq)].sort().join() === f1 && !/examples|reader2/.test(f1), `${r.n}종목 · ${f1}`);
     /* 줄마다 눌러 그 자리에서 펼침 */
     let one1 = true, det = true, move = 0, over = 0;
     for (let i = 0; i < r.tk.length; i++) {
-      const s = `[data-pkrow="${r.tk[i]}"]`; await p.locator(s).scrollIntoViewIfNeeded(); const y = (await p.locator(s).boundingBox()).y; await p.click(s); await p.waitForTimeout(60);
-      const d = await p.evaluate(s => { const o = document.querySelectorAll('.pk-b'), e = document.querySelector(s), it = e.parentNode; return { n: o.length, mine: it.contains(o[0]), sg: [...it.querySelectorAll('.pk-s')].map(x => [x.querySelector('b').textContent, (x.querySelector('time') || {}).textContent, [...x.querySelectorAll('dt')].map(q => q.textContent).join(), [...x.querySelectorAll('dd')].every(q => q.textContent.trim().length > 1)]), tx: it.querySelector('.pk-b').innerText, y: e.getBoundingClientRect().y, top: holdPanel.scrollTop < 1, see: (q => q.top >= 0 && q.bottom <= innerHeight)(e.getBoundingClientRect()), ov: holdPanel.scrollWidth - holdPanel.clientWidth }; }, s);
+      const s = `[data-pkrow="${r.tk[i]}"]`; await p.locator(s).scrollIntoViewIfNeeded(); await p.evaluate(s => { addEventListener('click', () => { window.__y = document.querySelector(s).getBoundingClientRect().y; }, { capture: true, once: true }); }, s); await p.click(s); const y = await p.evaluate(() => __y);   /* 누르는 순간의 위치 — 시험 도구가 누르기 전에 화면을 밀 수 있다 */
+      await p.waitForTimeout(60);
+      const d = await p.evaluate(s => { const o = document.querySelectorAll('.pk-b'), e = document.querySelector(s), it = e.parentNode; return { n: o.length, mine: it.contains(o[0]), sg: [...it.querySelectorAll('.pk-s')].filter(x => x.querySelector('time')).map(x => [x.querySelector('time').textContent, [...x.querySelectorAll('dt')].map(q => q.textContent).join(), [...x.querySelectorAll('dd')].every(q => q.textContent.trim().length > 1)]), shut: [...it.querySelectorAll('details')].every(x => !x.open), rep: [...it.querySelectorAll('.pk-rep dd')].map(x => x.textContent), all: it.querySelector('.pk-b').textContent, tx: it.querySelector('.pk-b').innerText, y: e.getBoundingClientRect().y, top: holdPanel.scrollTop < 1, see: (q => q.top >= 0 && q.bottom <= innerHeight)(e.getBoundingClientRect()), ov: holdPanel.scrollWidth - holdPanel.clientWidth }; }, s);
       one1 = one1 && d.n === 1 && d.mine; move = Math.max(move, d.top && d.y < y + 1 && d.see ? 0 : Math.abs(d.y - y));   /* 목록 맨 위라 더 올릴 수 없을 때만 줄이 위로 붙는다(화면 안에는 있어야 한다) */
       over = Math.max(over, d.ov);
-      if (r.st[i] === 'on') det = det && d.sg.length === r.sg[i] && d.sg.every(x => /^\d+\/\d+$/.test(x[1]) && x[2] === '수치,기준,검증' && x[3]); else if (r.st[i] === 'na') det = det && /신호가 없다는 뜻이 아니에요/.test(d.tx);
+      det = det && d.shut && d.sg.length === r.on[i] && d.sg.every(x => /^\d+\/\d+$/.test(x[0]) && x[1] === '수치,기준,검증' && x[2]) && d.rep.length === (r.co[i] ? 3 : 0) && (r.st[i] !== 'na' || /신호가 없다는 뜻이 아님/.test(d.all));
     }
-    ok(`${t}: 하나만 그 자리에서 펼침 · 신호마다 이름, 발생일, 수치, 기준, 검증`, one1 && det); ok(`${t}: 누른 줄이 제자리(목록 맨 위에서는 화면 안) · 가로 넘침 없음`, move <= 2 && over <= 0, `${move}px ${over}`);
-    /* 관찰용 안내 한 번만 */
-    const tip = await p.evaluate(() => { const q = () => holdPanel.querySelectorAll('.pk-tip').length, a = q(); holdPanel.querySelector('[data-pktip]').click(); const b = q(); holdPanel.querySelector('[data-pktip]').click(); return [a, b, q()].join(); });
-    ok(`${t}: '관찰용' 안내는 접혀 있고 누르면 한 번만`, tip === '0,1,0', tip);
+    ok(`${t}: 하나만 그 자리에서 펼침 · 완성 종목은 적중률·표본·추가 효과 먼저 · 지표 수치와 근거는 접힘`, one1 && det); ok(`${t}: 누른 줄이 제자리(목록 맨 위에서는 화면 안) · 가로 넘침 없음`, move <= 2 && over <= 0, `${move}px ${over}`);
+    /* 대표 조합과 숫자 — 연구 파일의 날짜 가중 값 그대로, 적중률 순이 아니라 추가 효과 하한 순 */
+    const rep = await p.evaluate(() => { const P = x => Math.round(x * 100), bad = []; let n = 0; PR_HL.highlights.forEach(h => { const c = __pkKit.pkHl(h); if (c.rate !== P(h.readers.Q.zb) || c.n !== h.readers.Q.zb_n || (c.ci && c.ci.join() !== h.diag.Q20.ci.map(P).join()) || c.b.length !== h.combo.length) bad.push(h.name); });
+      allStocks().map(__pkKit.pkRead).filter(r => r.co.length).forEach(r => { n++; const H = r.co.filter(c => c.t === 'HL'); if (H.length !== prHlMatch(r.s).length || H.some(c => c.ci && (c.ci[0] > H[0].ci[0] || c.ci[0] === H[0].ci[0] && c.days > H[0].days))) bad.push(r.s.ticker); }); return [n, bad]; });
+    ok(`${t}: 적중률·추가 효과가 연구 파일의 날짜 가중 값과 같고 대표 조합 순서가 맞음`, !rep[1].length, `조합 완성 ${rep[0]}종목 ${rep[1].join()}`);
     /* 맨 아래 자료를 전부 펼쳐도 깨지지 않음 */
     const op = async q => { await p.evaluate(q => holdPanel.querySelectorAll(q).forEach(d => { d.open = true; }), q); await p.waitForTimeout(700); };
     await op('.pk-f.lab'); await op('.pk-f.lab .pk-f'); const lab = await p.evaluate(() => [...holdPanel.querySelectorAll('.pk-f.lab .pk-f')].map(d => d.lastElementChild.innerText.trim().length));
-    ok(`${t}: 과거 사례·차트·성적·연구 방법·전체 종목이 모두 열림 · 넘침 없음`, lab.length === 6 && lab.every(n => n > 60) && await p.evaluate(() => holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth), lab.join() + await wide(p));
+    ok(`${t}: 과거 사례·차트·성적·연구 방법·전체 종목이 모두 열림 · 넘침 없음`, lab.length === 7 && lab.every(n => n > 60) && await p.evaluate(() => holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth), lab.join() + await wide(p));
     /* 별표 해제가 바로 반영 · 닫았다 열어도 결과 유지 · 종목 카드로 이동 · 별표 없음 */
     const h = await p.evaluate(() => { const n = () => holdPanel.querySelectorAll('#pkList .pk-it').length, a = n(); holdPanel.querySelector('[data-remove-hold]').click(); const b = n(); toggleHoldPanel(false); toggleHoldPanel(true); return [a, b, n()]; });
     ok(`${t}: 별표를 빼면 바로 줄고, 닫았다 열어도 그대로`, h[1] === h[0] - 1 && h[2] === h[1], h.join());
-    const go = await p.evaluate(() => { const k = document.querySelector('[data-pkrow]').dataset.pkrow; if (__pkKit.PK.open !== k) document.querySelector('[data-pkrow]').click(); document.querySelector('.pk-go').click(); return [k, holdPanel.classList.contains('hidden')]; }); await p.waitForTimeout(1200);
-    ok(`${t}: '종목 카드'를 누르면 전체순위의 그 종목으로`, go[1] && await p.evaluate(k => { const c = document.querySelector(`.stock[data-tk="${k}"]`), q = c && c.getBoundingClientRect(); return !!q && q.top < innerHeight && q.bottom > 0; }, go[0]), go[0]);
+    const go = await p.evaluate(() => { const k = document.querySelector('[data-pkrow]').dataset.pkrow; if (__pkKit.PK.open !== k) document.querySelector('[data-pkrow]').click(); document.querySelector('.pk-go').click(); return [k, holdPanel.classList.contains('hidden')]; }); const t0 = Date.now(), at = await p.waitForFunction(k => { const c = document.querySelector(`.stock[data-tk="${k}"]`), q = c && c.getBoundingClientRect(); return !!q && q.top < innerHeight && q.bottom > 0; }, go[0], { timeout: 8000 }).then(() => true, () => false);   /* 느린 컴퓨터에서는 순위 화면을 그리는 데 1초 넘게 걸린다 */
+    ok(`${t}: '종목 카드'를 누르면 전체순위의 그 종목으로`, go[1] && at, `${go[0]} ${Date.now() - t0}ms`);
     const e = await p.evaluate(() => { state.holdings = []; toggleHoldPanel(true); return [holdPanel.querySelector('[data-pkrun]').disabled, holdPanel.querySelector('.pk').innerText]; });
     ok(`${t}: 별표가 없으면 안내만 · 오류 없음`, e[0] && /별표로 담은 종목이 없어요/.test(e[1]) && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
@@ -104,7 +110,7 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
   const fail = async () => {
     const p = await open(390, { cut: /peak-(reader|highlights)\.json/ }); await p.click('#btnHold'); await p.click('[data-pkrun]'); await p.waitForTimeout(1500);
     const a = await p.evaluate(() => [holdPanel.querySelector('.pk').innerText, !!document.getElementById('pkList')]); p.cut = /peak-highlights\.json/; await p.click('[data-pkrun]'); await p.waitForSelector('#pkList .pk-it');
-    const c = await p.evaluate(() => { const r = __pkKit.pkMine().find(x => x.st !== 'na'); document.querySelector(`[data-pkrow="${r.s.ticker}"]`).click(); return holdPanel.querySelector('.pk-b').innerText; }); p.cut = null; await p.click('[data-pkrun]'); await p.waitForFunction(() => PR_HL); await p.waitForTimeout(300); const d = await p.evaluate(() => holdPanel.querySelector('.pk-b').innerText);
+    const c = await p.evaluate(() => { const r = __pkKit.pkMine().find(x => x.st !== 'na'); document.querySelector(`[data-pkrow="${r.s.ticker}"]`).click(); return holdPanel.querySelector('.pk-b').textContent; }); p.cut = null; await p.click('[data-pkrun]'); await p.waitForFunction(() => PR_HL); await p.waitForTimeout(300); const d = await p.evaluate(() => holdPanel.querySelector('.pk-b').textContent);
     ok('자료를 못 받으면 알리고 다시 누르면 판독', /불러오지 못했어요/.test(a[0]) && !a[1], a[0].replace(/\s+/g, ' ').slice(0, 80)); ok('일부 자료만 못 받으면 확인 못 한 항목을 적고, 받으면 사라짐', /자료를 받지 못해 확인하지 못했어요/.test(c) && !/자료를 받지 못해/.test(d)); await p.context().close();
   };
 
@@ -112,7 +118,7 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
   const en = async w => {
     const p = await open(w, { en: true }); await p.click('#btnHold'); await p.click('[data-pkrun]'); await p.waitForSelector('#pkList .pk-it'); await p.waitForTimeout(300); const left = new Set(); let over = 0;
     for (const k of p.tk) { await p.evaluate(k => document.querySelector(`[data-pkrow="${k}"]`).click(), k); await p.waitForTimeout(250); const r = await p.evaluate(() => [__L(holdPanel.querySelector('.pk')), holdPanel.scrollWidth - holdPanel.clientWidth]); r[0].filter(x => HG.test(x)).forEach(x => left.add(x)); over = Math.max(over, r[1]); }
-    await p.evaluate(() => holdPanel.querySelector('[data-pktip]').click()); const op = async q => { await p.evaluate(q => holdPanel.querySelectorAll(q).forEach(d => { d.open = true; }), q); await p.waitForTimeout(1500); }; await op('.pk-f.lab'); await op('.pk-f.lab .pk-f'); await op('.pk-f.lab .pk-f details');
+    const op = async q => { await p.evaluate(q => holdPanel.querySelectorAll(q).forEach(d => { d.open = true; }), q); await p.waitForTimeout(1500); }; await op('.pk-f.lab'); await op('.pk-f.lab .pk-f'); await op('.pk-f.lab .pk-f details');
     const lab = await p.evaluate(() => __L(holdPanel.querySelector('.pk'))), lk = [...new Set(lab.filter(x => HG.test(x)))]; console.log(`   영어 ${w}px 접힌 연구 자료에 남은 한글 ${lk.length}/${lab.length}`, lk.slice(0, 6).map(x => x.slice(0, 60)).join(' | '));
     ok(`영어 ${w}px: 기본 화면과 종목 상세에 한글 없음 · 넘침·오류 없음`, !left.size && over <= 0 && !p.er.length, [...left].slice(0, 6).join(' | ') + p.er.join().slice(0, 200)); await p.context().close();
   };
