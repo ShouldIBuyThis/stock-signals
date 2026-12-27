@@ -21,7 +21,7 @@ def month_end(d, *v): d = np.asarray(d); w = np.r_[d[1:] // 100 != d[:-1] // 100
 def pack(s, a, nm, n=40):
     u = L.summ(a); ix = np.cumprod(1 + a["ix"]); sm = np.cumprod(1 + a["same"]); T = []; kept = {(z["old"], z["d"]): (s.t[z["new"]], g) for z, g in ((z, gain(s, a, z)) for z in a["swaps"] if z["new"] is not None and "px" in z)}; sold = {}
     for (i, d), v in kept.items(): sold[i] = v
-    for t in a["trades"][-n:]:
+    for t in (a["trades"][-n:] if n else ()):
         r = t["r"]; i = t["i"]; o = t["out"]; T.append([r["t"], nm[i], r["d"][1], t["p1"], o[-1][0], sum(x[1] * x[2] for x in o) / sum(x[2] for x in o), t["cost"], (t["got"] - t["cost"]) / t["cost"], t["got"] - t["cost"], " · ".join(dict.fromkeys(x[3] for x in o)), *(sold.get(i) or (None, None))])
     return {"자산": float(a["eq"][-1] / a["base"]), "연": u["연"], "낙폭": u["낙폭"], "지수": u["지수"], "지수낙폭": u["지수낙폭"], "같은비중": u["같은비중"], "같은위험": u["같은위험"], "비중": u["비중"], "거래": u["거래"], "승률": u["승률"], "손익비": u["손익비"], "교체": u["교체"], "비용": u["비용"], "선": month_end(a["d"], np.r_[a["eq"]] / a["base"], ix, sm), "내역": T}
 

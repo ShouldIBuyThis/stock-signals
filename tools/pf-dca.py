@@ -199,7 +199,7 @@ def main():
                 for fd in (FEED if ws else ["-"]):
                     if ws: rr, sm, V, v = mix(ws, fd, st, d, ir, fi, cash0, unit, fee)
                     else: rr, sm, V, v = mix((100, 0, 0, 0, 0), "-", {**st, "etf": ir}, d, ir, fi, cash0, unit, fee)
-                    u, x = L.monthly(d, rr - sm); G.append({"시장": mk, "칸": part, "유형": ty, "수익금": fd, "자산": V, "넣은 돈": cash0 + unit * (fi.sum() - 1), "연": L.cagr(rr, d), "낙폭": L.mdd(rr), "지수낙폭": L.mdd(ir), "같은비중": L.cagr(sm, d), "초과": x.tolist(), "달": u.tolist(), "스윙": nm, "레버리지": lv["name"], "자리": v.tolist(), "곡선": np.cumprod(1 + rr)[::5].round(4).tolist()})
+                    u, x = L.monthly(d, rr - sm); G.append({"시장": mk, "칸": part, "유형": ty, "수익금": fd, "자산": V, "넣은 돈": cash0 + unit * (fi.sum() - 1), "연": L.cagr(rr, d), "낙폭": L.mdd(rr), "지수낙폭": L.mdd(ir), "같은비중": L.cagr(sm, d), "초과": x.tolist(), "달": u.tolist(), "스윙": nm, "레버리지": lv["name"], "자리": v.tolist(), "곡선": np.cumprod(1 + rr)[::5].round(4).tolist(), "날": d[::5].tolist()})
         for ty in TYPES:
             for fd in FEED:
                 q = [z for z in G if (z["시장"], z["유형"], z["수익금"]) == (mk, ty, fd)]; m = [R.clus(np.array(z["초과"]), np.array(z["달"])) for z in q]; p = R.clus(np.concatenate([z["초과"] for z in q]), np.concatenate([z["달"] for z in q])); ok = all(x[1] > 0 for x in m) and p[2] < .01 and all(z["낙폭"] > z["지수낙폭"] for z in q)
