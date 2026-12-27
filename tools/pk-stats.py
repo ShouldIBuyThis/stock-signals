@@ -58,6 +58,9 @@ class Pk:
             else:
                 z, z6 = Y["w120"][r], Y["w60"][r]; c["y"] = np.where(np.isfinite(z), z <= drop[r], np.nan); c["y6"] = np.where(np.isfinite(z6), z6 <= drop[r], np.nan); c["r120"] = Y["r120"][r]; F = ("y", "y6")
             for f in F: c[f + "_c"] = s.ctrl(c[f], key, c["mo"], c["yr"])
+            if k == "A":                            # 같은 종목·같은 칸의 '대상인 날' 평균 — 신호가 종목만 고른 것인지 때를 고른 것인지 가린다(§6 추가)
+                _, w = np.unique(tid[r].astype(np.int64) * 10 + s.part[r], return_inverse=True)
+                for f in F: z = np.isfinite(c[f]); c[f + "_s"] = np.bincount(w, np.where(z, c[f], 0))[w] / np.maximum(np.bincount(w, z)[w], 1)
             s.C[k] = c
 
     @staticmethod
@@ -91,7 +94,7 @@ def cell(c, k, i, parts):
     """한 표본 묶음의 요약."""
     j = i[np.isin(c["part"][i], parts)]
     if k == "A":
-        j = j[np.isfinite(c["x"][j]) & np.isfinite(c["dd"][j])]; n, m, p = R.clus(c["x"][j], c["mo"][j]); _, a, pa = R.clus(c["x"][j] - c["x_c"][j], c["mo"][j]); _, d, pd_ = R.clus(c["dd"][j] - c["dd_c"][j], c["mo"][j]); return {"n": n, "m": m, "p": p, "adj": a, "padj": pa, "dd": d, "pdd": pd_, "x5": np.nanmean(c["x5"][j]) if n else np.nan, "x20": np.nanmean(c["x20"][j]) if n else np.nan, "sh": share(c["tid"][j], c["yr"][j])}
+        j = j[np.isfinite(c["x"][j]) & np.isfinite(c["dd"][j])]; n, m, p = R.clus(c["x"][j], c["mo"][j]); _, a, pa = R.clus(c["x"][j] - c["x_c"][j], c["mo"][j]); _, d, pd_ = R.clus(c["dd"][j] - c["dd_c"][j], c["mo"][j]); _, b, pb = R.clus(c["x"][j] - c["x_s"][j], c["mo"][j]); _, e, pe = R.clus(c["dd"][j] - c["dd_s"][j], c["mo"][j]); return {"own": b, "pown": pb, "ddown": e, "pddown": pe, "n": n, "m": m, "p": p, "adj": a, "padj": pa, "dd": d, "pdd": pd_, "x5": np.nanmean(c["x5"][j]) if n else np.nan, "x20": np.nanmean(c["x20"][j]) if n else np.nan, "sh": share(c["tid"][j], c["yr"][j])}
     j = j[np.isfinite(c["y"][j])]; n = len(j); h = int(c["y"][j].sum()); r = {"n": n, "h": h, "hit": h / n if n else np.nan, "c": float(c["y_c"][j].mean()) if n else np.nan, "wl": wil(h, n) if n else 0., "sh": share(c["tid"][j], c["yr"][j])}
     if k == "C": z = j[np.isfinite(c["y6"][j])]; r["d6"] = float((c["y6"][z] - c["y6_c"][z]).mean()) if len(z) else np.nan
     return r
@@ -113,8 +116,11 @@ def final(k, how, cs, pool):
         if not all(c["n"] and (c["m"] > 0 if how == "수익형" else c["m"] >= 0) for c in cs): f.append("칸마다 수익")
         if how == "수익형":
             if not (pool["adj"] > 0 and pool["padj"] < .05): f.append("대조군보다")
+            if not pool["own"] > 0: f.append("같은 종목 다른 날보다")
             if not (pool["x5"] > 0 and pool["x20"] > 0): f.append("5·20일 이웃")
-        elif not all(c["n"] and c["dd"] > 0 for c in cs): f.append("칸마다 낙폭")
+        else:
+            if not all(c["n"] and c["dd"] > 0 for c in cs): f.append("칸마다 낙폭")
+            if not pool["ddown"] > 0: f.append("같은 종목 다른 날보다")
         return f
     if not pool["n"] or pool["hit"] < .65: f.append("적중 65%")
     if pool["wl"] < .55: f.append("하한 55%")
@@ -122,6 +128,11 @@ def final(k, how, cs, pool):
     if not all(c["n"] and c["hit"] > c["c"] for c in cs): f.append("칸마다 대조군보다")
     if k == "C" and not pool["d6"] > 0: f.append("60일 이웃")
     return f
+
+
+def worst(how, p):
+    """여러 번 시험한 몫을 잴 p — 겨뤄야 하는 상대(그냥 보유·대조군·같은 종목 다른 날) 가운데 가장 나쁜 값(§6 추가)."""
+    return max(p["p"], p["padj"], p["pown"]) if how == "수익형" else max(p["pdd"], p["pddown"])
 
 
 def holm(ps):
@@ -142,7 +153,7 @@ def study(S, k, X=None):
             for how in first(k, a): op.append({"combo": co, "g": g, "how": how, "one": a, "j": j})
     for o in op: o["cs"] = [cell(c, k, o["j"], (q,)) for q in (2, 3, 4)]; o["pool"] = cell(c, k, o["j"], (2, 3, 4)); o["fail"] = final(k, o["how"], o["cs"], o["pool"]); del o["j"]
     if k == "A" and op:
-        for o, q in zip(op, holm(np.array([o["pool"]["p"] if o["how"] == "수익형" else o["pool"]["pdd"] for o in op]))):
+        for o, q in zip(op, holm(np.array([worst(o["how"], o["pool"]) for o in op]))):
             o["holm"] = q; good = o["pool"]["m"] > 0 if o["how"] == "수익형" else o["pool"]["dd"] > 0
             if not (good and q < .05): o["fail"].append("여러 번 시험한 몫(Holm)")
     return {"tot": tot, "enough": enough, "open": op, "pass": [o for o in op if not o["fail"]]}
@@ -160,7 +171,7 @@ def fixed22(S):
                 for how in hows: rows.append({"k": k, "q": q, "combo": co, "g": g, "how": how, "pool": p, "cs": cs, "fail": final(k, how, cs, p)})
         if k == "A":
             z = [r for r in rows if r["pool"]["n"] >= 100]
-            for r, h in zip(z, holm(np.array([r["pool"]["p"] if r["how"] == "수익형" else r["pool"]["pdd"] for r in z])) if z else []):
+            for r, h in zip(z, holm(np.array([worst(r["how"], r["pool"]) for r in z])) if z else []):
                 r["holm"] = h; good = r["pool"]["m"] > 0 if r["how"] == "수익형" else r["pool"]["dd"] > 0
                 if not (good and h < .05): r["fail"].append("여러 번 시험한 몫(Holm)")
         out += rows
@@ -182,7 +193,7 @@ def pc(x, d=1): return "-" if x != x else f"{100 * x:+.{d}f}"
 
 def line(k, o):
     p = o["pool"]
-    if k == "A": return f"[{o['g']}] {name(o['combo'])} ({o['how']}) · {p['n']}건 · 절반 매도 효과 {pc(p['m'], 2)}%p(대조 대비 {pc(p['adj'], 2)}, p {p['p']:.3f}) · 낙폭 감소 대조 대비 {pc(p['dd'], 2)}%p(p {p['pdd']:.3f}) · 칸 {'/'.join(pc(c['m'], 2) for c in o['cs'])} · 보정 p {o.get('holm', float('nan')):.3f} · 못 넘음: {', '.join(o['fail']) or '없음'}"
+    if k == "A": return f"[{o['g']}] {name(o['combo'])} ({o['how']}) · {p['n']}건 · 절반 매도 효과 {pc(p['m'], 2)}%p(대조 대비 {pc(p['adj'], 2)}, p {p['p']:.3f}) · 같은 종목 다른 날 대비 {pc(p['own'], 2)}(p {p['pown']:.3f}) · 낙폭 감소 대조 대비 {pc(p['dd'], 2)}%p(p {p['pdd']:.3f}) · 같은 종목 대비 {pc(p['ddown'], 2)}(p {p['pddown']:.3f}) · 칸 {'/'.join(pc(c['m'], 2) for c in o['cs'])} · 보정 p {o.get('holm', float('nan')):.3f} · 못 넘음: {', '.join(o['fail']) or '없음'}"
     return f"[{o['g']}] {name(o['combo'])} · {p['n']}건 · 적중 {100 * p['hit']:.1f}% · 대조 {100 * p['c']:.1f}% · 하한 {100 * p['wl']:.0f}% · 칸 {'/'.join('%.0f(%d)' % (100 * c['hit'], c['n']) if c['n'] else '-' for c in o['cs'])} · 못 넘음: {', '.join(o['fail']) or '없음'}"
 
 
@@ -194,7 +205,7 @@ def main():
         L, f, g, n = overlap(S); print("Q 20개 켜진 날", dict(zip([q for q, _ in L], n.tolist())), "· 겹침 0.5↑로 묶으면", len(set(g)), "묶음", {x: [L[i][0] for i in range(len(L)) if g[i] == x] for x in sorted(set(g))}); return
     if a.null:
         rng = np.random.default_rng(20261227); z = []
-        for r in range(a.null): res = {k: study(S, k, S.shifted(k, rng)) for k in "ABC"}; z.append([len(res[k]["pass"]) for k in "ABC"]); print(f"  가짜 {r + 1}: 연 칸 {[len(res[k]['open']) for k in 'ABC']} · 통과 {z[-1]} · {time.time() - t0:.0f}초", flush=True)
+        for r in range(a.null): res = {k: study(S, k, S.shifted(k, rng)) for k in "ABC"}; z.append([len(res[k]["pass"]) for k in "ABC"]); [print("    거짓 통과", o["g"], o["how"], len(o["combo"]), "겹") for k in "ABC" for o in res[k]["pass"][:3]]; print(f"  가짜 {r + 1}: 연 칸 {[len(res[k]['open']) for k in 'ABC']} · 통과 {z[-1]} · {time.time() - t0:.0f}초", flush=True)
         bad = sum(any(x) for x in z); print(f"가짜 신호 {a.null}회 중 하나라도 통과한 회차 {bad} (1 이하라야 결과를 연다)"); assert bad <= max(1, a.null // 20); return
     out = {}
     for k in "ABC":

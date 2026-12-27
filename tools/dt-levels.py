@@ -39,7 +39,7 @@ def build(T, raw, cut=None, only=None):
         o = raw["stocks"].get(t)
         if o is None or (only is not None and t not in only): miss += len(w); continue
         if cut is not None: o = {**o, "df": o["df"][[x.strftime("%Y-%m-%d") <= cut for x in o["df"].index]]}
-        if not len(o["df"]): miss += len(w); continue          # 자른 날 뒤에 상장한 종목(시험에서만)
+        if cut is not None and len(o["df"]) < 130: miss += len(w); continue          # 자른 뒤 너무 짧은 종목(시험에서만 · 사건이 있었다면 아래 비교에서 다르다고 잡힌다)
         p = B.prep(o); d = p["d"]; X = levels(*(d[k].to_numpy(float) for k in ("High", "Low", "Close"))); at = {x: i for i, x in enumerate(p["day"])}
         for i in w:
             j = at.get(E["d"].iat[i])

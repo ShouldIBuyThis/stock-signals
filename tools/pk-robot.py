@@ -2,7 +2,7 @@
 """고점판독기 재연구 ④ 로봇 청산과 연결(읽기 전용). 기준: docs/2026-12-27-peak-three-prereg.md §8.
 
 앞 로봇 연구의 매매(ev.pkl)를 그냥 든 것과, 이익 중에 고점 신호가 켜지면 다음 날 시가에 절반·전량 판 것을 짝지어 비교한다.
-사용: python tools/pk-robot.py --ev /tmp/lab-data --data /tmp/pk [--check]     (--check = 손익 없이 다른 방식으로 다시 계산해 맞춰 보기만)
+사용: python tools/pk-robot.py --ev /tmp/lab-data --data /tmp/pk [--check]     (--check = 손익 없이 다른 방식으로 다시 계산해 맞춰 보기만 · --null 20 = 가짜 신호가 통과하는지)
 """
 import argparse
 import importlib.util
@@ -81,8 +81,36 @@ def slow(s, i, hold, f, q):
     a, b = run(False), run(True); return a, b - a
 
 
+def judge(s, F, show=True):
+    """모든 칸의 판정. → (칸 목록, 통과 수)"""
+    rows, C = [], {}
+    for nm, (q, fl) in F.items():
+        for h in (10, 20): base, E, win = eff(s, h, q); k1 = first(fl, win, h); C[nm, h] = (base, k1, np.where(k1 > 0, E[np.arange(s.n), np.maximum(k1, 0)], np.nan), control(s, E, win, k1, h))
+    for en, ef in ENT.items():
+        for nm in F:
+            for m in (None, "KR", "US"):
+                r = {"진입": en, "신호": nm, "시장": m or "합"}
+                for h in (10, 20):
+                    base, k1, d, c = C[nm, h]; w = ef(s, h) & (k1 > 0) & np.isfinite(base) & (np.ones(s.n, bool) if m is None else s.mk == m); r[h] = {k: R.clus(d[w & p], s.mo[w & p]) for k, p in s.part.items()}; w2 = w & ~s.part["①"] & (s.yr >= 2016); r[h]["합"] = R.clus(d[w2], s.mo[w2]); r[h]["대조"] = R.clus(d[w2] - c[w2], s.mo[w2]); r[h]["그냥"] = float(np.nanmean(base[w2])) if w2.any() else NAN; t, y = s.t[w2], s.yr[w2]; r[h]["쏠림"] = (np.unique(t, return_counts=True)[1].max() / len(t), np.unique(y, return_counts=True)[1].max() / len(y)) if len(t) else (1, 1)
+                rows.append(r)
+    J = [(i, h) for i, r in enumerate(rows) for h in (10, 20) if r[h]["①"][0] >= 100 and r[h]["①"][1] > 0 and r[h]["①"][2] < .05]; hp = dict(zip(J, P.holm(np.array([max(rows[i][h]["합"][2], rows[i][h]["대조"][2]) for i, h in J])))) if J else {}
+    for i, r in enumerate(rows):
+        for h in (10, 20):
+            z = r[h]; f = []
+            if (i, h) not in hp: f.append("①")
+            else:
+                if not all(z[k][0] and z[k][1] > 0 for k in ("②", "③", "④")): f.append("칸마다 수익")
+                if not (z["합"][1] > 0 and hp[i, h] < .05): f.append("여러 번 시험한 몫(Holm)")
+                if not (z["대조"][1] > 0 and z["대조"][2] < .05): f.append("신호 없는 이익 매도보다")
+                if not r[30 - h]["합"][1] > 0: f.append("다른 보유 기간")
+                if z["쏠림"][0] > .2 or z["쏠림"][1] > .4: f.append("쏠림")
+            r[h]["fail"] = f; c = " / ".join(f"{z[k][1] * 100:+.2f}({z[k][0]})" for k in ("①", "②", "③", "④"))
+            if show: print(f"{'✅' if not f else ' ·'} {r['진입']} · {r['신호']} · {r['시장']} · {h}일: 짝 차이 {c} · 합 {z['합'][1] * 100:+.2f}%p(p {z['합'][2]:.3f}) · 신호 없는 이익 매도 대비 {z['대조'][1] * 100:+.2f}(p {z['대조'][2]:.3f}) · 그냥 들었을 때 {z['그냥'] * 100:+.2f}% · 못 넘음: {', '.join(f) or '없음'}")
+    return rows, sum(not r[h]["fail"] for r in rows for h in (10, 20))
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--ev", required=True); ap.add_argument("--data", required=True); ap.add_argument("--check", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--ev", required=True); ap.add_argument("--data", required=True); ap.add_argument("--check", action="store_true"); ap.add_argument("--null", type=int, default=0); a = ap.parse_args()
     s = L.Data(pickle.load(open(os.path.join(a.ev, "ev.pkl"), "rb")), json.load(open(os.path.join(a.ev, "env.json")))); T = pickle.load(open(os.path.join(a.data, "pk.pkl"), "rb")); S = P.Pk(T); f = os.path.join(a.data, "pkres.pkl"); res = pickle.load(open(f, "rb")) if os.path.exists(f) else None; F, j = flags(s, T, S, res)
     print(f"매매 {s.n:,}건 · 고점 재료와 이어진 날 {(j[:, 1:11] >= 0).mean():.1%} · 신호 {list(F)}")
     if a.check:
@@ -93,28 +121,14 @@ def main():
                 for i in pick:
                     x, d = slow(s, i, h, fl, q); y = 0. if k1[i] < 0 or not np.isfinite(base[i]) else E[i, k1[i]]; n += 1; bad += not ((x != x and base[i] != base[i]) or (abs(x - base[i]) < 1e-9 and abs(d - y) < 1e-9))
         print(f"한 건씩 다시 계산: {n:,}건 중 다른 것 {bad}"); assert bad == 0; return
-    rows = []
-    for en, ef in ENT.items():
-        for nm, (q, fl) in F.items():
-            for m in (None, "KR", "US"):
-                r = {"진입": en, "신호": nm, "시장": m or "합"}
-                for h in (10, 20):
-                    base, E, win = eff(s, h, q); k1 = first(fl, win, h); w = ef(s, h) & (k1 > 0) & np.isfinite(base) & (np.ones(s.n, bool) if m is None else s.mk == m); d = np.where(k1 > 0, E[np.arange(s.n), np.maximum(k1, 0)], np.nan); r[h] = {k: R.clus(d[w & p], s.mo[w & p]) for k, p in s.part.items()}; w2 = w & ~s.part["①"] & (s.yr >= 2016); r[h]["합"] = R.clus(d[w2], s.mo[w2]); c = control(s, E, win, k1, h); r[h]["대조"] = R.clus(d[w2] - c[w2], s.mo[w2]); r[h]["그냥"] = float(np.nanmean(base[w2])) if w2.any() else NAN; t, y = s.t[w2], s.yr[w2]; r[h]["쏠림"] = (np.unique(t, return_counts=True)[1].max() / len(t), np.unique(y, return_counts=True)[1].max() / len(y)) if len(t) else (1, 1)
-                rows.append(r)
-    J = [(r, h) for r in rows for h in (10, 20) if r[h]["①"][0] >= 100 and r[h]["①"][1] > 0 and r[h]["①"][2] < .05]; hp = P.holm(np.array([r[h]["합"][2] for r, h in J])) if J else []
-    for r in rows:
-        for h in (10, 20):
-            z = r[h]; f = []
-            if (r, h) not in J: f.append("①")
-            else:
-                if not all(z[k][0] and z[k][1] > 0 for k in ("②", "③", "④")): f.append("칸마다 수익")
-                if not (z["합"][1] > 0 and hp[J.index((r, h))] < .05): f.append("여러 번 시험한 몫(Holm)")
-                if not (z["대조"][1] > 0 and z["대조"][2] < .05): f.append("신호 없는 이익 매도보다")
-                if not r[30 - h]["합"][1] > 0: f.append("다른 보유 기간")
-                if z["쏠림"][0] > .2 or z["쏠림"][1] > .4: f.append("쏠림")
-            r[h]["fail"] = f; c = " / ".join(f"{z[k][1] * 100:+.2f}({z[k][0]})" for k in ("①", "②", "③", "④"))
-            print(f"{'✅' if not f else ' ·'} {r['진입']} · {r['신호']} · {r['시장']} · {h}일: 짝 차이 {c} · 합 {z['합'][1] * 100:+.2f}%p(p {z['합'][2]:.3f}) · 신호 없는 이익 매도 대비 {z['대조'][1] * 100:+.2f}(p {z['대조'][2]:.3f}) · 그냥 들었을 때 {z['그냥'] * 100:+.2f}% · 못 넘음: {', '.join(f) or '없음'}")
-    pickle.dump(rows, open(os.path.join(a.data, "pkrobot.pkl"), "wb"), protocol=4); print("통과", sum(not r[h]["fail"] for r in rows for h in (10, 20)), "/", 2 * len(rows))
+    if a.null:                                      # 가짜 신호: 같은 시장 안에서 매매끼리 신호 줄을 바꿔 끼운다
+        g = np.random.default_rng(20261227); z = []
+        for k in range(a.null):
+            o = np.arange(s.n)
+            for m in ("KR", "US"): w = np.flatnonzero(s.mk == m); o[w] = g.permutation(w)
+            z.append(judge(s, {nm: (q, fl[o]) for nm, (q, fl) in F.items()}, False)[1])
+        bad = sum(x > 0 for x in z); print(f"가짜 신호 {a.null}회 중 하나라도 통과한 회차 {bad} (1 이하라야 결과를 연다)"); assert bad <= max(1, a.null // 20); return
+    rows, n = judge(s, F); pickle.dump(rows, open(os.path.join(a.data, "pkrobot.pkl"), "wb"), protocol=4); print("통과", n, "/", 2 * len(rows))
 
 
 if __name__ == "__main__": main()

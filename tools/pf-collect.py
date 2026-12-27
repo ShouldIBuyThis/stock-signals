@@ -55,7 +55,14 @@ def eps(t):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--data", required=True); ap.add_argument("--out", required=True); ap.add_argument("--max", type=int, default=0); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); t0 = time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("--data", required=True); ap.add_argument("--out", required=True); ap.add_argument("--max", type=int, default=0); ap.add_argument("--add", default=""); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); t0 = time.time()
+    if a.add:                                       # 빠진 ETF만 보태기(배당 포함 일봉)
+        L = pickle.load(open(os.path.join(a.data, "long.pkl"), "rb")); w = [t for t in a.add.split(",") if t not in L["etf"]]
+        for t in w:
+            _, o, e = bars((t, False))
+            if not o: raise SystemExit(f"{t} 자료 없음 {e}")
+            L["etf"][t] = o; print("보탬", t, len(o["df"]), str(o["df"].index[0])[:10], str(o["df"].index[-1])[:10], "배당", int(o["df"]["Div"].gt(0).sum()))
+        pickle.dump(L, open(os.path.join(a.out, "long.pkl"), "wb"), protocol=4); return
     raw = pickle.load(open(os.path.join(a.data, "raw.pkl"), "rb"))["stocks"]; us = sorted(t for t, o in raw.items() if C.mkt(t) == "US" and o["grp"] == "주식"); past = []
     for t in us:
         p = B.prep(raw[t])
