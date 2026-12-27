@@ -148,15 +148,26 @@ def baskets(P, Ws, idles, cost=C_ETF, t0=0):
     return on, dy, inv, n
 
 
+def shares(p, t):
+    """부품이 t일에 들고 있는 몫 → (QQQ, 현금, 그 밖의 위험 자산). 적어 두지 않았으면 이름으로 안다."""
+    if len(p) > 3: q, c = float(p[3][t]), float(p[4][t]); return q, c, max(0., 1 - q - c)
+    return {"QQQ": (1., 0., 0.), "현금": (0., 1., 0.)}.get(p[2], (0., 0., 1.))
+
+
+def turn(a, b):
+    """a에서 b로 갈아탈 때 실제로 사고파는 몫(자산 1원당). 이미 들고 있는 QQQ와 현금은 매매가 아니다."""
+    return abs(a[0] - b[0]) + a[2] + b[2]
+
+
 def splice(g, parts, cost=C_ETF, confirm=1):
-    """국면마다 다른 기본 자산. g = 하루별 국면, parts = {국면: (밤, 낮, 이름)}. 전날 종가 국면으로 오늘 시가에 바꾼다. confirm=2면 이틀 연속 같을 때만."""
+    """국면마다 다른 기본 자산. g = 하루별 국면, parts = {국면: (밤, 낮, 이름[, QQQ 몫, 현금 몫])}. 전날 종가 국면으로 오늘 시가에 바꾼다. confirm=2면 이틀 연속 같을 때만. 비용은 실제로 바뀌는 몫에만."""
     T = len(g); on, dy, sw = np.zeros(T), np.zeros(T), 0; cur = None; use = np.zeros(T, int)
     for t in range(T):
         old = cur
         if t and g[t - 1] in parts and (confirm == 1 or cur is None or (t > 1 and g[t - 2] == g[t - 1])): cur = g[t - 1]
         if old is not None: on[t] = parts[old][0][t]
         if cur is not None: dy[t] = parts[cur][1][t]; use[t] = cur
-        if old is not None and cur != old and parts[cur][2] != parts[old][2]: sw += 1; dy[t] = (1 + dy[t]) * (1 - 2 * cost) - 1
+        if old is not None and cur != old and parts[cur][2] != parts[old][2]: f = turn(shares(parts[old], t - 1), shares(parts[cur], t)); sw += f > .01; dy[t] = (1 + dy[t]) * (1 - f * cost) - 1
     return on, dy, sw, use
 
 

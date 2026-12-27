@@ -101,13 +101,16 @@ def sleeves(X, cfgs):
 def sleeve(X, m, en, hold, K=3, idle="QQQ", S=None): return sleeves(X, [(m, en, hold, K, idle, S)])[0]
 
 
-def bullonly(X, on, dy, base=None):
-    """전날 종가가 강세 판정일 때만 테마, 나머지는 QQQ. 바꾸는 날 시가에 양쪽 비용."""
-    s = np.r_[0, X["g"][:-1]] == 4; o = np.r_[False, s[:-1]]; qo, qd = base or (X["M"].on[:, 0], X["M"].id[:, 0]); return np.where(o, on, qo), (1 + np.where(s, dy, qd)) * np.where(s != o, 1 - 2 * L.C_ETF, 1.) - 1
+def bullonly(X, on, dy, inv=None, idle="QQQ"):
+    """전날 종가가 강세 판정일 때만 테마, 나머지는 QQQ. 바꾸는 날 시가에 '실제로 바뀌는 몫'만큼만 비용(테마 몫 + 줄거나 느는 QQQ 몫)."""
+    s = np.r_[0, X["g"][:-1]] == 4; o = np.r_[False, s[:-1]]; qo, qd = X["M"].on[:, 0], X["M"].id[:, 0]; w = np.ones(len(s)) if inv is None else np.where(s, inv, np.r_[0, inv[:-1]]); f = 2 * w if idle == "QQQ" else 1 + w; return np.where(o, on, qo), (1 + np.where(s, dy, qd)) * np.where(s != o, 1 - f * L.C_ETF, 1.) - 1
 
 
-def score(X, on, dy, sp, bull=False):
-    d, q = X["cal"], L.tot(X["M"].on[:, 0], X["M"].id[:, 0]); k = L.cut(d, sp); r = L.tot(*(bullonly(X, on, dy) if bull else (on, dy)))
+def part(z, idle): """순환매 계좌 → 국면 부품(몫까지)."""; return z[0], z[1], "테마", (1 - z[2] if idle == "QQQ" else np.zeros(len(z[2]))), (np.zeros(len(z[2])) if idle == "QQQ" else 1 - z[2])
+
+
+def score(X, on, dy, sp, bull=False, inv=None, idle="QQQ"):
+    d, q = X["cal"], L.tot(X["M"].on[:, 0], X["M"].id[:, 0]); k = L.cut(d, sp); r = L.tot(*(bullonly(X, on, dy, inv, idle) if bull else (on, dy)))
     n, m, p = L.excess(d[k], r[k], q[k]); s = L.stat(r[k], X["cash"][k]); t = L.stat(q[k], X["cash"][k]); return {"연": s["연"], "낙폭": s["낙폭"], "샤프": s["샤프"], "초과": s["연"] - t["연"], "월초과": m, "p": p, "QQQ": t["연"], "QQQ낙폭": t["낙폭"]}
 
 
@@ -115,7 +118,7 @@ def job(cs):
     d = X["cal"]; res = []
     for c, (on, dy, inv, n, A) in zip(cs, sleeves(X, [(*c, None) for c in cs])):
         o = {"c": c, "inv": {k: float(inv[L.cut(d, sp)].mean()) for k, sp in SP.items()}, "n": n / (len(d) - X["t0"]) * 252}
-        for k, sp in SP.items(): o[k] = score(X, on, dy, sp); o[k + "강세"] = score(X, on, dy, sp, True); w = L.cut(d, sp); z = [L.cagr(a[w]) for a in A]; o[k]["흩어짐"] = [min(z), max(z)]
+        for k, sp in SP.items(): o[k] = score(X, on, dy, sp); o[k + "강세"] = score(X, on, dy, sp, True, inv, c[4]); w = L.cut(d, sp); z = [L.cagr(a[w]) for a in A]; o[k]["흩어짐"] = [min(z), max(z)]
         res.append(o)
     return res
 
@@ -125,7 +128,7 @@ def rnd(seeds):
     C = []
     for s in seeds: g = np.random.default_rng(s); S = np.where(X["b"]["ok"], g.random(X["P"].C.shape), np.nan); C += [(None, "순위", h, 3, "QQQ", S) for h in ("5", "20", "60")]
     o = []
-    for z in sleeves(X, C): o.append([score(X, z[0], z[1], SP[k], b)["월초과"] for k in SP for b in (False, True)] + [score(X, z[0], z[1], SP[k], True)["p"] for k in SP])
+    for z in sleeves(X, C): o.append([score(X, z[0], z[1], SP[k], b, z[2])["월초과"] for k in SP for b in (False, True)] + [score(X, z[0], z[1], SP[k], True, z[2])["p"] for k in SP])
     return [o[i:i + 3] for i in range(0, len(o), 3)]
 
 
@@ -147,6 +150,10 @@ def selftest():
     g = np.array([0] * 5 + [4] * 10 + [1] * 15); p = {4: (np.full(30, .01), np.zeros(30), "a"), 1: (np.zeros(30), np.full(30, .02), "b")}; on, dy, sw, use = L.splice(g, p, 0.); assert sw == 1 and abs(on[6] - 0.01) < 1e-12 + .01 and abs(on[15] - .01) < 1e-12 and abs(dy[15]) < 1e-12 and abs(on[16] - .01) < 1e-12 + .01, (on, dy)
     assert use[15] == 4 and use[16] == 1 and abs(dy[16] - .02) < 1e-12 and on[17] == 0                       # 15일 종가에 약세 판정 → 16일 밤은 옛 자산, 시가부터 새 자산
     Y = {"g": g, "M": type("M", (), {"on": np.full((30, 1), .003), "id": np.full((30, 1), .004)})()}; o1, d1 = bullonly(Y, np.full(30, .01), np.full(30, .02)); o2, d2, _, _ = L.splice(np.where(g == 0, 1, g), {4: (np.full(30, .01), np.full(30, .02), "t"), 1: (np.full(30, .003), np.full(30, .004), "q")}); assert np.abs(o1[2:] - o2[2:]).max() < 1e-12 and np.abs(d1[2:] - d2[2:]).max() < 1e-12
+    v = np.linspace(0, 1, 30); Q = (np.full(30, .003), np.full(30, .004), "QQQ"); N = np.where(g == 0, 1, g)
+    for i in ("QQQ", "현금"): o1, d1 = bullonly(Y, np.full(30, .01), np.full(30, .02), v, i); o2, d2, _, _ = L.splice(N, {4: part((np.full(30, .01), np.full(30, .02), v), i), 1: Q}); assert max(np.abs(o1[2:] - o2[2:]).max(), np.abs(d1[2:] - d2[2:]).max()) < 1e-12
+    o1, d1 = bullonly(Y, Q[0], Q[1], np.zeros(30)); assert np.abs((1 + d1) - 1.004).max() < 1e-12                      # QQQ만 들고 있던 계좌는 국면이 바뀌어도 비용이 없다
+    c = L.splice(N, {4: Q, 1: (np.zeros(30), np.zeros(30), "현금")}); assert abs(c[1][16] - ((1 - L.C_ETF) - 1)) < 1e-12                  # QQQ → 현금은 파는 비용 한 번
     r = np.random.default_rng(0); Ws = [{int(t): r.dirichlet([1, 1, 1])[:2] for t in r.choice(28, 6, replace=False)} for _ in range(9)]; ids = [(r.normal(0, .01, 30), r.normal(0, .01, 30), bool(i % 2)) for i in range(9)]; Z = L.baskets(P, Ws, ids)
     for i in range(9): z = L.basket(P, Ws[i], ids[i]); assert max(np.abs(Z[k][i] - z[k]).max() for k in range(3)) < 1e-12 and Z[3][i] == z[3]
     print("[시험 3] 묶음 비용·국면 교체 손계산 통과")

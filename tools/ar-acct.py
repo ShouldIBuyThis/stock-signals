@@ -144,10 +144,10 @@ def main():
             for h, z in (("7일", 7), ("20일", 20)): st[(n, h)] = stock_trades(s, us & new & w & s.safe(z), h, B.pos, n)
         print("종목 신호(관심종목 밖) 건수", {f"{n}·{h}": len(v) for (n, h), v in st.items()})
     # ── 국면별 부품 ──
-    C = {4: {}, 3: {}, 2: {}, 1: {}}; one = lambda z, on, dy, nm: B.base({z: (on, dy, nm)})
+    C = {4: {}, 3: {}, 2: {}, 1: {}}; one = lambda z, *p: B.base({z: p})
     C[4]["QLD(2배)"] = lambda: (*one(4, *B.qld, "QLD"), (), {})
     for kind in ("강세|순위", "강세|확인"):
-        for r_, (_, c) in enumerate(rot[kind][:2]): C[4][f"테마 로봇 {RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}"] = lambda c=c: (*one(4, *RT.sleeve(X, *c)[:2], "테마"), (), {"seg": segments(X, RT.plan(X, *c[:4])), "in_bull": True})
+        for r_, (_, c) in enumerate(rot[kind][:2]): C[4][f"테마 로봇 {RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}"] = lambda c=c: (*one(4, *RT.part(RT.sleeve(X, *c), c[4])), (), {"seg": segments(X, RT.plan(X, *c[:4])), "in_bull": True})
     for z in (3, 2, 1): C[z]["현금"] = lambda z=z: (*one(z, *B.cash, "현금"), (), {})
     for idle in ("QQQ", "현금"):
         bz = lambda z, idle=idle: B.base({} if idle == "QQQ" else {z: (*B.cash, "현금")})
@@ -176,7 +176,7 @@ def main():
             if n is None: continue
             _, _, x, k = C[z][n](); idle = "현금" if n == "현금" or "노는 돈 현금" in n and "테마" not in n else None
             if n == "QLD(2배)": parts[4] = (*B.qld, "QLD")
-            elif "테마 로봇" in n: c = next(c for kd in ("강세|순위", "강세|확인") for _, c in rot[kd][:2] if f"{RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}" in n); parts[4] = (*RT.sleeve(X, *c)[:2], "테마"); seg = k["seg"]
+            elif "테마 로봇" in n: c = next(c for kd in ("강세|순위", "강세|확인") for _, c in rot[kd][:2] if f"{RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}" in n); parts[4] = (*RT.part(RT.sleeve(X, *c), c[4])); seg = k["seg"]
             elif idle: parts[z] = (*B.cash, "현금")
             tr += [{**q, "w": k["w"] / .2} for q in x if B.g[q["t"] - 1] in k["allow"]] if x else []
         b, sw = B.base(parts, confirm); return b, tr, sw / yrs, seg
