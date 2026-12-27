@@ -29,9 +29,11 @@ FLEV = "HQU.TO HSU.TO HNU.TO HXU.TO 1570.T 1579.T 2036.T 1365.T LQQ.PA CL2.PA LV
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--only", default=""); ap.add_argument("--start", default="1993-01-01"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); t0 = time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--only", default=""); ap.add_argument("--start", default="1993-01-01"); ap.add_argument("--more", action="store_true"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); t0 = time.time()
     P = mod("pfc", "pf-collect.py"); C = P.C; C.START = a.start; E = mod("ebl", "etf-bottom-lab.py"); U = E.universe()
     G = {"IDX": IDX, "US": sorted({t for t, x in U.items() if x["cls"] == "US1"} | set(C.ETF_US)), "LEV": sorted({t for t, x in U.items() if x["cls"] in ("USL", "KRL")} | set(C.LEV)), "KR": sorted({t for t, x in U.items() if x["cls"] == "KR1"} | set(C.ETF_KR)), "JP": JP, "EU": EU, "CA": CA, "FLEV": FLEV}
+    if a.more:                                      # 두 번째 묶음: 빠진 테마 대표 ETF + 시장 폭(20일선 위 비율)용 미국 관심종목
+        T = mod("opx", "opex-study.py").THEMES; h = {t for L in G.values() for t in L}; W = [t for g in C.M.WATCHLIST.values() for t in g if not t.endswith((".KS", ".KQ"))]; G = {"US": sorted({e for x in T for e in x["etf"]} - h), "WATCH": sorted(set(W) - set(C.LEV))}
     if a.only: G = {k: G[k] for k in a.only.split(",")}
     seen, jobs = set(), []
     for g, L in G.items():
