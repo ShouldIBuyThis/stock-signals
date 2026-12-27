@@ -208,7 +208,7 @@ def overlap(s):
     base = (s.er >> 2) & 1 == 0; C, g = s.phi(base); s.groups = g; s.count(); print("근거끼리 함께 켜지는 정도(φ) · 사건", int(base.sum()))
     for i in range(6): print("  ", L.EV[i], " ".join(f"{C[i, j]:+.2f}" for j in range(6)), f"· 켜진 비율 {s.ev[i][base, 0].mean():.2f}")
     print("하나로 합친 짝:", [[L.EV[i][0] for i in x] for x in g if len(x) > 1] or "없음"); x = s.x[:, 0]
-    for k in s.part: w = base & s.part[k]; print("  ", k, "사건", int(w.sum()), "· 교차 0~6개", np.bincount(x[w], minlength=7).tolist(), "· 안전", int((w & s.safe(7)).sum()), "· 정예", int((w & entry(s, "정예", 7)).sum()), "· 업종 자료 있음", round(float(s.flow_known[w, 0].mean()), 2), "· ⑥ 자료 있음", round(float(np.mean([np.isfinite(s.e6v[m][w & (s.mk == m), 0]).mean() for m in ("KR", "US")])), 2))
+    for k in s.part: w = base & s.part[k]; print("  ", k, "사건", int(w.sum()), "· 교차 0~6개", np.bincount(x[w], minlength=7).tolist(), "· 안전", int((w & s.safe(7)).sum()), "· 정예", int((w & entry(s, "정예", 7)).sum()), "· 업종 자료 있음", round(float(s.flow_known[w, 0].mean()), 2), "· ⑥ 자료 있음", round(float(np.mean([np.isfinite(s.e6v[m][w & (s.mk == m), 0]).mean() for m in ("KR", "US") if (w & (s.mk == m)).any()])), 2))
     return g
 
 
