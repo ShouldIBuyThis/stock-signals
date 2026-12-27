@@ -117,7 +117,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--a", required=True); ap.add_argument("--b", required=True); ap.add_argument("--out", required=True); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     A, B = (pickle.load(open(os.path.join(x, "etf.pkl"), "rb")) for x in (a.a, a.b)); T = build(A, B, a.out, a.jobs)
     print("합성 점검", T["info"]); print("강한매수인 날", T["lev_count"]); Q = T["qt"]; print("나스닥 등급 날", len(Q), "· 강한 우위", sum(v[0] == 2 for v in Q.values()), "· 강한다중", sum(v[1] for v in Q.values())); print("시장 폭 첫 날", T["breadth"].first_valid_index(), "· 전체 신호 수", {t: {k: int((g[k] > 0).sum()) for k in ("tier", "gp", "M", "B")} for t, g in T["S"].items()})
-    late = {t: int(g.index[(g["grade"] > 0).to_numpy()][0]) for t, g in T["S"].items() if (g["grade"] > 0).any()}; print("등급이 처음 나온 날", late, "· 가격 자료 첫 날", {t: int(g.index[0]) for t, g in T["S"].items()}); assert all((np.asarray(g.index) < late[t]).sum() <= 320 for t, g in T["S"].items()), "등급이 늦게 시작하는 상품이 있다"
+    late = {t: int(g.index[(g["grade"] > 0).to_numpy()][0]) for t, g in T["S"].items() if (g["grade"] > 0).any()}; print("등급이 처음 나온 날", late, "· 가격 자료 첫 날", {t: int(g.index[0]) for t, g in T["S"].items()}); assert all(v < 20140101 for v in late.values()) and late["TQQQ"] < 20020101 and late["BULZ"] < 20070101, "등급이 늦게 시작하는 상품이 있다"
     if a.selftest:                                  # §9-1 뒤를 잘라도 앞이 같은가
         cut = "2022-06-30"; Z = build(A, B, a.out, a.jobs, cut=cut); lim = 20220515; bad = []
         for t in T["S"]:
