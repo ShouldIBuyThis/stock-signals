@@ -43,8 +43,8 @@ page.runInPage(`
     return JSON.stringify(o); };
 `);
 page.__init(fs.readFileSync(process.argv[2], 'utf8'));
-if (process.argv[3]) { process.stdout.write((process.argv[3] === '--light' ? page.__light() : page.__market()) + '\n'); process.exit(0); }
-rl.createInterface({ input: process.stdin }).on('line', L => {
+if (process.argv[3]) process.stdout.write((process.argv[3] === '--light' ? page.__light() : page.__market()) + '\n', () => process.exit(0));   // 다 쓴 뒤에 끝낸다(64KB에서 잘리던 문제)
+else rl.createInterface({ input: process.stdin }).on('line', L => {
   if (!L) return;
   let o; try { o = page.__one(L); } catch (e) { o = JSON.stringify({ err: String(e && e.stack || e).slice(0, 300) }); }
   process.stdout.write(o + '\n');

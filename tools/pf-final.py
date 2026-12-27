@@ -32,12 +32,12 @@ def gold(ev, env):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--ev", required=True); ap.add_argument("--raw", required=True); ap.add_argument("--env", required=True); ap.add_argument("--out", required=True); ap.add_argument("--jobs", type=int, default=os.cpu_count()); ap.add_argument("--count", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--ev", required=True); ap.add_argument("--raw", default=""); ap.add_argument("--env", required=True); ap.add_argument("--out", required=True); ap.add_argument("--jobs", type=int, default=os.cpu_count()); ap.add_argument("--count", action="store_true"); a = ap.parse_args()
     s, base, g, L, R = gold(os.path.join(a.ev, "ev.pkl"), a.env); n = {k: (int((w & base & g).sum()), int((w & base & ~g).sum())) for k, w in s.part.items()}
     # 항목 2 — 국장 중소형 절반 매도 조합
-    pth = os.path.join(a.out, "pkf.pkl"); raw = pickle.load(open(os.path.join(a.raw, "raw.pkl"), "rb"))
+    pth = os.path.join(a.out, "pkf.pkl")
     if not os.path.exists(pth):
-        B = mod("pkb", "pk-build.py"); B.B.D0 = "2007-01-01"; T = B.run(raw, json.load(open(a.env)), a.jobs, a.out); w = np.array([bool(raw["stocks"][t].get("watch")) for t in T["t"]]); T["use"] = T["use"] & ~w[T["tid"]]
+        raw = pickle.load(open(os.path.join(a.raw, "raw.pkl"), "rb")); B = mod("pkb", "pk-build.py"); B.B.D0 = "2007-01-01"; T = B.run(raw, json.load(open(a.env)), a.jobs, a.out); w = np.array([bool(raw["stocks"][t].get("watch")) for t in T["t"]]); T["use"] = T["use"] & ~w[T["tid"]]
         cand = set(json.load(open(os.path.join(ROOT, "tools/candle-final-dirs.json")))["us"]) | set(json.load(open(os.path.join(ROOT, "tools/candle-p1-kr53.json")))["tickers"]); T["cand"], T["fresh"] = np.array([t in cand for t in T["t"]]), True; pickle.dump(T, open(pth, "wb"), protocol=4)
     K = mod("pks", "pk-stats.py"); S = K.Pk(pickle.load(open(pth, "rb"))); c = S.C["A"]; i = S.fire("A", COMBO); i = i[c["G"][GROUP][i]]; cells = {"F1": (3,), "F2": (1,)}
     print("항목 1 황금·황금 후보(한·미 합) 건수(황금/나머지)", n, "· 종목", {k: len(set(s.t[w & base & g])) for k, w in s.part.items()}); print("항목 2", GROUP, "· 볼밴 상단 밖 ∩ 5일 거래량 1.6배↑ ∩ 이격 25%↑ 건수", {k: int(np.isin(c["part"][i], p).sum()) for k, p in cells.items()}, "· 대상인 날", {k: int((np.isin(c["part"], p) & c["G"][GROUP]).sum()) for k, p in cells.items()})
