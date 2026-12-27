@@ -24,7 +24,8 @@ def mod(n, f):
 
 # 출처: 기관, 자료 이름, 주소, 갱신 주기
 SRC = {
-    "eu": ("유럽연합 통계국(Eurostat)", "제품별 무역 통계(EU 27개국이 사 온 금액)", "https://ec.europa.eu/eurostat/web/international-trade-in-goods/database", "매달"),
+    "eu": ("유럽연합 통계국(Eurostat)", "제품별 무역 통계(EU 27개국과 그 밖의 나라 사이)", "https://ec.europa.eu/eurostat/web/international-trade-in-goods/database", "매달"),
+    "eus": ("유럽연합 통계국(Eurostat)", "서비스업 매출 지수(EU 27개국)", "https://ec.europa.eu/eurostat/web/short-term-business-statistics", "매달"),
     "eia8": ("미국 에너지정보청(EIA)", "발전소 등록 자료(EIA-860M)", "https://www.eia.gov/electricity/data/eia860m/", "매달"),
     "eia6": ("미국 에너지정보청(EIA)", "전력 판매 자료(EIA-861M)", "https://www.eia.gov/electricity/data/eia861m/", "매달"),
     "usa": ("미국 재무부 USAspending", "연방정부 계약 기록", "https://www.usaspending.gov/", "매일(국방부는 약 90일 늦게 공개)"),
@@ -46,12 +47,14 @@ W = {
     "tw_dram": ("대만 D램 회사 매출(난야·윈본드)", "twse", "m1", "대만달러", ["hbm"], "", "범용 D램 회사예요. HBM은 만들지 않아요"),
     "eu_gpu": ("그래픽카드·연산 장치 수입", "eu", "m3", "유로", ["ai_semi"], "", "AI 서버용 그래픽카드가 들어 있는 품목이에요"),
     "tw_tsmc": ("TSMC 매출", "twse", "m1", "대만달러", ["ai_semi"], "", "AI 칩을 대신 만드는 회사의 매출이에요"),
+    "eu_cpu": ("연산용 반도체 수입", "eu", "m3", "유로", ["ai_semi"], "", "중앙처리장치와 AI 칩이 함께 들어 있어요"),
     "eu_srv": ("서버·컴퓨터 본체 수입", "eu", "m3", "유로", ["ai_infra"], "", "서버가 들어 있는 품목이에요"),
     "tw_srv": ("대만 서버 회사 매출(콴타·위윈·위스트론)", "twse", "m1", "대만달러", ["ai_infra", "datacenter"], "", "AI 서버를 조립하는 회사들이에요"),
     "eu_fib": ("광섬유 케이블 수입", "eu", "m3", "유로", ["optical"], "", "광케이블 자체예요. 광모듈은 따로 세지 않아요"),
     "eu_net": ("통신·네트워크 장비 수입", "eu", "m3", "유로", ["network", "optical"], "", "라우터·스위치·광모듈이 함께 들어 있어요"),
     "tw_net": ("대만 네트워크 장비 회사 매출(액톤)", "twse", "m1", "대만달러", ["network"], "", "데이터센터용 스위치를 만드는 회사예요"),
     "eu_seq": ("반도체 장비 수출입", "eu", "m3", "유로", ["semi_equip"], "", "EU가 사고판 반도체 제조장비예요. 노광장비 수출이 들어 있어요"),
+    "eu_wfr": ("반도체 웨이퍼 수입", "eu", "m3", "유로", ["semi_equip"], "", "칩 공장이 쓰는 재료예요. 장비 자체는 아니에요"),
     "eu_trf": ("변압기·고압 배전반 수입", "eu", "m3", "유로", ["grid"], "", "전력망 장비 자체예요"),
     "tw_trf": ("대만 변압기 회사 매출(포춘 일렉트릭)", "twse", "m1", "대만달러", ["grid"], "", "미국에 변압기를 파는 회사예요"),
     "eia_batt": ("새로 켜진 배터리 저장장치 용량(미국)", "eia8", "m12", "MW", ["ess"], "", "발전소에 붙는 ESS를 그대로 센 값이에요"),
@@ -60,8 +63,14 @@ W = {
     "eu_rob": ("산업용 로봇 수출입", "eu", "m3", "유로", ["robotics"], "", "EU가 사고판 산업용 로봇 팔 금액이에요"),
     "waymo": ("웨이모 로보택시 운행 횟수(캘리포니아)", "cpuc", "m3", "회", ["autonomous"], "", "운전자 없이 손님을 태운 횟수예요"),
     "eu_uran": ("우라늄 수입", "eu", "m12", "유로", ["uranium"], "", "천연·농축 우라늄 금액이에요"),
+    "eu_rx": ("원자로 부품 수입", "eu", "m12", "유로", ["nuclear", "smr"], "", "원전 부품 금액이에요. SMR만 따로 세지 않아요"),
+    "eu_li": ("리튬 화합물 수입", "eu", "m3", "유로", ["critical_min"], "", "배터리에 쓰는 탄산리튬·수산화리튬이에요. 값이 섞여 있어요"),
+    "eu_cu": ("정련 구리 수입", "eu", "m3", "유로", ["copper"], "", "구리 자체예요. 구리값이 섞여 있어요"),
+    "eu_sw": ("소프트웨어·IT 서비스 회사 매출(EU)", "eus", "m3", "지수", ["software"], "", "소프트웨어 개발과 IT 서비스 회사의 실제 매출이에요"),
+    "eu_dat": ("데이터 처리·정보 서비스 회사 매출(EU)", "eus", "m3", "지수", ["datacenter"], "", "호스팅·데이터 처리·포털 회사의 실제 매출이에요"),
     "us_dod": ("미국 국방부 계약", "usa", "m12", "달러", ["defense"], "", "군인 급여·연금이 빠진, 회사와 맺은 계약이에요"),
     "us_space": ("미국 정부 우주 발사체·우주선 계약", "usa", "m12", "달러", ["space"], "", "민간 위성 사업은 빠져 있어요"),
+    "eu_sat": ("우주선·위성·발사체 수출", "eu", "m12", "유로", ["space"], "", "EU가 다른 나라에 판 금액이에요. 몇 건에 크게 출렁여요"),
     "us_uas": ("미국 정부 드론 구매", "usa", "m12", "달러", ["drone"], "", "정부가 산 드론이에요"),
     "eu_uas": ("드론 수입", "eu", "m3", "유로", ["drone"], "", "0.25~25kg 드론이에요"),
     "us_cyb": ("미국 정부 정보보안 계약", "usa", "m12", "달러", ["cyber"], "", "정부 계약만이에요. 기업 구독 매출은 빠져 있어요"),
@@ -85,11 +94,13 @@ W = {
     "eu_mab": ("항체 의약품 수입", "eu", "m3", "유로", ["biotech"], "bio", "바이오 의약품 자체예요"),
     "fda_nme": ("신약 첫 승인", "fda", "m12", "건", ["biotech"], "bio", "FDA가 처음 승인한 신물질·생물의약품 수예요"),
     "ctg_p23": ("회사가 새로 시작한 2·3상 임상시험", "ctg", "q", "건", ["biotech"], "bio", "신약 개발의 뒷단계 임상 수예요"),
+    "eu_glp": ("호르몬 의약품 수입", "eu", "m3", "유로", ["obesity"], "glp", "인슐린을 뺀 호르몬 약이에요. 비만약만 따로 세지 않아요"),
     "mcd_zep": ("젭바운드 처방(메디케이드)", "mcd", "q", "건", ["obesity"], "glp", "릴리의 비만약이에요"),
     "mcd_weg": ("위고비 처방(메디케이드)", "mcd", "q", "건", ["obesity"], "glp", "노보 노디스크의 비만약이에요"),
 }
 EU = {"eu_mem": "m854232", "eu_gpu": "m847180", "eu_srv": "m847150", "eu_fib": "m854470", "eu_net": "m851762", "eu_seq": "m848620 x848620", "eu_trf": "m850421 m850422 m850423 m853720", "eu_batt": "m850760",
-      "eu_rob": "m847950 m842870 x847950 x842870", "eu_uran": "m284420 m284410", "eu_uas": "m880622 m880623", "eu_mag": "m850511", "eu_dev": "m901890", "eu_mab": "m300215"}
+      "eu_rob": "m847950 m842870 x847950 x842870", "eu_uran": "m284420 m284410", "eu_uas": "m880622 m880623", "eu_mag": "m850511", "eu_dev": "m901890", "eu_mab": "m300215",
+      "eu_cpu": "m854231", "eu_wfr": "m381800", "eu_rx": "m840140", "eu_li": "m283691 m282520", "eu_cu": "m740311", "eu_sat": "x880260", "eu_glp": "m300439"}
 TWS = {"tw_dram": ("2408", "2344"), "tw_tsmc": ("2330",), "tw_srv": ("2382", "6669", "3231"), "tw_net": ("2345",), "tw_trf": ("1519",)}
 USQ = {"us_dod": "dod", "us_space": "space", "us_uas": "uas", "us_cyb": "cyb", "us_qnt": "qnt"}
 
@@ -154,6 +165,9 @@ def load(out):
             P = [D.get(k, {}) for k in ks.split()]
             if i in ("eu_rob", "eu_uas") or len(P) == 1: S[i] = {d: sum(p[d] for p in P if d in p) for d in sorted({d for p in P for d in p})}      # 2022년에 품목이 갈라졌거나 새로 생긴 것
             else: S[i] = {d: sum(p[d] for p in P) for d in sorted(set.intersection(*[set(p) for p in P]))}
+
+    def eus():
+        T.eusvc(); D = J("EUSVC"); REL["eus"] = D.pop("_upd", None); S["eu_sw"], S["eu_dat"] = D["M|J62|CA"], D["M|J63|CA"]
 
     def eia8():
         T.eia860(); D = J("EIA860"); REL["eia8"] = httpdate(D.get("_mod")); end = max(D["Operating|solar"])
@@ -288,7 +302,7 @@ def load(out):
         try: return dt.datetime.strptime(x[5:16], "%d %b %Y").date().isoformat()
         except Exception: return None
 
-    JB = {"eu": eu, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": cens, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
+    JB = {"eu": eu, "eus": eus, "eia8": eia8, "eia6": eia6, "usa": usa, "twse": twse, "cpuc": cpuc, "qss": cens, "bea": bea, "bls": bls, "g17": g17, "fda": fda, "ctg": ctg, "mcd": mcd, "cal": cal}
 
     def run(k):
         t = time.time()
