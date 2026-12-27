@@ -44,6 +44,16 @@ def mkt(t): return "KR" if t.endswith((".KS", ".KQ")) else "US"
 def half(t): return int(hashlib.sha1(("half|sf-2026-12-27|" + t).encode()).hexdigest(), 16) % 2
 
 
+def shares_ok(o):
+    """분할(1.5배 이상·병합 0.67 이하)인데 주식 수가 그대로인 종목은 시가총액을 믿을 수 없다 → 크기 묶음에서만 뺀다(sf-shares.py 확인)."""
+    d = pd.to_datetime([x for x, _ in o["sh"]]); v = np.array([x for _, x in o["sh"]], float)
+    for s, f in o.get("splits", []):
+        if s < "2015-06-01" or 0.67 < f < 1.5: continue
+        k = np.array([(x - pd.Timestamp(s)).days for x in d]); b, a = v[(k > -120) & (k <= -3)], v[(k > 0) & (k <= 200)]
+        if len(b) and len(a) and abs(np.log(np.median(a) / np.median(b)) / np.log(f)) <= .3: return False
+    return True
+
+
 def prep(o):
     """종목 하나의 배열 — 전부 그날까지의 값. raw = 분할 전 실제 가격(시가총액·최저가 기준용)."""
     d = o["df"]; d = d[~d.index.duplicated()].sort_index()
@@ -57,7 +67,7 @@ def prep(o):
     bad = (np.abs(r1) > .31) if m == "KR" else np.zeros(n, bool)          # 국장 하루 제한폭 ±30%를 넘는 값 = 자료 오류
     liq = (tv >= LIQ[m]) & (raw >= (1000 if m == "KR" else 1)) & (day >= D0) & (day <= D1)
     cap = np.full(n, np.nan)
-    if o["grp"] == "주식" and o.get("sh"):
+    if o["grp"] == "주식" and o.get("sh") and shares_ok(o):
         sd = np.array([x for x, _ in o["sh"]]); sv = np.array([x for _, x in o["sh"]], float); q = np.argsort(sd, kind="stable"); sd, sv = sd[q], sv[q]
         k = np.searchsorted(sd, day, side="right") - 1; ok = k >= 0; cap[ok] = raw[ok] * sv[k[ok]]
     cb = np.cumsum(bad); fwd = {}
@@ -200,6 +210,7 @@ def run(raw, jobs, tmp, cut=None, keep_all=False, only=None):
             if k % 100 == 99: print(f"  {k + 1}/{len(order)} · 사건 {len(ev)} · {time.time() - t0:.0f}초", flush=True)
     E = pd.DataFrame(ev); K = pd.DataFrame(pk, columns=["t", "m", "seen", "kind", "cand", "d", "i", "size", "vol", "style", "reg", "r20"] + PEAK)
     if len(E): E = E.sort_values(["d", "t", "path"], kind="stable").reset_index(drop=True); A = np.array(E.pop("x").tolist(), bool); E[ALLC] = A
+    print("주식 수를 못 믿어 크기 묶음에서만 뺀 종목", sorted(t for t, o in raw["stocks"].items() if o["grp"] == "주식" and o.get("sh") and not shares_ok(o)))
     print("제외", sk, "· 못 만든 종목", {a: (len(b), b[:4]) for a, b in why.items()}); return E, K.sort_values(["d", "t"], kind="stable").reset_index(drop=True), G
 
 
