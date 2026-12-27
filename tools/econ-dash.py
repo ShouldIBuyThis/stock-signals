@@ -493,7 +493,7 @@ def models(bt):
                   "adopted": bool(x.get("pass")), "verdict": "표본 밖 기준 통과" if x.get("pass") else "미통과", "src": "theme-leadlag.json", "asof": sc.get("asof")})
     ox = J(bt, "opex-core.json")
     for k, v in (g(ox, "wf") or {}).items():
-        M.append({"grp": "네 마녀의 날", "id": f"opex-{k}", "name": v.get("label") or k, "unit": "테마", "h": None, "purpose": "만기 전후 테마 방향 점검",
+        M.append({"grp": "옵션만기일 직전 주가흐름", "id": f"opex-{k}", "name": v.get("label") or k, "unit": "테마", "h": None, "purpose": "만기 전후 테마 방향 점검",
                   "all": {"lab": "만기 이벤트 워크포워드", "n": v.get("n_ev"), "win": None, "exc": num(v.get("spread")), "auc": num(v.get("auc")),
                           "ci": [v.get("auc_lo"), v.get("auc_hi")], "grade": grade(v.get("n_ev")), "unit_n": "번(만기)"},
                   "metric": "AUC(0.5 = 동전 던지기) · 상하위 차이(%p) — 승률 기준 아님",
