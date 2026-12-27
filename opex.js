@@ -1,4 +1,4 @@
-/* opex.js — 네 마녀의 날(미국 분기 동시만기) 특별 분석 패널
+/* opex.js — 옵션만기일 직전 주가흐름(미국 분기 동시만기 · 옛 이름 '네 마녀의 날') 패널
    2026-12-15 원호스트 허락 요청으로 추가. 이 파일은 계산하지 않고 보여 주기만 한다(산식은 tools/opex-study.py 하나).
    - 미국 전용: 🇰🇷 화면에서는 그리지 않는다(한·미 데이터를 한 순위에 섞지 않는다).
    - 자료: backtest/opex-core.json(핵심) · opex-es.json(이벤트 스터디) · opex-detail.json(통계) · opex-options.json(행사가·감마)
@@ -143,31 +143,132 @@
 
   /* ══ 패널 ══ */
   function panel() {
-    const ph = phase();
-    const active = ph.mode !== "off";
-    if (active || S.open.off) need("core");
-    if (!active) {
-      const nx = ph.next ? `다음 만기 ${md(ph.next.d)}(${dw(ph.next.d)}) · ${md(ph.next.start)}(D−5)부터 자동 표시` : "";
-      return `<section class="section ox" id="oxPanel"><details class="cr-box ox-off" data-oxd="off"${S.open.off ? " open" : ""}>
-        <summary>📅 <b>옵션 만기(네 마녀의 날) 과거 통계</b><span class="sub">${esc(nx)}</span></summary>
-        ${S.open.off ? mixNote() + body(ph) : ""}</details></section>`;
-    }
-    const D = ph.d;
-    let pill, sub;
-    if (ph.mode === "pre") {
-      const left = 7 - ph.bi;
-      pill = dlab(ph.k);
-      sub = `미국 분기 동시만기 ${md(D)}(${dw(D)}) · 만기일까지 ${left}거래일${ph.todaySess ? "(오늘 포함)" : ""}`;
-    } else if (ph.mode === "day") {
-      pill = "D 만기일";
-      sub = `오늘(미국 ${md(D)} ${dw(D)}) 분기 동시만기 · 장 마감 뒤 모니터링으로 바뀝니다`;
-    } else {
-      pill = dlab(ph.k) + " 모니터링";
-      sub = `만기(${md(D)}) 후 반등·추세 변화 관찰 · 모니터링 ${12 - ph.bi}거래일 남음${ph.todaySess ? "(오늘 포함)" : ""} · 끝나면 과거 통계로 이동`;
-    }
-    return `<section class="section ox" id="oxPanel">
-      <div class="section-h"><h2>네 마녀의 날 특별 분석</h2><span class="pill">${esc(pill)}</span><span class="sub">${esc(sub)}</span></div>
-      ${mixNote()}${body(ph)}</section>`;
+    const ph = phase(); need("core");
+    return `<section class="section ox" id="oxPanel">${wxWrap(ph, () => body(ph))}</section>`;
+  }
+
+  /* ══ 간결한 상단(2026-12-28 시안) — 다음 만기일 · D-day · 현재 위치 · 시장 움직임 · 오늘의 브리핑 한 줄. 나머지는 모두 아래에 접는다.
+     이미 받은 자료로만 말한다: signals.json의 지수 60일 + 이 패널의 테마 신고가·신저가 + 옵션 스냅샷. 원인과 방향은 말하지 않는다.
+     조기 폐장일(13시 마감)은 거래량과 하루 폭을 평소와 견주지 않는다 — 2010~2027년 실제 거래소 달력 37일과 규칙이 모두 맞음을 확인했다. */
+  const WX = { hi: 90, lo: 10, wide: 1.5, thin: 0.6, near: 1, vix: 10 };   // 최근 석 달 상위·하위 10% · 하루 폭 평소의 1.5배 · 거래량 0.6배 이하 · 옵션 몰린 가격 1% 안 · 변동성지수 하루 +10%
+  const WXN = { drop: "급락", surge: "급등", wide: "변동성 확대", flat: "횡보", up: "완만한 상승", down: "완만한 하락" };
+  const wxHalf = d => { const [y, m, n] = String(d).split("-").map(Number), w = new Date(Date.UTC(y, m - 1, n)).getUTCDay(); return (m === 12 && n === 24) || (m === 7 && n === 3) || (m === 11 && w === 5 && n >= 23 && n <= 29); };
+  const wxMed = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+  function wxCard(k, asof) {
+    const d = typeof state !== "undefined" && state.data, c = d && d[k], F = d && d.hist_fields;
+    if (!c || !F || !Array.isArray(c.hist)) return null;
+    const ix = n => F.indexOf(n), H = asof ? c.hist.filter(h => h[ix("date")] <= asof) : c.hist, n = H.length - 1;
+    if (H.length < 30) return null;
+    const g = (n0, i = n) => { const v = H[i][ix(n0)]; return v == null ? null : v; }, cl = H.map((_, i) => g("price", i)), dt = H.map((_, i) => g("date", i));
+    const r5a = cl.map((v, i) => i >= 5 && ok(v) && ok(cl[i - 5]) ? (v / cl[i - 5] - 1) * 100 : null).filter(ok), r5 = r5a[r5a.length - 1], pct = r5a.filter(v => v <= r5).length / r5a.length * 100;
+    const rg = (c.ohlc60 || []).filter(o => o[0] <= dt[n] && !wxHalf(o[0])).map(o => (o[2] - o[3]) / o[4] * 100), w5 = rg.length >= 5 ? rg.slice(-5).reduce((a, b) => a + b, 0) / 5 : null;
+    const wr = ok(w5) ? w5 / wxMed(rg) : null, atr = g("atr_pct"), wide = ok(wr) && wr >= WX.wide;
+    const sm = ok(atr) && Math.abs(r5) < atr;   // 닷새 동안 움직인 폭이 평소 하루 폭보다 작으면 급등·급락이라 하지 않는다
+    const sh = sm ? (wide ? "wide" : "flat") : r5 < 0 && pct <= WX.lo ? "drop" : r5 > 0 && pct >= WX.hi ? "surge" : wide ? "wide" : r5 > 0 ? "up" : "down";
+    return { r5, pct, wr, wide, sh, atr, px: cl[n], asof: dt[n], half: wxHalf(dt[n]), cl, dt, ma20: g("ma20"), vr: g("vol_ratio"), vx: g("market_vxn"), vx0: g("market_vxn", n - 1), n: r5a.length };
+  }
+  const wxSh = M => WXN[M.sh] + (M.wide && M.sh !== "wide" ? " · 변동성 확대" : "");
+  /* 오늘 기준 위치 — 남은 날은 한국 날짜로 세고, 만기일이 끝나는 때는 미국 장 마감(16:00 ET)으로 본다 */
+  function wxWhen() {
+    const n = etNow(); if (!n) return null;
+    const i = CAL.findIndex(([d]) => ymd(d) > n.d || (ymd(d) === n.d && n.m < 960)); if (i < 1) return null;
+    const nx = CAL[i], pv = CAL[i - 1], u = s => { const t = ymd(s); return Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)); };
+    const kst = ymd(new Date(Date.now() + 324e5).toISOString().slice(0, 10)), days = Math.max(0, Math.round((u(nx[0]) - u(kst)) / 864e5));
+    const t = u(n.d), a = u(pv[0]), b = u(pv[1][11]), c = u(nx[1][1]), e = u(nx[0]), f = (x, y) => Math.min(1, Math.max(0, (t - x) / (y - x)));
+    const st = days === 0 ? "day" : t <= b ? "post" : t >= c ? "pre" : "off";
+    return { nx: nx[0], pv: pv[0], days, st, x: st === "day" ? 100 : st === "post" ? 26 * f(a, b) : st === "pre" ? 74 + 26 * f(c, e) : 26 + 48 * f(b, c) };
+  }
+  function wxBreadth(c, asof) {
+    const D = c && c.core && c.core.dates40, i = D ? D.indexOf(asof) : -1; if (i < 0) return null;
+    const m = f => { const a = (c.core.themes || []).map(t => t[f] && t[f][i]).filter(ok); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+    const h = m("nh20"), l = m("nl20"); return ok(h) && ok(l) ? { h, l } : null;
+  }
+  function wxChecks(M, st, exp, B) {
+    if (M.sh === "flat") return [];
+    const up = M.r5 > 0, out = [], put = (k, s, t, v) => out.push({ k, s, t, v }), p1 = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%", i = st === "post" ? M.dt.indexOf(exp) : -1;
+    if (i >= 0 && i < M.dt.length - 1) { const g = (M.px / M.cl[i] - 1) * 100; put("exp", up ? g >= 0 : g <= 0, up ? "만기일 종가보다 위" : "만기일 종가보다 아래", p1(g)); }
+    if (ok(M.ma20)) { const g = (M.px / M.ma20 - 1) * 100; put("ma", up ? g >= 0 : g < 0, up ? "20일 평균 가격보다 위" : "20일 평균 가격보다 아래", p1(g)); }
+    if (B) put("br", up ? B.h > B.l : B.l > B.h, up ? "여러 테마 동반 상승" : "여러 테마 동반 하락", `신고가 ${B.h.toFixed(0)}% · 신저가 ${B.l.toFixed(0)}%`);
+    if (M.half) put("vol", null, "거래량이 평소 이상", "조기 폐장일"); else if (ok(M.vr)) put("vol", M.vr >= 1, "거래량이 평소 이상", `평소의 ${M.vr.toFixed(1)}배`);
+    return out;
+  }
+  /* 오늘의 브리핑 — 지금 자료에서 가장 먼저 볼 것 하나만, 한 문장. 원인과 방향은 말하지 않는다 */
+  function wxLine(M, st, C) {
+    const up = M.r5 > 0, dir = up ? "오름세" : "내림세", no = (C.find(x => x.s === false) || {}).k;
+    if (st === "day") return "만기일 하루만 보지 말고, 며칠 뒤에도 같은 흐름인지 살펴보세요.";
+    if (st === "pre") return M.sh === "flat" ? "만기일을 지나며 움직임이 커지는지 살펴보세요." : M.sh === "wide" ? "커진 출렁임이 만기 뒤에 잦아드는지 살펴보세요." : `${M.sh === "surge" ? "빠른 상승이" : M.sh === "drop" ? "빠른 하락이" : `완만한 ${dir}가`} 만기 뒤에도 이어지는지 살펴보세요.`;
+    if (M.sh === "flat") return "최근 20일 평균 가격에서 크게 벗어나는지 살펴보세요.";
+    if (M.half) return `조기 폐장일(${md(M.asof)})이 지난 뒤에도 ${dir}가 이어지는지 살펴보세요.`;
+    if (M.sh === "wide") return "커진 출렁임이 잦아드는지 살펴보세요.";
+    return { exp: `만기일 종가를 ${up ? "넘어서는지" : "지키는지"} 살펴보세요.`, ma: `최근 20일 평균 가격을 ${up ? "넘어서는지" : "지키는지"} 살펴보세요.`, br: `${dir}가 다른 테마로도 퍼지는지 살펴보세요.`,
+      vol: `거래가 평소만큼 늘어난 뒤에도 ${dir}가 이어지는지 살펴보세요.` }[no] || (up ? "여러 테마로 퍼진 오름세가 이어지는지 살펴보세요." : "여러 테마로 번진 내림세가 이어지는지 살펴보세요.");
+  }
+  function wxWarn(M, Q, o) {
+    const w = [], d = state.data;
+    if (M.wide && M.sh !== "wide") w.push(["하루 출렁임", `평소의 ${M.wr.toFixed(1)}배`]);
+    if (!M.half && ok(M.vr) && M.vr <= WX.thin) w.push(["적은 거래량", `평소의 ${M.vr.toFixed(1)}배`]);
+    if (ok(M.vx) && ok(M.vx0) && (M.vx / M.vx0 - 1) * 100 >= WX.vix) w.push(["변동성지수", `하루 만에 +${((M.vx / M.vx0 - 1) * 100).toFixed(0)}%`]);
+    const t = o && o.tickers && o.tickers.SPY, od = o && o.meta && String(o.meta.price_asof || "");
+    if (t && od === M.asof) { const b = [[t.call_wall, t.call_wall_gap, "위"], [t.put_wall, t.put_wall_gap, "아래"]].filter(x => ok(x[1]) && Math.abs(x[1]) <= WX.near)[0]; if (b) w.push(["옵션이 몰린 가격", `S&amp;P500 ETF ${b[0]}달러 · ${b[2]}로 ${Math.abs(b[1]).toFixed(1)}%`]); }
+    if (Q && Q.sh !== M.sh && (Q.sh === "surge" || Q.sh === "drop")) w.push(["나스닥", `5거래일 ${Q.r5 > 0 ? "+" : ""}${Q.r5.toFixed(1)}% ${WXN[Q.sh]}`]);
+    const lim = new Date(Date.parse(M.asof) + 5 * 864e5).toISOString().slice(0, 10), ev = [...new Map((d.market_events || []).filter(e => e.date > M.asof && e.date <= lim && !/마녀|만기/.test(e.type)).map(e => [e.type, e])).values()];
+    if (ev.length) w.push(["가까운 발표", ev.slice(0, 3).map(e => `${md(e.date)} ${esc(e.type)}`).join(" · ")]);
+    return w;
+  }
+  function wxChart(M, exp) {
+    const n = Math.min(26, M.cl.length), a = M.cl.slice(-n), D = M.dt.slice(-n), lo = Math.min(...a), hi = Math.max(...a), W = 340, H = 96, X = i => 4 + i * (W - 8) / (n - 1), Y = v => 12 + (hi - v) / (hi - lo || 1) * (H - 32), e = D.indexOf(exp), ex = e >= 0 ? X(e) : 0;
+    return `<svg class="wx-ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="S&amp;P500 ETF 최근 ${n}거래일 종가">
+      ${e >= 0 ? `<line class="wx-ex" x1="${ex}" y1="6" x2="${ex}" y2="${H - 18}"/><text class="wx-tx" x="${ex}" y="${H - 4}" text-anchor="${ex > W - 40 ? "end" : "middle"}">만기일</text>` : ""}
+      <path class="wx-ln" d="${path(a, X, Y)}"/><circle class="wx-dt" cx="${X(n - 1)}" cy="${Y(a[n - 1])}" r="4"/>
+      ${e >= 0 && ex < 60 ? "" : `<text class="wx-tx" x="4" y="${H - 4}">${md(D[0])}</text>`}${e >= 0 && ex > W - 70 ? "" : `<text class="wx-tx" x="${W - 4}" y="${H - 4}" text-anchor="end">${md(D[n - 1])}</text>`}
+      ${a.map((v, i) => `<rect class="ox-hit" x="${X(i) - 6}" y="0" width="12" height="${H - 16}"><title>${md(D[i])} ${v.toFixed(2)}달러</title></rect>`).join("")}</svg>`;
+  }
+  const wxP = v => ok(v) ? `<b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}%</b>` : "자료 부족";
+  /* 과거 사례 — 가장 최근 만기 앞뒤 네 날을 그날까지의 자료로 다시 계산한다. 60일 자료에서 밀려나면 저장해 둔 2026-12-18 만기 사례(실제 자료)를 쓴다 */
+  const WXE = [["평소","2026-12-04","횡보",0,0.5,"최근 20일 평균 가격에서 크게 벗어나는지 살펴보세요."],["만기 전","2026-12-15","급락 · 변동성 확대",-4.9,-3.6,"빠른 하락이 만기 뒤에도 이어지는지 살펴보세요."],["만기 당일","2026-12-18","급등 · 변동성 확대",3.1,5.8,"만기일 하루만 보지 말고, 며칠 뒤에도 같은 흐름인지 살펴보세요."],["만기 직후","2026-12-21","급등 · 변동성 확대",4.9,7.3,"거래가 평소만큼 늘어난 뒤에도 오름세가 이어지는지 살펴보세요."]];
+  function wxCases(c) {
+    const M = wxCard("spy_card"), e = M && CAL.map(x => x[0]).filter(d => M.dt.includes(d) && M.dt.indexOf(d) < M.dt.length - 1).pop(), i = e ? M.dt.indexOf(e) : -1; if (i < 39) return WXE;
+    const R = [["평소", -10, "off"], ["만기 전", -3, "pre"], ["만기 당일", 0, "day"], ["만기 직후", 1, "post"]].map(([n, k, st]) => { const a = M.dt[i + k], m = wxCard("spy_card", a), q = wxCard("qqq_card", a); return m && [n, a, wxSh(m), +m.r5.toFixed(1), q ? +q.r5.toFixed(1) : null, wxLine(m, st, wxChecks(m, st, e, wxBreadth(c, a)))]; });
+    return R.every(Boolean) ? R : WXE;
+  }
+  const wxFold = (k, t, f) => `<details class="wx-d" data-oxd="${k}"${S.open[k] ? " open" : ""}><summary>${t}</summary>${S.open[k] ? `<div class="wx-q">${f()}</div>` : ""}</details>`;
+  function wxTop() {
+    const T = wxWhen(), M = wxCard("spy_card"), Q = wxCard("qqq_card"), c = S.data.core;
+    const L = M && T ? wxLine(M, T.st, wxChecks(M, T.st, T.pv, wxBreadth(c, M.asof))) : "";
+    return `<div class="wx"><div class="wx-g"><div>
+      ${T ? `<div class="wx-h"><div><span>다음 만기일</span><b>${+T.nx.slice(5, 7)}월 ${+T.nx.slice(8)}일 (${dw(T.nx)})</b></div><strong>${T.days ? "D-" + T.days : "D-DAY"}</strong></div>
+      <div class="wx-tr"><i class="${T.st === "post" ? "on" : ""}"></i><i class="${T.st === "off" ? "on" : ""}"></i><i class="${T.st === "pre" || T.st === "day" ? "on" : ""}"></i><em style="left:${T.x.toFixed(1)}%"></em></div>
+      <div class="wx-tl"><span class="${T.st === "post" ? "on" : ""}">${md(T.pv)} 만기 직후</span><span class="${T.st === "off" ? "on" : ""}">평소</span><span class="${T.st === "pre" || T.st === "day" ? "on" : ""}">${T.st === "day" ? "오늘 만기일" : `${md(T.nx)} 만기 전`}</span></div>` : ""}</div><div>
+      <div class="wx-m">${M ? `<div><span>시장 움직임</span><b>${wxSh(M)}</b></div><div><p>S&amp;P500 ${wxP(M.r5)}<i></i>나스닥 ${wxP(Q && Q.r5)}</p><span>5거래일 · ${md(M.asof)} 마감</span></div>` : `<div><span>시장 움직임</span><b>자료 부족</b></div>`}</div>
+      ${L ? `<div class="wx-n"><span>오늘의 브리핑</span><p>${esc(L)}</p></div>` : ""}</div></div></div>`;
+  }
+  function wxCaseHtml() {
+    const R = wxCases(S.data.core);
+    return `<div class="wx-x">${R.map((r, i) => `<input type="radio" name="wxX" id="wxX${i}"${i === 2 ? " checked" : ""}><label for="wxX${i}">${r[0]}</label>`).join("")}
+      ${R.map(r => `<div class="wx-p"><div class="wx-m"><div><span>${md(r[1])}(${dw(r[1])})</span><b>${r[2]}</b></div><div><p>S&amp;P500 ${wxP(r[3])}<i></i>나스닥 ${wxP(r[4])}</p><span>5거래일</span></div></div><p class="wx-pl">${esc(r[5])}</p></div>`).join("")}</div>`;
+  }
+  function wxMore() {
+    const T = wxWhen(), M = wxCard("spy_card"), Q = wxCard("qqq_card"); if (!M || !T) return `<p>자료 부족</p>`;
+    need("opt");
+    const C = wxChecks(M, T.st, T.pv, wxBreadth(S.data.core, M.asof)), W = wxWarn(M, Q, S.data.opt);
+    return `${wxChart(M, T.pv)}
+      <dl class="wx-k"><div><dt>하루 출렁임</dt><dd>${ok(M.wr) ? `평소의 ${M.wr.toFixed(1)}배` : "자료 부족"}</dd></div><div><dt>거래량</dt><dd>${M.half ? "조기 폐장일" : ok(M.vr) ? `평소의 ${M.vr.toFixed(1)}배` : "자료 부족"}</dd></div></dl>
+      ${C.length ? `<h4>흐름이 이어지는지 볼 때</h4><ul class="wx-c">${C.map(x => `<li class="${x.s ? "y" : ""}"><i aria-hidden="true"></i><b>${x.t}</b><span>${x.v}</span><em>${x.s === null ? "비교 안 함" : x.s ? "맞음" : "아직"}</em></li>`).join("")}</ul>` : ""}
+      ${W.length ? `<h4>눈에 띄는 움직임</h4><ul class="wx-c wx-w">${W.map(([a, b]) => `<li><b>${esc(a)}</b><span>${b}</span></li>`).join("")}</ul>` : ""}
+      <h4>나누는 기준</h4><p>S&amp;P500 ETF의 5거래일 움직임을 최근 석 달과 견줘요. 평소 하루 폭보다 작으면 횡보, 그보다 크면서 상위 10%면 급등, 하위 10%면 급락이에요. 하루 출렁임이 평소의 1.5배를 넘으면 변동성 확대예요.</p>
+      <p>조기 폐장일은 거래 시간이 짧아 거래량과 출렁임을 평소와 비교하지 않아요.</p>`;
+  }
+  function wxWhat() {
+    return `<div class="wx-four"><span>지수 선물</span><span>지수 옵션</span><span>개별주 선물</span><span>개별주 옵션</span></div>
+      <p>네 가지 계약이 3·6·9·12월 셋째 금요일에 한꺼번에 끝나는 날이에요. 휴장이면 하루 앞당겨져요.</p>
+      <p>끝나는 계약을 정리하거나 다음 계약으로 옮기는 거래가 겹쳐, 가격이 잠깐 흔들리거나 옵션이 몰린 가격 근처에 머물 수 있어요.</p>
+      <p>만기 효과는 해마다 달라서, 과거 평균만 믿기는 어려워요.</p>`;
+  }
+  /* 새 상단 + 기존 화면(통계·사례·적중률·검증 근거)은 그대로 맨 아래에 접어 둔다 */
+  function wxWrap(ph, old) {
+    const c = S.data.core, n = ((((c || {}).summary || {}).SPY || {}).D || {}).Q, mk = (c && c.sig || {}).mkt;
+    return `${wxTop()}<div class="wx-f">${wxFold("wx-case", "과거 사례 보기", wxCaseHtml)}${wxFold("wx-what", "옵션만기일이란?", wxWhat)}${wxFold("wx-how", "시장 움직임 자세히", wxMore)}</div>
+      <details class="wx-d wx-old" data-oxd="wx-old"${S.open["wx-old"] ? " open" : ""}><summary>통계와 검증 근거</summary>${S.open["wx-old"] ? `${n && ok(n.n) && mk === 0 ? `<p class="wx-b">만기라서 오르거나 내린다는 근거가 없어, 방향은 예측하지 않아요.</p>` : ""}${mixNote()}${old()}` : ""}</details>`;
   }
 
   function body(ph) {
@@ -970,6 +1071,30 @@
     const s = document.createElement("style");
     s.id = "oxCss";
     s.textContent = `
+.wx,.wx-f,.wx-old{--a:#3565b0;--sf:#eef4fc;--ln:#e5e9ef;--mu:#566170;--off:#e3e9f1;--ti:#c5d5ec}
+html[data-theme="dark"] :is(.wx,.wx-f,.wx-old){--a:#a9d4ff;--sf:#26354a;--ln:#313c4d;--mu:#bcc6d4;--off:#313c4d;--ti:#4d6484}
+[data-ecd="a2"][open]>summary .sub{display:none}
+.wx{font-size:14px;line-height:1.5;color:var(--ink);padding:2px 0 14px}.wx-g{display:grid;gap:16px}.wx-g>div{min-width:0}
+.wx-h,.wx-m{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.wx-h span,.wx-m span{display:block;font-size:12.5px;color:var(--mu)}.wx-h b,.wx-m>div:first-child b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em;margin-top:1px}
+.wx-m>div:first-child b::first-letter{text-transform:uppercase}
+.wx-h strong{font-size:20px;font-weight:700;line-height:1.3;color:var(--a);letter-spacing:-.01em;font-feature-settings:"tnum" 0}
+.wx-tr{position:relative;display:grid;grid-template-columns:26fr 48fr 26fr;gap:3px;margin:14px 7px 8px}.wx-tr i{height:5px;border-radius:3px;background:var(--off)}.wx-tr .on{background:var(--ti)}
+.wx-tr em{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;background:var(--a);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--a);box-sizing:border-box;transform:translate(-50%,-50%)}
+.wx-tl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}.wx-tl .on{color:var(--a);font-weight:700}
+.wx-m{border-top:1px solid var(--ln);padding-top:14px}.wx-m>div:last-child{text-align:right;white-space:nowrap}.wx-m p{margin:0!important;font-size:13.5px}.wx-m p b{font-weight:700;font-variant-numeric:tabular-nums}.wx-m p i{display:inline-block;width:10px}
+.wx-n{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--sf)}.wx-n span{font-size:12px;font-weight:700;color:var(--a)}.wx-n p{margin:3px 0 0!important;font-size:15px;font-weight:600;line-height:1.5;letter-spacing:-.01em;word-break:keep-all;text-wrap:pretty}
+.wx-d{border-top:1px solid var(--ln)}.wx-d>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:48px;font-size:14px;font-weight:600;color:var(--ink)}.wx-d>summary::-webkit-details-marker{display:none}
+.wx-d>summary::after{content:"";width:7px;height:7px;border-style:solid;border-color:var(--mu);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-3px,-3px);margin-right:5px;transition:transform .15s}.wx-d[open]>summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
+.wx-q{padding:2px 0 16px;font-size:14px;line-height:1.6;color:var(--ink);word-break:keep-all}.wx-q>p{margin:0 0 8px!important}.wx-q h4{font-size:13px;font-weight:700;color:var(--mu);margin:16px 0 4px}.wx-b{margin:0 0 12px!important;font-size:14px;line-height:1.6;word-break:keep-all}
+.wx-x{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;position:relative}.wx-x input{position:absolute;opacity:0;pointer-events:none}.wx-x label{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-size:13px;font-weight:600;color:var(--mu);cursor:pointer;white-space:nowrap}.wx-x input:checked+label{background:var(--sf);color:var(--a)}.wx-x input:focus-visible+label{outline:2px solid var(--a);outline-offset:1px}
+.wx-p{display:none;grid-column:1/-1;padding-top:8px}.wx-p .wx-m{border:0;padding-top:4px}.wx-pl{margin:8px 0 0!important;font-size:14px;color:var(--ink)}#wxX0:checked~.wx-p:nth-of-type(1),#wxX1:checked~.wx-p:nth-of-type(2),#wxX2:checked~.wx-p:nth-of-type(3),#wxX3:checked~.wx-p:nth-of-type(4){display:block}
+.wx-ch{display:block;width:100%;max-width:520px;height:auto;margin:2px 0 8px;overflow:visible}.wx-ln{fill:none;stroke:var(--a);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.wx-dt{fill:var(--a);stroke:var(--surface);stroke-width:2}.wx-ex{stroke:var(--mu);stroke-width:1;stroke-dasharray:3 3}.wx-tx{font-size:11px;fill:var(--mu);font-family:var(--font)}
+.wx-k{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.wx-k div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:9px 0;border-top:1px solid var(--ln)}.wx-k dt{font-size:13px;color:var(--mu);white-space:nowrap}.wx-k dd{margin:0;font-size:13.5px;font-weight:700;white-space:nowrap}
+.wx-c{list-style:none;margin:0;padding:0}.wx-c li{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px solid var(--ln);font-size:13.5px}.wx-c li:last-child{border:0}.wx-c i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--off);box-shadow:inset 0 0 0 1.5px var(--mu)}.wx-c .y i{background:var(--a);box-shadow:none}.wx-c b{font-weight:600;white-space:nowrap}.wx-c span{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.wx-c em{flex:none;min-width:2.4em;text-align:right;font-style:normal;font-weight:600;font-size:13px;color:var(--mu)}.wx-c .y em{color:var(--a)}
+.wx-four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px;text-align:center;font-size:12.5px}.wx-four span{background:var(--sf);border-radius:10px;padding:10px 2px}
+@media (min-width:720px){.wx-g{grid-template-columns:1fr 1fr;gap:32px;align-items:start}.wx-g>div:last-child .wx-m{border:0;padding-top:0}}
+@media (max-width:360px){.wx-k{grid-template-columns:1fr}.wx-m{gap:8px}.wx-m>div:first-child b{font-size:15px;white-space:nowrap}.wx-m p i{width:5px}.wx-m p{font-size:12.5px}.wx-c span{font-size:12.5px;white-space:nowrap}.wx-c em{min-width:0}}
+@media (prefers-reduced-motion:reduce){.wx-d>summary::after{transition:none}}
 .ox .ox-st{font-size:11.5px;color:var(--muted);line-height:1.6;margin:-2px 0 6px}
 .ox .ox-sum{font-size:12px;line-height:1.65;margin:0 0 8px;padding:7px 10px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)}
 .ox .ox-warn{color:var(--sell);font-weight:700}
@@ -1142,9 +1267,8 @@ html[data-theme="dark"] .ox-ty.t3{color:var(--ink)}
   /* D−5~D+5 자동 펼침 판단용 — econ.js가 부른다 */
   window.opexPhaseInfo = function () {
     try {
-      const ph = phase();
-      if (ph.mode === "off") return { active: false, label: ph.next ? `다음 만기 ${md(ph.next.d)}(${dw(ph.next.d)}) · ${md(ph.next.start)}(D−5)부터 자동 펼침` : "" };
-      return { active: true, mode: ph.mode, label: `${md(ph.d)}(${dw(ph.d)}) ${ph.mode === "day" ? "D 만기일" : dlab(ph.k)}` };
+      const ph = phase(), T = wxWhen();
+      return { active: ph.mode !== "off", mode: ph.mode, label: T ? (T.days ? `다음 만기 ${md(T.nx)}(${dw(T.nx)})` : "오늘 만기일") : "" };
     } catch (e) {
       return { active: false, label: "" };
     }
