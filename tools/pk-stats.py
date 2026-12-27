@@ -41,7 +41,9 @@ def q22():
 class Pk:
     def __init__(s, T):
         s.T = T; s.ix = {k: i for i, k in enumerate(T["blk"])}; Y = {k: T["Y"][:, i].astype(float) for i, k in enumerate(T["out"])}; tid, di = T["tid"], T["di"]; s.tid, s.di = tid, di; s.mo, s.yr = di // 100, di // 10000; kd, kr, seen = T["kind"][tid], (T["m"] == "KR")[tid], T["seen"][tid]; s.kr = kr; s.kd = kd
-        a, b = (s.yr >= 2016) & (s.yr <= 2021), s.yr >= 2022; s.part = np.select([seen & a, ~seen & a, seen & b, ~seen & b], [1, 2, 3, 4], 0).astype(np.int8); stock = kd == 0; sz, hv = T["size"], T["hv"]; ok = T["use"] & (s.part > 0)
+        a, b = (s.yr >= 2016) & (s.yr <= 2021), s.yr >= 2022; s.part = np.select([seen & a, ~seen & a, seen & b, ~seen & b], [1, 2, 3, 4], 0).astype(np.int8)
+        if T.get("fresh"): s.part = np.select([(s.yr >= 2007) & (s.yr <= 2015), b & ~T["cand"][tid]], [1, 3], 0).astype(np.int8)   # 봉인한 새 종목(pf-final.py): 1 = F2, 3 = F1
+        stock = kd == 0; sz, hv = T["size"], T["hv"]; ok = T["use"] & (s.part > 0)
         G = {"전체": kd < 2}
         for n, w in (("한국", kr), ("미국", ~kr)):
             z = w & stock; G[n + " 전체"] = w & (kd < 2); G[n + " 대형"] = z & (sz == 1); G[n + " 중소형"] = z & (sz >= 2); G[n + " 고변동"] = z & (hv == 1); G[n + " 저변동"] = z & (hv == 2)
