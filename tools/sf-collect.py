@@ -22,6 +22,7 @@ import pandas as pd
 import yfinance as yf
 import main as M
 
+D16 = "2016-01-01"
 START, END = "2014-06-01", "2026-12-25"        # END는 포함하지 않는다 → 마지막 봉 12-24
 LIQ = {"US": 5e6, "KR": 1e9}
 
@@ -119,7 +120,7 @@ def hist(t):
 
 def liquid(d, m):
     tv = (d["Close"] * d["Volume"]).rolling(60, min_periods=60).median()
-    return bool((tv[tv.index >= pd.Timestamp("2016-01-01", tz=tv.index.tz)] >= LIQ[m]).any())
+    return bool((tv[tv.index >= pd.Timestamp(D16, tz=tv.index.tz)] >= LIQ[m]).any())
 
 
 def one(a):
@@ -134,23 +135,26 @@ def one(a):
     tk = yf.Ticker(t)
     if grp == "주식":
         try:
-            s = tk.get_shares_full(start="2010-01-01")
+            s = tk.get_shares_full(start="2005-01-01" if D16 < "2016" else "2010-01-01")
             o["sh"] = [] if s is None else [(str(i)[:10], float(x)) for i, x in s.items() if x == x and x > 0]
         except Exception as e: o["sh"] = []; o["sh_err"] = str(e)[:60]
         o["sector"] = SEC.get(t)
         o["earn"] = []
         if t not in M.NO_EARNINGS_TICKERS and (m == "US" or t in WATCH):   # 새 한국 종목은 발표일 자료가 없다(394종목 확인) → 묻지 않는다
             try:
-                e = tk.get_earnings_dates(limit=60)
+                e = tk.get_earnings_dates(limit=100 if D16 < "2016" else 60)
                 for ix in ([] if e is None else e.index):
                     ed = M._event_date(ix)
-                    if ed and "2015-12-01" <= ed <= "2027-01-31": o["earn"].append((ed, M._timing_from_timestamp(ix)))
+                    if ed and ("2006-01-01" if D16 < "2016" else "2015-12-01") <= ed <= "2027-01-31": o["earn"].append((ed, M._timing_from_timestamp(ix)))
             except Exception as e: o["earn_err"] = str(e)[:60]
     return t, o, None
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--us", type=int, default=700); ap.add_argument("--kr", type=int, default=600); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--us", type=int, default=700); ap.add_argument("--kr", type=int, default=600)
+    ap.add_argument("--fresh", action="store_true", help="앞 연구가 받은 이름 다음 순서의 새 종목만(스윙 로봇 최종 검증용 · 2005-06부터)"); a = ap.parse_args()
+    global START, D16
+    if a.fresh: START, D16 = "2005-06-01", "2007-01-01"
     os.makedirs(a.out, exist_ok=True); t0 = time.time()
     watch = {t: (n, c) for c, g in M.WATCHLIST.items() for t, n in g.items()}
     etf = set(ETF_US) | set(ETF_KR); names = {}
@@ -158,10 +162,12 @@ def main():
     jobs = []
     for m, n in (("US", a.us), ("KR", a.kr)):
         c = sorted({x[0]: x[1] for x in L[m] if common(*x)}.items()); c = [x for x in c if x[0] not in watch and x[0] not in etf and x[0] not in LEV]
-        c.sort(key=lambda x: h01(x[0])); print(f"{m}: 보통주 후보 {len(c)} → 이름 해시 앞 {n}개"); jobs += [(t, nm, "주식") for t, nm in c[:n]]
+        c.sort(key=lambda x: h01(x[0])); print(f"{m}: 보통주 후보 {len(c)} → 이름 해시 앞 {n}개"); k0 = {"US": 700, "KR": 600}[m] if a.fresh else 0; jobs += [(t, nm, "주식") for t, nm in c[k0:k0 + n]]
     W_ETF = {t for t in watch if t in M.NO_EARNINGS_TICKERS and t not in LEV}
-    for t, (n, c) in watch.items(): jobs.append((t, n, "레버리지" if t in LEV else "일반" if t in W_ETF else "주식"))
-    jobs += [(t, "", "일반") for t in sorted(etf - set(watch))] + [(t, "", "레버리지") for t in sorted(set(LEV) - set(watch))]
+    for t, (n, c) in watch.items():      # 새 종목 모음에서도 미국 관심종목은 시장폭 계산에만 쓴다
+        jobs.append((t, n, "레버리지" if t in LEV else "일반" if t in W_ETF else "주식"))
+    if a.fresh: jobs = [j for j in jobs if j[0] not in watch or mkt(j[0]) == "US"]
+    else: jobs += [(t, "", "일반") for t in sorted(etf - set(watch))] + [(t, "", "레버리지") for t in sorted(set(LEV) - set(watch))]
     sectors()
     for m in ("US", "KR"):
         q = [t for t, _, g in jobs if g == "주식" and mkt(t) == m]; z = sum(t in SEC for t in q) / max(len(q), 1); print(f"{m} 업종 있음 {z:.0%}")
