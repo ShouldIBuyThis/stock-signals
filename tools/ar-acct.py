@@ -160,7 +160,7 @@ def main():
         for n, m in B.nq.items():
             for t in ("QQQ", "QLD", "TQQQ"):
                 if t == "QQQ" and idle == "QQQ": continue
-                for h in ("5일", "10일", "20일"): C[1][f"{n}→{t}·{h}·50%·노는 돈 {idle}"] = lambda m=m, t=t, h=h, bz=bz: (*bz(1), etf_trades(B.LV, [t], onsets(m & (B.g == 1))[:, None], h, L.C_ETF if t == "QQQ" else L.C_LEV, n), {"w": .5, "maxpos": 1, "allow": (1,)})
+                for h in ("5일", "10일", "20일"): C[1][f"{n}→{t}·{h}·50%·노는 돈 {idle}"] = lambda m=m, t=t, h=h, n=n, bz=bz: (*bz(1), etf_trades(B.LV, [t], onsets(m & (B.g == 1))[:, None], h, L.C_ETF if t == "QQQ" else L.C_LEV, n), {"w": .5, "maxpos": 1, "allow": (1,)})
     print("주의장 근거가 켜진 비율", {k: round(float(v[B.t0:].mean()), 3) for k, v in C["cn"][1].items()}, "· 2개 이상", round(float((cn[B.t0:] >= 2).mean()), 3)); C.pop("cn"); best = {}
     for z in (4, 3, 2, 1):
         rows = []
