@@ -33,6 +33,10 @@ on:
         description: 'save_dir로 보관한 실행의 run id — 주면 /tmp/lab-data로 받는다'
         required: false
         default: ''
+      data_run2:
+        description: '두 번째 자료의 run id — 주면 /tmp/lab-data2로 받는다'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -76,6 +80,14 @@ jobs:
           run-id: ${{ inputs.data_run }}
           github-token: ${{ github.token }}
           path: /tmp/lab-data
+      - name: 두 번째 연구 자료 받기 (지정 시)
+        if: ${{ inputs.data_run2 != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: lab-data
+          run-id: ${{ inputs.data_run2 }}
+          github-token: ${{ github.token }}
+          path: /tmp/lab-data2
       - name: 장기 원본 수집 (야후 1년)
         if: ${{ inputs.snapshot_run == '' && inputs.data_run == '' && inputs.raw != 'no' }}
         run: python tools/backfill_backtest.py --years "${{ inputs.years || '1' }}" --days "${{ inputs.days || '180' }}" --out backtest/raw.json
