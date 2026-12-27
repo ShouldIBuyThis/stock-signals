@@ -176,13 +176,13 @@ def main():
             if n is None: continue
             _, _, x, k = C[z][n](); idle = "현금" if n == "현금" or "노는 돈 현금" in n and "테마" not in n else None
             if n == "QLD(2배)": parts[4] = (*B.qld, "QLD")
-            elif "테마 로봇" in n: c = next(c for kd in ("강세|순위", "강세|확인") for _, c in rot[kd][:2] if f"{RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}" in n); parts[4] = (*RT.part(RT.sleeve(X, *c), c[4])); seg = k["seg"]
+            elif "테마 로봇" in n: c = next(c for kd in ("강세|순위", "강세|확인") for _, c in rot[kd][:2] if f"{RT.MODEL[c[0]]}·{RT.ENTRY[c[1]]}·{c[2]}·{c[3]}종목·{c[4]}" in n); parts[4] = RT.part(RT.sleeve(X, *c), c[4]); seg = k["seg"]
             elif idle: parts[z] = (*B.cash, "현금")
             tr += [{**q, "w": k["w"] / .2} for q in x if B.g[q["t"] - 1] in k["allow"]] if x else []
         b, sw = B.base(parts, confirm); return b, tr, sw / yrs, seg
-    spec = {4: next(n for _, n, _ in best[4] if "테마 로봇" in n), 3: next((n for _, n, _ in best[3] if "개별주" in n), None), 2: next(n for _, n, _ in best[2] if "ETF" in n), 1: next(n for _, n, _ in best[1] if n != "현금")}; good = {z: (best[z][0][1] if best[z][0][0] > 0 else None) for z in best}; safe = {4: spec[4], 3: None, 2: "현금", 1: "현금"}
+    spec = {4: next(n for _, n, _ in best[4] if "테마 로봇" in n), 3: next((n for _, n, _ in best[3] if "개별주" in n), None), 2: next(n for _, n, _ in best[2] if "ETF" in n), 1: next(n for _, n, _ in best[1] if n != "현금")}; pickgood = {z: (best[z][0][1] if best[z][0][0] > 0 else None) for z in best}; safe = {4: spec[4], 3: None, 2: "현금", 1: "현금"}
     print("\n■ 통합 계좌"); 
-    for nm, pk in (("통합A 요청한 전략 그대로", spec), ("통합B ①에서 QQQ보다 나은 부품만", good), ("통합C 강세 테마·중립 QQQ·주의·약세 현금", safe), ("통합D 강세·중립 QQQ·주의·약세 현금", {2: "현금", 1: "현금"}), ("통합E 약세만 현금", {1: "현금"})):
+    for nm, pk in (("통합A 요청한 전략 그대로", spec), ("통합B ①에서 QQQ보다 나은 부품만", pickgood), ("통합C 강세 테마·중립 QQQ·주의·약세 현금", safe), ("통합D 강세·중립 QQQ·주의·약세 현금", {2: "현금", 1: "현금"}), ("통합E 약세만 현금", {1: "현금"})):
         for cf in (1, 2): b, tr, sw, seg = union(pk, cf); add(f"{nm}{' · 이틀 확인' if cf == 2 else ''}", b, tr, sw, seg, w=.2, maxpos=6); show(f"{nm}{' · 이틀 확인' if cf == 2 else ''}  " + (" / ".join(f"{L.NAME[z]}={n or 'QQQ'}" for z, n in pk.items()) if cf == 1 else ""), OUT[f"{nm}{' · 이틀 확인' if cf == 2 else ''}"]["card"])
     # ── 신호 레버리지: 평소 QQQ, 신호 뒤에만 일부를 레버리지로 ──
     G = {}
@@ -202,7 +202,7 @@ def main():
     # ── 두 계좌: 적립 70% + 스윙 30% ──
     core = {"QQQ": B.qr}
     if a.stk and os.path.exists(os.path.join(a.stk, "long.pkl")):
-        DC = mod("pfd", "pf-dca.py"); LG = pickle.load(open(os.path.join(a.stk, "long.pkl"), "rb")); cal = mod("ars", "ar-sig.py").stamp(B.d); PX, cap, *_ = DC.quality(LG, T, cal); W = {}; N = sorted(t for t in LG["stocks"] if len(LG["stocks"][t]["df"]) >= 300 and LG["stocks"][t].get("sh")); N = [t for t in N if t in PX.names] if hasattr(PX, "names") else N; SPN = L.Panel({t: L.frame(LG["stocks"][t]) for t in N}, B.d)
+        DC = mod("pfd", "pf-dca.py"); LG = pickle.load(open(os.path.join(a.stk, "long.pkl"), "rb")); cal = mod("ars", "ar-sig.py").stamp(B.d); PX, cap, *_ = DC.quality(LG, T, cal); W = {}; N = list(PX.names); SPN = L.Panel({t: L.frame(LG["stocks"][t]) for t in N}, B.d)
         for t in np.where(B.first)[0]:
             if t < B.t0: continue
             j = DC.top(cap, np.isfinite(cap) & np.isfinite(SPN.C), t); w = np.zeros(cap.shape[1]); w[j] = 1 / max(1, len(j)); W[t - 1] = w
@@ -222,7 +222,9 @@ def main():
     if s is not None:
         print("\n■ 종목군별 보유 × 손절(강한매수 이상, 거래당 순수익 · 본 종목 2016~2021에서 고르고 나머지로 확인)"); gr = {"일반 ETF": s.kind == "ETF", "대형 우량주(미국)": (s.mk == "US") & (s.E["size"].to_numpy() == "대형"), "레버리지": s.kind == "레버리지", "국장 소형주": (s.mk == "KR") & (s.kind == "주식") & (s.E["size"].to_numpy() == "소형")}; tb = {(h, sl): PF.trade(s, h, sl=sl) for h in (2, 4, 6, 8, 11, 16, 21) for sl in (None, .03, .05, .08, .12)}
         for n, w in gr.items():
-            f = lambda c, k: tb[c][w & s.part[k] & np.isfinite(tb[c])]; sc = {c: LV.tsc(f(c, "①")) for c in tb}; c = max((c for c in tb if np.isfinite(sc[c])), key=lambda c: sc[c]); print(f"   {n}: 고른 것 {c[0] - 1}일 · 손절 {'없음' if c[1] is None else f'−{c[1]:.0%}'} | " + " ".join(f"{k} {len(f(c, k))}건 {L.pct(f(c, k).mean(), 2)} 승률 {(f(c, k) > 0).mean():.0%}" for k in s.part)); print("      보유(손절 없음) " + " ".join(f"{h - 1}일:" + "/".join(L.pct(f((h, None), k).mean()) for k in s.part) for h in (2, 4, 6, 8, 11, 16, 21))); print("      손절(고른 보유) " + " ".join(f"{'없음' if q is None else f'{q:.0%}'}:" + "/".join(L.pct(f((c[0], q), k).mean()) for k in s.part) for q in (None, .03, .05, .08, .12)))
+            f = lambda c, k: tb[c][w & s.part[k] & np.isfinite(tb[c])]; sc = {c: LV.tsc(f(c, "①")) for c in tb}; good = [c for c in tb if np.isfinite(sc[c])]
+            if not good: print(f"   {n}: 표본 부족"); continue
+            c = max(good, key=lambda c: sc[c]); print(f"   {n}: 고른 것 {c[0] - 1}일 · 손절 {'없음' if c[1] is None else f'−{c[1]:.0%}'} | " + " ".join(f"{k} {len(f(c, k))}건 {L.pct(f(c, k).mean(), 2)} 승률 {(f(c, k) > 0).mean():.0%}" for k in s.part)); print("      보유(손절 없음) " + " ".join(f"{h - 1}일:" + "/".join(L.pct(f((h, None), k).mean()) for k in s.part) for h in (2, 4, 6, 8, 11, 16, 21))); print("      손절(고른 보유) " + " ".join(f"{'없음' if q is None else f'{q:.0%}'}:" + "/".join(L.pct(f((c[0], q), k).mean()) for k in s.part) for q in (None, .03, .05, .08, .12)))
     # ── 도구 시험 ──
     rng = np.random.default_rng(11); m0 = onsets(B.nq["강한 우위"]); hit = 0
     for _ in range(200):
@@ -231,7 +233,7 @@ def main():
     print("\n■ 모든 계좌", len(OUT), "개 가운데 엄격한 합격선 통과", [n for n, o in OUT.items() if o["card"]["엄격"]])
     for p in ("고수익형", "낙폭 방어형", "적립형", "스윙형"):
         Z = [(min(ts(o["card"], k) for k in SP), n) for n, o in OUT.items() if o["card"]["목적"][p] and n != "QQQ"]; Z.sort(reverse=True); print(f"  {p} 기준을 두 기간 모두 만족: {len(Z)}개 " + " | ".join(f"{n}" for _, n in Z[:8]))
-    pickle.dump({"out": {n: {"card": o["card"], "r": o["r"][B.t0:].astype(np.float32), "log": o["log"], "inv": o["inv"][B.t0:].astype(np.float32)} for n, o in OUT.items()}, "d": B.d[B.t0:], "g": B.g[B.t0:], "q": B.qr[B.t0:], "two": two, "spec": spec, "good": good, "top": top[:10]}, open(os.path.join(a.out, "acct.pkl"), "wb"), protocol=4); print(f"{time.time() - t0:.0f}초")
+    pickle.dump({"out": {n: {"card": o["card"], "r": o["r"][B.t0:].astype(np.float32), "log": o["log"], "inv": o["inv"][B.t0:].astype(np.float32)} for n, o in OUT.items()}, "d": B.d[B.t0:], "g": B.g[B.t0:], "q": B.qr[B.t0:], "two": two, "spec": spec, "good": pickgood, "top": top[:10]}, open(os.path.join(a.out, "acct.pkl"), "wb"), protocol=4); print(f"{time.time() - t0:.0f}초")
 
 
 def onsets2(m): return m & ~np.vstack([np.zeros((1, m.shape[1]), bool), m[:-1]])
