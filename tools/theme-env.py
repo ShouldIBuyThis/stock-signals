@@ -15,11 +15,11 @@
   · 근거 묶음이 3개보다 적거나 종류가 한 가지뿐이면 '자료 부족'. 중립이나 악화로 바꾸지 않는다.
   · 과거 시험에서 이 구분은 뒤 60일 주가를 가려내지 못했다 → 주가 예측으로 쓰지 않는다.
 """
-import argparse, calendar, csv, datetime as dt, importlib.util, io, json, os, re, sys, zipfile
+import argparse, calendar, csv, datetime as dt, html, importlib.util, io, json, os, re, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-VER = "2026-12-26 v2"
+VER = "2026-12-27 v3"
 TW = {"S": 1.0, "P": 1.0, "M": 1.0, "V": 0.7, "C": 0.7, "I": 0.5, "R": 0.5, "H": 0.3}      # 자료 종류별 비중(테마마다 정하지 않는다)
 CAP, CLIP, THR, NEED, STALE = 0.40, 2.0, 0.5, 3, 400
 LATE = 100                      # 다음 값이 예정보다 이만큼(일) 넘게 늦으면 그 지표는 뺀다
@@ -241,8 +241,8 @@ def due(old, today):
     ind, out = (old or {}).get("ind") or {}, []
     for s in ("m3", "bls", "h8", "h15", "g19"):
         ids = [i for i, v in N.items() if v[6] == s and (v[7] or i == "x_curve")]
-        if any(i not in ind or not ind[i].get("o") for i in ids):
-            new, lead, late = [i for i in ids if i not in ind], True, True
+        if any(i not in ind or not ind[i].get("o") or not ind[i].get("b") for i in ids):
+            new, lead, late = [i for i in ids if not (ind.get(i) or {}).get("b")], True, True
         else:
             new, top = [], max(ind[i]["o"] for i in ids)
             late = [i for i in ids if today >= mend(ind[i]["o"], 1) + dt.timedelta(days=WAIT.get(s) or bls_wait(i))]
@@ -251,6 +251,60 @@ def due(old, today):
         if new or late and (lead and (not got or got < today.isoformat()) or not got or today - dt.date.fromisoformat(got) >= dt.timedelta(days=7)):
             out.append(s)
     return out
+
+
+# ───────── 발표일 ─────────
+#   표시 전용. 새 관측이 들어온 날 그 통계의 '오늘까지 나온 가장 새 발표일'을 붙이고 관측이 바뀔 때까지 그대로 둔다. 공식 일정표에서 못 찾으면 비워 둔다.
+MONTHS = "January February March April May June July August September October November December".split()
+CENSUS = {"m3": r"Full Report - Manufacturers.{0,14}Shipments, Inventories,? and Orders", "c30": r"Construction Spending", "ret": r"Advance Monthly Sales for Retail and Food Services",
+          "starts": r"New Residential Construction", "sales": r"New Residential Sales", "qss": r"Quarterly Services Survey"}
+LABOR = {"emp": "Employment Situation", "cpi": "Consumer Price Index", "ppi": "Producer Price Index", "jolts": "Job Openings and Labor Turnover Survey"}
+
+
+def rkey(i, s):
+    """지표가 실리는 발표문. 날마다·주마다 나오는 자료와 발표일을 확인할 수 없는 자료는 None."""
+    if s == "bls":
+        return "jolts" if "jolts" in i else "cpi" if i in ("p_rent", "p_ins") else "ppi" if i.startswith("p_") else "emp"
+    if s == "cen":
+        return "c30" if "_c30_" in i else "sales" if i in ("us_newsales", "us_supply", "us_forsale") else "ret" if "ret" in i else "starts"
+    return s if s in ("m3", "qss", "g17") else None
+
+
+def plain(b):
+    t = b.decode("utf-8", "replace") if isinstance(b, bytes) else b
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", t))))
+
+
+def day(m, d, y):
+    return dt.date(int(y), MONTHS.index(m) + 1, int(d)) if m in MONTHS else None
+
+
+def read_census(x):
+    """'발표 이름 … December 3, 2026 10:00 AM October 2026' — 이름 뒤 첫 날짜."""
+    return {k: {day(*m) for m in re.findall(p + r".{0,90}?([A-Z][a-z]+) (\d{1,2}), (20\d\d) \d", x)} for k, p in CENSUS.items()}
+
+
+def read_labor(x):
+    """'December 04, 2026 08:30 AM Employment Situation for November 2026' — 이름 앞의 날짜."""
+    return {k: {day(*m) for m in re.findall(r"([A-Z][a-z]+) (\d{1,2}), (20\d\d) \d\d:\d\d [AP]M " + p + r"\b", x)} for k, p in LABOR.items()}
+
+
+def releases(keys, today, http):
+    """{발표문: 오늘까지 나온 가장 새 발표일}. 못 읽은 것은 뺀다(추정해서 채우지 않는다)."""
+    first, L, got = today.replace(day=1), [], {}
+    if keys & set(CENSUS):
+        L += [(f"https://www.census.gov/economic-indicators/calendar-listview-{y}.html", read_census) for y in sorted({today.year, (first - dt.timedelta(1)).year})]
+    if keys & set(LABOR):
+        L += [(f"https://www.bls.gov/schedule/{d.year}/{d.month:02d}_sched_list.htm", read_labor) for d in (first, first - dt.timedelta(1))]
+    if "g17" in keys:
+        L.append(("https://www.federalreserve.gov/releases/g17/current/default.htm", lambda x: {"g17": {day(*m) for m in re.findall(r"(?i:release date):?\s*([A-Z][a-z]+) (\d{1,2}), (20\d\d)", x)}}))
+    for u, f in L:
+        try:
+            for k, v in f(plain(http(u))).items():
+                got.setdefault(k, set()).update(d for d in v if d and d <= today)
+        except Exception as e:
+            print("  발표일을 읽지 못함", u, type(e).__name__, str(e)[:80])
+    return {k: str(max(v)) for k, v in got.items() if v}
 
 
 # ───────── 받기 ─────────
@@ -349,7 +403,7 @@ def obs_row(ED, i, s, today):
         o = t.index[-1].strftime("%Y-%m") if len(t) else None
     if not len(z) or z.index[-1] != t.index[-1]:
         return None
-    return {"o": o, "v": round(float(t.iloc[-1]), 2), "z": round(float(z.iloc[-1]), 2)}
+    return {"o": o, "v": round(float(t.iloc[-1]), 2), "z": round(float(z.iloc[-1]), 2), "b": ED.usual(t, *((20, 12) if v[5] in ("yoy_q", "diff_q") else ()))}
 
 
 def usable(r, i, today):
@@ -396,7 +450,7 @@ def state(line, val):
     return r
 
 
-def build(base, got, old, fail, today, ED):
+def build(base, got, old, fail, today, ED, rel=None):
     import pandas as pd
     A, SD, LQJ, FJ = (jload(os.path.join(base, f)) or {} for f in KEEP)
     prev, ind = (old or {}).get("ind") or {}, {}
@@ -422,12 +476,12 @@ def build(base, got, old, fail, today, ED):
                 print("  계산 실패", i, type(e).__name__, str(e)[:120])
         p = prev.get(i)
         if r is None or (p and p.get("o") and r["o"] < p["o"]):
-            r = {k: p[k] for k in ("o", "v", "z") if k in p} if p and p.get("o") else {}        # 못 받았으면 앞서 받은 값 그대로
+            r = {k: p[k] for k in ("o", "v", "z", "b") if k in p} if p and p.get("o") else {}        # 못 받았으면 앞서 받은 값 그대로
         ind[i] = r
     for i in U:
         x = (A.get("indicators") or {}).get(i) or {}
         ok = x.get("z") is not None and x.get("zobs") == x.get("tobs")
-        ind[i] = {"o": x["zobs"], "v": x["tval"], "z": x["z"], "t": x.get("tf")} if ok else {}
+        ind[i] = {"o": x["zobs"], "v": x["tval"], "z": x["z"], "t": x.get("tf"), "b": x.get("usual") or ((prev.get(i) or {}).get("b") if (prev.get(i) or {}).get("o") == x["zobs"] else None)} if ok else {}
         if ok and x.get("release_est"):
             ind[i]["lag"] = (dt.date.fromisoformat(x["release_est"]) - mend(x["obs"])).days
     val = {i: r["z"] for i, r in ind.items() if usable(r, i, today)}
@@ -438,13 +492,19 @@ def build(base, got, old, fail, today, ED):
         q = {"n": [ko, en], "k": k, "s": s, "t": N[i][5] if i in N else r.get("t")}
         if r.get("o"):
             q.update(o=r["o"], v=r["v"], z=r["z"], x=str(mend(r["o"], 1) + dt.timedelta(days=lag)))
+            p, k = prev.get(i) or {}, rkey(i, s)
+            d = p["r"] if p.get("r") and p.get("o") == r["o"] else (rel or {}).get(k)       # 발표일: 관측이 그대로면 앞서 적은 날, 새 관측이면 일정표의 가장 새 날
+            q.update({a: b for a, b in (("b", r.get("b")), ("r", d)) if b})
         if i not in val:
             q["off"] = "late" if r.get("o") else "none"                                       # 발표 지연 · 값 없음
         out[i] = q
     th = {k: state(l, val) for k, l in MAP.items()}
     th.update({k: {"n": 0, "of": 0, "st": "na", "cl": []} for k in NONE})
+    yr = SD.get("yr") or {**((old or {}).get("meta") or {}).get("yr", {}), "th": {k: v["yr"] for k, v in ((old or {}).get("th") or {}).items() if v.get("yr")}}       # S&P500 대비 수익률 차이(표시 전용)
     for k in th:
         th[k]["nm"] = ED.TH[k]["name"]
+        if yr.get("to") and k in yr["th"]:
+            th[k]["yr"] = yr["th"][k]
     fin = {k: dict(state(l, val), nm=[ko, en]) for k, (ko, en, l) in FIN.items()}
     used = {t.lstrip("-") for l in list(MAP.values()) + [v[2] for v in FIN.values()] for t in l.split()}
     src = {}
@@ -456,7 +516,7 @@ def build(base, got, old, fail, today, ED):
         p = ((old or {}).get("src") or {}).get(s) or {}
         got_ = s in ("m3", "bls", "h8", "h15", "g19")
         src[s]["got"] = str(today) if not got_ or (s not in fail and any(i in got for i in N if N[i][6] == s)) else p.get("got")
-    return {"meta": {"ver": VER, "updated": str(today), "in": stamp(base), "need": NEED,
+    return {"meta": {"ver": VER, "updated": str(today), "in": stamp(base), "need": NEED, **({"yr": {a: yr[a] for a in ("from", "to", "n", "spy")}} if yr.get("to") else {}),
                      "note": ["관련 공식 통계가 최근 5년 평소와 다른지 본 거예요. 주가 예측이 아니에요.", "Shows whether related official statistics differ from their usual 5-year range. Not a price forecast."],
                      "test": ["과거 시험(1995~2004년, 2005년~지금)에서 이 구분은 뒤 60일 주가를 가려내지 못했어요. 순위나 신호 산식에는 넣지 않아요.", "In tests on 1995-2004 and 2005 to now, these states did not separate the next 60 days of returns. They feed no ranking or signal."]},
             "src": src, "ind": {i: out[i] for i in sorted(used)}, "th": th, "fin": fin}
@@ -539,9 +599,14 @@ def selftest():
     assert abs(sum(s) - 1) < 1e-9 and max(s) <= .4 + 1e-9
     assert usable({"o": "2026-10", "z": 1}, "m_no_comp", T) and not usable({"o": "2026-05", "z": 1}, "m_no_comp", T), "늦은 자료는 뺀다"
     assert usable({"o": "2026Q3", "z": 1}, "f_roe", T) and not usable({"o": "2026Q1", "z": 1}, "f_roe", dt.date(2027, 1, 20))
-    one = {"ind": {i: {"o": "2026-11", "z": 1, "v": 1} for i in N}}
+    one = {"ind": {i: {"o": "2026-11", "z": 1, "v": 1, "b": [0, 0, 0]} for i in N}}
     assert due({}, T) == ["m3", "bls", "h8", "h15", "g19"] and due(one, T) == [], "다음 발표 전에는 다시 받지 않는다"
     assert "h15" in due(one, dt.date(2027, 1, 2)) and "m3" not in due(one, dt.date(2027, 1, 20)) and "m3" in due(one, dt.date(2027, 2, 3))
+    cen = "Construction Spending (Construction Put in Place) December 1, 2026 10:00 AM October 2026 A202612011000 Full Report - Manufacturers' Shipments, Inventories and Orders December 3, 2026 10:00 AM October 2026 A2 Advance Report on Durable Goods--Manufacturers' Shipments, Inventories, and Orders December 23, 2026 8:30 AM Quarterly Services Survey December 10, 2026 10:00 AM Third Quarter 2026 New Residential Construction (Building Permits, Housing Starts, and Housing Completions) December 17, 2026 8:30 AM New Residential Sales December 23, 2026 10:00 AM Advance Monthly Sales for Retail and Food Services December 16, 2026 8:30 AM November 2026 Advance Monthly Sales for Retail and Food Services January 15, 2027 8:30 AM"
+    lab = "Tuesday, December 01, 2026 10:00 AM Job Openings and Labor Turnover Survey for October 2026 Friday, December 04, 2026 08:30 AM Employment Situation for November 2026 Thursday, December 10, 2026 08:30 AM Consumer Price Index for November 2026 Tuesday, December 15, 2026 08:30 AM Producer Price Index for November 2026"
+    page = lambda u: (cen if "census" in u else lab if "bls" in u else "Release Date: December 16, 2026").encode()
+    assert releases({"m3", "emp", "g17"}, T, page) == {"m3": "2026-12-03", "c30": "2026-12-01", "ret": "2026-12-16", "starts": "2026-12-17", "sales": "2026-12-23", "qss": "2026-12-10", "emp": "2026-12-04", "cpi": "2026-12-10", "ppi": "2026-12-15", "jolts": "2026-12-01", "g17": "2026-12-16"}, "아직 안 나온 발표는 세지 않는다"
+    assert releases({"m3"}, T, lambda u: b"") == {} and rkey("h_pharma", "bls") == "emp" and rkey("x_ret_general", "cen") == "ret" and rkey("us_mortgage", "fre") is None
     print("자체 시험 통과 · 테마", len(MAP) + len(NONE), "· 지표", len(ids), "(새로 받는", sum(bool(v[7]) and v[6] in ("m3", "bls", "h8", "h15", "g19") for v in N.values()), "개)")
 
 
@@ -565,6 +630,11 @@ def main():
     ED = load("econ_daily", "econ-daily.py")
     got, fail = collect(a.base, old, today)
     new = build(a.base, got, old, fail, today, ED)
+    want = {rkey(i, x["s"]) for i, x in new["ind"].items() if x.get("o") and not x.get("r")} - {None}
+    if want:                                                                                       # 새 관측이 있을 때만 일정표를 본다
+        rel = releases(want, today, load("econ_sources", "econ_sources.py").http)
+        print("  발표일", rel, "· 못 찾음", sorted(want - set(rel)))
+        new = build(a.base, got, old, fail, today, ED, rel)
     ok = sum(v["st"] != "na" for v in new["th"].values())
     if old and ok < sum(v["st"] != "na" for v in old["th"].values()) - 8:
         print(f"::warning::상태를 낼 수 있는 테마가 갑자기 {ok}개로 줄어 이전 파일을 그대로 둠")
