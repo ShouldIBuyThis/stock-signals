@@ -19,10 +19,10 @@ const URL = process.argv[2] || 'http://localhost:8765/index.html';
     const r = {};
     for (const tab of ['all', 'help', 'econ', 'theme']) { const t = await pg.$(`#tabs [data-tab="${tab}"]`); if (t) { await t.click(); await pg.waitForTimeout(200); } }
     await pg.evaluate(() => { state.holdings = allStocks().slice(0, 3).map(s => s.ticker); state.cart = allStocks().slice(0, 2).map(s => s.ticker); render(); });
-    await pg.click('#btnHold'); await pg.waitForTimeout(200); await pg.click('#holdPanel .pr-btn');
+    await pg.click('#btnHold'); await pg.waitForTimeout(200); await pg.click('#holdPanel [data-pkrun]');
     await pg.waitForFunction(() => typeof PR_DATA !== 'undefined' && PR_DATA, null, { timeout: 30000 }).catch(() => { r.prData = 'peak-reader.json 못 읽음'; });
-    await pg.waitForTimeout(500);
-    r.prItems = await pg.evaluate(() => document.querySelectorAll('.pr-item').length);
+    await pg.waitForSelector('#pkList .pk-it', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(300);
+    r.prItems = await pg.evaluate(() => document.querySelectorAll('#pkList .pk-it').length);   // 새 고점판독기(peak-ui.js): 별표 3종목이 모두 나와야 한다
     r.hl = await pg.evaluate(() => { if (!PR_HL) return 'peak-highlights.json 못 읽음';
       const s = allStocks()[0], D = prLastDays(s, 6); if (D.length < 6) return 'ok(날짜 부족)';
       const h = PR_HL.highlights.find(x => x.live && !x.combo.some(b => ['P_NEAR', 'P_RT5', 'C_FB'].includes(b))); const keep = s.peak_reader;
@@ -34,7 +34,7 @@ const URL = process.argv[2] || 'http://localhost:8765/index.html';
     r.cart = await pg.evaluate(() => !!(document.getElementById('modalBox') && document.getElementById('modalBox').innerText.length > 50));
     r.sw = await pg.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     r.errs = errs;
-    const bad = errs.length || r.sw[0] > r.sw[1] + 1 || !r.prItems || r.hl !== 'ok' && !String(r.hl).startsWith('ok') || !r.cart || r.prData;
+    const bad = errs.length || r.sw[0] > r.sw[1] + 1 || r.prItems !== 3 || r.hl !== 'ok' && !String(r.hl).startsWith('ok') || !r.cart || r.prData;
     console.log(`${bad ? '✗' : '✓'} ${bn} ${mode}`, JSON.stringify(r)); if (bad) fail++;
     await ctx.close();
   }

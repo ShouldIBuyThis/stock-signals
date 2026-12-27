@@ -19,6 +19,7 @@ on:
       - 'help-ui.js'
       - 'main-ui.js'
       - 'cart-ui.js'
+      - 'peak-ui.js'
       - 'ai-ui.js'
       - 'ai-data.js'
       - 'brief-ui.js'
@@ -37,6 +38,7 @@ on:
       - 'tools/test-main-ui.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-cart-ui.js'
+      - 'tools/test-peak-ui.js'
       - 'tools/test-ai-ui.js'
       - 'tools/test-fin-ui.js'
       - 'tools/test-theme-env.js'
@@ -119,6 +121,11 @@ jobs:
         run: |
           node tools/test-cart-ui.js
           BROWSER=webkit node tools/test-cart-ui.js
+      - name: 고점판독기(별표 종목만 · 누르기 전 자료 0 · 판정과 신호 수 그대로 · 수치와 기준 일치 · 연구 자료 보존 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-peak-ui.js
+          BROWSER=webkit node tools/test-peak-ui.js
       - name: AI 비서(말풍선 · 답변 · 영어 · Gemini 동의·숫자 대조·자동 전환 · 중계 서버 한도 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |
