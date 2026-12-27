@@ -128,12 +128,17 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--raw", required=True); ap.add_argument("--env", required=True); ap.add_argument("--out", required=True); ap.add_argument("--jobs", type=int, default=os.cpu_count()); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     raw = pickle.load(open(os.path.join(a.raw, "raw.pkl"), "rb")); env = json.load(open(a.env))
     if a.selftest:                                  # 뒤를 잘라도 재료가 같은가(같은 종목 묶음으로 두 번 — 업종·변동성 중앙값도 그 묶음 안에서)
-        cut = "2023-06-30"; only = set(sorted(raw["stocks"])[::6]); A, C = run(raw, env, a.jobs, a.out, only=only), run(raw, env, a.jobs, a.out, cut=cut, only=only); n = 0; bad = 0; ci = int(cut.replace("-", ""))
-        ta, tc = {x: i for i, x in enumerate(A["t"])}, {x: i for i, x in enumerate(C["t"])}
-        for t, i in tc.items():
-            w, z = (A["tid"] == ta[t]) & (A["di"] <= ci), C["tid"] == i; n += int(z.sum()); same = np.array_equal(A["di"][w], C["di"][z]) and np.array_equal(A["X"][w], C["X"][z]) and np.array_equal(A["use"][w], C["use"][z]) and np.array_equal(A["size"][w], C["size"][z]) and np.array_equal(A["hv"][w], C["hv"][z])
-            if not same: bad += 1
-        print(f"뒤를 자른 자료와 같은가: 종목 {len(tc)} · 날 {n:,} · 다른 종목 {bad}"); assert bad == 0; return
+        cut = "2023-06-30"; ci = int(cut.replace("-", "")); nb = lambda t: sum(x.strftime("%Y-%m-%d") <= cut for x in raw["stocks"][t]["df"].index)
+        def same(only):                             # 어느 칸이 다른지까지 센다
+            A, C = run(raw, env, a.jobs, a.out, only=only), run(raw, env, a.jobs, a.out, cut=cut, only=only); ta, D, n, bad = {x: i for i, x in enumerate(A["t"])}, {}, 0, 0
+            for i, t in enumerate(C["t"]):
+                w, z = (A["tid"] == ta[t]) & (A["di"] <= ci), C["tid"] == i; n += int(z.sum()); assert np.array_equal(A["di"][w], C["di"][z]); f = {k: int((A["X"][w, j] != C["X"][z, j]).sum()) for j, k in enumerate(BLK)} | {k: int((A[k][w] != C[k][z]).sum()) for k in ("use", "size", "hv")}
+                f = {k: v for k, v in f.items() if v}; bad += bool(f)
+                for k, v in f.items(): D[k] = D.get(k, 0) + v
+            return len(C["t"]), n, bad, D
+        S0 = set(sorted(raw["stocks"])[::6]); S1 = {t for t in S0 if nb(t) >= 300}; r0, r1 = same(S0), same(S1)   # S1 = 자른 날에도 봉이 300개 이상인 종목만(두 번 모두 같은 종목이 업종 평균에 들어간다)
+        print(f"뒤를 자른 자료와 같은가: ① 묶음 그대로 {len(S0)}종목 중 비교 {r0[0]}종목 {r0[1]:,}날 · 다른 종목 {r0[2]} · 다른 칸 {r0[3]}\n② 두 번 모두 같은 종목이 들어갈 때 {r1[0]}종목 {r1[1]:,}날 · 다른 종목 {r1[2]} · 다른 칸 {r1[3]}")
+        assert r1[2] == 0 and set(r0[3]) <= {"X_T", "X_HOT", "hv"}; return   # ①에서 달라도 되는 것은 '묶음 평균'으로 정하는 칸뿐(나중에 상장한 종목이 평균에 들어가고 빠지는 차이)
     T = run(raw, env, a.jobs, a.out); pickle.dump(T, open(os.path.join(a.out, "pk.pkl"), "wb"), protocol=4); u = T["use"]; print("재료가 켜진 비율(쓸 수 있는 날) " + " · ".join(f"{k} {T['X'][u, i].mean():.2%}" for i, k in enumerate(BLK)))
     print("파일", round(os.path.getsize(os.path.join(a.out, "pk.pkl")) / 1048576), "MB · 종목", {k: int((T["kind"] == v).sum()) for k, v in KIND.items()}, {m: int((T["m"] == m).sum()) for m in ("US", "KR")})
 
