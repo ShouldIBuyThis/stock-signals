@@ -278,6 +278,16 @@ def blob(tag, o):
     b = base64.b64encode(gzip.compress(json.dumps(w(o), ensure_ascii=False, separators=(",", ":")).encode(), 9)).decode(); [print(f"@@{tag}@@{b[i:i + 4000]}") for i in range(0, len(b), 4000)]
 
 
+def ixf(I):
+    """비교 지수 — 야후가 하루를 빈칸으로 준 날(KODEX200 2024-10-30)은 전날 종가로 잇는다. 매매 계산에는 쓰이지 않는다."""
+    r = {}
+    for m, k in (("KR", "069500.KS"), ("US", "QQQ")):
+        x, last = {}, None
+        for d, (o, c) in I[k].items(): last = c if c == c and c > 0 else last; x[d] = (o, last)
+        r[m] = x
+    return r
+
+
 _G = {}
 def _acc(a):
     s, F, idx = _G["s"], _G["F"], _G["idx"]; e, mk, r, y0, y1, seed, lg = a; sel = s.ent[e] & s.mk[mk]
@@ -314,7 +324,7 @@ def final(T, K, jobs):
     for x, q in zip(rows, h): x["holm"] = float(q); x["ok"] = bool(x["ok"] and q < .05); print("통과" if x["ok"] else "탈락", x["kind"], x["key"], "합", [round(float(v), 5) for v in x["all"]], "보정 p", round(float(q), 4), {p: [round(float(v), 5) for v in x["r"][p]] for p in ("F1", "F2")}, x.get("near"), x.get("con"))
     blob("FIN", rows); J = [x["key"] for x in rows if x["kind"] == "로봇"]
     if J:
-        _G.update(s=s, F=F, idx={"KR": T["index"]["069500.KS"], "US": T["index"]["QQQ"]}); jb = sorted({(e, k, r, y0, y1, None, True) for e, mk, r, b in J for k in (("KR", "US") if mk == "합" else (mk,)) for r in (r, b) for y0, y1 in ((2007, 2015), (2022, 2026))}, key=str)
+        _G.update(s=s, F=F, idx=ixf(T["index"])); jb = sorted({(e, k, r, y0, y1, None, True) for e, mk, r, b in J for k in (("KR", "US") if mk == "합" else (mk,)) for r in (r, b) for y0, y1 in ((2007, 2015), (2022, 2026))}, key=str)
         with Pool(jobs) as pool: out = [[list(k[:5]), o] for k, o in pool.imap(_acc, jb)]
         for k, o in out: print("계좌", k, {x: round(o[x], 4) for x in ("cagr", "mdd", "same", "same_mdd", "index", "exp", "win", "pf")}, o["n"])
         blob("FACC", [[k, {x: y for x, y in o.items() if x != "log"}] for k, o in out])
@@ -346,7 +356,7 @@ def main():
                 for e in ("E0", "E3"): grp += [[mk, v, e, r, summ(s, R[r], F[r], w & s.ent[e])] for r in BASE + rob if (w & s.ent[e] & s.ok).any()]
     blob("GRP", grp); print("신호 변화 ① 통과", sum(x["s1"] for x in ch), "· ①~④ 통과", [x["key"] for x in ch if x["s2"]]); print("진입 ① 통과", [x["key"] for x in ent if x["s1"]], "· ①~④ 통과", [x["key"] for x in ent if x["s2"]])
     print("로봇 ① 통과", [x["key"] for x in J if x["r"]["s1"]], "· ①~④ 통과", [x["key"] for x in J if x["r"]["s2"]], f"· {time.time() - t0:.0f}초", flush=True)
-    _G.update(s=s, F=F, idx={"KR": T["index"]["069500.KS"], "US": T["index"]["QQQ"]}); jobs = [(e, mk, r, 2016, 2026, None, True) for e in ENT for mk in ("KR", "US") for r in BASE + rob]; out = []
+    _G.update(s=s, F=F, idx=ixf(T["index"])); jobs = [(e, mk, r, 2016, 2026, None, True) for e in ENT for mk in ("KR", "US") for r in BASE + rob]; out = []
     with Pool(a.jobs) as pool:
         for k, o in pool.imap(_acc, jobs): out.append([list(k[:3]), o])
         print(f"계좌 {len(out)}개 · {time.time() - t0:.0f}초", flush=True); sh = {}
