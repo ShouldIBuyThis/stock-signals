@@ -7,7 +7,7 @@
   const E = window.__LANG === "en", K = (ko, en) => E ? en : ko, W = { v: K("수치", "Value"), r: K("기준", "Rule"), w: K("검증", "Tested") }, cnt = n => K(`신호 ${n}개`, `${n} signal${n === 1 ? "" : "s"}`);
   const st = document.createElement("style"); st.textContent = `
 .pr-wrap.pkw{padding:14px 14px 10px;border-top:1px solid var(--line)}
-.pk{color:var(--ink);font-size:13.5px;line-height:1.5;word-break:keep-all;--pk-b:#2f6fd6}
+.pk{color:var(--ink);font-size:13.5px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word;--pk-b:#2f6fd6}
 html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
 .holdpanel .pk button{width:auto;border:0;background:none;color:inherit;font:inherit;padding:0;margin:0;text-align:left;cursor:pointer}
 .pk p{margin:0}

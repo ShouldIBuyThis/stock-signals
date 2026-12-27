@@ -41,7 +41,7 @@ const TXT = `window.__T=h=>{const t=document.createElement('template');t.innerHT
 
   /* 넘쳤을 때만 — 어느 요소가 몇 px 밖으로 나갔는지 적는다(판정에는 안 쓴다) */
   const wide = p => p.evaluate(() => { const R = holdPanel.getBoundingClientRect(), lim = R.left + holdPanel.clientLeft + holdPanel.clientWidth, o = []; if (holdPanel.scrollWidth <= holdPanel.clientWidth && document.documentElement.scrollWidth <= innerWidth) return '';
-    holdPanel.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > lim + .3 && !e.closest('.pk-ov *')) o.push(`${e.tagName}.${e.getAttribute('class') || ''} +${(b.right - lim).toFixed(1)} "${(e.textContent || '').trim().slice(0, 40)}"`); }); return ` 폭 ${holdPanel.scrollWidth}/${holdPanel.clientWidth} · 화면 ${document.documentElement.scrollWidth}/${innerWidth} ${o.slice(0, 12).join(' | ')}`; });
+    holdPanel.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > lim + .3 && !e.closest('.pk-ov *, .pr-tabs *')) o.push(`${e.tagName}.${e.getAttribute('class') || ''} +${(b.right - lim).toFixed(1)} "${(e.textContent || '').trim().slice(0, 40)}"`); }); return ` 폭 ${holdPanel.scrollWidth}/${holdPanel.clientWidth} · 화면 ${document.documentElement.scrollWidth}/${innerWidth} ${o.slice(0, 12).join(' | ')}`; });
 
   /* ① 화면과 동작 */
   const one = async (w, dark) => {
