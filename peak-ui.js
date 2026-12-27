@@ -1,45 +1,47 @@
-/* 고점판독기 화면(표시 전용) — 별표(보유)로 담은 종목만 판독한다. 2026-12-27 사용자 확정 시안.
+/* 고점판독기 화면(표시 전용) — 별표(보유)로 담은 종목만 판독한다. 2026-12-27 사용자 확정 시안 · 같은 날 간결판(대표 조합 하나 + 회색 지표 한 줄, 설명은 전부 접힘).
    판정은 기존 함수(prJudge · prP20Match · prVs3Match · prHlMatch · mtfMatch)를 그대로 부른다. 산식·기준·원장·검증 숫자를 바꾸거나 새로 만들지 않는다.
    이 파일의 script 줄을 빼면 예전 고점판독기 화면으로 돌아간다. */
 (function () {
   "use strict";
   if (typeof holdPanel === "undefined" || typeof prPanelHtml !== "function" || typeof cxI !== "function") return;
-  const E = window.__LANG === "en", K = (ko, en) => E ? en : ko, W = { v: K("수치", "Value"), r: K("기준", "Rule"), w: K("검증", "Tested") }, cnt = n => K(`신호 ${n}개`, `${n} signal${n === 1 ? "" : "s"}`);
+  const E = window.__LANG === "en", K = (ko, en) => E ? en : ko, W = { v: K("수치", "Value"), r: K("기준", "Rule"), w: K("검증", "Tested") };
   const st = document.createElement("style"); st.textContent = `
 .pr-wrap.pkw{padding:14px 14px 10px;border-top:1px solid var(--line)}
 .pk{color:var(--ink);font-size:13.5px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word;--pk-b:#2f6fd6}
 html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
 .holdpanel .pk button{width:auto;border:0;background:none;color:inherit;font:inherit;padding:0;margin:0;text-align:left;cursor:pointer}
 .pk p{margin:0}
-.pk-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
-.pk-hd .t{display:flex;align-items:center;gap:6px;min-width:0}
-.pk-hd .t b{font-size:18px;font-weight:800;letter-spacing:-.5px}
-.holdpanel .pk .pk-i{display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:0 4px;font-size:12px;font-weight:500;color:var(--muted)}
-.pk-i .cx-i{width:12px;height:12px}
-.pk-i[aria-expanded=true] .cx-i{transform:rotate(180deg)}
-.holdpanel .pk .pk-run{flex:none;min-height:40px;padding:0 17px;border-radius:12px;background:var(--pk-b);color:#fff;font-size:14px;font-weight:700;letter-spacing:-.2px}
-.holdpanel .pk .pk-run.re{background:var(--cx-soft);color:var(--cx-ac)}
-.holdpanel .pk .pk-run:disabled{background:var(--surface2);color:var(--muted);cursor:default}
-.pk .pk-tip{padding:2px 0 6px;font-size:12.5px;color:var(--reason)}
-.pk-n{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;padding:6px 0 12px;font-size:15px;font-weight:600}
-.pk-n b{font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.6px;color:var(--cx-ac)}
-.pk-n small{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted)}
+.pk-hd{display:flex;align-items:center;gap:8px;min-height:44px}
+.pk-hd b{font-size:17px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.pk-hd small{flex:1;font-size:12px;color:var(--muted);white-space:nowrap}
+.pk-hd .n{font-size:12.5px;color:var(--muted);white-space:nowrap}.pk-hd .n i{font-style:normal;font-weight:700;color:var(--cx-ac)}
+.holdpanel .pk .pk-run{flex:none;min-height:40px;padding:0 17px;border-radius:12px;background:var(--pk-b);color:#fff;font-size:14px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+.holdpanel .pk .pk-run.re{padding:0 0 0 4px;background:none;color:var(--cx-ac);font-size:12.5px}
+.holdpanel .pk .pk-run:disabled{background:var(--surface2);color:var(--muted);cursor:default;padding:0 14px}
 .pk-ls{border-top:1px solid var(--line)}
 .pk-it{border-bottom:1px solid var(--line)}
-.holdpanel .pk .pk-r{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;align-items:center;gap:1px 9px;width:100%;min-height:60px;padding:9px 0}
-.pk-r .a{align-self:baseline;display:flex;align-items:baseline;gap:6px;min-width:0}
-.pk-r .a b{font-size:16px;font-weight:700;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.holdpanel .pk .pk-r{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;align-items:center;gap:0 9px;width:100%;min-height:48px;padding:7px 0}
+.pk-r .a{display:flex;align-items:baseline;gap:5px;min-width:0}
+.pk-r .a b{font-size:15px;font-weight:700;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pk-r .a i{flex:none;font-style:normal;font-size:11.5px;color:var(--muted)}
-.pk-r .k{grid-column:1/3;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pk-r .q{grid-column:2;grid-row:1;align-self:baseline;font-size:14px;font-weight:700;color:var(--cx-ac);white-space:nowrap}
-.pk-r .cx-i.ch{grid-column:3;grid-row:1/3;width:15px;height:15px;color:var(--faint);transition:transform .16s}
+.pk-r .h{grid-column:1;font-size:13.5px;line-height:1.4;font-weight:700;color:var(--cx-ac)}
+.pk-r .h small{margin-left:5px;font-size:11.5px;font-weight:400;color:var(--muted);white-space:nowrap}
+.pk-r .k{grid-column:1/3;font-size:12px;line-height:1.4;color:var(--muted)}
+.pk-r .q{grid-column:2;grid-row:1/3;text-align:right;font-size:12px;line-height:1.3;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-r .q b{display:block;font-size:17px;font-weight:700;color:var(--cx-ac)}
+.pk-r .cx-i.ch{grid-column:3;grid-row:1/4;width:15px;height:15px;color:var(--faint);transition:transform .16s}
 .pk-r[aria-expanded=true] .cx-i.ch{transform:rotate(180deg)}
-.pk-it.z .pk-r .a b{font-weight:600}
-.pk-it.z .pk-r .q{font-size:13px;font-weight:600;color:var(--muted)}
+.pk-rep{padding:8px 12px;border-radius:12px;background:var(--cx-soft)}
+.pk-rep>b{display:block;font-size:13px;line-height:1.45}.pk-rep>b i{font-style:normal;color:var(--cx-ac);margin:0 4px}
+.pk-rep dl{display:grid;grid-template-columns:1fr .9fr 1.3fr;gap:8px;margin:4px 0 0}.pk-rep dl div{min-width:0}
+.pk-rep dt{font-size:12px;color:var(--muted)}.pk-rep dd{margin:0;font-size:16px;line-height:1.35;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-w{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--reason)}.pk-w:first-child{border-top:0;padding-top:0}.pk-w b{display:block;font-weight:600;color:var(--ink)}
+.pk-t{width:100%;border-collapse:collapse;font-size:12px}.pk-t th,.pk-t td{padding:5px 0 5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}.pk-t th{font-weight:600}.pk-t :is(th,td):first-child{padding-left:0;text-align:left;white-space:normal}
+@media (max-width:380px){.pk-r .h{font-size:12.5px}.pk-r .h small{font-size:11px;margin-left:3px}}
 .holdpanel .pk .pk-more{display:block;width:100%;min-height:46px;text-align:center;font-size:13px;font-weight:600;color:var(--cx-ac)}
-.pk-b{padding:0 0 6px}
-.pk-s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line)}
-.pk-s>b{font-size:14px;font-weight:700;letter-spacing:-.2px}
+.pk-b{padding:0 0 2px}.pk-b>.pk-f:last-of-type{border-bottom:0}.pk-b .pk-f>summary{min-height:40px;font-size:13px;font-weight:500;color:var(--reason)}.pk-b .pk-f>div>.pk-s:first-child{border-top:0}
+.pk-s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.pk-s>b{font-size:13px;font-weight:700;letter-spacing:-.2px}
 .pk-s time{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .pk-s dl{grid-column:1/-1;display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 10px;margin:0;font-size:13px}
 .pk-s dt{color:var(--muted)}
@@ -82,13 +84,17 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
 .pk.en .pk-s dl{grid-template-columns:46px minmax(0,1fr)}
 `; document.head.appendChild(st);
 
-  const PK = { key: "", res: new Map(), h: new Map(), run: false, fold: false, tip: false, open: "", more: false, n: 0, ms: 0, busy: false };
-  const PK_KIND = { 과열: K("단기 과열", "Short-term overheating"), 약화: K("상승 힘 약화", "Fading momentum"), 캔들: K("위험 캔들", "Risk candle"), 거래량: K("거래량 이상", "Unusual volume"), 이탈: K("지지선 이탈", "Support break"), P20: K("고점 경계 조합", "Near-high caution combo"), VS3: K("안정주 거래량 조합", "Stable-stock volume combo"), HL: K("급등 뒤 조정 조합", "Pullback-after-surge combo"), P2: K("주봉·월봉 약화 조합", "Weekly/monthly weakness combo") };
+  const PK = { key: "", res: new Map(), h: new Map(), run: false, fold: false, open: "", more: false, n: 0, ms: 0, busy: false };
+  const PK_KIND = { 과열: K("단기 과열", "Short-term overheating"), 약화: K("상승 힘 약화", "Fading momentum"), 캔들: K("위험 캔들", "Risk candle"), 거래량: K("거래량 이상", "Unusual volume"), 이탈: K("지지선 이탈", "Support break"), P20: K("20일 뒤 하락 가능성", "Possible drop after 20 days"), VS3: K("안정주 거래량 이탈", "Stable-stock volume break"), HL: K("급등 후 조정 가능성", "Possible pullback after surge"), P2: K("주봉·월봉 약화", "Weekly/monthly weakness") };
   /* 연구 화면(맨 아래 접힘)의 신호 조건 목록용 */
   const PK_TY = ["과열", "약화", "캔들", "거래량", "이탈"].map(k => [k, k === "캔들" ? K("고점권 위험 캔들", "Risk candle near the high") : PK_KIND[k]]);
   /* 화면 이름 — 괄호 설명과 연구 표기를 뺀 짧은 이름(정식 이름은 검증 자료에 그대로) */
   const PK_NAME = { EXT: K("20일선 대비 과열", "Stretched above the 20-day MA"), RSI_HOT: K("RSI 과열", "RSI overheated"), BB_WICK: K("볼린저밴드 위 윗꼬리 반복", "Repeated upper wicks above the Bollinger Band"), RSI_DIV: K("RSI 약세 다이버전스", "Bearish RSI divergence"), MACD_FADE: K("MACD 상승 힘 감소", "MACD momentum fading"), MACD_DEAD: K("MACD 데드크로스", "MACD dead cross"), STOCH_DEAD: K("스토캐스틱 데드크로스", "Stochastic dead cross"), FAIL_HIGH: K("전 고점 돌파 실패", "Failed breakout of the prior high"),
       SHOOT: K("유성형 캔들", "Shooting star"), HANG: K("교수형 캔들", "Hanging man"), ESTAR: K("석별형 캔들", "Evening star"), VOL_BEAR: K("대량 거래 음봉", "Heavy-volume down candle"), VOL_STALL: K("거래량 급증 뒤 정체", "Stall after a volume spike"), MA20_BRK: K("20일선 이탈", "Break below the 20-day MA"), MA60_BRK: K("60일선 이탈", "Break below the 60-day MA"), SUP_BRK: K("지지선 붕괴", "Support breakdown"), STAGE3: K("단기 지지선 이탈", "Break below short-term support") };
+  /* 회색 한 줄에 쓰는 짧은 이름 — 이 순서대로 셋까지 보이고 나머지는 '외 n개' */
+  const PK_SH = { EXT: K("20일선 과열", "Stretched"), RSI_HOT: K("RSI 과열", "RSI hot"), BB_WICK: K("윗꼬리 반복", "Upper wicks"), STOCH_DEAD: K("스토캐스틱 데드", "Stochastic cross"), RSI_DIV: K("RSI 다이버전스", "RSI divergence"), MACD_DEAD: K("MACD 데드", "MACD cross"), MACD_FADE: K("MACD 힘 감소", "MACD fading"), FAIL_HIGH: K("전 고점 돌파 실패", "Failed breakout"), SHOOT: K("유성형", "Shooting star"), HANG: K("교수형", "Hanging man"), ESTAR: K("석별형", "Evening star"), VOL_BEAR: K("대량 음봉", "Heavy down candle"), VOL_STALL: K("거래량 급증 뒤 정체", "Volume stall"), SUP_BRK: K("지지선 붕괴", "Support breakdown"), MA20_BRK: K("20일선 이탈", "Below 20-day MA"), MA60_BRK: K("60일선 이탈", "Below 60-day MA"), STAGE3: K("단기 지지선 이탈", "Short-term support break") };
+  /* 조합 재료의 화면 이름 — 정식 이름(h.name)은 검증 자료에 그대로 */
+  const PK_BL = { P_H60: K("60일 최고가 3% 이내", "Within 3% of the 60-day high"), P_RT5: K("5일 안에 52주 최고가 도달", "Touched the 52-week high within 5 days"), P_NEAR: K("52주 최고가 5% 이내", "Within 5% of the 52-week high"), O_EXT: K("20일선보다 25% 이상 위", "25%+ above the 20-day MA"), I_RSID: K("RSI 약세 다이버전스", "Bearish RSI divergence"), I_VDN: K("거래량 감소", "Falling volume"), I_STO: K("스토캐스틱 데드크로스", "Stochastic dead cross"), C_FB: K("최고가 돌파 실패", "Failed new high"), C_W: K("긴 윗꼬리", "Long upper wick"), C_BEAR: K("장대음봉", "Large down candle"), K_5: K("5일선·전일 저가 이탈", "Below the 5-day MA and prior low"), I_MACD: K("MACD 약화", "MACD fading"), X_BR: K("S&P500 신고가 종목 감소", "Fewer S&P 500 new highs") };
   const PK_EMO = /(^|>|'|· )(?:🔴|📘|📁|🔬|🟡|🟠|🔶|🌪|🕯|📉|✅|❌|⚠|⭕|🔥)️?\s+/gu, pkPlain = h => String(h).replace(PK_EMO, "$1").replace(/⭐관심/g, "관심");
   const pkDay = d => { const m = String(d || "").match(/^\d{4}-(\d\d)-(\d\d)/); return m ? `${+m[1]}/${+m[2]}` : "—"; };
   /* 신호가 켜진 날의 수치와 기준 — pattern_flags.peak_reader_flags 정의 그대로. 값은 원장(hist)과 저장된 60일 봉에서 읽기만 한다.
@@ -130,12 +136,25 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
   }
   /* 조합 신호 — 연구 파일에 있는 이름·기준·건수만 옮긴다 */
   const pkCond = t => E ? String(t) : String(t).replace(/ ∩ /g, ", ").replace(/↑/g, " 이상");
-  function pkCombo(s, x){
-    if (x.t === "P20") return { v: K("다섯 조건 모두 충족", "All five conditions met"), r: K("고점 부근, 신고가 실패, 스토캐스틱·20일선·테마 약화", "Near the high, failed new high, weaker stochastic, 20-day MA and theme"), w: K(`과거 ${PR_P20.zb.n}건 중 ${PR_P20.zb.hit}건이 20일 뒤 하락 (평소 ${Math.round(PR_P20.zb.base * 100)}%), 표본 적음`, `${PR_P20.zb.hit} of ${PR_P20.zb.n} past cases were lower 20 days later (usual ${Math.round(PR_P20.zb.base * 100)}%), small sample`) };
-    if (x.t === "VS3") return { v: K("세 조건 모두 충족", "All three conditions met"), r: K("52주 고가 5% 안, 지지선 이탈, 5일 거래량 1.6배", "Within 5% of the 52-week high, support break, 5-day volume 1.6x"), w: K(`과거 ${PR_VS3.or_.zb[1]}건 중 ${PR_VS3.or_.zb[0]}건이 10일이나 20일 뒤 하락 (평소 ${Math.round(PR_VS3.or_.base[1] * 100)}%), 표본 적음`, `${PR_VS3.or_.zb[0]} of ${PR_VS3.or_.zb[1]} past cases were lower 10 or 20 days later (usual ${Math.round(PR_VS3.or_.base[1] * 100)}%), small sample`) };
-    if (x.t === "P2") { const S = x.m.c.fb; return { v: K("세 조건 모두 충족", "All three conditions met"), r: K("거래량 신호, 주봉 RSI 약세, 월봉 자금 흐름 약화", "Volume signal, weak weekly RSI, weaker monthly money flow"), w: K(`과거 ${S.n}건 중 ${Math.round(S.or * 100)}%가 10일 안에 1% 넘게 하락, 표본 적음`, `${Math.round(S.or * 100)}% of ${S.n} past cases fell more than 1% within 10 days, small sample`) }; }
-    const m = x.ms[0], q = m.h.readers.Q, e = PR_HL.diag_comparable && m.h.diag && m.h.diag.Q20 ? m.h.diag.Q20.exp : 0; return { v: K(`조합 ${x.ms.length}개 충족`, `${x.ms.length} combination${x.ms.length > 1 ? "s" : ""} met`), r: pkCond(m.h.name), w: q ? K(`과거 ${q.zb_n}건 중 ${q.zb_hit}건(${Math.round(q.zb_hit / q.zb_n * 100)}%)이 20일 안에 고점보다 10% 하락${e ? `, 비슷하게 흔들리는 종목도 평소 ${Math.round(e * 100)}%` : ""}`, `${q.zb_hit} of ${q.zb_n} past cases (${Math.round(q.zb_hit / q.zb_n * 100)}%) fell 10% from the high within 20 days${e ? `; similarly volatile stocks do so ${Math.round(e * 100)}% of the time` : ""}`) : K("검증 자료 부족", "Not enough test data") };
+  const pkP = v => Math.round(v * 100), pkSg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
+  /* 조합 하나의 화면 값. 적중률(zb)과 추가 효과 범위(diag.ci)는 둘 다 날짜 가중(같은 날 사례를 하루로 묶음)이고 연구 파일의 값 그대로다.
+     사건 수 기준 비율(zb_hit/zb_n, diag.diff)은 여기에 섞지 않는다 — 검증 자료 전체에서 이름을 붙여 따로 보인다. 날짜 가중 값이 없는 조합은 적중률을 비운다. */
+  function pkHl(h){
+    const q = h.readers.Q || {}, g = PR_HL.diag_comparable && h.diag ? h.diag.Q20 : null, ci = g && g.ci ? g.ci.map(pkP) : null, pass = !!(g && h.diag.beyond_vol && h.diag.beyond_vol.includes("Q20"));
+    return { t: "HL", b: h.combo.map((c, i) => PK_BL[c] || pkCond(h.name.split(" ∩ ")[i] || c)), rate: q.zb == null ? null : pkP(q.zb), n: q.zb_n, days: q.zb_ind, ci, tag: pass ? "" : g ? K("추가 검증 미통과", "extra test not passed") : K("추가 검증 불가", "extra test unavailable"), pass };
   }
+  function pkCombos(r){   /* 완성된 조합 — 맨 앞이 대표: 사전 검증 통과(HL) → 추가 효과 범위의 아래쪽 값 → 표본 날짜 수. 적중률 순서로 고르지 않는다 */
+    const L = [], small = K("소표본", "small sample"), all = K("고르는 데 쓰지 않은 자료 기준", "out-of-sample cases");
+    r.sig.forEach(x => {
+      if (x.t === "HL") L.push(...x.ms.map(m => ({ ...pkHl(m.h), d: m.d })).sort((a, b) => (b.ci ? b.ci[0] : -999) - (a.ci ? a.ci[0] : -999) || b.days - a.days));
+      if (x.t === "P20") L.push({ t: "P20", d: x.d, b: K(["최고가 부근", "최고가 돌파 실패", "스토캐스틱 데드크로스", "20일선 이탈", "테마 약화"], ["Near the high", "Failed new high", "Stochastic dead cross", "Below the 20-day MA", "Weaker theme"]), rate: pkP(PR_P20.zb.dw), n: PR_P20.zb.n, tag: small, hit: K("신호일 종가에서 20거래일 뒤 종가가 더 낮은 비율", "Share of cases closing lower 20 trading days after the signal"), src: all });
+      if (x.t === "VS3") L.push({ t: "VS3", d: x.d, b: K(["52주 최고가 5% 이내", "단기 지지선 이탈", "5일 거래량 1.6배"], ["Within 5% of the 52-week high", "Short-term support break", "5-day volume 1.6x"]), rate: null, n: PR_VS3.or_.zb[1], tag: small, hit: K("날짜 가중 값이 없어 적중률을 표시하지 않음", "No date-weighted value, so the hit rate is not shown"), src: all });
+      if (x.t === "P2") L.push({ t: "P2", d: x.d, b: K(["거래량 신호", "주봉 RSI 약세 다이버전스", "월봉 자금 흐름 약화"], ["Volume signal", "Bearish weekly RSI divergence", "Weaker monthly money flow"]), rate: null, n: x.m.c.fb.B[1], tag: small, hit: K("날짜 가중 값이 없어 적중률을 표시하지 않음", "No date-weighted value, so the hit rate is not shown"), src: all });
+    });
+    const o = { HL: 0, P20: 1, VS3: 2, P2: 3 }; return L.sort((a, b) => o[a.t] - o[b.t]);
+  }
+  const pkRg = c => c.ci ? `${pkSg(c.ci[0])}~${c.ci[0] > 0 ? c.ci[1] : pkSg(c.ci[1])}%p` : "—", pkN = n => K(`${n}건`, `${n} cases`);
+  const pkOn = r => r.J ? Object.keys(PK_SH).filter(c => r.J.on.includes(c)).concat(r.J.on.filter(c => !PK_SH[c])) : [];   /* 켜진 개별 지표 — 급등 구간이 아니어도 그대로 나열한다 */
   /* 한 종목 판독 — 자료가 바뀌기 전에는 같은 종목을 다시 계산하지 않는다 */
   function pkRead(s){
     const key = [prDataVer(), !!PR_HL, !!MTF].join("|"); if (PK.key !== key){ PK.key = key; PK.res = new Map(); PK.h = new Map(); }
@@ -144,59 +163,77 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
     const hl = PR_HL ? prHlMatch(s, { held: hold }) : [], p20 = prP20Match(s), vs3 = prVs3Match(s), p2 = mtfMatch(s).filter(m => m.c.kind === "pr");
     if (run) J.on.forEach(c => sig.push({ t: G[c], c, d: pr.on[c] }));
     if (p20) p20.held ? na.push("P20") : sig.push({ t: "P20", d: p20.d }); if (vs3) vs3.held ? na.push("VS3") : sig.push({ t: "VS3", d: vs3.d });
-    if (hl.length) sig.push({ t: "HL", d: hl[0].d, ms: hl }); else if (!PR_HL) na.push("HL0"); else if (hold.length) na.push("HL"); if (p2.length) p2[0].held ? na.push("P2") : sig.push({ t: "P2", d: s.last_date, m: p2[0] });
+    if (hl.length) sig.push({ t: "HL", d: hl[0].d, ms: hl }); if (!PR_HL) na.push("HL0");
+    else if (hold.length){ const B = prBlk(s), D = prLastDays(s, 3); if (hold.some(h => D.some(d => h.combo.every(b => B.na.includes(b) || (B.days[d] || []).includes(b))))) na.push("HL"); }   /* 52주 자료만 있으면 완성될 수 있던 조합이 있을 때만 — 다른 조건이 이미 어긋난 조합은 '확인 못 함'이 아니다 */
+     if (p2.length) p2[0].held ? na.push("P2") : sig.push({ t: "P2", d: s.last_date, m: p2[0] });
     sig.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
-    const r = { s, J, sig, na, st: sig.length ? "on" : !pr ? "na" : run ? "none" : "out", d: sig.length ? sig[0].d : "", ty: Object.keys(PK_KIND).filter(k => sig.some(x => x.t === k)) };
+    const r = { s, J, sig, na, st: sig.length ? "on" : !pr ? "na" : run ? "none" : "out", d: sig.length ? sig[0].d : "", ty: Object.keys(PK_KIND).filter(k => sig.some(x => x.t === k)) }; r.co = pkCombos(r); r.on = pkOn(r);
     PK.n++; PK.ms += performance.now() - t0; PK.res.set(s.ticker, r); return r;
   }
-  /* 별표 종목 → 신호 있는 종목 먼저. 사이트 목록에 없는 별표(더 이상 갱신하지 않는 종목)는 버리지 않고 자료 부족으로 보인다 */
+  /* 별표 종목 → 조합이 완성된 종목 먼저, 그다음 켜진 지표가 많은 순. 사이트 목록에 없는 별표(더 이상 갱신하지 않는 종목)는 버리지 않고 자료 부족으로 보인다 */
   const PK_ORD = { on: 0, none: 1, out: 2, na: 3 };
   function pkMine(){
     const A = new Map(allStocks().map(s => [s.ticker, s]));
-    return (state.holdings || []).map(t => A.has(t) ? pkRead(A.get(t)) : { s: { ticker: t }, sig: [], na: [], st: "na", gone: true, ty: [], d: "" }).sort((a, b) => PK_ORD[a.st] - PK_ORD[b.st] || b.sig.length - a.sig.length || (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+    return (state.holdings || []).map(t => A.has(t) ? pkRead(A.get(t)) : { s: { ticker: t }, sig: [], na: [], st: "na", gone: true, ty: [], co: [], on: [], d: "" }).sort((a, b) => !!b.co.length - !!a.co.length || b.on.length - a.on.length || PK_ORD[a.st] - PK_ORD[b.st] || (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
   }
-  const PK_ST = { none: [K("신호 없음", "No signal"), K("최근 5거래일에 켜진 신호가 없어요", "Nothing in the last 5 trading days")], out: [K("판독 대상 아님", "Not in scope"), K("크게 오른 구간이 아니에요", "It has not risen sharply")], na: [K("자료 부족", "Not enough data"), K("판독할 자료가 없어요", "No data to read")] };
     const PK_STAGE = { 1: K("고점 경계", "Caution near the high"), 2: K("상승세 약화", "Weakening trend"), 3: K("하락 전환 위험", "Risk of turning down") };
   function pkRange(r){   /* 판독 대상 기준과 지금 값 */
     const s = r.s, pr = s.peak_reader; if (!pr || !has(pr.up120) || !has(pr.hh60)) return "";
     const u = Math.round(pr.up120 * 100), g = Math.round((s.price / pr.hh60 - 1) * 100);
     return `<div class="pk-s"><b>${K("판독 대상 기준", "When a stock is in scope")}</b><dl><dt>${W.v}</dt><dd>${K(`120일 저점보다 ${u >= 0 ? "+" : ""}${u}%, 60일 고점보다 ${g}%`, `${u >= 0 ? "+" : ""}${u}% from the 120-day low, ${g}% from the 60-day high`)}</dd><dt>${W.r}</dt><dd>${K("저점보다 50% 이상 오르고 고점에서 15% 안쪽", "Up 50%+ from the low and within 15% of the high")}</dd></dl></div>`;
   }
+  const pkFold = (t, h) => `<details class="pk-f"><summary><span>${t}</span>${cxI("dn")}</summary><div>${h}</div></details>`, pkW = (a, b) => `<div class="pk-w"><b>${a}</b><span>${b}</span></div>`;
+  const PK_HIT = K("신호 뒤 20거래일 안에, 그사이 고점에서 10% 이상 하락한 비율. 신호일 가격에서 하락한 비율이 아님", "Share of cases that fell 10%+ from the high reached within 20 trading days after the signal, not from the signal-day price");
   function pkDetail(r){
-    const s = r.s; if (r.gone) return `<div class="pk-b"><p class="pk-p">${K("지금은 사이트에서 갱신하지 않는 종목이에요. 신호가 없다는 뜻이 아니에요.", "This site no longer updates this stock. It does not mean there is no signal.")}</p></div>`;
-    if (r.st === "na") return `<div class="pk-b"><p class="pk-p">${K("판독에 필요한 일봉이 아직 부족해요. 신호가 없다는 뜻이 아니에요.", "There are not enough daily candles yet. It does not mean there is no signal.")}</p></div>`;
-    const T = prTrim(s).map(x => x.replace(/^\S+\s/, "")), J = r.J;
-    const row = x => { const k = x.c ? pkNum(s, x.c, x.d) : pkCombo(s, x); return `<div class="pk-s"><b>${esc(x.c ? PK_NAME[x.c] || prName(x.c) : PK_KIND[x.t])}</b><time>${pkDay(x.d)}</time><dl><dt>${W.v}</dt><dd>${k ? esc(k.v) : K("저장된 수치 없음", "No stored value")}</dd>${k ? `<dt>${W.r}</dt><dd>${esc(k.r)}</dd>` : ""}<dt>${W.w}</dt><dd class="w">${esc(x.c ? pkWhy(x.c) : k.w)}</dd></dl></div>`; };
-    const nk = r.na.filter(k => PK_KIND[k] && k !== "HL"), na = [nk.length ? K(`${nk.map(k => PK_KIND[k]).join(", ")}은 자료가 부족해 확인하지 못했어요.`, `Not checked for lack of data: ${nk.map(k => PK_KIND[k]).join(", ")}.`) : "", r.na.includes("HL") ? K("급등 뒤 조정 조합 일부는 1년 가격 자료가 부족해 확인하지 못했어요.", "Some pullback-after-surge combos were not checked because a full year of prices is not available.") : "", r.na.includes("HL0") ? K("급등 뒤 조정 조합 자료를 받지 못해 확인하지 못했어요. 다시 판독을 눌러 주세요.", "Pullback-after-surge combos were not checked because their data did not load. Press Read again.") : ""].filter(Boolean).join(" ");
-    return `<div class="pk-b">${J.st > 0 ? `<p class="pk-p">${K(`<b>${PK_STAGE[J.st]}</b> 단계예요.`, `Stage: <b>${PK_STAGE[J.st]}</b>`)}</p>` : ""}${r.sig.map(row).join("")}${r.st === "none" || r.st === "out" ? pkRange(r) : ""}
-      ${r.st === "out" && J.on.length ? `<p class="pk-p">${K(`개별 조건 ${J.on.map(c => esc(PK_NAME[c] || prName(c))).join(", ")}${pkJosa(PK_NAME[J.on[J.on.length - 1]])} 켜졌지만, 판독 대상이 아니라 신호로 세지 않았어요.`, `On, but not counted because the stock is not in scope: ${J.on.map(c => esc(PK_NAME[c] || prName(c))).join(", ")}.`)}</p>` : ""}
-      ${na ? `<p class="pk-p">${na}</p>` : ""}${T.length ? `<p class="pk-p">${K("함께 켜진 익절 참고:", "Also on (take-profit reference):")} ${T.map(x => `<span>${esc(x)}</span>`).join(", ")}</p>` : ""}
-      <div class="pk-l"><details class="pk-f sm" data-pklazy="stat:${esc(s.ticker)}"><summary>${K("검증 자료 전체", "All test data")}${cxI("dn")}</summary><div></div></details><button type="button" class="pk-go" data-goto="${esc(s.ticker)}">${K("종목 카드", "Stock card")}${cxI("rt", "ch")}</button></div></div>`;
+    const s = r.s; if (r.gone) return `<div class="pk-b">${pkFold(K("상세 근거", "Details"), pkW(K("판독 불가", "Not read"), K("지금은 사이트에서 갱신하지 않는 종목. 신호가 없다는 뜻이 아님", "This site no longer updates this stock. It does not mean there is no signal")))}</div>`;
+    const c = r.co[0], J = r.J, T = prTrim(s).map(x => x.replace(/^\S+\s/, "")), w = [], nk = r.na.filter(k => PK_KIND[k] && k !== "HL").map(k => PK_KIND[k]);
+    if (r.st === "na") w.push(pkW(K("판독 불가", "Not read"), K("일봉이 아직 부족함. 신호가 없다는 뜻이 아님", "Not enough daily candles yet. It does not mean there is no signal")));
+    if (c){ w.push(pkW(K("조합 완성일", "Completed"), K(`${pkDay(c.d)}, 자료는 ${pkDay(s.last_date)} 종가`, `${pkDay(c.d)}, data as of the ${pkDay(s.last_date)} close`)), pkW(K("적중률", "Hit rate"), c.hit || PK_HIT));
+      w.push(pkW(K("표본", "Sample"), c.days ? K(`서로 다른 날짜 ${c.days}일`, `${c.days} separate dates`) : c.src));
+      w.push(pkW(K("검증", "Test"), c.t !== "HL" ? K("표본이 적어 정식 검증 미통과", "Too few cases, formal test not passed") : c.pass ? K("추가 검증 통과", "Extra test passed") : c.ci ? K(`추가 효과가 기준 +15%p에 못 미침${c.ci[0] <= 0 ? ". 범위에 0이 들어 있어 효과 불확실" : ""}`, `Added effect is below the +15%p bar${c.ci[0] <= 0 ? ". The range includes 0, so the effect is uncertain" : ""}`) : K("연구와 같은 시세로 계산한 값이 없음", "No value computed on the same price data")));
+      if (isKR(s.ticker) && c.t !== "P2") w.push(pkW(K("연구 대상", "Studied on"), K("미국 종목만으로 연구한 결과", "US stocks only"))); }
+    else if (r.st !== "na") w.push(pkW(K("자료", "Data"), K(`${pkDay(s.last_date)} 종가`, `${pkDay(s.last_date)} close`)));
+    if (J.st > 0) w.push(pkW(K("단계", "Stage"), PK_STAGE[J.st]));
+    if (r.st === "out") w.push(pkW(K("조합 판독", "Combinations"), K("급등 구간이 아니라 대상 아님", "Not in scope, no sharp rise")));
+    if (nk.length || r.na.includes("HL")) w.push(pkW(K("확인 못 한 조합", "Not checked"), [nk.length ? K(`${nk.join(", ")} (자료 부족)`, `${nk.join(", ")} (not enough data)`) : "", r.na.includes("HL") ? K("52주 가격 자료가 필요한 일부 조합", "Some combinations that need 52 weeks of prices") : ""].filter(Boolean).join(", ")));
+    if (r.na.includes("HL0")) w.push(pkW(K("확인 못 한 조합", "Not checked"), K("급등 후 조정 조합 자료를 받지 못해 확인하지 못했어요. 다시 판독을 눌러 주세요.", "Pullback-after-surge data did not load. Press Read again.")));
+    if (T.length) w.push(pkW(K("함께 켜진 익절 참고", "Take-profit reference also on"), T.map(x => `<span>${esc(x)}</span>`).join(", ")));
+    const row = k => { const v = pkNum(s, k, s.peak_reader.on[k]); return `<div class="pk-s"><b>${esc(PK_NAME[k] || prName(k))}</b><time>${pkDay(s.peak_reader.on[k])}</time><dl><dt>${W.v}</dt><dd>${v ? esc(v.v) : K("저장된 수치 없음", "No stored value")}</dd>${v ? `<dt>${W.r}</dt><dd>${esc(v.r)}</dd>` : ""}<dt>${W.w}</dt><dd class="w">${esc(pkWhy(k))}</dd></dl></div>`; };
+    return `<div class="pk-b">${c ? `<div class="pk-rep"><b>${c.b.map(esc).join("<i>+</i>")}</b><dl><div><dt>${K("적중률", "Hit rate")}</dt><dd>${c.rate == null ? "—" : c.rate + "%"}</dd></div><div><dt>${K("표본 수", "Sample")}</dt><dd>${pkN(c.n)}</dd></div><div><dt>${K("추가 효과", "Added effect")}</dt><dd>${pkRg(c)}</dd></div></dl></div>` : ""}
+      ${r.co.length > 1 ? pkFold(K(`나머지 조합 ${r.co.length - 1}개`, `Other combinations (${r.co.length - 1})`), r.co.slice(1).map(x => pkW((x.t === c.t ? "" : `${PK_KIND[x.t]}: `) + x.b.map(esc).join(" + "), `${x.rate == null ? "" : K(`적중률 ${x.rate}% · `, `Hit rate ${x.rate}% · `)}${pkN(x.n)}${x.ci ? K(` · 추가 효과 ${pkRg(x)}`, ` · added effect ${pkRg(x)}`) : ` · ${x.tag}`}`)).join("")) : ""}
+      ${r.on.length ? pkFold(K(`개별 지표 ${r.on.length}개`, `Indicators (${r.on.length})`), r.on.map(row).join("")) : ""}
+      <div class="pk-l"><details class="pk-f sm"><summary>${K("상세 근거", "Details")}${cxI("dn")}</summary><div>${w.join("")}${r.st === "none" || r.st === "out" ? pkRange(r) : ""}${r.st === "na" ? "" : `<details class="pk-f sm" data-pklazy="stat:${esc(s.ticker)}"><summary>${K("검증 자료 전체", "All test data")}${cxI("dn")}</summary><div></div></details>`}</div></details><button type="button" class="pk-go" data-goto="${esc(s.ticker)}">${K("종목 카드", "Stock card")}${cxI("rt", "ch")}</button></div></div>`;
   }
-  const pkJosa = w => { const c = String(w || "").charCodeAt(String(w || "").length - 1); return c >= 0xAC00 && (c - 0xAC00) % 28 ? "이" : "가"; };
-  function pkRow(r, all){
-    const s = r.s, op = PK.open === s.ticker, z = PK_ST[r.st];
-    return `<div class="pk-it${z ? " z" : ""}"><button type="button" class="pk-r" data-pkrow="${esc(s.ticker)}" aria-expanded="${op}"><span class="a"><b>${esc(s.name || s.ticker)}</b>${s.name ? `<i>${esc(s.ticker)}</i>` : ""}</span><span class="q">${z ? z[0] : cnt(r.sig.length)}</span><span class="k">${z ? (r.gone ? K("지금은 갱신하지 않는 종목이에요", "No longer updated") : z[1]) : r.ty.map(t => PK_KIND[t]).join(", ")}</span>${cxI("dn", "ch")}</button>${op ? pkDetail(r) : ""}</div>`;
+  const pkLine = r => r.gone ? K("갱신 중단 종목", "No longer updated") : r.st === "na" ? K("판독 자료 없음", "No data") : r.on.length ? r.on.slice(0, 3).map(c => esc(PK_SH[c] || prName(c))).join(" · ") + (r.on.length > 3 ? K(` 외 ${r.on.length - 3}개`, ` +${r.on.length - 3}`) : "") : K("켜진 지표 없음", "No indicators on");
+  const pkCells = r => { const s = r.s, c = r.co[0]; return `<span class="a"><b>${esc(s.name || s.ticker)}</b>${s.name ? `<i>${esc(s.ticker)}</i>` : ""}</span>${c ? `<span class="h">${PK_KIND[c.t]}${c.tag ? `<small>${c.tag}</small>` : ""}</span><span class="q">${c.rate == null ? "" : `<b>${c.rate}%</b>`}${pkN(c.n)}</span>` : ""}<span class="k">${pkLine(r)}</span>`; };
+  function pkRow(r){
+    const s = r.s, op = PK.open === s.ticker;
+    return `<div class="pk-it"><button type="button" class="pk-r" data-pkrow="${esc(s.ticker)}" aria-expanded="${op}">${pkCells(r)}${cxI("dn", "ch")}</button>${op ? pkDetail(r) : ""}</div>`;
   }
   function pkListHtml(L){
-    const on = L.filter(r => r.st === "on"), off = L.filter(r => r.st !== "on"), cut = off.length > 6 && !PK.more;   /* 신호 없는 종목이 많으면 한 줄로 줄인다 */
-    return [...on, ...(cut ? [] : off)].map(r => pkRow(r)).join("") + (cut ? `<button type="button" class="pk-more" data-pkmore="1">${K(`신호가 없는 종목 ${off.length}개 보기`, `Show ${off.length} stocks without a signal`)}</button>` : "");
+    const on = L.filter(r => r.co.length || r.on.length), off = L.filter(r => !on.includes(r)), cut = off.length > 6 && !PK.more;   /* 켜진 지표가 없는 종목이 많으면 한 줄로 줄인다 */
+    return [...on, ...(cut ? [] : off)].map(r => pkRow(r)).join("") + (cut ? `<button type="button" class="pk-more" data-pkmore="1">${K(`켜진 지표가 없는 종목 ${off.length}개 보기`, `Show ${off.length} stocks with nothing on`)}</button>` : "");
   }
   /* 맨 아래 접힌 자료 안 — 펼칠 때만 전체 관심종목을 판독한다(기존 '분석하기' 두 개를 대신하는 자리) */
   function pkEveryHtml(){
-    const L = allStocks().map(pkRead).filter(r => r.st === "on").sort((a, b) => b.sig.length - a.sig.length || (a.d < b.d ? 1 : -1));
-    return `<div class="pk-ls" data-pkevery="1">${L.map(r => `<div class="pk-it"><button type="button" class="pk-r" data-goto="${esc(r.s.ticker)}"><span class="a"><b>${esc(r.s.name || r.s.ticker)}</b><i>${esc(r.s.ticker)}</i></span><span class="q">${cnt(r.sig.length)}</span><span class="k">${r.ty.map(t => PK_KIND[t]).join(", ")}</span>${cxI("rt", "ch")}</button></div>`).join("")}</div>`;
+    const L = allStocks().map(pkRead).filter(r => r.st === "on").sort((a, b) => !!b.co.length - !!a.co.length || b.sig.length - a.sig.length || (a.d < b.d ? 1 : -1));
+    return `<div class="pk-ls" data-pkevery="1">${L.map(r => `<div class="pk-it"><button type="button" class="pk-r" data-goto="${esc(r.s.ticker)}">${pkCells(r)}${cxI("rt", "ch")}</button></div>`).join("")}</div>`;
   }
   const pkF = (k, t, sm) => `<details class="pk-f" data-pklazy="lab:${k}"><summary><span>${t}${sm ? ` <small>${sm}</small>` : ""}</span>${cxI("dn")}</summary><div></div></details>`;
   function pkLabHtml(){
     const X = PR_EX && PR_EX.p20 ? PR_EX.p20.parts : null, C = PR_DATA.cases || [], g = { hit: 0, miss: 0, false: 0, quiet: 0 }; C.forEach(c => g[prCaseGroup(c)]++);
-    return pkF("ex", X ? K(`과거 사례 ${X.ex.events.length + X.zb.events.length}건`, `${X.ex.events.length + X.zb.events.length} past cases`) : K("과거 사례", "Past cases"), PK_KIND.P20) + pkF("chart", K("고점 차트", "Peak charts"), K(`적중 ${g.hit} · 놓침 ${g.miss} · 오경보 ${g.false} · 경고 없음 ${g.quiet}`, `hit ${g.hit} · missed ${g.miss} · false alarm ${g.false} · no warning ${g.quiet}`)) + pkF("q", K("급등 뒤 조정 조합 사례", "Pullback-after-surge cases"), K(`${((PR_EX || {}).q || []).length}개 조합`, `${((PR_EX || {}).q || []).length} combos`)) + pkF("perf", K("조합별 성적", "Results by combination")) + pkF("how", K("연구 방법과 검증 산식", "Research method and test formulas")) + `<details class="pk-f" data-pklazy="every:1"><summary><span>${K("전체 관심종목 판독", "Read the whole watchlist")}</span>${cxI("dn")}</summary><div></div></details>`;
+    return pkF("rate", K("조합 성적과 읽는 법", "Combination results and how to read them")) + pkF("ex", X ? K(`과거 사례 ${X.ex.events.length + X.zb.events.length}건`, `${X.ex.events.length + X.zb.events.length} past cases`) : K("과거 사례", "Past cases"), PK_KIND.P20) + pkF("chart", K("고점 차트", "Peak charts"), K(`적중 ${g.hit} · 놓침 ${g.miss} · 오경보 ${g.false} · 경고 없음 ${g.quiet}`, `hit ${g.hit} · missed ${g.miss} · false alarm ${g.false} · no warning ${g.quiet}`)) + pkF("q", K("급등 후 조정 조합 사례", "Pullback-after-surge cases"), K(`${((PR_EX || {}).q || []).length}개 조합`, `${((PR_EX || {}).q || []).length} combos`)) + pkF("perf", K("조합별 성적", "Results by combination")) + pkF("how", K("연구 방법과 검증 산식", "Research method and test formulas")) + `<details class="pk-f" data-pklazy="every:1"><summary><span>${K("전체 관심종목 판독", "Read the whole watchlist")}</span>${cxI("dn")}</summary><div></div></details>`;
   }
   function pkLazy(k){
     const [a, b] = k.split(/:(.+)/);
     if (a === "stat"){ const s = allStocks().find(x => x.ticker === b), h = prItemHtml(s), i = h.indexOf('<div class="pr-body">') + 21; const J = prJudge(s); return `<div class="pk-ns"><span>${K("판정", "Verdict")}</span> · <span>${esc(J.label.replace(/^⚪ /, ""))}</span> <span>(${esc(J.why)})</span></div>` + pkPlain(h.slice(i, h.lastIndexOf("</div></details>"))); }
     if (a === "every") return pkEveryHtml();
     if (a === "lab" && b === "all") return pkLabHtml();
+    if (b === "rate"){ const L = ((PR_HL || {}).highlights || []).map(pkHl), v = prValid().length;
+      return pkW(K("적중률", "Hit rate"), PK_HIT) + pkW(K("추가 효과", "Added effect"), K("변동성이 비슷한 종목과의 차이, 90% 범위. 기준은 +15%p", "Difference from similarly volatile stocks, 90% range. The bar is +15%p")) + pkW(K("계산", "Calculation"), K("같은 날 나온 사례는 하루로 묶음. 미국 일반 주식 연구, 고르는 데 쓰지 않은 자료의 결과", "Cases on the same date count as one day. US common stocks, out-of-sample results")) + pkW(K("대표 조합", "Lead combination"), K("사전 검증 통과 조합 중 추가 효과 범위의 아래쪽 값이 가장 높은 것. 같으면 표본 날짜가 많은 것", "Among pre-tested combinations, the highest lower end of the added-effect range, then more sample dates"))
+        + pkW(K("소표본 조합", "Small samples"), K(`${PK_KIND.P20} ${pkP(PR_P20.zb.dw)}%, ${PR_P20.zb.n}건. ${PK_KIND.VS3} ${PR_VS3.or_.zb[1]}건과 ${PK_KIND.P2} ${MTF_C.P2.fb.B[1]}건은 날짜 가중 값이 없어 적중률 미표시`, `${PK_KIND.P20} ${pkP(PR_P20.zb.dw)}%, ${PR_P20.zb.n} cases. ${PK_KIND.VS3} (${PR_VS3.or_.zb[1]}) and ${PK_KIND.P2} (${MTF_C.P2.fb.B[1]}) have no date-weighted value, so no hit rate is shown`)) + pkW(K("부분익절 · 추세 붕괴 · 버블", "Partial profit, trend break, bubble"), K("각각 따로 연구했고 통과한 조합 없음. 판정 보류", "Studied separately, none passed. Verdict on hold"))
+        + pkW(K("관찰용", "Watch only"), v ? K("검증을 통과한 신호 외에는 참고용. 매도 신호가 아님", "Reference only unless a signal passed testing. Not sell signals") : K("최종 검증을 통과한 고점 신호가 아직 없음. 매도 신호가 아님", "No peak signal has passed final testing yet. Not sell signals"))
+        + (L.length ? `<table class="pk-t"><thead><tr><th>${K("조합", "Combination")}</th><th>${K("적중률", "Hit rate")}</th><th>${K("표본", "Sample")}</th><th>${K("추가 효과", "Added")}</th></tr></thead><tbody>${L.map(c => `<tr><td>${c.b.map(esc).join(" + ")}</td><td>${c.rate == null ? "—" : c.rate + "%"}</td><td>${E ? c.n : pkN(c.n)}</td><td>${pkRg(c)}</td></tr>`).join("")}</tbody></table>` : ""); }
     if (b === "chart") return `<div class="pk-ns">${K("사례 단위 검증을 통과한 조건 기준이에요. 고른 사례가 아니라 저장된 차트 전부예요.", "Based on the condition that passed the case-level test. These are all stored charts, not a selection.")}</div>${prLabHtml()}`;
     const cut = (h, sel) => { const t = document.createElement("template"); t.innerHTML = h; return t.content.querySelectorAll(sel); };
     if (b === "ex" || b === "q"){ const d = [...cut(prExHtml(), "details.pr-ct")].filter(x => !x.parentNode.closest || !x.parentNode.closest("details"))[b === "ex" ? 0 : 1]; if (!d) return pkPlain(prExHtml()); const sm = d.querySelector("summary"); return `<div class="pk-ns">${pkPlain(sm.innerHTML)}</div><div class="pk-ov pk-nw">${pkPlain([...d.children].filter(x => x !== sm).map(x => x.outerHTML).join(""))}</div>`; }
@@ -209,15 +246,14 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
     PK.how = (f => () => { const a = prTopBlocksHtml, b = prExHtml, c = prLabHtml; prTopBlocksHtml = prExHtml = prLabHtml = () => ""; try { return f([]); } finally { prTopBlocksHtml = a; prExHtml = b; prLabHtml = c; } })(prPanelHtml);
   prLabHtml = (f => () => pkPlain(f()))(prLabHtml);
   function pkHead(L){
-    const n = (state.holdings || []).length, on = L ? L.filter(r => r.st === "on").length : 0, day = L ? L.map(r => String(r.s.last_date || "")).sort().pop() : "", v = prValid().length;
-    return `<div class="pk-hd"><div class="t"><b>${K("고점판독기", "Peak reader")}</b><button type="button" class="pk-i" data-pktip="1" aria-expanded="${PK.tip}">${K("관찰용", "Watch only")}${cxI("dn", "ch")}</button></div>
+    const n = (state.holdings || []).length, day = L ? L.map(r => String(r.s.last_date || "")).sort().pop() : "";
+    return `<div class="pk-hd"><b>${K("고점판독기", "Peak reader")}</b><small>${L && n ? K(`${pkDay(day)} 종가`, `${pkDay(day)} close`) : ""}</small>${L && n ? `<span class="n">${K("조합 완성", "Combos")} <i>${L.filter(r => r.co.length).length}</i>/${n}</span>` : ""}
       <button type="button" class="pk-run${L && n ? " re" : ""}" data-pkrun="1"${n && !PK.busy ? "" : " disabled"}>${PK.busy ? K("판독 중", "Reading") : L && n ? K("다시 판독", "Read again") : K("판독하기", "Read")}</button></div>
-      ${PK.tip ? `<p class="pk-tip">${v ? K("검증을 통과한 신호 외에는 참고로만 보세요. 매도 신호가 아니에요.", "Treat anything that has not passed testing as reference only. These are not sell signals.") : K("아직 최종 검증을 통과한 고점 신호가 없어요. 매도 신호가 아니라 살펴볼 때 참고하세요.", "No peak signal has passed final testing yet. These are not sell signals, only something to check.")}</p>` : ""}
-      ${L && n ? `<div class="pk-n">${K(`신호 발생 <b>${on}</b>종목<small>별표 ${n}종목 중, ${pkDay(day)} 종가</small>`, `Signals on <b>${on}</b> stock${on === 1 ? "" : "s"}<small>of ${n} starred, ${pkDay(day)} close</small>`)}</div>` : n ? "" : `<p class="pk-p" style="border:0">${K("별표로 담은 종목이 없어요. 종목 카드에서 별을 누르면 여기서 판독해요.", "No starred stocks yet. Tap the star on a stock card to read it here.")}</p>`}`;
+      ${n ? "" : `<p class="pk-p" style="border:0">${K("별표로 담은 종목이 없어요. 종목 카드에서 별을 누르면 여기서 판독해요.", "No starred stocks yet. Tap the star on a stock card to read it here.")}</p>`}`;
   }
   prPanelHtml = function(){
     const ok = PK.run && PR_DATA && !PK.busy && (state.holdings || []).length, L = ok ? pkMine() : null;
-    return `<div class="pk cx${E ? " en" : ""}">${pkHead(L)}${PK.run && !PK.busy && !PR_DATA ? `<p class="pk-p" style="border:0">${K("판독 자료를 불러오지 못했어요. 다시 눌러 주세요.", "The data did not load. Please press again.")}</p>` : ""}${L ? `<div class="pk-ls" id="pkList">${pkListHtml(L)}</div><details class="pk-f lab" data-pklazy="lab:all"><summary><span>${K("과거 고점 사례와 검증 자료", "Past peaks and test data")}</span>${cxI("dn")}</summary><div></div></details>` : ""}</div>`;
+    return `<div class="pk cx${E ? " en" : ""}">${pkHead(L)}${PK.run && !PK.busy && !PR_DATA ? `<p class="pk-p" style="border:0">${K("판독 자료를 불러오지 못했어요. 다시 눌러 주세요.", "The data did not load. Please press again.")}</p>` : ""}${L ? `<div class="pk-ls" id="pkList">${pkListHtml(L)}</div><details class="pk-f lab" data-pklazy="lab:all"><summary><span>${K("연구 자료", "Research data")}</span>${cxI("dn")}</summary><div></div></details>` : ""}</div>`;
   };
   /* 별표 목록 아래에 바로 보인다(펼치기 버튼 없음). 자료는 '판독하기'를 누른 순간 한 번만 받는다 */
   renderHoldPanel = (f => function(){ const o = PR_OPEN; PR_OPEN = true; f(); PR_OPEN = o; const w = holdPanel.querySelector(".pr-wrap"); if (!w) return; w.classList.add("pkw", "cx"); w.querySelector("[data-peakreader]").remove(); })(renderHoldPanel);
@@ -231,8 +267,8 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
   holdPanel.addEventListener("click", e => {
     const q = a => e.target.closest(`[data-${a}]`); let b;
     if (q("pkrun")){ e.stopPropagation(); prToggle(); return; }
-    if (q("pktip")) PK.tip = !PK.tip; else if (q("pkmore")) PK.more = true; else if ((b = q("pkrow"))) PK.open = PK.open === b.dataset.pkrow ? "" : b.dataset.pkrow; else return;
-    e.stopPropagation(); if (q("pktip")){ holdPanel.querySelector(".pk").outerHTML = prPanelHtml(); return; }
+    if (q("pkmore")) PK.more = true; else if ((b = q("pkrow"))) PK.open = PK.open === b.dataset.pkrow ? "" : b.dataset.pkrow; else return;
+    e.stopPropagation();
       const sel = b ? `[data-pkrow="${b.dataset.pkrow}"]` : "", y = b ? b.getBoundingClientRect().top : 0, box = document.getElementById("pkList"); box.innerHTML = pkListHtml(pkMine());
       const nb = sel && box.querySelector(sel); if (nb){ holdPanel.scrollTop += nb.getBoundingClientRect().top - y; nb.focus({ preventScroll: true }); }   /* 위쪽 종목이 접혀도 누른 줄은 그 자리에 */
   }, true);
@@ -241,5 +277,5 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
     el.innerHTML = `<div class="pk-ns">${K("불러오는 중이에요.", "Loading.")}</div>`; const q = n => loadJsonFromRepo(n).catch(() => null);   /* 연구 자료는 이 칸을 처음 펼칠 때만 받는다 */
     (PK.lab = PK.lab || Promise.all([PR2 || q("peak-reader2.json"), PR_EX || q("peak-examples.json")]).then(x => { [PR2, PR_EX] = x; PK.lab = true; })).then(() => { el.innerHTML = pkLazy(k); }); }, true);
   /* 시험(tools/test-peak-ui.js)용 연결부 — 읽기 전용 */
-  window.__pkKit = { PK, PK_KIND, PK_NAME, pkRead, pkMine, pkNum, pkWhy, pkLazy };
+  window.__pkKit = { PK, PK_KIND, PK_NAME, pkRead, pkMine, pkNum, pkWhy, pkLazy, pkHl };
 })();
