@@ -63,6 +63,33 @@ def listing(ex):
     return out
 
 
+def pick(q):
+    """종목 찾기 화면의 조건 검색 — 맞는 종목 코드만."""
+    out, off = set(), 0
+    while True:
+        r = None
+        for k in range(4):
+            try: r = yf.screen(q, offset=off, size=250, sortField="ticker", sortAsc=True); break
+            except Exception as e: err = str(e)[:120]; time.sleep(4 * (k + 1))
+        if r is None: raise SystemExit(f"업종 명단 실패: {err}")
+        L = r.get("quotes") or []; out |= {x["symbol"] for x in L if x.get("symbol")}; off += len(L); time.sleep(0.3)
+        if not L or off >= (r.get("total") or 0): return out
+
+
+SECTORS = ["Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare", "Industrials", "Real Estate", "Technology", "Utilities"]
+SEC, SHELL = {}, set()
+
+
+def sectors():
+    """업종은 종목마다 따로 묻지 않고 업종별 명단으로 한 번에 받는다(종목별 요청은 야후가 401로 거절했다)."""
+    E = yf.EquityQuery
+    for ex in ("KSC", "KOE", "NYQ", "NMS", "NGM", "NCM", "ASE"):
+        for z in SECTORS:
+            for t in pick(E("and", [E("eq", ["exchange", ex]), E("eq", ["sector", z])])): SEC[t] = z
+        if ex[0] != "K": SHELL.update(pick(E("and", [E("eq", ["exchange", ex]), E("eq", ["industry", "Shell Companies"])])))
+    print("업종 받음", len(SEC), "· 스팩", len(SHELL))
+
+
 def common(sym, name, qt):
     """보통주만. 우선주·신주인수권·유닛·스팩·펀드는 뺀다(이름과 코드 규칙)."""
     if qt != "EQUITY" or not name or BADNAME.search(name): return False
@@ -73,13 +100,16 @@ def common(sym, name, qt):
     return not (len(sym) == 5 and sym[-1] in "WRUPONMLZ" and "-" not in sym)
 
 
+META, WATCH = {}, {t for g in M.WATCHLIST.values() for t in g}
+
+
 def hist(t):
     """야후 일봉(분할 반영 · 배당 미조정). 한도 응답이면 기다렸다 최대 4번만 다시."""
     err = None
     for k in range(4):
         try:
-            d = yf.Ticker(t).history(start=START, end=END, interval="1d", auto_adjust=False)
-            if d is not None and len(d): return d
+            k_ = yf.Ticker(t); d = k_.history(start=START, end=END, interval="1d", auto_adjust=False)
+            if d is not None and len(d): META[t] = k_.get_history_metadata() or {}; return d
             err = "빈 응답"
         except Exception as e: err = str(e)[:100]
         time.sleep(3 * (k + 1) ** 2 if "Many" in str(err) or "429" in str(err) else 1 + k)
@@ -93,7 +123,8 @@ def liquid(d, m):
 
 
 def one(a):
-    t, name, grp = a
+    t, name, grp = a; time.sleep(0.4)
+    if t in SHELL: return t, None, "스팩"
     m = mkt(t); d = hist(t)
     if not isinstance(d, pd.DataFrame): return t, None, f"일봉 {d}"
     d = d[(d["Close"] > 0) & d["Close"].notna()]
@@ -106,17 +137,15 @@ def one(a):
             s = tk.get_shares_full(start="2010-01-01")
             o["sh"] = [] if s is None else [(str(i)[:10], float(x)) for i, x in s.items() if x == x and x > 0]
         except Exception as e: o["sh"] = []; o["sh_err"] = str(e)[:60]
-        try: i = tk.info; o["sector"], o["industry"] = i.get("sector"), i.get("industry")
-        except Exception as e: o["sector"] = o["industry"] = None
+        o["sector"] = SEC.get(t)
         o["earn"] = []
-        if t not in M.NO_EARNINGS_TICKERS:
+        if t not in M.NO_EARNINGS_TICKERS and (m == "US" or t in WATCH):   # 새 한국 종목은 발표일 자료가 없다(394종목 확인) → 묻지 않는다
             try:
                 e = tk.get_earnings_dates(limit=60)
                 for ix in ([] if e is None else e.index):
                     ed = M._event_date(ix)
                     if ed and "2015-12-01" <= ed <= "2027-01-31": o["earn"].append((ed, M._timing_from_timestamp(ix)))
             except Exception as e: o["earn_err"] = str(e)[:60]
-        if (o.get("industry") or "") == "Shell Companies": return t, None, "스팩"
     return t, o, None
 
 
@@ -133,26 +162,27 @@ def main():
     W_ETF = {t for t in watch if t in M.NO_EARNINGS_TICKERS and t not in LEV}
     for t, (n, c) in watch.items(): jobs.append((t, n, "레버리지" if t in LEV else "일반" if t in W_ETF else "주식"))
     jobs += [(t, "", "일반") for t in sorted(etf - set(watch))] + [(t, "", "레버리지") for t in sorted(set(LEV) - set(watch))]
+    sectors()
+    for m in ("US", "KR"):
+        q = [t for t, _, g in jobs if g == "주식" and mkt(t) == m]; z = sum(t in SEC for t in q) / max(len(q), 1); print(f"{m} 업종 있음 {z:.0%}")
+        if z < .7: raise SystemExit("업종 자료가 모자라 멈춤")
     ext = {}
     for s in ("QQQ", "^VXN", "069500.KS"):
         d = hist(s)
         if not isinstance(d, pd.DataFrame): raise SystemExit(f"기준 자료 {s} 실패: {d}")
         ext[s] = d[["Open", "High", "Low", "Close", "Volume"]].astype(float); print("기준", s, len(d), str(d.index[0])[:10], str(d.index[-1])[:10])
     out, why = {}, {}
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(3) as ex:
         for k, (t, o, w) in enumerate(ex.map(one, jobs)):
             if o: out[t] = o
             else: why.setdefault(w if not str(w).startswith("일봉") else "일봉 없음", []).append(t)
             if k % 200 == 199: print(f"  {k + 1}/{len(jobs)} · 받은 것 {len(out)} · {time.time() - t0:.0f}초", flush=True)
     # 레버리지·일반 이름 대조 — 목록과 이름이 어긋나면 뺀다(잘못 적은 코드 방지)
     chk = [t for t, o in out.items() if o["grp"] != "주식" and t not in watch]
-    def nm(t):
-        try: i = yf.Ticker(t).info; return t, i.get("longName") or i.get("shortName") or "", i.get("quoteType")
-        except Exception as e: return t, "", None
-    with ThreadPoolExecutor(4) as ex:
-        for t, n, q in ex.map(nm, chk):
-            out[t]["name"] = n; lev = bool(LEVWORD.search(n))
-            if q != "ETF" or (out[t]["grp"] == "레버리지") != lev: print(f"  상품 이름 불일치로 뺌: {t} [{out[t]['grp']}] {n} {q}"); del out[t]
+    for t in chk:
+        i = META.get(t) or {}; n, q = i.get("longName") or i.get("shortName") or "", i.get("instrumentType")
+        out[t]["name"] = n; lev = bool(LEVWORD.search(n))
+        if q != "ETF" or (out[t]["grp"] == "레버리지") != lev: print(f"  상품 이름 불일치로 뺌: {t} [{out[t]['grp']}] {n} {q}"); del out[t]
     for t, o in out.items(): o["watch"] = watch[t][1] if t in watch else None; o["lev"] = LEV.get(t, 1)
     pickle.dump({"stocks": out, "ext": ext}, open(os.path.join(a.out, "raw.pkl"), "wb"), protocol=4)
     c = {}
