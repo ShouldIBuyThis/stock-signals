@@ -494,7 +494,9 @@ def build(base, got, old, fail, today, ED, rel=None):
             q.update(o=r["o"], v=r["v"], z=r["z"], x=str(mend(r["o"], 1) + dt.timedelta(days=lag)))
             p, k = prev.get(i) or {}, rkey(i, s)
             d = p["r"] if p.get("r") and p.get("o") == r["o"] else (rel or {}).get(k)       # 발표일: 관측이 그대로면 앞서 적은 날, 새 관측이면 일정표의 가장 새 날
-            q.update({a: b for a, b in (("b", r.get("b")), ("r", d)) if b})
+            b, pb = r.get("b"), p.get("b") or []
+            b = b + pb[3:] if b and len(b) == 3 and p.get("o") == r["o"] else b               # 10년 값은 긴 이력이 있을 때만 — 관측이 그대로면 앞서 잰 값을 둔다
+            q.update({a: c for a, c in (("b", b), ("r", d)) if c})
         if i not in val:
             q["off"] = "late" if r.get("o") else "none"                                       # 발표 지연 · 값 없음
         out[i] = q
@@ -632,7 +634,7 @@ def main():
     new = build(a.base, got, old, fail, today, ED)
     want = {rkey(i, x["s"]) for i, x in new["ind"].items() if x.get("o") and not x.get("r")} - {None}
     if want:                                                                                       # 새 관측이 있을 때만 일정표를 본다
-        rel = releases(want, today, load("econ_sources", "econ_sources.py").http)
+        rel = releases(want, today, load("fin_industry", "fin-industry.py").http)
         print("  발표일", rel, "· 못 찾음", sorted(want - set(rel)))
         new = build(a.base, got, old, fail, today, ED, rel)
     ok = sum(v["st"] != "na" for v in new["th"].values())
