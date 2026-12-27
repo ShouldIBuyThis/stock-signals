@@ -90,8 +90,9 @@ def account(s, sel, mk, part, rs, days, maxpos=5):
         assert cash > -1e-6 * eq; base = eq
         for x in open_:
             i = x["i"]; k = x["k"]
-            while k < L.K - 1 and 0 < D.di[i, k] < d: k += 1
-            if D.di[i, k] == d: cash += path[i, k, 0] * x["c"]; x["v"] = path[i, k, 1] * x["c"]; x["k"] = k + 1; x["done"] = rs[1][i] == k
+            while k < L.K and 0 < D.di[i, k] <= d and not x.get("done"):                                 # 지수 달력에 없는 날에 판 것도 다음 날 장부에 옮긴다
+                cash += path[i, k, 0] * x["c"]; x["v"] = path[i, k, 1] * x["c"]; x["done"] = rs[1][i] == k; k += 1
+            x["k"] = k
         for x in open_:
             if x.get("done"): T.append(rs[0][x["i"]])
         open_ = [x for x in open_ if not x.get("done")]; eq = cash + sum(x["v"] for x in open_); r.append(eq / base - 1); inv.append((old + new) / base); same.append((old * r0[z] + new * o2c[z]) / base)
