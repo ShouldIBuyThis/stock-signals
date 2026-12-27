@@ -11,10 +11,11 @@ import json
 import os
 import pickle
 import subprocess
+import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sp = importlib.util.spec_from_file_location("sfb", os.path.join(ROOT, "tools/sf-build.py")); B = importlib.util.module_from_spec(sp); sp.loader.exec_module(B)
+sp = importlib.util.spec_from_file_location("sfb", os.path.join(ROOT, "tools/sf-build.py")); B = importlib.util.module_from_spec(sp); sys.modules["sfb"] = B; sp.loader.exec_module(B)
 F, IX = B.F, B.IX
 MK = ["market_level", "market_weak", "market_ret20", "market_vxn", "rs20"]
 VO = ["vol_ratio", "vol3_ratio", "gap20_vol"]
