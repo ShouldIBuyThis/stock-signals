@@ -160,7 +160,7 @@ def run(raw, jobs, tmp, long=None, cut=None, only=None, fresh=False):
     D = json.load(open(os.path.join(ROOT, "signals.json")))     # 화면이 켜지는 데 필요한 틀만 빌린다 — 종목·시장 자료는 전부 바꿔 넣는다
     ctx = os.path.join(tmp, "ctx.json"); json.dump({**{k: v for k, v in D.items() if not isinstance(v, (list, dict))}, "hist_fields": B.F, "stocks": slim, "qqq_card": {"hist": card["hist"]}, "market": {}, "vxn_by_date": vx}, open(ctx, "w"), ensure_ascii=False)
     js = lambda f: json.loads(subprocess.run(["node", "--max-old-space-size=3000", "tools/pf-eval.js", ctx, f], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    lg = js("--light"); QT = {int(d.replace("-", "")): v for d, v in js("--market").items()}; code = {"🟢": 1, "🔵": 1, "🟠": 2, "🔴": 3, "⚪": 0}
+    lg = js("--light"); QT = {int(d.replace("-", "")): v for d, v in js("--market").items()}; assert len(QT) > 1000 or cut, "나스닥 등급이 비었다"; code = {"🟢": 1, "🔵": 1, "🟠": 2, "🔴": 3, "⚪": 0}
     cand = set(json.load(open(os.path.join(ROOT, "tools/candle-final-dirs.json")))["us"]) | set(json.load(open(os.path.join(ROOT, "tools/candle-p1-kr53.json")))["tickers"])
     S = {"stocks": {t: {k: v for k, v in o.items() if k != "df"} for t, o in st.items() if t in P}, "P": P, "X": X, "MA": MA, "mkt": mk, "qmap": M.market_hist_map(mk), "vxn": vx, "ctx": ctx, "cand": cand, "light": {k: code[v] for k, v in lg.items()}, "fresh": fresh, "mega": mega, "eps": long["eps"]}
     pth = os.path.join(tmp, "S.pkl"); pickle.dump(S, open(pth, "wb"), protocol=4); print(f"준비 {time.time() - t0:.0f}초 · 종목 {len(P)} · 우량주 후보 {len(mega)}(원본 밖 {sum(bool(st[t].get('only_long')) for t in mega)}) · 나스닥 등급 {len(QT)}일", flush=True)

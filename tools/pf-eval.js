@@ -37,7 +37,7 @@ page.runInPage(`
     return JSON.stringify({ d: hs.map(r => r.last_date), g: out });
   };
   this.__light = () => JSON.stringify(CANDLE_LIGHT);
-  this.__market = () => { const hs = histStocks(state.data.qqq_card) || [], br = breadthByDate(), vx = state.data.vxn_by_date, o = {}; let st = 0;
+  this.__market = () => { const hs = histStocks({ ...state.data.qqq_card, _hist: state.data.qqq_card.hist }) || [], br = breadthByDate(), vx = state.data.vxn_by_date, o = {}; let st = 0;
     hs.forEach((h, i) => { const p = hs[i - 1]; st = p && has(h.price) && has(p.price) && h.price < p.price ? st + 1 : 0;
       const g = qqqTierRule(st, num(vx[h.last_date]), p ? num(vx[p.last_date]) : null, br[h.last_date] ?? null); o[h.last_date] = [g.tier, g.bulb ? 1 : 0]; });
     return JSON.stringify(o); };
