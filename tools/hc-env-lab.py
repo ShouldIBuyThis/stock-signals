@@ -233,8 +233,14 @@ def now(asof, keys, C, T, Z, MT, S, TF, J, Q):
     extra(J)
 
 
-def main(data, only_now=False):
+def main(data, only_now=False, latest=False):
     asof, keys, C, T, Z, MT, S, TF, J = gather(data)
+    if latest:                                                                                                                  # 화면용: 발표 지연을 넉넉히 잡지 않고 이미 나온 가장 새 값의 평소 범위(판정·검증에는 쓰지 않는다)
+        D = {}
+        for i in sorted({i for l in list(L2.MAP.values()) + list(LINES.values()) for i, _ in L2.parse(l)} & set(Z)):
+            q = TF[i] in (Q4, D4) or i == "trial"; k = 4 if q else 12; m = Z[i].dropna().index[-1]; t = T[i].loc[:m]; x = t.iloc[-5 * k:]; md = float(x.median()); sd = float((x - md).abs().median() * 1.4826)
+            D[i] = [f"{m:%Y-%m}", rnd(float(t.iloc[-1]), 2), rnd(float(Z[i].loc[m]), 2), rnd(md, 2), rnd(md - .5 * sd, 2), rnd(md + .5 * sd, 2), rnd(float(t.iloc[-10 * k:].median()), 2) if len(t) >= 10 * k else None]
+        return L1.dump("LATEST", D)
     Q = {k: ser(v) for k, v in J("QFR")["s"].items() if k.endswith("|0")}
     now(asof, keys, C, T, Z, MT, S, TF, J, Q)
     if only_now: return
@@ -367,5 +373,5 @@ def selftest():
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--data", default="/tmp/lab-data"); a.add_argument("--selftest", action="store_true"); a.add_argument("--now", action="store_true"); a = a.parse_args()
-    selftest() if a.selftest else main(a.data, a.now)
+    a = argparse.ArgumentParser(); a.add_argument("--data", default="/tmp/lab-data"); a.add_argument("--selftest", action="store_true"); a.add_argument("--now", action="store_true"); a.add_argument("--latest", action="store_true"); a = a.parse_args()
+    selftest() if a.selftest else main(a.data, a.now, a.latest)
