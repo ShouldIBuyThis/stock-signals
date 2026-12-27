@@ -1,0 +1,39 @@
+{
+ "note": "AI 종합 분석 v2(미장) 고정 정의. 사용자 승인 없이 바꾸지 않는다. by_h는 2026-12-26 검증을 통과한 실행이 고른 값 그대로.",
+ "version": "v2-2026-12-26",
+ "frozen": "2026-12-27",
+ "market": "us",
+ "family": "composite2",
+ "display": {
+  "h": 60,
+  "model": "ENS2",
+  "q": 0.7
+ },
+ "by_h": {
+  "5": [
+   "ENS2",
+   0.85
+  ],
+  "10": [
+   "ENS2",
+   0.85
+  ],
+  "20": [
+   "ENS2",
+   0.85
+  ],
+  "60": [
+   "ENS2",
+   0.7
+  ]
+ },
+ "rest_rule": "1위 점수가 지난 104주(최소 26주) 1위 점수의 70% 분위보다 낮으면 그 주는 픽 0개, 넘으면 상위 3개",
+ "retrain_weeks": 26,
+ "sklearn": "1.9.1",
+ "fingerprint": {
+  "model": "5553889fda17646953c8",
+  "features": "cdd6e6b731d1ee530890",
+  "rules": "f5da31fb21a4bf6026bd",
+  "indicators": "ad1cf182eeed274925e1"
+ }
+}

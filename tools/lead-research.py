@@ -41,6 +41,7 @@ COST = {"us": 0.0015, "kr": 0.0035}
 BENCH = {"us": "SPY", "kr": "069500.KS"}
 RETRAIN_W = 26
 QS = [None, 0.5, 0.7, 0.85]
+FREEZE = {}                            # {(시장, 가족): {"h", "by_h"}} — 채워지면 그 가족은 자동 선택 대신 고정된 모델·문턱·지평만 쓴다(tools/ai_freeze.py)
 VOLIDX = ["^VIX", "^VIX3M", "^VVIX", "^SKEW", "^VXN", "^RVX", "^GVZ", "^OVX"]
 IV_MAP = {"gold": "^GVZ", "silver": "^GVZ", "oil": "^OVX", "smallcap": "^RVX"}
 VXN_KEYS = {"ai_semi", "semi_equip", "hbm", "ai_infra", "datacenter", "optical", "network", "bigtech", "software",
@@ -835,19 +836,19 @@ def research_market(M, extra_names):
     cand_p = []
     for fam, nms in fams.items():
         out["selected"][fam] = {}
+        lk = FREEZE.get((M["mkt"], fam))
         for h in HORIZONS:
             best, best_any = None, None
-            for nm in nms:
-                for q in QS:
-                    _, mv, mt = store[(nm, h, q)]
-                    if mv.get("n", 0) < 50:
-                        continue
-                    key = (mv.get("exc") or -99, mv.get("hit_abs") or 0)
-                    if best_any is None or key > best_any[0]:
-                        best_any = (key, nm, q)
-                    if (mv.get("hit_abs") or 0) >= 60 and (mv.get("exc") or -99) > 0:
-                        if best is None or key > best[0]:
-                            best = (key, nm, q)
+            for nm, q in ([lk["by_h"][h]] if lk else [(a, b) for a in nms for b in QS]):   # 고정된 가족은 후보가 하나뿐 — 합격 규칙은 같다
+                _, mv, mt = store[(nm, h, q)]
+                if mv.get("n", 0) < 50:
+                    continue
+                key = (mv.get("exc") or -99, mv.get("hit_abs") or 0)
+                if best_any is None or key > best_any[0]:
+                    best_any = (key, nm, q)
+                if (mv.get("hit_abs") or 0) >= 60 and (mv.get("exc") or -99) > 0:
+                    if best is None or key > best[0]:
+                        best = (key, nm, q)
             pickd = best or best_any
             if pickd is None:
                 out["selected"][fam][str(h)] = {"status": "표본 부족"}
@@ -887,6 +888,9 @@ def research_market(M, extra_names):
         el = [(r["val"].get("exc") or -99, h) for h, r in hs.items() if r.get("eligible")]
         al = [(r["val"].get("exc") or -99, h) for h, r in hs.items() if "val" in r]
         ch = max(el)[1] if el else (max(al)[1] if al else None)
+        lk = FREEZE.get((M["mkt"], fam))
+        if lk:
+            ch = str(lk["h"]) if "model" in hs[str(lk["h"])] else None
         if ch is None:
             continue
         r = hs[ch]

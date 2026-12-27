@@ -24,6 +24,7 @@ def _load(name, fn):
 
 LR = _load("lead_research", "lead-research.py")
 LQ = _load("liquidity_tracker", "liquidity.py")
+AF = _load("ai_freeze", "ai_freeze.py")
 ED, OX, ES = LR.ED, LR.OX, LR.ES
 log, rnd = LR.log, LR.rnd
 
@@ -728,6 +729,7 @@ def main():
     ap.add_argument("--repo", default=".")
     ap.add_argument("--out", default=None)
     ap.add_argument("--forward-out", default=None)
+    ap.add_argument("--versions-out", default=None)
     ap.add_argument("--synthetic", action="store_true", help="가격만 합성(배관 점검) — 결과는 의미 없음, 커밋 금지")
     ap.add_argument("--markets", default="us,kr")
     a = ap.parse_args()
@@ -738,6 +740,14 @@ def main():
     synth = a.synthetic
     t0 = time.time()
     patch_lr()
+    # AI 종합 분석 v2(미장)는 고정 — 정의나 학습 도구 판본이 달라졌으면 계산하지 않고 이전 결과를 그대로 둔다(2026-12-27 승인)
+    import sklearn
+    spec, bad = AF.load(repo), AF.check(repo)
+    if bad or (sklearn.__version__ != spec["sklearn"] and not synth):
+        log(f"::error::AI 종합 분석 v2 고정 정의와 다름 {bad} · scikit-learn {sklearn.__version__}(고정 {spec['sklearn']}) — 멈춤, 이전 결과 유지")
+        sys.exit(3)
+    LR.FREEZE = AF.lock(repo)
+    log(f"AI 종합 분석 v2 고정 버전 {spec['version']}: {spec['by_h']}")
     sig, lstatus, lobs = liquidity_panel(repo)
     if sig is None:
         log("유동성 핵심 자료 실패 — 결과를 쓰지 않는다:", lstatus)
@@ -788,7 +798,8 @@ def main():
                        "synthetic": synth, "start": str(LR.SAMPLE_START.date()), "val": [str(LR.VAL_START.date()), "2020-12-31"],
                        "test_start": str(LR.TEST_START.date()), "horizons": HORIZONS, "ra_h": RA_H, "lags_w": LAGS_W, "k": LR.K,
                        "cost_pct": {m: LR.COST[m] * 100 for m in LR.COST}, "retrain_weeks": LR.RETRAIN_W, "qs": LR.QS,
-                       "missing_prices": miss[:60], "liq_asof": str(sig.index[-1].date()), "liq_obs": lobs, "liq_status": lstatus},
+                       "missing_prices": miss[:60], "liq_asof": str(sig.index[-1].date()), "liq_obs": lobs, "liq_status": lstatus,
+                       "ai_version": {k: spec[k] for k in ("version", "frozen", "display")}},
               "prereg": PREREG2,
               "names": {"model": {k: LR.MODEL_KO[k] for k in MODEL_FAMILY2}, "feature": dict(LR.FEAT_KO), "family": FAM_KO2,
                         "feat_family": dict(LR.FAM_KO), "model_family": MODEL_FAMILY2},
@@ -852,6 +863,8 @@ def main():
         F = forward_update(fwd_in, result, ctx)
         result["forward"] = {"summary": F.get("summary"), "n": len(F.get("entries", [])), "updated_et": F.get("updated_et")}
         ED.jsave(fwd_out, ED.clean(F))
+        if "us" in mk and "display" in (result["markets"].get("us") or {}):
+            ED.jsave(a.versions_out or os.path.join(repo, AF.VERS), ED.clean(AF.record(repo, result, F, today)))
     ED.jsave(out_path, ED.clean(result))
     log(f"저장 {out_path} · {os.path.getsize(out_path) / 1024:.0f}KB · {time.time() - t0:.0f}s")
     log(json.dumps(ED.clean(result["summary"]), ensure_ascii=False)[:3000])
