@@ -31,7 +31,7 @@ NEW = ["O_BBRE", "V_BEAR", "V16", "V250", "EXT200", "K_60", "S_R3", "L_FAIL", "W
 BASE = ["BA", "BB", "BC"]
 BLK = CBK + NEW + BASE
 OUT = ["r5", "r10", "r20", "w10", "c20", "w60", "w120", "r120", "rt", "vol"]
-KIND = {"주식": 0, "ETF": 1, "레버리지": 2}; SIZE = {None: 0, "대형": 1, "중형": 2, "소형": 3}; HV = {None: 0, "고변동": 1, "저변동": 2}
+KIND = {"주식": 0, "일반": 1, "레버리지": 2}; SIZE = {None: 0, "대형": 1, "중형": 2, "소형": 3}; HV = {None: 0, "고변동": 1, "저변동": 2}
 
 
 def rmax(a, k): return pd.Series(np.asarray(a, float)).rolling(k, min_periods=1).max().to_numpy() > .5
@@ -96,7 +96,7 @@ def work(t):
         q["W_RSI"], q["W_BB"] = higher(d.index, c, "W"); q["M_RSI"], q["M_BB"] = higher(d.index, c, "M")
         z = (m, o.get("sector")); q["X_T"], q["X_HOT"] = (np.array([x in T.get(z, ()) for x in day], bool) for T in (S["weak"], S["hot"])); g = lambda x, k: x / x.shift(k) - 1; iv = pd.Series(ix.to_numpy(float))
         q["X_RS"] = ((g(s, 5) < g(iv, 5)) & (g(s, 10) < g(iv, 10))).to_numpy(); q["E_DIV"] = (g(s, 250) - g(iv, 250) >= .5).to_numpy() & S["ec"](day, kr); q["HOT10"] = rmax(np.asarray(fl["EXT"], bool) | np.asarray(fl["RSI_HOT"], bool), 10)
-        k = 3. if o["grp"] == "레버리지" else 1.4 if o["grp"] == "ETF" else 2.; lo, hi = s.rolling(250, min_periods=250).min().to_numpy(), pd.Series(H).rolling(250, min_periods=250).max().to_numpy()
+        k = 3. if o["grp"] == "레버리지" else 1.4 if o["grp"] == "일반" else 2.; lo, hi = s.rolling(250, min_periods=250).min().to_numpy(), pd.Series(H).rolling(250, min_periods=250).max().to_numpy()
         q["BA"] = q["P_H60"]; q["BB"] = rmax(q["P_H60"], 10) & (ma60 > sh(ma60, 20)); q["BC"] = (c >= lo * k) & (c >= hi * .8)
         cb = np.cumsum(p["bad"]); clean = np.r_[np.zeros(250, bool), cb[250:] - cb[:-250] == 0]; use = p["liq"] & clean & (np.arange(n) >= 251)
         o1 = np.r_[O[1:], np.nan]; o1 = np.where(o1 > 0, o1, np.nan); badf = lambda h: np.r_[cb[h:] - cb[:-h] > 0, np.ones(h, bool)]; ret = lambda h, base: np.where(badf(h), np.nan, np.r_[c[h:], np.full(h, np.nan)] / base - 1)
