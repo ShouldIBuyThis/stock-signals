@@ -45,6 +45,11 @@ def mix_base(F, w, idx):
     g = pd.DataFrame({k: p * (1 + R[k].fillna(0)) for k in R}, index=idx); g["Volume"] = F["QQQ"]["Volume"].reindex(idx).to_numpy(float); return g
 
 
+def scale(c):
+    """신호 계산용 가격 단위. 분할을 되돌린 옛 가격이 몇 센트가 되면 '1달러 미만 제외' 거름망과 소수점 반올림에 걸리므로, 가장 낮은 종가가 20달러가 되게 10의 거듭제곱을 곱한다(등락률·거래대금은 그대로)."""
+    return 10. ** max(0, int(np.ceil(np.log10(20 / float(c.min())))))
+
+
 class Tee:
     def __init__(s, f): s.f, s.last = f, ""
     def readline(s): s.last = s.f.readline(); return s.last
@@ -84,7 +89,7 @@ def build(A, B, out, jobs, cut=None):
     PB = mod("pfb", "pf-build.py", [('B.D0 = "2007-01-01"', 'B.D0 = "2001-06-01"'), ('"2006-11-01" if fresh', '"2001-01-01" if fresh')]); PB.work0 = PB.work; PB.work = grab
     S, F, info = series(A, B); st = {}; W = PB.B.M.WATCHLIST; lab = {t: (c, n if isinstance(n, str) else t) for c, g in W.items() for t, n in (g.items() if isinstance(g, dict) else ((x, x) for x in g))}
     for t, g in S.items():
-        d = g[["Open", "High", "Low", "Close", "Volume"]].copy(); d.index = stamp(d.index); st[t] = {"t": t, "grp": "레버리지", "df": d, "splits": [], "name": t, "sector": None, "watch": None, "lev": BASE[t][1], "earn": [], "sh": []}
+        d = g[["Open", "High", "Low", "Close", "Volume"]].copy(); d.index = stamp(d.index); k = scale(d["Close"]); d[["Open", "High", "Low", "Close"]] *= k; d["Volume"] /= k; st[t] = {"t": t, "grp": "레버리지", "df": d, "splits": [], "name": t, "sector": None, "watch": None, "lev": BASE[t][1], "earn": [], "sh": []}
     for t, o in B.items():
         if o["g"] != "WATCH" or t in st: continue
         d = o["df"][["Open", "High", "Low", "Close", "Volume"]].copy(); d.index = pd.DatetimeIndex([x.tz_localize(None).normalize() for x in d.index]); d = d[(d > 0).all(axis=1) & (d.index >= "2000-06-01")]
@@ -112,6 +117,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--a", required=True); ap.add_argument("--b", required=True); ap.add_argument("--out", required=True); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     A, B = (pickle.load(open(os.path.join(x, "etf.pkl"), "rb")) for x in (a.a, a.b)); T = build(A, B, a.out, a.jobs)
     print("합성 점검", T["info"]); print("강한매수인 날", T["lev_count"]); Q = T["qt"]; print("나스닥 등급 날", len(Q), "· 강한 우위", sum(v[0] == 2 for v in Q.values()), "· 강한다중", sum(v[1] for v in Q.values())); print("시장 폭 첫 날", T["breadth"].first_valid_index(), "· 전체 신호 수", {t: {k: int((g[k] > 0).sum()) for k in ("tier", "gp", "M", "B")} for t, g in T["S"].items()})
+    late = {t: int(g.index[(g["grade"] > 0).to_numpy()][0]) for t, g in T["S"].items() if (g["grade"] > 0).any()}; print("등급이 처음 나온 날", late, "· 가격 자료 첫 날", {t: int(g.index[0]) for t, g in T["S"].items()}); assert all((np.asarray(g.index) < late[t]).sum() <= 320 for t, g in T["S"].items()), "등급이 늦게 시작하는 상품이 있다"
     if a.selftest:                                  # §9-1 뒤를 잘라도 앞이 같은가
         cut = "2022-06-30"; Z = build(A, B, a.out, a.jobs, cut=cut); lim = 20220515; bad = []
         for t in T["S"]:
