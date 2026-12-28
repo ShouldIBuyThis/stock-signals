@@ -151,7 +151,7 @@ def main():
     OUT["아무 날 QQQ"] = anyN; print("아무 날 QQQ(비용 뒤)", {h: [pc(v) for v in anyN[h].values()] for h in CORE})
     # ── 개별주 사건 ──
     sec = s.E["sector"].to_numpy(object); en = np.array([pos.get(int(x), -1) for x in s.di[:, 1]]); us = (s.mk == "US") & (s.kind == "주식") & (s.g("grade")[:, 0] == 5) & s.buy[:, 1] & s.safe(20) & (en > 260); us &= (s.di[:, 1] >= 20150101); watch = s.E["watch"].to_numpy(bool); I = np.where(us)[0]; print("미국 강한매수 사건", len(I), "· 관심종목", int(watch[I].sum()))
-    tk = np.array([theme(s.t[i], sec[i], en[i]) for i in I]); tj = np.array([P.ix[t] for t in tk]); uj = np.array([U.ix.get(t, -1) for t in tk]); ow = (s.O[I, 1].copy(), s.O[I, 1:22].copy(), pd.DataFrame(s.C[I, 1:22]).ffill(axis=1).to_numpy()); far = s.last[I][:, None] < np.arange(1, 22); ow[2][far] = np.nan
+    tk = np.array([theme(s.t[i], sec[i], en[i]) for i in I]); tj = np.array([P.ix[t] for t in tk]); uj = np.array([U.ix.get(t, -1) for t in tk]); ow = (s.O[I, 1].copy(), s.O[I, 1:22].copy(), pd.DataFrame(s.C[I, 1:22]).ffill(axis=1).to_numpy().copy()); far = s.last[I][:, None] < np.arange(1, 22); ow[2][far] = np.nan
     S = Set("개별주", en[I], ow, *ctr(N, en[I]), grab(N, tj, en[I]), s.cb[I], None, d, G, k=s.t[I]); S.cs = None; csm = s.cs[I]
     S.own_h = lambda h: ow[2][:, h] * (1 - csm[:, h + 1]) / (ow[0] * (1 + s.cb[I])) - 1
     form = (s.g("up")[I, 0] > 0) | (s.g("cdl")[I, 0] > 0); ld = lambda f: np.where(uj >= 0, lead[f][en[I] - 1, np.maximum(uj, 0)], False); L3 = ld(2 / 3); W0 = ~watch[I]
