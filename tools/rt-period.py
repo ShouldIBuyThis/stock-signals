@@ -3,7 +3,7 @@
 
 규칙·체결·비용은 기존 도구의 것을 그대로 돌린다(ar-forward · es-switch · pf-lib · kd-lab · dv-lab). 여기서 새로 정하는 매매 규칙은 없다.
 교집합형은 이미 시험한 칸 가운데 앞 기간(①) 성적만 보고 하나씩 골랐다: TQQQ 강한다중+회복·10일·+3% / 미국 교차3·20일 / 국장 정예·20일.
-  --selftest · --part us --a sig·env2·acct --b ev·env · --part etf --a sig·env2 --b us.pkl · --part kr --a kr.pkl --b us.pkl
+  --selftest · --part us --a sig·env2·acct --b ev·env · --part etf|spy --a sig·env2 --b us.pkl · --part kr --a kr.pkl --b us.pkl
 """
 import argparse, base64, gzip, importlib.util, json, os, pickle, sys
 import numpy as np, pandas as pd
@@ -66,6 +66,16 @@ def part_etf(rot, us):
     put("PE", o)
 
 
+def part_spy(rot, us):
+    """ETF 로봇 세 개와 같은 계좌(2012년 시작 · 비용 · 해마다 22% 세금)에 SPY만 담은 값. QQQ가 앞 연구와 똑같이 나올 때만 쓴다."""
+    E = mod("ess", "es-switch.py"); L = E.L; D = E.load(rot, us); P = D["P"]; d = P.d; U = pickle.load(open(os.path.join(us, "us.pkl"), "rb"))["day"]; a, b = int(np.searchsorted(d, E.SPAN["①"][0])), int(np.searchsorted(d, E.SPAN["②"][1], "right")); j = P.ix["QQQ"]
+    o = U["SPY"]; f = pd.DataFrame(o["x"].astype(float), columns=["Open", "High", "Low", "Close", "Volume"], index=pd.to_datetime([str(x) for x in o["d"]])); f["Div"] = pd.Series({pd.Timestamp(str(x)): y for x, y in o["div"]}).reindex(f.index).fillna(0.); S = L.Panel({"SPY": L.clean(L.frame({"df": f}))[0]}, d)
+    run = lambda **k: float(E.account(P, D["cash"], a, b, P.first, E.fixed({"QQQ": 1.}), **k)["eq"][-1]); q, qt = run(), run(tax=True); assert abs(q - 135661962) < 1, q
+    for m in ("O", "H", "L", "C", "V", "on", "id"): getattr(P, m)[:, j] = getattr(S, m)[:, 0]
+    s = E.account(P, D["cash"], a, b, P.first, E.fixed({"QQQ": 1.})); t = E.account(P, D["cash"], a, b, P.first, E.fixed({"QQQ": 1.}), tax=True); e = np.asarray(s["eq"]) / E.SEED; dd = lambda x: float((x / np.maximum.accumulate(x) - 1).min())
+    print("QQQ", q, qt, "SPY", float(s["eq"][-1]), float(t["eq"][-1]), "낙폭", dd(e)); put("PS", {"d": [int(x) for x in d[a:b]][::21] + [int(d[b - 1])], "QQQ": [q, qt], "SPY": [float(s["eq"][-1]), float(t["eq"][-1])], "낙폭": dd(e), "선": rd(np.r_[np.asarray(t["eq"])[::21], t["eq"][-1]] / 1e4)})
+
+
 def part_kr(own, us):
     L = mod("arl2", "ar-lib.py"); KR, U = pickle.load(open(os.path.join(own, "kr.pkl"), "rb")), pickle.load(open(os.path.join(us, "us.pkl"), "rb"))["day"]
     def fr(o): f = pd.DataFrame(o["x"].astype(float), columns=["Open", "High", "Low", "Close", "Volume"], index=pd.to_datetime([str(x) for x in o["d"]])); f["Div"] = pd.Series({pd.Timestamp(str(a)): b for a, b in o["div"]}).reindex(f.index).fillna(0.) if o["div"] else 0.; return L.clean(L.frame({"df": f}))[0]
@@ -90,4 +100,4 @@ def part_kr(own, us):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); [ap.add_argument(x) for x in ("--part", "--a", "--b")]; ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); np.seterr(all="ignore"); import warnings; warnings.filterwarnings("ignore"); selftest()
-    if a.part: {"us": part_us, "etf": part_etf, "kr": part_kr}[a.part](a.a, a.b)
+    if a.part: {"us": part_us, "etf": part_etf, "spy": part_spy, "kr": part_kr}[a.part](a.a, a.b)
