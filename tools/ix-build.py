@@ -6,6 +6,7 @@
 사용: python tools/ix-build.py --raw /tmp/lab-data/raw.pkl --out /tmp/ix [--fresh] [--shard 0/2] [--jobs 4] [--selftest] [--few 0]
 """
 import argparse
+import gc
 import hashlib
 import importlib.util
 import json
@@ -38,7 +39,7 @@ def init(path):
 
 
 def work(t):
-    S = _S; o = S["stocks"][t]; p = S["P"][t]; m, d, day, c, liq = p["m"], p["d"], p["day"], p["c"], p["liq"]; w = np.where(liq)[0]
+    S = _S; o, p = pickle.load(open(os.path.join(S["dir"], t + ".pkl"), "rb")); m, d, day, c, liq = p["m"], p["d"], p["day"], p["c"], p["liq"]; w = np.where(liq)[0]
     if not len(w): return t, None, "대상일 없음"
     try: r, h, cat = B.rows_of(o, d, max(int(w[0]) - 10, 30), S)
     except Exception as e: return t, None, "지표 " + str(e)[:80]
@@ -69,17 +70,18 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
         for s, f in o.get("splits", []): ml[p["day"] < s] *= f
         p["mult"] = ml; P[t] = p
         if fresh and o.get("role", "").startswith("상위") : p["liq"] = p["liq"] & (p["day"] >= "2016-01-01")      # 상위 모음은 2016년부터만 쓴다
-    X = B.cross(P); q = cutf(ext["QQQ"]).astype(float); vx = {i.strftime("%Y-%m-%d"): round(float(v), 4) for i, v in cutf(ext["^VXN"])["Close"].items() if v == v}
+    q = cutf(ext["QQQ"]).astype(float); vx = {i.strftime("%Y-%m-%d"): round(float(v), 4) for i, v in cutf(ext["^VXN"])["Close"].items() if v == v}
     f0 = (M._fetch_daily, M.drop_unclosed, M.drop_invalid_price_rows, M._refetch_if_gaps, M.restore_52w_blocks); B.patch(q); M.HIST_DAYS = len(q) - 70; mk = M.market_state("QQQ"); card = M.prepare_qqq_card(M.analyze("QQQ", "나스닥100 ETF", "시장 기준"), [], False)
     M._fetch_daily, M.drop_unclosed, M.drop_invalid_price_rows, M._refetch_if_gaps, M.restore_52w_blocks = f0; slim, s0 = [], "2006-11-01" if fresh else "2015-11-01"
     for t, p in P.items():
         if st[t].get("watch") and p["m"] == "US": ma = pd.Series(p["c"]).rolling(20).mean(); slim.append({"ticker": t, "_hist": [[a, round(float(b), 2), None, None, None, None if x != x else round(float(x), 2)] for a, b, x in zip(p["day"], p["c"], ma) if a >= s0]})
     D = json.load(open(os.path.join(ROOT, "signals.json"))); ctx = os.path.join(tmp, "ctx.json"); json.dump({**{k: v for k, v in D.items() if not isinstance(v, (list, dict))}, "hist_fields": B.F, "stocks": slim, "qqq_card": {"hist": card["hist"]}, "market": {}, "vxn_by_date": vx}, open(ctx, "w"), ensure_ascii=False)
     js = lambda f: json.loads(subprocess.run(["node", "--max-old-space-size=3000", "tools/pf-eval.js", ctx, f], cwd=ROOT, capture_output=True, text=True, check=True).stdout); lg = js("--light"); qt = {int(d.replace("-", "")): v for d, v in js("--market").items()}; assert len(qt) > 1000 or cut, "나스닥 등급이 비었다"; code = {"🟢": 1, "🔵": 1, "🟠": 2, "🔴": 3, "⚪": 0}
-    S = {"stocks": {t: {k: v for k, v in o.items() if k != "df"} for t, o in st.items() if t in P}, "P": P, "X": X, "mkt": mk, "qmap": M.market_hist_map(mk), "vxn": vx, "ctx": ctx, "light": {k: code[v] for k, v in lg.items()}}; pth = os.path.join(tmp, "S.pkl"); pickle.dump(S, open(pth, "wb"), protocol=4)
+    S = {"dir": tmp, "mkt": mk, "qmap": M.market_hist_map(mk), "vxn": vx, "ctx": ctx, "light": {k: code[v] for k, v in lg.items()}}; pth = os.path.join(tmp, "S.pkl"); pickle.dump(S, open(pth, "wb"), protocol=4)
     h = lambda t: int(hashlib.sha1(("ix|" + t).encode()).hexdigest(), 16); order = sorted((t for t in P if P[t]["liq"].any() and not (fresh and st[t].get("role") == "관심")), key=lambda t: -int(P[t]["liq"].sum()))
     if shard: order = [t for t in order if h(t) % shard[1] == shard[0]]
-    print(f"준비 {time.time() - t0:.0f}초 · 종목 {len(P)} → 만들 종목 {len(order)}", flush=True); out, why = {}, {}
+    np_, sector = len(P), PB.sector_flow(P, st); [pickle.dump(({k: v for k, v in st[t].items() if k != "df"}, P[t]), open(os.path.join(tmp, t + ".pkl"), "wb"), protocol=4) for t in order]; P.clear(); gc.collect()      # 종목마다 따로 저장 — 작업자는 자기 종목만 읽는다(메모리)
+    print(f"준비 {time.time() - t0:.0f}초 · 종목 {np_} → 만들 종목 {len(order)}", flush=True); out, why = {}, {}
     with Pool(jobs, initializer=init, initargs=(pth,)) as pool:
         for k, (t, z, err) in enumerate(pool.imap_unordered(work, order)):
             if err: why.setdefault(err, []).append(t); continue
@@ -88,12 +90,24 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
     ix = {}
     for k in ("QQQ", "SPY", "069500.KS"):
         x = cutf(ext[k] if k in ext else st[k]["df"]).astype(float).dropna(subset=["Close"]); c = x["Close"].to_numpy(); ix[k] = {"day": np.array([int(i.strftime("%Y%m%d")) for i in x.index]), "O": x["Open"].to_numpy(), "C": c, "lvl": L.levels(c)}
-    for f in ("S.pkl", "ctx.json"): os.remove(os.path.join(tmp, f))
-    print("못 만든 종목", {a: (len(b), b[:4]) for a, b in why.items()}, "· 만든 종목", len(out), f"· {time.time() - t0:.0f}초"); return {"S": out, "index": ix, "qt": qt, "sector": PB.sector_flow({t: p for t, p in P.items()}, st), "fresh": fresh}
+    for f in ("S.pkl", "ctx.json", *(t + ".pkl" for t in order)): os.remove(os.path.join(tmp, f))
+    print("못 만든 종목", {a: (len(b), b[:4]) for a, b in why.items()}, "· 만든 종목", len(out), f"· {time.time() - t0:.0f}초"); return {"S": out, "index": ix, "qt": qt, "sector": sector, "fresh": fresh}
+
+
+def merge(fs, out):
+    """조각 표 합치기 — 종목이 겹치면 안 되고 시장 자료는 같아야 한다."""
+    T = None
+    for f in fs:
+        Z = pickle.load(open(f, "rb"))
+        if T is None: T = Z; continue
+        assert not set(T["S"]) & set(Z["S"]) and T["fresh"] == Z["fresh"] and T["qt"] == Z["qt"] and all(np.array_equal(T["index"][k]["C"], Z["index"][k]["C"]) for k in T["index"]), "조각이 맞지 않는다"
+        assert T["sector"] == Z["sector"], "업종 흐름이 다르다"; T["S"].update(Z["S"])
+    os.makedirs(out, exist_ok=True); pickle.dump(T, open(os.path.join(out, "tab.pkl"), "wb"), protocol=4); print("합친 종목", len(T["S"]))
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--raw", required=True); ap.add_argument("--out", required=True); ap.add_argument("--fresh", action="store_true"); ap.add_argument("--shard"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--few", type=int, default=0); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--raw"); ap.add_argument("--merge", nargs="+"); ap.add_argument("--out", required=True); ap.add_argument("--fresh", action="store_true"); ap.add_argument("--shard"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--few", type=int, default=0); a = ap.parse_args()
+    if a.merge: return merge(a.merge, a.out)
     os.makedirs(a.out, exist_ok=True); tmp = os.path.join(a.out, "_tmp"); os.makedirs(tmp, exist_ok=True); raw = pickle.load(open(a.raw, "rb")); h = lambda t: hashlib.sha1(t.encode()).hexdigest(); W = [t for t, o in raw["stocks"].items() if o.get("watch")]; N = sorted((t for t, o in raw["stocks"].items() if not o.get("watch")), key=h)
     if a.selftest:                                  # §9-1 뒤를 잘라도 앞이 같은가
         pick = set(N[:50] + sorted(W, key=h)[:16] + ["SPY"]) | {t for t in W if B.mkt(t) == "US"}; cut, lim = "2023-06-30", 20230519; x, y = run(raw, a.jobs, tmp, a.fresh, only=pick), run(raw, a.jobs, tmp, a.fresh, cut=cut, only=pick); bad = n = 0
