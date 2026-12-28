@@ -49,7 +49,7 @@ def main():
                     j = k - 1; g = z["sig"][j]; c = z["code"].get(j, ("", "", "")); m = float(z["mult"][k]); e = int(np.searchsorted(z["day"], x)); assert not s or int(z["day"][j]) == s, (b, t, s, int(z["day"][j]))
                     if t not in hb: hb[t] = X.hits(z)[0][10]
                     h = cell(z, X, j); assert (h[0] if h else -1) == int(hb[t][j]), ("적중률 두 계산", t, d, h, int(hb[t][j]))
-                    o = {"s": int(z["day"][j]), "g": int(g[0]), "q": int(g[X.J["tier"]]), "c": c[0], "u": c[1], "m": c[2], "h": h, "p": round(float(z["O"][k]) * m, 4), "xp": round(float(z["C"][e]) * float(z["mult"][e]), 4) if e < len(z["day"]) and z["day"][e] == x else None}
+                    o = {"n": e - k, "s": int(z["day"][j]), "g": int(g[0]), "q": int(g[X.J["tier"]]), "c": c[0], "u": c[1], "m": c[2], "h": h, "p": round(float(z["O"][k]) * m, 4), "xp": round(float(z["C"][e]) * float(z["mult"][e]), 4) if e < len(z["day"]) and z["day"][e] == x else None}
             if i is not None and b in ("x2", "x3", "r4", "r5"): o["v"] = int(sum(int(ev.ev[n][i, 0]) << n for n in range(6))); o["au"] = int(ev.gold[i, 0]); o["hr"] = [round(float(ev.hr[i]) * 100), int(np.nan_to_num(ev.nh[i]))]; o["bb"] = round(float(ev.g("bb_pos")[i, 0]), 1)
             if b in ("e2", "x1", "r5", "r1", "r2"):
                 k = int(np.searchsorted(qd, d)) - 1
