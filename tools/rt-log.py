@@ -77,7 +77,7 @@ def run(rot, stk):
                 p = raw(k).get(q["d"], (None,))[0] if i is None else float(ev.O[i, 1] * ev.mult[i]); by[(k, q["d"])] = {"k": k, "n": n, "g": g, "s": int(d[s]), "d": q["d"], "p": R4(p), "a": round(z["a"], 2), "e": e, "i": i}
             for z in q["sell"]:
                 w = by.pop((z["k"], z["d"])); i = w.pop("i"); xp = float(ev.C[i, ev.di[i].tolist().index(q["d"])] * ev.mult[i]) if i is not None and q["d"] in ev.di[i] else (raw(z["k"]).get(q["d"], (None, None))[0 if z["why"] in ("50일선 아래",) or w["g"] == "bull" else 1] if i is None else None)
-                if z["why"] == "익절": xp = max(raw(z["k"])[q["d"]][0], w["p"] * (1 + FW.KIND[w["g"]][3])) if q["d"] != z["d"] else w["p"] * (1 + FW.KIND[w["g"]][3])
+                if z["why"] == "익절": o1 = raw(z["k"]).get(q["d"]); xp = None if w["p"] is None or o1 is None else w["p"] * (1 + FW.KIND[w["g"]][3]) if q["d"] == z["d"] else max(o1[0], w["p"] * (1 + FW.KIND[w["g"]][3]))   # 상장 전 합성 구간은 실제 값이 없다 → 비워 둔다
                 T.append({**w, "x": q["d"], "xp": R4(xp), "r": z["r"], "why": z["why"], "out": round(z["a"] * (1 + z["r"]), 2)})
             M += [[q["d"], *z] for z in q["miss"] if q["d"] >= 20240101]
         # 그림: 최근 매매 앞뒤 종가
