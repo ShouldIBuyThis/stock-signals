@@ -131,10 +131,23 @@ def selftest(P):
     day = P["QQQ"]["day"]; n = len(day); L = {t: legs(P, t, day) for t in ("QQQ", "QLD")}; e = np.array([n - 300]); a, b = holdmask(e, 5, n); base = (L["QQQ"][0], L["QQQ"][1], C1); r = overlay(L, base, "QLD", 1., a, b)[0]; q = P["QQQ"]; z = P["QLD"]; i = n - 299; j = int(np.searchsorted(z["day"], day[i])); want = q["O"][i] / q["C"][i - 1] * z["C"][j + 5] / z["O"][j] ; got = float(np.prod(1 + r[i:i + 6])); fee = C1 + C3; back = r[i + 6] - ((1 + base[0][i + 6]) * (1 + base[1][i + 6]) - 1); print("  [시험] 들고 있는 날", int(a[0].sum()) == 6 and int(b[0].sum()) == 5, "· 손계산(살 때 비용)", abs(got / want - (1 - fee)) < 2e-4, "· 되돌린 다음 날 비용", abs(back + fee) < 1e-12); r0 = overlay(L, base, "QLD", 0., a, b)[0]; print("  [시험] 비중 0이면 QQQ와 같음", np.allclose(r0, (1 + base[0]) * (1 + base[1]) - 1), "· 세금", abs(taxed(np.array([20200101, 20210101]), np.array([.5, 0.])) - (1.5 - .22 * .25)) < 1e-9)
 
 
+def rsi_confirm(P):
+    """사전 등록 §8의 R 사건 — 고정한 규칙을 확인 구간에서 한 번. 문턱 25~35는 나란히 적기만 한다."""
+    day = P["QQQ"]["day"]; n = len(day); c = P["QQQ"]["C"]; b = 100 - F.rsi(c); L = {t: legs(P, t, day) for t in ("QQQ", "QLD", "TQQQ")}; rf = cash(P, day); base = (L["QQQ"][0], L["QQQ"][1], C1); q = (1 + base[0]) * (1 + base[1]) - 1
+    for nm, lo, hi in (("확인 2007~2015", 20070101, 20151231), ("확인 2000~2006(QLD 합성)", 20000101, 20061231), ("탐색 2016~2026(참고)", *EX)):
+        a0, a1 = int(np.searchsorted(day, lo)), int(np.searchsorted(day, hi, side="right")); W = slice(a0, a1); w = a1 - a0; qc, qd = st(q[W]); D = day[W]; half = [slice(a0, a0 + w // 2), slice(a0 + w // 2, a1)]; s = F.shifts(w, 1000, seed=5); print(f"\n■ {nm} · QQQ 연 {F.pc(qc, 1)} 낙폭 {F.pc(qd, 1)} 세후 {taxed(D, q[W], once=True):.2f}배 · QLD 합성 날 {int(L['QLD'][2][W].sum())}/{w}")
+        for th in (70, 75, 72, 68, 65):
+            E = F.events(b, th); e = E[(E >= a0) & (E < a1 - 1)]; a, bb = holdmask(e, 40, n); r = overlay(L, base, "QLD", .3, a, bb)[0]; x, d = st(r[W]); hh = [st(r[k])[0] - st(q[k])[0] for k in half]; sa, sb = holdmask(F.shifted(e[None, :], s[:, None], a0, w), 40, n); p = float((st(overlay(L, base, "QLD", .3, sa, sb)[:, W])[0] >= x).mean()); r1, _ = sma_base(P, L, day, e, 0, rf, False); r2, _ = sma_base(P, L, day, e, 40, rf, True); c1, d1 = st(r1[W]); c2, d2 = st(r2[W]); sw = overlay(L, (rf / 2, rf / 2, .0002), "QQQ", 1., a, bb)[0]; c3, d3 = st(sw[W]); f = {h: F.fwd(P["QQQ"], h)[e] for h in (5, 20, 40, 60)}; z = {h: F.over(F.fwd(P["QQQ"], h), day, lo, hi) for h in f}
+            print(f"  RSI {100 - th} 이하 {len(e)}건 | 한 건: " + " ".join(f"{h}일 {F.pc(float(np.nanmean(f[h])), 1)} 승률 {np.nanmean(f[h] > 0) * 100:.0f}% 최악 {F.pc(float(np.nanmin(f[h])), 0)} 초과 {F.pc(float(np.nanmean(z[h][e])), 1)}(p {float((np.nanmean(z[h][F.shifted(e[None, :], s[:, None], a0, w)], 1) >= np.nanmean(z[h][e])).mean()):.3f})" for h in f)); print(f"     수익형 QLD 30%·40일 연 {F.pc(x, 1)} ({F.pc(x - qc, 1)}, 앞/뒤 {F.pc(hh[0], 1)}/{F.pc(hh[1], 1)}) 낙폭 {F.pc(d, 1)} p {p:.3f} 세후 {taxed(D, r[W]):.2f}배 | 방어형 연 {F.pc(c2, 1)} 낙폭 {F.pc(d2, 1)} = QQQ의 {d2 / qd * 100:.0f}% (단순 200일선 {F.pc(c1, 1)}/{F.pc(d1, 1)}) | 스윙 QQQ 40일 계좌 연 {F.pc(c3, 1)} 낙폭 {F.pc(d3, 1)}")
+            if th == 70:
+                print("     사건:", " ".join(f"{day[i]}:{F.pc(v, 0)}" for i, v in zip(e, f[40]))); ym = D // 100; first = np.r_[True, ym[1:] != ym[:-1]]; dq = dca_end(q[W], first, lo, hi)[0]; aa, ab = holdmask(e, 60, n); v = dca_end(overlay(L, base, "QLD", .5, aa, ab)[0][W], first, lo, hi)[0]; print(f"     적립 QQQ + QLD 50%·60일: 5년 {len(dq)}개 가운데 {np.mean(v > dq) * 100:.0f}% 이김 (중앙 {F.pc(float(np.median(v / dq - 1)), 1)}, 최악 {F.pc(float((v / dq - 1).min()), 1)})") if len(dq) else None
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--px", required=True); ap.add_argument("--tab", nargs="+"); ap.add_argument("--cell", default="x3|15|켜짐"); ap.add_argument("--confirm"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); t0 = time.time(); P = pickle.load(open(a.px, "rb")); S, _ = F.load(a.tab)
+    ap = argparse.ArgumentParser(); ap.add_argument("--px", required=True); ap.add_argument("--tab", nargs="+"); ap.add_argument("--cell", default="x3|15|켜짐"); ap.add_argument("--confirm"); ap.add_argument("--rsi", action="store_true"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); t0 = time.time(); P = pickle.load(open(a.px, "rb")); S = {} if a.rsi else F.load(a.tab)[0]
     if a.selftest: selftest(P)
     if a.confirm: u, t, w, h = a.confirm.split("|"); run(P, S, a.cell, 20070101, 20151231, "확인", {"수익": (u, t, float(w), int(h))})
+    elif a.rsi: rsi_confirm(P)
     else: run(P, S, a.cell, *EX, "탐색")
     print(f"끝 {time.time() - t0:.0f}초")
 
