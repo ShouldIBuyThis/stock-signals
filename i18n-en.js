@@ -25,7 +25,7 @@
     '테슬라': 'Tesla', '포니AI': 'Pony AI', '컨스텔레이션에너지': 'Constellation Energy', '블룸에너지': 'Bloom Energy', 'GE버노바': 'GE Vernova',
     '이오스에너지': 'Eos Energy', 'TIGER 미국AI전력SMR': 'TIGER US AI Power SMR', '금광주 3x': 'Gold Miners 3x', '금 현물 ETF': 'Gold ETF',
     '퍼스트마제스틱실버': 'First Majestic Silver', '엑슨모빌': 'ExxonMobil', '셰브론': 'Chevron', '미국 원유 ETF': 'US Oil ETF',
-    '농산물 ETF': 'Agriculture ETF', 'MP머티리얼즈': 'MP Materials', '에너지퓨얼스': 'Energy Fuels', '비트마인': 'BitMine',
+    '농산물 ETF': 'Agriculture ETF', 'MP머티리얼즈': 'MP Materials', '에너지퓨얼스': 'Energy Fuels', 'USA레어어스': 'USA Rare Earth', '비트마인': 'BitMine',
     '사이퍼마이닝': 'Cipher Mining', '테라울프': 'TeraWulf', '허트8': 'Hut 8', '웰타워(헬스케어 리츠)': 'Welltower (healthcare REIT)',
     '아이온큐': 'IonQ', '디웨이브': 'D-Wave', '인플렉션': 'Infleqtion', '리게티컴퓨팅': 'Rigetti Computing', '퀀티넘': 'Quantinuum',
     '로켓랩': 'Rocket Lab', '스페이스X': 'SpaceX', '플래닛랩스': 'Planet Labs', '조비에비에이션': 'Joby Aviation', '레드와이어': 'Redwire',
@@ -40,7 +40,7 @@
     'SK텔레콤': 'SK Telecom', 'LG유플러스': 'LG Uplus', 'KB금융': 'KB Financial', '우리금융지주': 'Woori Financial', 'NH투자증권': 'NH Investment & Securities',
     '현대해상': 'Hyundai Marine & Fire', '다우데이타': 'Daou Data', '삼성바이오로직스': 'Samsung Biologics', '셀트리온': 'Celltrion',
     '삼성에피스홀딩스': 'Samsung Epis Holdings', 'SK이노베이션': 'SK Innovation', '고려아연': 'Korea Zinc', 'HL만도': 'HL Mando',
-    '로보티즈': 'Robotis', '현대모비스': 'Hyundai Mobis', '대한항공': 'Korean Air', '제주항공': 'Jeju Air', '진에어': 'Jin Air',
+    '로보티즈': 'Robotis', '현대모비스': 'Hyundai Mobis', '현대차2우B': 'Hyundai Motor 2nd Pref B', '기아': 'Kia', '대한항공': 'Korean Air', '제주항공': 'Jeju Air', '진에어': 'Jin Air',
     '트리니티항공': 'Trinity Air', '삼성전기': 'Samsung Electro-Mechanics', '하이브': 'HYBE',
     '한화에어로스페이스': 'Hanwha Aerospace', '현대로템': 'Hyundai Rotem',
     '호라이즌 로보틱스': 'Horizon Robotics', '화홍반도체': 'Hua Hong Semiconductor', 'SMIC(중신궈지)': 'SMIC', '센스타임': 'SenseTime'
