@@ -15,7 +15,7 @@ def main():
     for n, b, cs, g, q in rows:
         i = D.pick(L.mask(b, cs) & w & K[g]); u = np.unique(day[i]); print(f"\n■ {n}: {b} + {' + '.join(cs) or '없음'} · {L.OUT[q]}")
         if not len(i): print("  0건"); continue
-        t = pd.to_datetime(u.astype(str)); gap = np.diff(np.r_[pd.Timestamp(str(a.y0)).value, t.asi8, end.value]) / 864e11; m = len(set(u // 100)); r = R[i, q]; ok = np.isfinite(r); j = int(gap.argmax()); G2 = [pd.Timestamp(str(a.y0)), *t, end]
+        t = pd.to_datetime(u.astype(str)); m = len(set(u // 100)); r = R[i, q]; ok = np.isfinite(r); G2 = [pd.Timestamp(str(a.y0)), *t, end]; gap = np.array([(y - x).days for x, y in zip(G2, G2[1:])]); assert gap.sum() == (end - G2[0]).days; j = int(gap.argmax())
         print(f"  {len(i)}건 · {len(u)}일 · 켜진 달 {m}/{months} · 가장 긴 공백 {gap[j] / 30.4:.1f}달({G2[j]:%Y-%m-%d}~{G2[j + 1]:%Y-%m-%d}) · 관심종목 결과(참고) {int(ok.sum())}건 승률 {100 * (r[ok] > 0).mean():.0f}% 평균 {100 * r[ok].mean():.1f}% 최악 {100 * r[ok].min():.0f}%")
         print("  해마다(일/건):", " ".join(f"{y}:{len(set(u[u // 10000 == y]))}/{int((day[i] // 10000 == y).sum())}" for y in range(a.y0 // 10000, 2027)))
         for d in u[-4:]: s = [D.names[D.c['tid'][k]] for k in i if day[k] == d]; print(f"  {d}: {len(s)}종목 {', '.join(map(str, s[:6]))}{' …' if len(s) > 6 else ''}")
