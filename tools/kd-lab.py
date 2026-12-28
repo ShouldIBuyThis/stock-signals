@@ -288,6 +288,16 @@ def study(D, out):
         q = Z[n, "교차 근거", "지연"]
         if len(q.t) < MIN: continue
         for lab, tp, sl in [("익절 " + x, x, None) for x in TPS] + [("손절 " + x, None, x) for x in SLF + ["VWAP 이탈"] + SLD]: r, k = q.run("1일", tp, sl); a, b = q.cmp(k); c = cell(r, a, b, q.day, SPH); res["청산60"][f"{n}|{lab}"] = c; print(f"  {n} {lab:<12} {txt(c)}")
+    # ETF는 업종(테마)이 없어 '주도 테마·교차 근거'를 만들 수 없다 → '그대로'만, 판정 칸에는 넣지 않고 따로 적는다(사전 등록 §6)
+    res["ETF"] = {}; print("== ETF 따로 보기(그대로 · 지연) — 판정에 넣지 않음")
+    for n in ("H1", "H2", "H3"):
+        q = Z[n, "그대로", "지연"]; e = np.array([B.t[x] for x in X.j[q.j]])
+        for g in (4, 5):
+            w = q.g == g
+            if w.sum() < 20: print(f"  {n} {GRP[g]} {int(w.sum())}건 — 너무 적음"); continue
+            for h in HH: r, k = q.hold(h); a, b = q.cmp(k); c = cell(r[w], a[w], b[w], q.day[w], SPH); res["ETF"][f"{n}|{GRP[g]}|{h}"] = c; print(f"  {n} {GRP[g]:<7} {h:<5} {txt(c)}")
+            for lab, tp, sl in [("익절 " + x, x, None) for x in TPS] + [("손절 " + x, None, x) for x in SLF + ["VWAP 이탈"] + [z for z in SLD if z != "테마 동반 약세"]]: r, k = q.run("1일", tp, sl); a, b = q.cmp(k); c = cell(r[w], a[w], b[w], q.day[w], SPH); res["ETF"][f"{n}|{GRP[g]}|{lab}"] = c; print(f"  {n} {GRP[g]:<7} {lab:<12} {txt(c)}")
+            print("   많이 나온 것", {t: int(m) for t, m in zip(*[z[:6] for z in (lambda u, m: (u[np.argsort(-m)], np.sort(m)[::-1]))(*np.unique(e[w], return_counts=True))])})
     # 15:10 판정과 실제 종가 판정이 얼마나 같은가: 60분봉 14시 봉 종가(15시 직전)로 본 대장주 조건
     dj = X.j; T = len(X.d); D1 = E["D1"][X.off:][:, dj]; r5 = X.C[:, :, 5] / X.pc - 1; v5 = X.val[:, :, 5]; vr = v5 / B.v20[X.off:][:, dj]; ld = X.lead[:, :, 5]; early = (r5 >= .03) & (r5 <= .15) & (vr >= 2.6) & ld & X.ok; both = D1 & X.ok; res["종가판정"] = {"실제": int(both.sum()), "14시까지로 찾은 것": int((both & early).sum()), "14시까지 판정 수": int(early.sum())}; print("종가 매수 판정", res["종가판정"])
     try: res["5분"] = five(D, B); print("== 5분봉(최근 60일 · 탐색)"); [print("  ", k, v) for k, v in res["5분"].items()]
