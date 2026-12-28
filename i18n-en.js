@@ -23,7 +23,7 @@
     '팔로알토네트웍스': 'Palo Alto Networks', '어플라이드옵토': 'Applied Optoelectronics', '코닝': 'Corning', '루멘텀': 'Lumentum',
     '시에나': 'Ciena', '크레도테크놀로지': 'Credo Technology', '코히런트': 'Coherent', 'KODEX 미국AI광통신네트워크': 'KODEX US AI Optical Network',
     '테슬라': 'Tesla', '포니AI': 'Pony AI', '컨스텔레이션에너지': 'Constellation Energy', '블룸에너지': 'Bloom Energy', 'GE버노바': 'GE Vernova',
-    '이오스에너지': 'Eos Energy', 'TIGER 미국AI전력SMR': 'TIGER US AI Power SMR', '금광주 3x': 'Gold Miners 3x', '금 현물 ETF': 'Gold ETF',
+    '이오스에너지': 'Eos Energy', 'AI전력인프라 ETF': 'AI Power Infrastructure ETF', 'TIGER 미국AI전력SMR': 'TIGER US AI Power SMR', '금광주 3x': 'Gold Miners 3x', '금 현물 ETF': 'Gold ETF',
     '퍼스트마제스틱실버': 'First Majestic Silver', '엑슨모빌': 'ExxonMobil', '셰브론': 'Chevron', '미국 원유 ETF': 'US Oil ETF',
     '농산물 ETF': 'Agriculture ETF', 'MP머티리얼즈': 'MP Materials', '에너지퓨얼스': 'Energy Fuels', 'USA레어어스': 'USA Rare Earth', '비트마인': 'BitMine',
     '사이퍼마이닝': 'Cipher Mining', '테라울프': 'TeraWulf', '허트8': 'Hut 8', '웰타워(헬스케어 리츠)': 'Welltower (healthcare REIT)',

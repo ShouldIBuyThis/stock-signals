@@ -520,7 +520,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   });
   P.addEventListener("toggle", e => { if (e.target.open) C.draw(e.target); }, true);
   pk.addEventListener("keydown", e => { if (e.key !== "Enter" || !e.target.matches("input")) return; e.preventDefault(); const b = pk.querySelector("[data-ai-tk]"); if (b) b.click(); });
-  $("form").addEventListener("submit", e => { e.preventDefault(); const i = $(".ai-f input"), t = i.value.trim(); if (!t) return; i.value = ""; free(t); });
+  $("form").addEventListener("submit", e => { e.preventDefault(); const i = $(".ai-f input"), t = i.value.trim(); if (!t) return; i.value = ""; if (window.__robotUi && window.__robotUi.ask(t)) return; free(t); });   /* 로봇을 따라 하는 중이면 로봇 규칙으로 먼저 답한다(robot-ui.js) */
   document.addEventListener("keydown", e => { if (e.key === "Escape" && AI.open && !modal.classList.contains("on")) close(); });
   document.addEventListener("cu-eco", () => [].forEach.call(logEl.querySelectorAll('[data-w="eco"]'), n => n._fn && n._fn()));
   /* 메뉴를 옮기면 대화는 두고 위쪽 '메뉴' 표시만 바꾼다 */
@@ -531,7 +531,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 
   fab.innerHTML = `${IC.ai}<span data-noi18n>${K("AI 비서", "AI")}</span>`; 
   fab.onclick = () => (AI.open ? close() : window.openAdvisor());
-  window.__aiKit = { AI, GM, facts, vet, namesIn, plan: D.plan, answer, ANS, HEAD, open, close, question, free, hint, tipShow, menuNow, Qs, ASK, tipOn };
+  window.__aiKit = { AI, GM, facts, vet, namesIn, plan: D.plan, answer, ANS, HEAD, open, close, question, free, hint, tipShow, menuNow, Qs, ASK, tipOn, push, send, mine: t => MINE.test(t) };
   /* 첫 방문: 자료가 그려진 뒤 한 번 */
   let n0 = 0; const t0 = setInterval(() => { if (state.data && document.querySelector("#tabs")) { clearInterval(t0); hint(menuNow); } else if (++n0 > 60) clearInterval(t0); }, 500);
 })();

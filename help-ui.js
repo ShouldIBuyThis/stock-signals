@@ -310,6 +310,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     A: ["vio", '<path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/>'],
     B: ["blue", '<path d="M7 4v3M7 14v3M17 7v3M17 17v3"/><rect x="4.800" y="7" width="4.400" height="7" rx="1"/><rect x="14.800" y="10" width="4.400" height="7" rx="1"/>'],
     C: ["mint", '<path d="M3.500 18c3.500 0 4-6.500 7.500-6.500S15.500 14 20.500 6"/><path d="M3.500 21h17" opacity=".45"/>'],
+    robot: ["blue", '<rect x="5" y="8" width="14" height="11" rx="3.500"/><path d="M12 8V4.500M9.500 13v1.500M14.500 13v1.500M2.800 12.500v3M21.200 12.500v3"/>'],
     hv: ["blue", '<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M10.300 9.200v5.600l4.700-2.800z" fill="currentColor"/>'],
     way: ["gray", '<path d="M12 20v-6M12 14c0-4-6-3-6-8M12 14c0-4 6-3 6-8"/><path d="M3.700 8.200 6 5.500l2.300 2.700M15.700 8.200 18 5.500l2.300 2.700"/>'],
     sig: ["gray", '<rect x="7.500" y="3" width="9" height="18" rx="4.500"/><circle cx="12" cy="7.500" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="16.500" r="1.300"/>'],
@@ -370,7 +371,9 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   /* 2026-12-25 사용자 지시 "모든 도움말 기본 접힘, 한 번에 한 항목만 펼치기, 영상은 펼친 후 재생할 때만 로딩".
      한 번에 한 항목만 펼친다 — 같은 단계에서 다른 줄을 열면 먼저 열려 있던 줄은 닫는다. 닫힐 때는 안쪽에 열어 둔 것도 같이 닫아, 다시 열면 접힌 상태로 시작한다.
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
-  let hvP = null, hvOpen = true;
+  let hvP = null, hvOpen = true, rbOpen = false;
+  /* 모의매매 로봇(실험실) — 펼칠 때만 robot-ui.js가 화면·기록을 받는다. 안쪽은 따로 그린 영역이라 여기의 '하나만 펼치기'가 닿지 않는다 */
+  const rbMount = () => { const el = document.getElementById("hxRobot"); if (el && window.__robotUi) window.__robotUi.help(el); };
   const hvMount = () => {
     const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=6"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
@@ -379,6 +382,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const d = e.target; if (!d || !d.matches || !d.matches("details")) return;
     const root = d.closest(".hx-sh"); if (!root) return;
     if (d.getAttribute("data-hx") === "hv") { hvOpen = d.open; if (d.open) hvMount(); return; }   /* STEP 영상은 기본 펼침(2026-12-26). 다른 줄을 열어도 닫지 않고, 목록만 받는다 — 재생 엔진·장면은 카드를 눌러 재생할 때 그 편만 받는다 */
+    if (d.getAttribute("data-hx") === "robot") { rbOpen = d.open; if (d.open) rbMount(); }
     if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }
     const up = d.parentElement.closest("details"), top0 = d.getBoundingClientRect().top;
     root.querySelectorAll("details[open]").forEach(o => { if (o !== d && o.getAttribute("data-hx") !== "hv" && !o.contains(d) && o.parentElement.closest("details") === up) o.open = false; });
@@ -399,6 +403,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     if (!gold && !valid && !rest.length) return origHtml;   // 알아볼 구역이 없으면 손대지 않는다
     css();
     let rows = recoRow(), sHtml = "", sN = 0;
+    if (window.__robotUi) { rows += row("robot", "모의매매 로봇 (실험실)", "", "지금이니 기능을 이렇게 써서 모의로 사고팔아 봤어요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
       [[".gh-eyebrow", "gold"], [".gh-cases-h", "strong"]].forEach(([q, k]) => gold.querySelectorAll(q).forEach(e => { const n = e.firstChild; if (n && n.nodeType === 3 && /^\s*[🏆💪]/u.test(n.nodeValue)) { n.nodeValue = noEmo(n.nodeValue); e.insertAdjacentHTML("afterbegin", mini(k)); } }));

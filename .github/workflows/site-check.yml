@@ -28,6 +28,10 @@ on:
       - 'i18n*.js'
       - 'hv-*.js'
       - 'hv-*.mp3'
+      - 'robot-*.js'
+      - 'robot-ui.css'
+      - 'robot-img/**'
+      - 'backtest/robot-*.json'
       - 'pattern_flags.py'
       - 'main.py'
       - 'backtest/peak-highlights.json'
@@ -37,6 +41,7 @@ on:
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
       - 'tools/test-rank-ui.js'
+      - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-peak-ui.js'
       - 'tools/test-opex-ui.js'
@@ -117,6 +122,11 @@ jobs:
         run: |
           node tools/test-rank-ui.js
           BROWSER=webkit node tools/test-rank-ui.js
+      - name: 모의매매 로봇(도움말 · AI 비서 · 새 날짜 · 받기 실패 · 영어 — 실제 구글은 부르지 않음)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-robot-ui.js
+          BROWSER=webkit node tools/test-robot-ui.js
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |
