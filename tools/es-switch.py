@@ -217,6 +217,11 @@ def study(D, out):
         res[n]["고른 것"] = {"기간별": slim(o), "세후": {s: t[s]["끝"] for s in SPAN}, "전체": {**y, "끝": float(w["eq"][-1]), "세후": float(wt["eq"][-1]), "비용": w["cost"], "매도승률": float(np.mean(np.array(m) > 0)) if m else None, "매도": len(m)}}
         # 화면용: 주마다 자산 + 최근 매매
         i = np.r_[np.arange(0, b - a, 5), b - a - 1]; res[n]["곡선"] = {"d": d[a:b][i].tolist(), "v": np.round(w["eq"][i] / 1e4, 1).tolist()}; res[n]["기록"] = [[int(d[x[0]]), x[1], x[2], round(x[3]), round(float(x[4]), 2), None if x[5] is None else round(x[5]), x[6]] for x in w["log"][-160:]]; res[n]["지금"] = dict(zip(AS + ["TQQQ 단타"], np.round(w["sh"][-1], 4).tolist()))
+    # 화면용(결과에는 영향 없음): 세금을 해마다 낸 계좌의 매매 전부 + 바꾼 까닭(20일 수익 평균: 기술 / 배당·방어)
+    F = D["X"]; g20 = lambda t: F.C[:, F.ix[t]] / np.r_[np.full(20, np.nan), F.C[:-20, F.ix[t]]] - 1; ga, gb = np.nanmean([g20(t) for t in ("XLK", "SMH")], 0), np.nanmean([g20(t) for t in ("XLF", "XLP", "XLU", "XLV")], 0); a, b = rng["①"][0], rng["②"][1]; i = np.r_[np.arange(0, b - a, 5), b - a - 1]
+    for n, (f, k) in mk.items():
+        wt = account(P, cash, a, b, first, f(), tax=True, note=None if n == "반등이" else (lambda t: f"{ga[t - 1]:.4f}|{gb[t - 1]:.4f}"), **k); assert abs(wt["eq"][-1] - res[n]["고른 것"]["전체"]["세후"]) < 1
+        res[n]["세후"] = {"기록": [[int(d[x[0]]), x[1], x[2], round(x[3]), round(float(x[4]), 2), None if x[5] is None else round(x[5]), x[6]] for x in wt["log"]], "곡선": np.round(wt["eq"][i] / 1e4, 1).tolist(), "지금": dict(zip(AS + ["TQQQ 단타"], np.round(wt["sh"][-1], 4).tolist())), "낸 세금": wt["tax"], "값": {x: round(float(P.C[b - 1, P.ix[x]]), 2) for x in AS}, "20일": [round(float(ga[int(D["wk"][-1])]), 4), round(float(gb[int(D["wk"][-1])]), 4)]}
     z = sorted(ps, key=ps.get); adj = {}; m = 0.
     for i, n in enumerate(z): m = max(m, min(1., ps[n] * (3 - i))); adj[n] = m
     print("  Holm p", {n: round(v, 3) for n, v in adj.items()}); res["Holm"] = adj; a, b = rng["①"][0], rng["②"][1]; i = np.r_[np.arange(0, b - a, 5), b - a - 1]

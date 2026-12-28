@@ -321,7 +321,7 @@ def book(d, b, k, r, t, val, seed=1e7, w=.2, mx=5):
         a = min(w * (cash + sum(h[2] for h in held)), cash)
         if a <= 0: miss += 1; continue
         cash -= a; e = int(b[i] + max(k[i], 0)); held.append((e, a * (1 + r[i]), a, t[i])); log.append([int(d[b[i]]), t[i], int(d[min(e, len(d) - 1)]), round(a), round(a * r[i])])
-    for h in sorted(held): cash += h[1]; eq[int(d[min(h[0], len(d) - 1)])] = cash
+    for h in sorted(held): held = [x for x in held if x is not h]; cash += h[1]; eq[int(d[min(h[0], len(d) - 1)])] = cash + sum(x[2] for x in held)
     v = np.array([seed] + [eq[x] for x in sorted(eq)]); x = np.array([z[4] for z in log]); s = max(1, len(v) // 300); return {"끝": float(cash), "n": len(log), "승률": float((x > 0).mean()) if len(x) else np.nan, "낙폭": float((v / np.maximum.accumulate(v) - 1).min()), "log": log, "못산것": miss, "곡선": [[k, round(eq[k] / 1e4, 1)] for k in sorted(eq)][::s]}
 
 
