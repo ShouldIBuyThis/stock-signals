@@ -13,7 +13,7 @@ def mod(n, f): sp = importlib.util.spec_from_file_location(n, os.path.join(ROOT,
 rd = lambda a, n=6: [None if not np.isfinite(x) else float(f"{x:.{n}g}") for x in np.asarray(a, float)]
 
 
-def put(tag, o): s = json.dumps(o, ensure_ascii=False, separators=(",", ":"), default=lambda x: x.item()); print(f"{tag} {len(s) // 1024}KB"); print(f"@@{tag}" + base64.b64encode(gzip.compress(s.encode())).decode() + "@@")
+def put(tag, o): s = json.dumps(o, ensure_ascii=False, separators=(",", ":"), default=lambda x: x.tolist()); print(f"{tag} {len(s) // 1024}KB"); print(f"@@{tag}" + base64.b64encode(gzip.compress(s.encode())).decode() + "@@")
 
 
 def anyday(O, H, C, ok, h, tp, cb, cs, sub):
@@ -30,6 +30,7 @@ def anyday(O, H, C, ok, h, tp, cb, cs, sub):
 
 
 def selftest():
+    assert json.loads(json.dumps({"a": np.arange(3), "b": np.int64(2)}, default=lambda x: x.tolist())) == {"a": [0, 1, 2], "b": 2}
     O, H, C = np.array([10., 10, 10, 10, 10]), np.array([10., 10.2, 10.32, 10, 10]), np.array([10., 10, 10.2, 9.5, 9]); r, h = anyday(O, H, C, np.array([1, 0, 0, 0, 0], bool), 1, .03, 0, 0, .001); assert h[0] and abs(r[0] - .03) < 1e-12
     r, h = anyday(O, H, C, np.array([0, 0, 1, 0, 0], bool), 1, .03, 0, 0, .001); assert not h[0] and abs(r[0] + .1) < 1e-12; r, h = anyday(O, H, C, np.array([0, 0, 0, 1, 0], bool), 1, .03, 0, 0, .001); assert not len(r); print("[시험] 아무 날 매수 손계산 통과")
 
@@ -49,13 +50,13 @@ def part_us(rot, stk):
     # 교집합형(개별주)
     P = mod("pfs", "pf-sim.py"); PL = P.L; ev = P.load(stk); ev.part["전체"] = ev.yr >= 2016; ev.span["전체"] = (2016, 2026); nm = ev.E["nm"].to_numpy(); o["교차"] = {}
     for mk, en, h in (("US", "교차3", 20), ("KR", "정예", 20)):
-        a = PL.account(ev, P.entry(ev, en, h), mk, "전체", hold=h); u = PL.summ(a); T = [[t["r"]["t"], str(nm[t["i"]]), t["r"]["d"][1], t["out"][-1][0], round((t["got"] - t["cost"]) / t["cost"], 5), round(t["cost"], 2), int(np.asarray(t["r"]["x"])[0]), int(np.asarray(t["r"]["st"])[0])] for t in a["trades"]]; I = ev.ix[mk]
+        a = PL.account(ev, P.entry(ev, en, h), mk, "전체", hold=h); u = PL.summ(a); T = [[t["r"]["t"], str(nm[t["i"]]), t["r"]["d"][1], t["out"][-1][0], round((t["got"] - t["cost"]) / t["cost"], 5), round(t["cost"], 2), int(np.asarray(t["r"]["x"])[0]), int(np.asarray(t["r"]["st"])[0])] for t in a["trades"]]
         o["교차"][mk] = {"규칙": f"{en} · {h}일", "d": a["d"], "eq": rd(a["eq"] / a["base"]), "비중": rd(a["inv"], 3), "매매": T, "들고": [[t["r"]["t"], str(nm[t["i"]]), t["r"]["d"][1], round(t["mark"] / t["p1"] - 1, 4)] for t in a["open"]]}; print("교차", mk, en, h, {k: (round(float(v), 4) if isinstance(v, (int, float, np.floating)) else v) for k, v in u.items() if not isinstance(v, (list, dict, np.ndarray))}, "매매", len(T), "끝", round(float(a["eq"][-1] / a["base"]), 4))
     put("PU", o)
 
 
 def part_etf(rot, us):
-    E = mod("ess", "es-switch.py"); L = E.L; D = E.load(rot, us); P, d, cash, first = D["P"], D["P"].d, D["cash"], D["first"]; V, En, G = E.signals(P, D["X"], D["vx"], D["br"], D["strong"], D["ai"], D["wk"]); at = lambda x, s="left": int(np.searchsorted(d, x, side=s)); a, b = at(20120101), at(20261224, "right"); o = {"d": d[a:b], "eq": {}, "매매": {}}
+    E = mod("ess", "es-switch.py"); D = E.load(rot, us); P, d, cash, first = D["P"], D["P"].d, D["cash"], D["first"]; V, En, G = E.signals(P, D["X"], D["vx"], D["br"], D["strong"], D["ai"], D["wk"]); at = lambda x, s="left": int(np.searchsorted(d, x, side=s)); a, b = at(20120101), at(20261224, "right"); o = {"d": d[a:b], "eq": {}, "매매": {}}
     why = lambda t: " · ".join(n for n in ("강한다중", "VXN 꺾임", "3일 연속 하락", "시장 폭 회복", "5일선 회복") if G[n][t]); mk = lambda en, h, x: [{**z, "tag": why(z["sig"])} for z in E.deals(P, En[en], h, x, len(d))]; tr, tx = mk("강한다중", 20, "+3%"), mk("강한다중+회복", 10, "+3%")
     sw = lambda *r: (lambda: E.switcher(V, D["wk"], "주도 테마", .25, *r)); q = lambda: E.fixed({"QQQ": 1.})
     for n, f, k, ref in (("스위치봇", sw(), {}, 171215130.99), ("반등이", lambda: E.fixed({}), {"trades": tr, "w": .05}, 13368957.36), ("균형이", sw(0., .5), {"trades": tr, "w": .3}, 154782486.97), ("교집합 TQQQ", q, {"trades": tx, "w": .25}, None), ("QQQ", q, {}, 135661962.28)):
