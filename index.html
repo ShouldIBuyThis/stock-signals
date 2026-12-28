@@ -9,9 +9,9 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=16"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=17"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=8" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=7" defer></script><script src="ai-ui.js?v=9" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=8" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=8" defer></script><script src="ai-ui.js?v=10" defer></script><script src="robot-ui.js?v=1" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -1938,7 +1938,7 @@ const NAME_MAP = {
   AAOI:"어플라이드옵토", GLW:"코닝", LITE:"루멘텀", CIEN:"시에나",
   CRDO:"크레도테크놀로지", COHR:"코히런트",
   TSLA:"테슬라", PONY:"포니AI",
-  CEG:"컨스텔레이션에너지", BE:"블룸에너지", GEV:"GE버노바", EOSE:"이오스에너지",
+  CEG:"컨스텔레이션에너지", BE:"블룸에너지", GEV:"GE버노바", EOSE:"이오스에너지", AIPO:"AI전력인프라 ETF",
   GDXU:"금광주 3x", GLD:"금 현물 ETF", AG:"퍼스트마제스틱실버", XOM:"엑슨모빌", CVX:"셰브론", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스", USAR:"USA레어어스",
   MA:"마스터카드",
   BMNR:"비트마인", CIFR:"사이퍼마이닝", WULF:"테라울프", HUT:"허트8",
@@ -1974,7 +1974,7 @@ const CAT_MAP = {
   MSFT:"소프트웨어", NOW:"소프트웨어", PLTR:"소프트웨어", CRWD:"소프트웨어", SNOW:"소프트웨어", NET:"소프트웨어", ANT:"소프트웨어", IBM:"소프트웨어", PANW:"소프트웨어",
   AAOI:"광통신", GLW:"광통신", LITE:"광통신", CIEN:"광통신", CRDO:"광통신", COHR:"광통신", "0173Y0.KS":"광통신",
   TSLA:"전기차·자율주행", PONY:"전기차·자율주행",
-  CEG:"에너지·원전", BE:"에너지·원전", GEV:"에너지·원전", EOSE:"에너지·원전", "0123G0.KS":"에너지·원전",
+  CEG:"에너지·원전", BE:"에너지·원전", GEV:"에너지·원전", EOSE:"에너지·원전", AIPO:"에너지·원전", "0123G0.KS":"에너지·원전",
   GDXU:"원자재·금", GLD:"원자재·금", AG:"원자재·금",
   XOM:"원자재·유가", CVX:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류", USAR:"원자재·희토류",
   BMNR:"암호화폐", CIFR:"암호화폐", WULF:"암호화폐", HUT:"암호화폐",
