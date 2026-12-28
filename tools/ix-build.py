@@ -78,7 +78,7 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
         if st[t].get("watch") and p["m"] == "US": ma = pd.Series(p["c"]).rolling(20).mean(); slim.append({"ticker": t, "_hist": [[a, round(float(b), 2), None, None, None, None if x != x else round(float(x), 2)] for a, b, x in zip(p["day"], p["c"], ma) if a >= s0]})
     D = json.load(open(os.path.join(ROOT, "signals.json"))); ctx = os.path.join(tmp, "ctx.json"); json.dump({**{k: v for k, v in D.items() if not isinstance(v, (list, dict))}, "hist_fields": B.F, "stocks": slim, "qqq_card": {"hist": card["hist"]}, "market": {}, "vxn_by_date": vx}, open(ctx, "w"), ensure_ascii=False)
     js = lambda f: json.loads(subprocess.run(["node", "--max-old-space-size=3000", "tools/pf-eval.js", ctx, f], cwd=ROOT, capture_output=True, text=True, check=True).stdout); lg = js("--light"); qt = {int(d.replace("-", "")): v for d, v in js("--market").items()}; assert len(qt) > 1000 or cut, "나스닥 등급이 비었다"; code = {"🟢": 1, "🔵": 1, "🟠": 2, "🔴": 3, "⚪": 0}
-    S = {"dir": tmp, "mkt": mk, "qmap": M.market_hist_map(mk), "vxn": vx, "ctx": ctx, "light": {k: code[v] for k, v in lg.items()}}; pth = os.path.join(tmp, "S.pkl"); pickle.dump(S, open(pth, "wb"), protocol=4)
+    S = {"dir": tmp, "mkt": mk, "qmap": M.market_hist_map(mk), "vxn": vx, "ctx": ctx, "light": {k: code[v] for k, v in lg.items()}}; pth = os.path.join(tmp, "_set.pkl"); pickle.dump(S, open(pth, "wb"), protocol=4)
     h = lambda t: int(hashlib.sha1(("ix|" + t).encode()).hexdigest(), 16); order = sorted((t for t in P if P[t]["liq"].any() and not (fresh and st[t].get("role") == "관심")), key=lambda t: -int(P[t]["liq"].sum()))
     if shard: order = [t for t in order if h(t) % shard[1] == shard[0]]
     np_, sector = len(P), PB.sector_flow(P, st); [pickle.dump(({k: v for k, v in st[t].items() if k != "df"}, P[t]), open(os.path.join(tmp, t + ".pkl"), "wb"), protocol=4) for t in order]; P.clear(); gc.collect()      # 종목마다 따로 저장 — 작업자는 자기 종목만 읽는다(메모리)
@@ -100,7 +100,7 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
     for k in ("QQQ", "SPY", "069500.KS"):
         if k not in ext and k not in st: continue   # 2006년 이전 자료에는 한국 ETF가 없다
         x = cutf(ext[k] if k in ext else st[k]["df"]).astype(float).dropna(subset=["Close"]); c = x["Close"].to_numpy(); ix[k] = {"day": np.array([int(i.strftime("%Y%m%d")) for i in x.index]), "O": x["Open"].to_numpy(), "C": c, "lvl": L.levels(c)}
-    for f in ("S.pkl", "ctx.json", *(t + ".pkl" for t in order)): os.remove(os.path.join(tmp, f))
+    for f in ("_set.pkl", "ctx.json", *(t + ".pkl" for t in order)): os.remove(os.path.join(tmp, f))
     print("못 만든 종목", {a: (len(b), b[:4]) for a, b in why.items()}, "· 만든 종목", len(out), f"· {time.time() - t0:.0f}초"); return {"S": out, "index": ix, "qt": qt, "sector": sector, "fresh": fresh}
 
 
