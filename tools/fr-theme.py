@@ -82,7 +82,7 @@ def main():
         ev = [(t, j) for j in range(len(nm)) for t in onset(B2[:, j], th) if r2[t]]; E[f"테마 확산 {th}%↑ 전체"] = ev; E[f"테마 확산 {th}%↑ · AI 상위 테마"] = [x for x in ev if top[x]]; E[f"테마 확산 {th}%↑ · AI 상위 아님"] = [x for x in ev if not top[x] and have[x[0]].any()]
     wk = [t for t in A["wk"] if r2[t]]; E["AI 상위 테마(신호 없이 매주)"] = [(t, j) for t in wk for j in np.where(np.isfinite(A["S"]["M6"][t]))[0]]; E["AI 상위 · 테마 확산 20%↑ 아님(매주)"] = [(t, j) for t, j in E["AI 상위 테마(신호 없이 매주)"] if not (B2[t, j] >= 20)]
     report("H2 나) 테마 확산 × AI 종합 v2 → 테마 ETF", E, Y2, cal, {"같은 ETF 아무 날보다": sm2, "QQQ보다": Q2})
-    if a.selftest: t, j = E["테마 확산 20%↑ 전체"][0]; print("  [시험] 앞날 수익", abs(Y2[20][t, j] - (PC[t + 21, j] / PO[t + 1, j] * (1 - F.C_ETF) / (1 + F.C_ETF) - 1)) < 1e-12, "· 뒤를 잘라도 같은 비율", np.array_equal(share([{**z, **{k: z[k][z["day"] <= 20200630] for k in ("day", "liq", "sig")}} for z in [S[t] for t in W[nm[int(np.argmax(c2))]] if t in S]], cal, recent, 3)[1][cal <= 20200630], B2[cal <= 20200630, int(np.argmax(c2))], equal_nan=True))
+    if a.selftest: t, j = next(x for x in E["테마 확산 20%↑ 전체"] if np.isfinite(Y2[20][x])); print("  [시험] 앞날 수익", abs(Y2[20][t, j] - (PC[t + 21, j] / PO[t + 1, j] * (1 - F.C_ETF) / (1 + F.C_ETF) - 1)) < 1e-12, "· 뒤를 잘라도 같은 비율", np.array_equal(share([{**z, **{k: z[k][z["day"] <= 20200630] for k in ("day", "liq", "sig")}} for z in [S[t] for t in W[nm[int(np.argmax(c2))]] if t in S]], cal, recent, 3)[1][cal <= 20200630], B2[cal <= 20200630, int(np.argmax(c2))], equal_nan=True))
     print(f"끝 {time.time() - t0:.0f}초")
 
 
