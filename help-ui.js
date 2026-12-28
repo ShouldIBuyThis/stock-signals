@@ -372,7 +372,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
   let hvP = null, hvOpen = true;
   const hvMount = () => {
-    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=5"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=6"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
   };
   document.addEventListener("toggle", e => {

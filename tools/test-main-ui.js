@@ -152,7 +152,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.click('.hvp [data-a=x]').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(300);
     ok(`${t}: 닫힘 · 소리 멈춤 · 저장값 그대로 · 오류 없음`, await p.evaluate(() => !document.querySelector('.hvp') && window.__au.paused) && await mem() === m0 && !p.er.length, p.er.join().slice(0, 200)); await p.context().close();
   };
-  /* STEP 02 · 03: 장면 수 · 길이 · 자막 한 줄 · 장면마다 화면 있음 · 누르기 전 소리 0 · 저장값(장바구니·별표) 변화 없음 */
+  /* STEP 02 ~ 07: 장면 수 · 길이 · 자막 한 줄 · 장면마다 화면 있음 · 누르기 전 소리 0 · 저장값(장바구니·별표) 변화 없음 */
   const stepN = async (n, cnt, ms, w, dark) => {
     const p = await open(w), t = `${w}px STEP 0${n}${dark ? ' 다크' : ''}`; if (dark) await p.click('#themeBtn'); await p.click('#tabs [data-tab=help]'); await p.waitForSelector(`[data-hv="${n}"]`);
     const mem = () => p.evaluate(() => JSON.stringify([Object.entries(localStorage).filter(([k]) => k !== 'ss-ai-tip-seen').sort(), state.cart, state.holdings])), m0 = await mem(), pre = await p.evaluate(n => performance.getEntriesByType('resource').filter(x => x.name.includes('hv-s0' + n)).length, n);
@@ -172,7 +172,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     await p.context().close(); await q.context().close();
   };
   /* 인자로 묶음 이름을 주면 그 묶음만(로컬에서 나눠 돌릴 때). 인자가 없으면 전부 — CI는 항상 전부 돈다 */
-  const G = { help: async () => { await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]); await G.steps(); }, steps: () => Promise.all([stepN(2, 7, 39900, 390), stepN(3, 17, 62600, 390), stepN(3, 17, 62600, 344, true)]), one: () => Promise.all([one(390), one(884), one(390, true)]), reco: () => Promise.all([reco(344), reco(884), reco(390, true)]), jump: () => Promise.all([classic(), jump(), jump(true), rep(), tone()]), fold: () => Promise.all([fold(390), fold(344, true), fold(884)]) }, want = process.argv.slice(2);
+  const G = { help: async () => { await Promise.all([help(390), help(344, true), step1(390)]); await Promise.all([step1(1280), step1(344, true)]); await G.steps(); }, steps: () => Promise.all([stepN(2, 7, 39900, 390), stepN(3, 17, 62600, 390), stepN(3, 17, 62600, 344, true)]).then(() => Promise.all([stepN(4, 12, 53100, 390), stepN(5, 13, 52100, 390), stepN(6, 10, 45100, 390), stepN(7, 12, 44500, 344, true)])), one: () => Promise.all([one(390), one(884), one(390, true)]), reco: () => Promise.all([reco(344), reco(884), reco(390, true)]), jump: () => Promise.all([classic(), jump(), jump(true), rep(), tone()]), fold: () => Promise.all([fold(390), fold(344, true), fold(884)]) }, want = process.argv.slice(2);
   for (const k of want.length ? want : Object.keys(G).filter(k => k !== 'steps')) await G[k]();   /* steps는 help 안에서 돈다 */
   await b.close(); srv.close(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
