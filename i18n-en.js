@@ -40,7 +40,7 @@
     'SK텔레콤': 'SK Telecom', 'LG유플러스': 'LG Uplus', 'KB금융': 'KB Financial', '우리금융지주': 'Woori Financial', 'NH투자증권': 'NH Investment & Securities',
     '현대해상': 'Hyundai Marine & Fire', '다우데이타': 'Daou Data', '삼성바이오로직스': 'Samsung Biologics', '셀트리온': 'Celltrion',
     '삼성에피스홀딩스': 'Samsung Epis Holdings', 'SK이노베이션': 'SK Innovation', '고려아연': 'Korea Zinc', 'HL만도': 'HL Mando',
-    '로보티즈': 'Robotis', '현대모비스': 'Hyundai Mobis', '대한항공': 'Korean Air', '제주항공': 'Jeju Air', '진에어': 'Jin Air',
+    '로보티즈': 'Robotis', '현대모비스': 'Hyundai Mobis', '현대차2우B': 'Hyundai Motor 2nd Pref B', '기아': 'Kia', '대한항공': 'Korean Air', '제주항공': 'Jeju Air', '진에어': 'Jin Air',
     '트리니티항공': 'Trinity Air', '삼성전기': 'Samsung Electro-Mechanics', '하이브': 'HYBE',
     '한화에어로스페이스': 'Hanwha Aerospace', '현대로템': 'Hyundai Rotem',
     '호라이즌 로보틱스': 'Horizon Robotics', '화홍반도체': 'Hua Hong Semiconductor', 'SMIC(중신궈지)': 'SMIC', '센스타임': 'SenseTime'
