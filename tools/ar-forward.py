@@ -45,6 +45,7 @@ num = lambda s: int(str(s)[:10].replace("-", ""))
 
 # ── 계좌 엔진: 하루 한 번 ─────────────────────────────────
 def new(no): return {"V": SEED, "back": 0., "held": [], "eq": SEED}
+def fresh(no): return {**new(no), **({} if no in CASH else {"V": 0., "back": SEED})}        # 전진 기록의 출발: 첫날 시가에 QQQ를 산다(비교 지수와 같은 출발선)
 
 
 def step(s, day, base, px, orders, cost=None):
@@ -123,6 +124,7 @@ def selftest():
         return b
     one = go([(7, "2027-01-04 23:00")], lambda d: ["XX"]); two = go([(2, "2026-12-24 23:00"), (3, "2026-12-28 23:00"), (4, "2026-12-29 23:00"), (5, "2026-12-30 23:00"), (6, "2026-12-31 23:00"), (7, "2027-01-04 23:00")], lambda d: ["XX"])
     assert [x.get("eq") for x in one["days"]] == [x.get("eq") for x in two["days"]] and one["trades"] == two["trades"] and [x["late"] for x in two["days"]] == [0] * 6 and [x["late"] for x in one["days"]] == [1] * 5 + [0]
+    assert all(two["days"][1]["eq"][k] == two["days"][1]["eq"]["QQQ"] for k in "345") and two["days"][1]["eq"]["2"] == SEED if "3" not in two["days"][1]["buy"] else two["days"][1]["eq"]["4"] == two["days"][1]["eq"]["5"] == two["days"][1]["eq"]["QQQ"]      # 신호가 없는 로봇의 첫날 = 비교 지수의 첫날
     assert two["days"][0]["order"] == {"1": [{"side": "buy", "k": "TQQQ", "g": "tq"}], "3": [{"side": "buy", "k": "XX", "g": "ai"}]} and two["days"][1]["buy"]["1"][0]["k"] == "TQQQ" and two["days"][2]["buy"]["4"][0]["k"] == "AA" and abs(two["days"][1]["eq"]["QQQ"] - round(1e4 * (1 - FUND) / .999, 2)) < .02
     import tempfile
     with tempfile.TemporaryDirectory() as q: save(two, q + "/b.json"); k = load(q + "/b.json"); assert k["days"] == json.loads(json.dumps(two["days"], default=lambda x: x.item())) and [s["eq"] for s in k["acc"].values()] == [s["eq"] for s in two["acc"].values()] and list(k["acc"]) == list(two["acc"])      # 저장했다 다시 읽어도 같다
@@ -284,7 +286,7 @@ def update(bk, sig, frames, day, week, now, open_at, picks=ai_picks):
     if not bk["days"]: row = {"d": first}; decide(first, row); bk["days"].append(row); have.add(first); add += 1
     for d in days:
         if d in have: continue
-        i = ix[d]; q = quote(P, i); base = (float(P.on[i, P.ix["QQQ"]]), float(P.id[i, P.ix["QQQ"]])); row = {"d": d, "eq": {}, "buy": {}, "sell": {}, "miss": {}}; rf = float(bk["_cash"][i])
+        i = ix[d]; q = quote(P, i); base = (float(P.on[i, P.ix["QQQ"]]), float(P.id[i, P.ix["QQQ"]])); row = {"d": d, "eq": {}, "buy": {}, "sell": {}, "miss": {}}; rf = float(bk["_cash"][i]); go = bk["qqq"]["on"]; base = (base[0] * go, base[1]); rf *= go
         for no, s in bk["acc"].items():
             b, x, m = step(s, d, (rf, 0.) if no in CASH else base, q, bk["next"].get(str(no), [])); row["eq"][str(no)] = round(s["eq"], 2); bk["trades"] += [{"no": no, **t} for t in x]
             for k, v in (("buy", b), ("sell", [[t["k"], t["r"], t["why"]] for t in x]), ("miss", m)):
@@ -298,17 +300,21 @@ def update(bk, sig, frames, day, week, now, open_at, picks=ai_picks):
 def load(path):
     if os.path.exists(path): b = json.load(open(path)); b["acc"] = {int(k): v for k, v in b["acc"].items()}; return b
     import hashlib
-    return {"note": "모의매매 로봇 전진 기록(연구 자료 · 원장 아님 · 실제 주문 없음). 규칙은 tools/ar-forward-rules.json에 2026-12-28 미국 장 시작 전에 고정. 지난 날의 줄은 고치지 않는다.", "rules_sha": hashlib.sha256(open(os.path.join(ROOT, "tools/ar-forward-rules.json"), "rb").read()).hexdigest()[:16], "start": iso(START), "seed": SEED, "names": {str(k): v for k, v in NAME.items()}, "acc": {no: new(no) for no in NAME}, "qqq": {"v": SEED, "on": 0}, "next": {}, "days": [], "trades": []}
+    return {"note": "모의매매 로봇 전진 기록(연구 자료 · 원장 아님 · 실제 주문 없음). 규칙은 tools/ar-forward-rules.json에 2026-12-28 미국 장 시작 전에 고정. 지난 날의 줄은 고치지 않는다.", "rules_sha": hashlib.sha256(open(os.path.join(ROOT, "tools/ar-forward-rules.json"), "rb").read()).hexdigest()[:16], "start": iso(START), "seed": SEED, "names": {str(k): v for k, v in NAME.items()}, "acc": {no: fresh(no) for no in NAME}, "qqq": {"v": SEED, "on": 0}, "next": {}, "days": [], "trades": []}
 
 
 def save(bk, path):
     o = {k: v for k, v in bk.items() if k[0] != "_"}; o["acc"] = {str(k): v for k, v in bk["acc"].items()}; j = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"), default=lambda x: x.item()); t = "{\n" + ",\n".join(f"{j(k)}:" + ("[\n" + ",\n".join(j(x) for x in v) + "\n]" if k in ("days", "trades") and v else j(v)) for k, v in o.items()) + "\n}\n"; json.loads(t); open(path + ".tmp", "w").write(t); os.replace(path + ".tmp", path)
 
 
-def run(src, path, jobs):
-    D = pickle.load(open(os.path.join(src, "fwd.pkl"), "rb")); last, nx, _, cal = closed_day(); assert D["last"] == last, "받은 자료의 날짜가 마지막 거래일과 다르다"; bk = load(path); import hashlib
+def run(src, path, jobs, start=0, few=0):
+    global START
+    D = pickle.load(open(os.path.join(src, "fwd.pkl"), "rb"))
+    if start: assert os.path.abspath(path) != os.path.join(ROOT, "backtest", "robot-forward.json"), "시험은 실제 장부에 쓰지 않는다"; START = start
+    if few: D["stocks"] = {t: o for t, o in D["stocks"].items() if o["watch"] is not None or o["grp"] != "주식" or t in LEV}      # 시험용: 관심종목만
+    last, nx, _, cal = closed_day(); assert D["last"] == last, "받은 자료의 날짜가 마지막 거래일과 다르다"; bk = load(path); import hashlib
     assert bk["rules_sha"] == hashlib.sha256(open(os.path.join(ROOT, "tools/ar-forward-rules.json"), "rb").read()).hexdigest()[:16], "규칙 파일이 바뀌었다 — 기록을 멈춤"
-    old = json.dumps(bk["days"], ensure_ascii=False); n0 = len(bk["days"]); since = bk["days"][-1]["d"] if bk["days"] else num("2026-12-24"); t0 = time.time(); sig, F, day = signals(D, since, jobs, os.path.join(src, "_g")); ss = cal.sessions; key = np.array([num(x.strftime("%Y-%m-%d")) for x in ss]); after = lambda d: ss[int(np.searchsorted(key, d)) + 1]; week = lambda d: after(d).isocalendar()[:2] != pd.Timestamp(iso(d)).isocalendar()[:2]; open_at = lambda d: cal.schedule.loc[after(d), "open"]
+    old = json.dumps(bk["days"], ensure_ascii=False); n0 = len(bk["days"]); since = bk["days"][-1]["d"] if bk["days"] else max(num(x) for x in D["ext"]["QQQ"].index if num(x) < START); t0 = time.time(); sig, F, day = signals(D, since, jobs, os.path.join(src, "_g")); ss = cal.sessions; key = np.array([num(x.strftime("%Y-%m-%d")) for x in ss]); after = lambda d: ss[int(np.searchsorted(key, d)) + 1]; week = lambda d: after(d).isocalendar()[:2] != pd.Timestamp(iso(d)).isocalendar()[:2]; open_at = lambda d: cal.schedule.loc[after(d), "open"]
     need = {h["k"] for s in bk["acc"].values() for h in s["held"]} | {o["k"] for v in bk["next"].values() for o in v} | {t for z in sig.values() for t in z["gold"] + z["strong"]} | set(LEV); fr = {}
     for t in need | {"QQQ"} | set(F): fr[t] = L.frame(D["stocks"][t] if t in D["stocks"] else {"df": D["ext"][t]})
     for t, f in fr.items(): x = (D["stocks"][t]["df"] if t in D["stocks"] else D["ext"][t]); x = pd.Series(x["Open"].to_numpy(float), [num(i) for i in x.index]); f["ro"] = x[~x.index.duplicated()].reindex(f.index)
@@ -323,12 +329,12 @@ def gate(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--collect"); ap.add_argument("--run"); ap.add_argument("--book", default=os.path.join(ROOT, "backtest/robot-forward.json")); ap.add_argument("--replay", action="store_true"); ap.add_argument("--rot"); ap.add_argument("--stk"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--few", type=int, default=0); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--gate", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--collect"); ap.add_argument("--run"); ap.add_argument("--book", default=os.path.join(ROOT, "backtest/robot-forward.json")); ap.add_argument("--replay", action="store_true"); ap.add_argument("--rot"); ap.add_argument("--stk"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--few", type=int, default=0); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--gate", action="store_true"); ap.add_argument("--start", type=int, default=0); a = ap.parse_args()
     if a.gate: return gate(a.book)
     selftest()
     if a.replay: replay(a.rot, a.stk)
     if a.collect: collect(a.collect, a.few)
-    if a.run: run(a.run, a.book, a.jobs)
+    if a.run: run(a.run, a.book, a.jobs, a.start, a.few)
 
 
 if __name__ == "__main__": main()
