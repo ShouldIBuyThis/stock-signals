@@ -235,7 +235,7 @@ def main():
             e1 = np.concatenate([s1[(z.day >= sp[0]) & (z.day <= sp[1])] - o[kn]["1배아무"] for kn, sp in PER.items()]); eL = np.concatenate([sL[(z.day >= sp[0]) & (z.day <= sp[1])] - o[kn]["레버아무"] for kn, sp in PER.items()]); mo = np.concatenate([z.mo[(z.day >= sp[0]) & (z.day <= sp[1])] for kn, sp in PER.items()]); k1, kL = np.isfinite(e1), np.isfinite(eL); o["p1"], o["pL"] = float(R.clus(e1[k1], mo[k1])[2]), float(R.clus(eL[kL], mo[kL])[2]); OUT["레버리지"][f"{t}|{h}"] = o
             if h in (2, 3, 5, 7, 10): print(f"   {t:4s} {h:2d}일 " + " | ".join(f"{kn} {o[kn]['n']}건 {pc(o[kn]['1배아무'])} {pc(o[kn]['1배신호'])} {pc(o[kn]['레버아무'])} {pc(o[kn]['레버신호'])}" for kn in PER) + f" · p {o['p1']:.3f} / 레버 p {o['pL']:.3f}")
     # ── 교차 분석 ──
-    gd = S.g; big = (s.E["size"].to_numpy(object)[I] == "대형"); cells = {}
+    gd = pd.Series(L.levels(q0["raw"].to_numpy(float)), q0.index).reindex(d).fillna(0).to_numpy(int)[S.e - 1]; same = float((gd[W0] == S.g[W0]).mean()); print(f"\n국면은 사이트 판정(배당을 빼지 않은 값)을 쓴다 — 계좌 연구의 국면(배당 포함)과 같은 날 비율 {same:.1%} · 건수 { {L.NAME[z]: int((W0 & (gd == z)).sum()) for z in L.NAME} }"); big = (s.E["size"].to_numpy(object)[I] == "대형"); cells = {}
     for z, zn in L.NAME.items():
         for k, v in SG.items(): cells[f"{zn} · {k}"] = v & W0 & (gd == z)
         for k in ("강한매수 전체", "황금신호", "강한다중", "고적중 교차"):
