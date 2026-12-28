@@ -84,10 +84,18 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
     np_, sector = len(P), PB.sector_flow(P, st); [pickle.dump(({k: v for k, v in st[t].items() if k != "df"}, P[t]), open(os.path.join(tmp, t + ".pkl"), "wb"), protocol=4) for t in order]; P.clear(); gc.collect()      # 종목마다 따로 저장 — 작업자는 자기 종목만 읽는다(메모리)
     print(f"준비 {time.time() - t0:.0f}초 · 종목 {np_} → 만들 종목 {len(order)}", flush=True); out, why = {}, {}
     with Pool(jobs, initializer=init, initargs=(pth,)) as pool:
-        for k, (t, z, err) in enumerate(pool.imap_unordered(work, order)):
-            if err: why.setdefault(err, []).append(t); continue
-            out[t] = z
-            if k % 100 == 99: print(f"  {k + 1}/{len(order)} · {time.time() - t0:.0f}초", flush=True)
+        wait, k, t1 = {t: pool.apply_async(work, (t,)) for t in order}, 0, time.time()      # 작업자가 죽으면 그 종목은 영영 답이 없다 → 4분 동안 하나도 안 끝나면 이름을 남기고 끝낸다
+        while wait:
+            done = [t for t, r in wait.items() if r.ready()]
+            if not done:
+                if time.time() - t1 > 240: why["멈춤(4분 무응답)"] = list(wait); print("멈춘 종목", list(wait), flush=True); pool.terminate(); break
+                time.sleep(.5); continue
+            t1 = time.time()
+            for t in done:
+                _, z, err = wait.pop(t).get(); k += 1
+                if err: why.setdefault(err, []).append(t)
+                else: out[t] = z
+                if k % 100 == 0: print(f"  {k}/{len(order)} · {time.time() - t0:.0f}초", flush=True)
     ix = {}
     for k in ("QQQ", "SPY", "069500.KS"):
         if k not in ext and k not in st: continue   # 2006년 이전 자료에는 한국 ETF가 없다
