@@ -30,6 +30,7 @@ def mod(n, f):
 PB = mod("pfb", "pf-build.py"); B = PB.B; L = mod("arl", "ar-lib.py")
 SIG = ["grade", "rs", "ps", "tier", "cdl", "nup", "ndiff", "red", "org", "shape", "blk", "eh", "eb", "gp"]     # ndiff = 캔들 코드와 다른 상승 신호 수
 _S = {}
+D0X = None                                          # (대상일 시작, 시장 자료 시작) — 다른 기간을 만들 때만 fr-old.py가 채운다
 
 
 def init(path):
@@ -62,7 +63,7 @@ def work(t):
 
 def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
     """cut = 그 날짜 뒤 자료를 전부 잘라 낸 뒤 처음부터 다시 만든다(미래 자료 시험). shard = (몇 번째, 몇 조각)."""
-    B.D0 = "2007-01-01" if fresh else "2016-01-01"; t0 = time.time(); ext = raw["ext"]; st = {t: o for t, o in raw["stocks"].items() if t != B.CASE and (only is None or t in only)}; cutf = (lambda d: d) if cut is None else (lambda d: d[[x.strftime("%Y-%m-%d") <= cut for x in d.index]]); P = {}
+    B.D0 = D0X[0] if D0X else "2007-01-01" if fresh else "2016-01-01"; t0 = time.time(); ext = raw["ext"]; st = {t: o for t, o in raw["stocks"].items() if t != B.CASE and (only is None or t in only)}; cutf = (lambda d: d) if cut is None else (lambda d: d[[x.strftime("%Y-%m-%d") <= cut for x in d.index]]); P = {}
     for t, o in st.items():
         d = cutf(o["df"]).astype(float)
         if len(d) < 150: continue
@@ -72,7 +73,7 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
         if fresh and o.get("role", "").startswith("상위") : p["liq"] = p["liq"] & (p["day"] >= "2016-01-01")      # 상위 모음은 2016년부터만 쓴다
     q = cutf(ext["QQQ"]).astype(float); vx = {i.strftime("%Y-%m-%d"): round(float(v), 4) for i, v in cutf(ext["^VXN"])["Close"].items() if v == v}
     f0 = (M._fetch_daily, M.drop_unclosed, M.drop_invalid_price_rows, M._refetch_if_gaps, M.restore_52w_blocks); B.patch(q); M.HIST_DAYS = len(q) - 70; mk = M.market_state("QQQ"); card = M.prepare_qqq_card(M.analyze("QQQ", "나스닥100 ETF", "시장 기준"), [], False)
-    M._fetch_daily, M.drop_unclosed, M.drop_invalid_price_rows, M._refetch_if_gaps, M.restore_52w_blocks = f0; slim, s0 = [], "2006-11-01" if fresh else "2015-11-01"
+    M._fetch_daily, M.drop_unclosed, M.drop_invalid_price_rows, M._refetch_if_gaps, M.restore_52w_blocks = f0; slim, s0 = [], D0X[1] if D0X else "2006-11-01" if fresh else "2015-11-01"
     for t, p in P.items():
         if st[t].get("watch") and p["m"] == "US": ma = pd.Series(p["c"]).rolling(20).mean(); slim.append({"ticker": t, "_hist": [[a, round(float(b), 2), None, None, None, None if x != x else round(float(x), 2)] for a, b, x in zip(p["day"], p["c"], ma) if a >= s0]})
     D = json.load(open(os.path.join(ROOT, "signals.json"))); ctx = os.path.join(tmp, "ctx.json"); json.dump({**{k: v for k, v in D.items() if not isinstance(v, (list, dict))}, "hist_fields": B.F, "stocks": slim, "qqq_card": {"hist": card["hist"]}, "market": {}, "vxn_by_date": vx}, open(ctx, "w"), ensure_ascii=False)
