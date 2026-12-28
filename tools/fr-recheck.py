@@ -25,8 +25,9 @@ def main():
         best = min((abs(int(((day[u] >= lo) & (day[u] <= hi)).sum()) - len(e)), th) for th in np.arange(50, 85, .5) for u in [F.events(rsi, th, "켜짐")]); u = F.events(rsi, best[1], "켜짐"); u = u[(day[u] >= lo) & (day[u] <= hi)]; print(f"  대조(QQQ RSI {100 - best[1]:.1f} 이하) {len(u)}건 초과 {np.nanmean(z[u]) * 100:+.2f}%")
         N.append(np.nansum(full[far], 1)); D.append(np.isfinite(full[far]).sum(1)); W.append((np.nansum(v), np.isfinite(v).sum()))
         if lo < 20070101: old = S
+        else: g = F.events(B["x3"], 15, "켜짐"); ne = int(((day[g] >= F.EXPL[0]) & (day[g] <= F.EXPL[1])).sum())
     m = (W[0][0] + W[1][0]) / (W[0][1] + W[1][1]); q = (N[0][:, None] + N[1][None, :]) / (D[0][:, None] + D[1][None, :]); print(f"■ 합침 {W[0][1] + W[1][1]}건 초과 {m * 100:+.2f}% · 두 구간 이동을 모두 짝지은 {q.size:,}가지 가운데 p {float((q >= m).mean()):.5f} · 흩어짐 {q.std() * 100:.2f}%p")
-    u, t, w, h = a.acct.split("|"); E = A.EX; A.run(P, old, "x3|15|켜짐", 20010601, 20061231, "확인 ㉯", {"수익": (u, t, float(w), int(h))})
+    u, t, w, h = a.acct.split("|"); pe = A.price_events; print("대조 횟수 기준(탐색 2016~2026의 C 사건 수)", ne); A.price_events = lambda P, day, k, *r: pe(P, day, ne, *r); A.run(P, old, "x3|15|켜짐", 20010601, 20061231, "확인 ㉯", {"수익": (u, t, float(w), int(h))})
 
 
 if __name__ == "__main__": main()

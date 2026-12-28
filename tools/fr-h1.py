@@ -110,7 +110,7 @@ def confirm(a, P, S):
         if m == "US" and a.old: W.append(("㉯ 2001-06~2006", F.load([a.old])[0], 20010601, 20061231))
         tot, sh = [], []
         for nm, Q, lo, hi in W:
-            n, B = F.breadth(Q, m, day); o = cells(B, day, p, t0, lo, hi); r = one(o, cell, day); e, z, x = o[cell]; print(f"\n■ {m} 확인 {nm} · 하루 종목 수 중앙 {np.median(n[(day >= lo) & (day <= hi)]):.0f} · {t0}\n  " + line(cell, r)); print("  사건:", " ".join(f"{day[i]}:{B[k][i]:.0f}%:{F.pc(x[i], 1)}" for i in e)); b, w = int(np.searchsorted(day, lo)), int(((day >= lo) & (day <= hi)).sum()); s = F.shifts(w, 5000, seed=11); tot.append(z[e]); sh.append(z[F.shifted(e[None, :], s[:, None], b, w)] if len(e) else np.zeros((5000, 0)))
+            n, B = F.breadth(Q, m, day); o = cells(B, day, p, t0, lo, hi); r = one(o, cell, day); e, z, x = o[cell]; print(f"\n■ {m} 확인 {nm} · 하루 종목 수 중앙 {np.median(n[(day >= lo) & (day <= hi)]):.0f} · {t0}\n  " + line(cell, r)); print("  사건:", " ".join(f"{day[i]}:{B[k][i]:.0f}%:{F.pc(x[i], 1)}" for i in e)); b, w = int(np.searchsorted(day, lo)), int(((day >= lo) & (day <= hi)).sum()); s = F.shifts(w, 5000, seed=11 + len(tot)); tot.append(z[e]); sh.append(z[F.shifted(e[None, :], s[:, None], b, w)] if len(e) else np.zeros((5000, 0)))
             print("  이웃:", " / ".join(f"{q[1]}%·{q[3]}일 {F.pc(one(o, q, day)['초과'], 1)}({one(o, q, day)['n']})" for q in near(cell)))
         v = np.concatenate(tot); q = np.nanmean(np.concatenate(sh, 1), 1); print(f"  합친 초과 {F.pc(float(np.nanmean(v)))} · {np.isfinite(v).sum()}건 · 이동 p {float((q >= np.nanmean(v)).mean()):.4f}")
 

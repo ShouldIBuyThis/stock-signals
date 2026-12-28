@@ -114,7 +114,7 @@ def run(P, S, cell, lo, hi, tag, fixed=None):
     for u in E:
         for t in ("QQQ", "QLD", "TQQQ"):
             for h in (5, 10, 20, 40):
-                a, b = holdmask(inw[u], h, n); r = overlay(L, (rf / 2, rf / 2, .0002), t, 1., a, b)[0]; c, d = st(r[W]); G = np.cumprod(1 + (1 + L[t][0]) * (1 + L[t][1]) - 1); e = inw[u]; e = e[e + 1 + h < a1]; v = G[e + 1 + h] / G[e + 1] * (1 + L[t][1][e + 1]) * (1 - 2 * COST[t]) - 1; print(f"    {u} {t} {h}일 {len(v)}건 평균 {F.pc(float(v.mean()), 1)} 승률 {(v > 0).mean() * 100:.0f}% 최악 {F.pc(float(v.min()), 0)} · 계좌 연 {F.pc(c, 1)} 낙폭 {F.pc(d, 1)} 투입일 {a[0][W].mean() * 100:.0f}%") if u != "낙폭" or h == 20 else None
+                a, b = holdmask(inw[u], h, n); r = overlay(L, (rf / 2, rf / 2, .0002), t, 1., a, b)[0]; c, d = st(r[W]); G = np.cumprod(1 + (1 + L[t][0]) * (1 + L[t][1]) - 1); e = inw[u]; e = e[e + 1 + h < a1]; v = G[e + 1 + h] / G[e + 1] * (1 + L[t][1][e + 1]) * (1 - 2 * COST[t]) - 1; v = v if len(v) else np.array([np.nan]); print(f"    {u} {t} {h}일 {len(v)}건 평균 {F.pc(float(v.mean()), 1)} 승률 {(v > 0).mean() * 100:.0f}% 최악 {F.pc(float(v.min()), 0)} · 계좌 연 {F.pc(c, 1)} 낙폭 {F.pc(d, 1)} 투입일 {a[0][W].mean() * 100:.0f}%") if u != "낙폭" or h == 20 else None
     ym = D // 100; first = np.r_[True, ym[1:] != ym[:-1]]; dq, f = dca_end(q[W], first, lo, hi); print(f"  [적립] 매달 같은 돈 · 시작 달 {len(dq)}개(5년씩) · QQQ 적립보다 이긴 비율")
     for u in E:
         o = []
