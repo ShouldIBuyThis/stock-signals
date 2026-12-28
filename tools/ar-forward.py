@@ -165,6 +165,7 @@ def replay(rot, stk):
     def px5(t):
         f, g, h = quote(Pn, t), quote(B.LV, t), stock_px(t); return lambda k: g(k) if k == "QLD" else f(k) if k in etf and k not in hold else h(k)
     r, lg = drive(5, make5, px5, cost); r5, l5 = ref("통합A 요청한 전략 그대로 · 이틀 확인"); print(f"[대조 5] {NAME[5]}: 기록 방식 {sm(r)} · 매매 {len(lg)} {pd.Series([x['g'] for x in lg]).value_counts().to_dict()}\n        연구 방식 {sm(r5)} · 매매 {len(l5)} · QQQ {sm(B.qr)}")
+    dv = [t for t in range(a0, T) if B.g[t] == 2]; W = [t for t in wk if t >= a0 and B.g[t] == 4]; print("        연구 매매 종류", pd.Series([str(x.get("tag")) if isinstance(x, dict) else str(x)[:40] for x in l5]).value_counts().head(6).to_dict(), "· 주의장", len(dv), "일, 그 안의 ETF 근거 3개↑ 시작", int(on[dv].sum()), "(이틀 확인 뒤", int(sum(on[t].sum() for t in dv if B.g[t - 1] == 2)), ") · 강세 주말", len(W), "픽", sum(len(top.get(t, [])) for t in W), "눌림 확인", sum(len(ai(t, "눌림")) for t in W))
     u = sorted(set(ev.t[(ev.mk == 'US') & (ev.kind == '주식') & ~ev.E['watch'].to_numpy(bool)].tolist())); print("@@U@@" + " ".join(u) + "@@"); print("연구 종목(관심종목 밖 미국 주식)", len(u))
 
 
