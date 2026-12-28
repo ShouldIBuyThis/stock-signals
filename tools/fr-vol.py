@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """자율 연구 ⑦ H11 비중 신호등(기준 ÷ VXN) · H12 AI 테마 로봇의 노는 돈. 기준: docs/2026-12-28-free-research-prereg.md §9.
 
-사용: python tools/fr-vol.py --px px.pkl [--acct acct.pkl] · --selftest
+사용: python tools/fr-vol.py --px px.pkl [--rot DIR(sig·env2.pkl)] · --selftest
 """
 import argparse
 import importlib.util
@@ -39,7 +39,7 @@ def account(L, rf, w):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--px", required=True); ap.add_argument("--acct"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); P = pickle.load(open(a.px, "rb")); day = P["QQQ"]["day"]; n = len(day); c = P["QQQ"]["C"]; vx = F.align(day, P["^VXN"]); wk = weekend(day); L = {t: A.legs(P, t, day) for t in ("QQQ", "QLD")}; rf = A.cash(P, day); q = (1 + L["QQQ"][0]) * (1 + L["QQQ"][1]) - 1; ev = F.events(100 - F.rsi(c), 70)
+    ap = argparse.ArgumentParser(); ap.add_argument("--px", required=True); ap.add_argument("--rot"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); P = pickle.load(open(a.px, "rb")); day = P["QQQ"]["day"]; n = len(day); c = P["QQQ"]["C"]; vx = F.align(day, P["^VXN"]); wk = weekend(day); L = {t: A.legs(P, t, day) for t in ("QQQ", "QLD")}; rf = A.cash(P, day); q = (1 + L["QQQ"][0]) * (1 + L["QQQ"][1]) - 1; ev = F.events(100 - F.rsi(c), 70)
     if a.selftest:
         w = weights(np.full(n, 20.), wk, 20, 1.)[0]; r = account(L, rf, w[None])[0]; print("  [시험] 비중 100%면 QQQ", np.allclose(r[5:], q[5:])); k = int(np.searchsorted(day, 20200630)); v2 = vx.copy(); v2[k + 1:] = 99; print("  [시험] 뒤를 바꿔도 앞 비중 같음", np.array_equal(weights(vx, wk, 20, 1.)[0][:k + 2], weights(v2, wk, 20, 1.)[0][:k + 2])); w = weights(vx, wk, 25, 1.5)[0]; i = int(np.searchsorted(day, 20200302)); print("  [시험] 2020-03 비중", " ".join(f"{day[j]}:{vx[j]:.0f}→{w[j]:.2f}" for j in range(i - 10, i + 12, 5)))
     G = [("방어형", T, 1.) for T in (15, 20, 25)] + [("수익형", T, cp) for cp in (1.5, 2.) for T in (20, 25, 30)]; full = A.holdmask(ev, 40, n)[0]
@@ -48,11 +48,10 @@ def main():
         for kind, T, cp in G:
             for tag, fl in (("", None),) + ((("+R 사건 100%", full),) if kind == "방어형" else ()):
                 w = weights(vx, wk, T, cp, fl); r = account(L, rf, w)[0]; x, d = A.st(r[W]); hh = [A.st(r[h])[0] - A.st(q[h])[0] for h in H]; avg = float(w[0][W].mean()); mix = avg * q + (1 - avg) * rf if avg <= 1 else q; mc, md = A.st(mix[W]); ok = (d >= .7 * qd and x >= qc - .01) if kind == "방어형" else (x > qc and d >= qd - .05 and min(hh) > 0); rs = account(L, rf, weights(vs, wk, T, cp, fl))[:, W]; sc, sd = A.st(rs); p = float((sc / -sd >= x / -d).mean()); print(f"  {kind}{tag} {T}/VXN 최대 {cp * 100:.0f}% | 연 {F.pc(x, 1)} ({F.pc(x - qc, 1)}, 앞/뒤 {F.pc(hh[0], 1)}/{F.pc(hh[1], 1)}) 낙폭 {F.pc(d, 1)} = QQQ의 {d / qd * 100:.0f}% 연/낙폭 {x / -d:.2f} · 평균 비중 {avg * 100:.0f}%(늘 그 비중이면 연 {F.pc(mc, 1)} 낙폭 {F.pc(md, 1)}) · 밀기 p(연/낙폭) {p:.3f} · 바꾼 날 {int((np.abs(np.diff(w[0][W])) > 1e-9).sum())} 세후 {A.taxed(D, r[W]):.2f}배 {'★합격선' if ok else ''}")
-    if a.acct:
-        Z = pickle.load(open(a.acct, "rb")); print("\n■ H12 AI 테마 로봇 개선형 · 보관된 계좌", len(Z["out"])); names = [k for k in Z["out"] if "테마" in k][:12]; print("  ", names)
-        for k in names:
-            z = Z["out"][k]; d = np.asarray(Z["d"]); r = z["r"].astype(float); inv = z["inv"].astype(float); j = np.searchsorted(day, d); ok = day[np.minimum(j, n - 1)] == d; on, ni = full[0][j] & ok, A.holdmask(ev, 40, n)[1][0][j] & ok; idle = np.clip(1 - inv, 0, 1); pi = np.r_[0, idle[:-1]]; x = r + idle * on * (L["QLD"][1][j] - L["QQQ"][1][j]) + pi * ni * (L["QLD"][0][j] - L["QQQ"][0][j]); ch = np.abs(np.diff(np.r_[0, idle * on])); x -= ch * (C1 + C3)
-            for nm, lo, hi in (("① 2015~2020", 20150101, 20201231), ("② 2021~2026", 20210101, 20261224)): m = (d >= lo) & (d <= hi); a1, b1 = A.st(r[m]); a2, b2 = A.st(x[m]); qa, qb = A.st(q[j][m]); print(f"   {k[:46]:46s} {nm} 그대로 연 {F.pc(a1, 1)}/{F.pc(b1, 1)} → 개선형 {F.pc(a2, 1)}/{F.pc(b2, 1)} (QQQ {F.pc(qa, 1)}/{F.pc(qb, 1)}) · 노는 돈 평균 {idle[m].mean() * 100:.0f}%")
+    if a.rot:
+        RT = mod("rt", "ar-rot.py"); X = RT.load(a.rot, a.rot); on_, dy_, inv, *_ = RT.sleeve(X, "M6", "추세", "추세유지", 3, "QQQ"); d = np.asarray(X["cal"]); r = (1 + on_) * (1 + dy_) - 1; j = np.minimum(np.searchsorted(day, d), n - 1); ok = day[j] == d; h1, h2 = (x[0][j] & ok for x in A.holdmask(ev, 40, n)); idle = np.clip(1 - inv, 0, 1); pi = np.r_[0, idle[:-1]]
+        x = r + idle * h1 * (L["QLD"][1][j] - L["QQQ"][1][j]) + pi * h2 * (L["QLD"][0][j] - L["QQQ"][0][j]) - np.abs(np.diff(np.r_[0, idle * h1])) * (C1 + C3); print(f"\n■ H12 AI 종합 v2 테마 ETF 로봇(규칙 그대로) · 노는 돈만 R 사건 뒤 40일 QLD · 날짜 맞음 {ok.mean() * 100:.0f}%")
+        for nm, lo, hi in (("① 2015~2020", 20150101, 20201231), ("② 2021~2026", 20210101, 20261224)): m = (d >= lo) & (d <= hi); a1, b1 = A.st(r[m]); a2, b2 = A.st(x[m]); qa, qb = A.st(q[j][m]); print(f"   {nm} 그대로 연 {F.pc(a1, 1)} 낙폭 {F.pc(b1, 1)} → 개선형 {F.pc(a2, 1)} 낙폭 {F.pc(b2, 1)} (QQQ {F.pc(qa, 1)}/{F.pc(qb, 1)}) · 노는 돈 평균 {idle[m].mean() * 100:.0f}% · R 구간 노는 돈 {idle[m & h1].mean() * 100:.0f}% · R 구간 날 {int((m & h1).sum())}")
 
 
 if __name__ == "__main__": main()
