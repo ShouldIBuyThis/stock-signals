@@ -90,6 +90,7 @@ def run(raw, jobs, tmp, fresh=False, cut=None, only=None, shard=None):
             if k % 100 == 99: print(f"  {k + 1}/{len(order)} · {time.time() - t0:.0f}초", flush=True)
     ix = {}
     for k in ("QQQ", "SPY", "069500.KS"):
+        if k not in ext and k not in st: continue   # 2006년 이전 자료에는 한국 ETF가 없다
         x = cutf(ext[k] if k in ext else st[k]["df"]).astype(float).dropna(subset=["Close"]); c = x["Close"].to_numpy(); ix[k] = {"day": np.array([int(i.strftime("%Y%m%d")) for i in x.index]), "O": x["Open"].to_numpy(), "C": c, "lvl": L.levels(c)}
     for f in ("S.pkl", "ctx.json", *(t + ".pkl" for t in order)): os.remove(os.path.join(tmp, f))
     print("못 만든 종목", {a: (len(b), b[:4]) for a, b in why.items()}, "· 만든 종목", len(out), f"· {time.time() - t0:.0f}초"); return {"S": out, "index": ix, "qt": qt, "sector": sector, "fresh": fresh}

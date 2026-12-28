@@ -58,7 +58,11 @@ def main():
             else: why[w] = why.get(w, 0) + 1
             if k % 400 == 399: print(f"  {k + 1}/{len(jobs)} · 받은 것 {len(out)} · {time.time() - t0:.0f}초", flush=True)
     print("받은 종목", len(out), "· 뺀 이유", why, f"· {time.time() - t0:.0f}초", flush=True); ext = {}
-    for s in ("QQQ", "SPY", "^VXN", "069500.KS"): d = C.hist(s); ext[s] = d[["Open", "High", "Low", "Close", "Volume"]].astype(float); print("기준", s, len(d), str(d.index[0])[:10], str(d.index[-1])[:10])
+    for s in ("QQQ", "SPY", "^VXN", "069500.KS"):
+        d = C.hist(s)
+        if not isinstance(d, pd.DataFrame) or not len(d): print("기준 없음", s, "— 이 기간 가격이 없다(미국 신호표만 만든다)"); continue
+        ext[s] = d[["Open", "High", "Low", "Close", "Volume"]].astype(float); print("기준", s, len(d), str(d.index[0])[:10], str(d.index[-1])[:10])
+    if not all(s in ext for s in ("QQQ", "SPY", "^VXN")): raise SystemExit("미국 기준 자료가 없어 멈춤")
     if len(out) < 150: raise SystemExit("자료가 모자라 멈춤")
     IB = mod("ixb", "ix-build.py"); IB.D0X = ("2001-06-01", "2001-03-01"); tmp = os.path.join(a.out, "_tmp"); os.makedirs(tmp, exist_ok=True)
     T = IB.run({"stocks": out, "ext": ext}, a.jobs, tmp, True)
