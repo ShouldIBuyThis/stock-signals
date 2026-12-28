@@ -1,0 +1,60 @@
+name: 모의매매 로봇 전진 기록
+
+# 연구 자료(원장 아님 · 실제 주문 없음). backtest/robot-forward.json 한 파일만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
+# 규칙은 tools/ar-forward-rules.json에 고정. 지난 날의 줄은 고치지 않는다(도구가 확인하고, 다르면 저장하지 않는다).
+# 미장 갱신이 끝나면 이어서 돌고, 토요일 주간 연구가 끝나면 그 주의 AI 픽을 다음 시가 전에 붙인다. 이미 적은 거래일이면 바로 끝난다.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["관심종목 자동 갱신", "유동성 국면·복합 모형 연구 (주간)"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: robot-forward-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 할 일이 있는지 (같은 거래일 중복 방지)
+        id: gate
+        run: |
+          pip install -q pandas numpy exchange_calendars
+          git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+          python tools/ar-forward.py --gate >> "$GITHUB_OUTPUT"
+      - name: 가격 받기와 기록
+        if: steps.gate.outputs.run == '1'
+        run: |
+          pip install -q yfinance scipy requests
+          python tools/ar-forward.py --collect "$RUNNER_TEMP/fwd"
+          cp backtest/robot-forward.json "$RUNNER_TEMP/book.json" 2>/dev/null || true
+          python tools/ar-forward.py --run "$RUNNER_TEMP/fwd" --book "$RUNNER_TEMP/book.json"
+      - name: 장부만 커밋
+        if: steps.gate.outputs.run == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+            cp "$RUNNER_TEMP/book.json" backtest/robot-forward.json
+            git add backtest/robot-forward.json
+            if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+            git commit -q -m "모의매매 로봇 전진 기록 [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::푸시 실패"; exit 1
