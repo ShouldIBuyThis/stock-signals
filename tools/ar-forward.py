@@ -112,7 +112,23 @@ def selftest():
     s = new(4); o = [{"side": "buy", "k": f"A{i}", "g": "gold"} for i in range(7)]; bo, _, m = step(s, 1, (0., 0.), P(1., 1., 1., 1.), o); assert len(bo) == 5 and len(m) == 2 and abs(sum(z["a"] for z in bo) + s["V"] - 10000) < 20 and s["V"] < 1
     z = {"g": 3, "g1": 3, "tq": 0, "bu": 0, "gold": ["A"], "strong": ["B"], "care": ["C"], "vxn": 1, "week": 1, "ai": ["D"], "bull": ["E"], "under": ["F"]}; r = lambda no, **k: [(x["side"], x["k"]) for x in want(no, {"held": k.pop("held", [])}, {**z, **k})]
     assert r(1) == [] and r(4) == [("buy", "A")] and r(4, g1=4) == [] and r(5) == [("buy", "B")] and r(5, g=0) == [] and r(5, g=4) == [("buy", "E")] and r(5, g=4, week=0) == [] and r(5, g=2) == [("buy", "C")] and r(5, g=1) == [("buy", "QLD")] and r(3, held=[{"k": "F", "g": "ai", "n": 9}]) == [("sell", "F"), ("buy", "D")] and r(5, held=[{"k": "E", "g": "bull", "n": 60}]) == [("sell", "E"), ("buy", "B")]
-    print("[시험] 하루 장부·익절·기한·자리·국면별 주문 손계산 통과")
+    # 여러 날 장부: 한 번에 적으나 하루씩 적으나 같아야 하고, 지난 줄은 그대로, AI 픽은 토요일 뒤 시가 전에만 붙는다
+    import copy
+    day = np.array([20261223, 20261224, 20261228, 20261229, 20261230, 20261231, 20270104]); rng = np.random.default_rng(3); ts_ = pd.to_datetime([iso(x) for x in day]); fr = {}
+    for k in ("QQQ", "TQQQ", "BULZ", "QLD", "AA", "XX"): c = 100 * np.cumprod(1 + rng.normal(0, .01, 7)); f = L.frame({"df": pd.DataFrame({"Open": c * .999, "High": c * 1.004, "Low": c * .99, "Close": c, "Volume": 1e6}, index=ts_)}); f["ro"] = c * .999; fr[k] = f
+    z0 = {"g": 3, "g1": 3, "tq": 0, "bu": 0, "gold": [], "strong": [], "care": [], "vxn": 0, "up": ["XX"], "dip": [], "under": []}; sg = {int(d): {**z0, "tq": int(d == 20261224), "gold": ["AA"] if d == 20261228 else []} for d in day}; wk = lambda d: d in (20261224, 20261231); op = lambda d: pd.Timestamp(iso(int(day[list(day).index(d) + 1])) + " 14:30", tz="UTC") if d != day[-1] else pd.Timestamp("2027-01-05 14:30", tz="UTC")
+    def go(cuts, pk):
+        b = load("/없는/파일"); b["_cash"] = np.zeros(7); snap = []
+        for n, now in cuts: update(b, sg, {k: f.iloc[:n] for k, f in fr.items()}, day[:n], wk, pd.Timestamp(now, tz="UTC"), op, pk); assert snap[:-1] == b["days"][:max(0, len(snap) - 1)]; snap = copy.deepcopy(b["days"])
+        return b
+    one = go([(7, "2027-01-04 23:00")], lambda d: ["XX"]); two = go([(2, "2026-12-24 23:00"), (3, "2026-12-28 23:00"), (4, "2026-12-29 23:00"), (5, "2026-12-30 23:00"), (6, "2026-12-31 23:00"), (7, "2027-01-04 23:00")], lambda d: ["XX"])
+    assert [x.get("eq") for x in one["days"]] == [x.get("eq") for x in two["days"]] and one["trades"] == two["trades"] and [x["late"] for x in two["days"]] == [0] * 6 and [x["late"] for x in one["days"]] == [1] * 5 + [0]
+    assert two["days"][0]["order"] == {"1": [{"side": "buy", "k": "TQQQ", "g": "tq"}], "3": [{"side": "buy", "k": "XX", "g": "ai"}]} and two["days"][1]["buy"]["1"][0]["k"] == "TQQQ" and two["days"][2]["buy"]["4"][0]["k"] == "AA" and abs(two["days"][1]["eq"]["QQQ"] - round(1e4 * (1 - FUND) / .999, 2)) < .02
+    import tempfile
+    with tempfile.TemporaryDirectory() as q: save(two, q + "/b.json"); k = load(q + "/b.json"); assert k["days"] == json.loads(json.dumps(two["days"], default=lambda x: x.item())) and [s["eq"] for s in k["acc"].values()] == [s["eq"] for s in two["acc"].values()] and list(k["acc"]) == list(two["acc"])      # 저장했다 다시 읽어도 같다
+    w = go([(2, "2026-12-24 23:00")], lambda d: None); assert w["days"][0]["wait_ai"] == 1 and "3" not in w["days"][0]["order"]; update(w, sg, {k: f.iloc[:2] for k, f in fr.items()}, day[:2], wk, pd.Timestamp("2026-12-26 20:00", tz="UTC"), op, lambda d: ["XX"]); assert "wait_ai" not in w["days"][0] and w["next"]["3"][0]["k"] == "XX"
+    w = go([(2, "2026-12-24 23:00")], lambda d: None); update(w, sg, {k: f.iloc[:2] for k, f in fr.items()}, day[:2], wk, pd.Timestamp("2026-12-28 15:00", tz="UTC"), op, lambda d: ["XX"]); assert w["days"][0]["wait_ai"] == 1 and not w["next"]["3"]                      # 시가가 지난 뒤에는 붙이지 않는다
+    print("[시험] 하루 장부·익절·기한·자리·국면별 주문 손계산 · 여러 날 장부(한 번에 = 하루씩, 지난 줄 그대로, 늦은 기록 표시, AI 픽 붙이기) 통과")
 
 
 # ── 과거로 돌려 연구 계좌와 대조 ────────────────────────────
@@ -301,8 +317,15 @@ def run(src, path, jobs):
     save(bk, path); r = bk["days"][-1]; print(f"새로 적은 것 {add} · 날 {n0} → {len(bk['days'])} · 신호 계산 {time.time() - t0:.0f}초 · 마지막 거래일 {iso(last)} · 다음 시가 {iso(nx)}"); print("신호", json.dumps({k: v for k, v in r["sig"].items()}, ensure_ascii=False)[:900], "· 살펴본 강한매수", sig[last]["n"]); print("주문", json.dumps(r.get("order"), ensure_ascii=False)[:900], "· 늦음", r["late"], "· AI 픽 기다림", r.get("wait_ai", 0)); print("자산", r.get("eq"))
 
 
+def gate(path):
+    """할 일이 있으면 1 — 끝난 거래일이 아직 없거나, 토요일에 나온 AI 픽을 다음 시가 전에 붙여야 할 때."""
+    last, _, op, _ = closed_day(); bk = load(path); r = bk["days"][-1] if bk["days"] else {"d": 0}; w = bool(r.get("wait_ai")) and pd.Timestamp.now(tz="UTC") < op and ai_picks(r["d"]) is not None; print(f"run={int(r['d'] < last or w)}"); print(f"마지막 거래일 {iso(last)} · 장부의 마지막 날 {r['d']} · AI 픽 붙이기 {int(w)}", file=sys.stderr)
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--collect"); ap.add_argument("--run"); ap.add_argument("--book", default=os.path.join(ROOT, "backtest/robot-forward.json")); ap.add_argument("--replay", action="store_true"); ap.add_argument("--rot"); ap.add_argument("--stk"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--few", type=int, default=0); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); selftest()
+    ap = argparse.ArgumentParser(); ap.add_argument("--collect"); ap.add_argument("--run"); ap.add_argument("--book", default=os.path.join(ROOT, "backtest/robot-forward.json")); ap.add_argument("--replay", action="store_true"); ap.add_argument("--rot"); ap.add_argument("--stk"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--few", type=int, default=0); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--gate", action="store_true"); a = ap.parse_args()
+    if a.gate: return gate(a.book)
+    selftest()
     if a.replay: replay(a.rot, a.stk)
     if a.collect: collect(a.collect, a.few)
     if a.run: run(a.run, a.book, a.jobs)
