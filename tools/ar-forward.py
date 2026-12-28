@@ -152,7 +152,7 @@ def replay(rot, stk):
         return f
     qc = {}
     def cost(o): return float(ev.cb[o["i"]]) if "i" in o else COST[KIND[o["g"]][4]]
-    ref = lambda n: (acct["out"][n]["r"].astype(float), acct["out"][n]["log"]); same = np.array_equal(acct["d"], d)
+    ref = lambda n: (pd.Series(acct["out"][n]["r"].astype(float), acct["d"]).reindex(d).fillna(0).to_numpy(), acct["out"][n]["log"]); same = set(acct["d"].tolist()) <= set(d.tolist())
     gold = stock_orders(4, ev.gold[:, 0], lambda t: B.g[t] == 3); r, lg = drive(4, gold, stock_px, cost); r4, l4 = ref("중립: 개별주 황금신호·20일·노는 돈 QQQ"); print(f"[대조 4] {NAME[4]}: 달력 같음 {same} · 매매 {len(lg)}/{len(l4)} · 하루 수익 최대 차이 {np.abs(r - r4)[a0:].max():.1e} · {sm(r)}"); hold.clear(); r, _ = drive(4, gold, stock_px); print(f"        고정 비용(0.13%)이면 {sm(r)}"); hold.clear()
     # 로봇 3·5: 실제로 따라 하는 방식(자리마다 한 번 사고 되맞추지 않음)과 연구의 평균 계좌 비교
     Pn, b, S6 = X["P"], X["b"], X["S"]["M6"]; nm = X["names"]; wk = set(int(t) for t in X["wk"]); top = {t: [int(j) for j in np.argsort(-np.where(np.isfinite(S6[t]), S6[t], -np.inf), kind="stable")[:3] if np.isfinite(S6[t][j])] for t in wk}; ai = lambda t, e: [nm[j] for j in top.get(t, []) if b[e][t, j]]; under = lambda t: [nm[j] for j in np.where(~(Pn.C[t] > b["ma50"][t]))[0]]
