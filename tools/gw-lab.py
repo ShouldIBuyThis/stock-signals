@@ -73,7 +73,7 @@ def opex(days):
 def market(D, T, Y, cut=None):
     """미국 거래일 달력의 시장·옵션·경제 조건. cut = 그 뒤 자료를 지우고 계산(시험용)."""
     q = Y["QQQ"] if cut is None else Y["QQQ"][Y["QQQ"].index <= cut]; day = q.index.to_numpy(); al = lambda t: Y[t].reindex(day).ffill(limit=3).to_numpy(); c = q.to_numpy(); vx, vi, v3, tn = (al(t) for t in ("^VXN", "^VIX", "^VIX3M", "^TNX")); O = {}
-    d = np.r_[0, np.diff(c)]; u = pd.Series(np.maximum(d, 0)).ewm(alpha=1 / 14, adjust=False).mean(); w = pd.Series(np.maximum(-d, 0)).ewm(alpha=1 / 14, adjust=False).mean(); rsi = (100 - 100 / (1 + u / w.replace(0, 1e-12))).to_numpy(); rsi[:30] = 50; qt = T["qt"]
+    d = np.r_[0, np.diff(c)]; u = pd.Series(np.maximum(d, 0)).ewm(alpha=1 / 14, adjust=False).mean(); w = pd.Series(np.maximum(-d, 0)).ewm(alpha=1 / 14, adjust=False).mean(); rsi = np.array(100 - 100 / (1 + u / w.replace(0, 1e-12))); rsi[:30] = 50; qt = T["qt"]
     with np.errstate(invalid="ignore"):
         O["나스닥 강한매수"] = np.array([qt.get(int(x), [0, 0])[0] == 5 for x in day]); O["나스닥 강한다중"] = np.array([qt.get(int(x), [0, 0])[1] > 0 for x in day]); O["QQQ RSI 30 이하(5일 안)"] = X.roll((rsi <= 30).astype(float), 5) > 0
         O["VXN 25↑"], O["VXN 30↑"] = vx >= 25, vx >= 30; O["VXN 꺾임"] = (pd.Series(vx).rolling(5).max().to_numpy() >= 28) & (vx < np.r_[np.nan, vx[:-1]]); O["단기 변동성 > 3개월"] = vi > v3
