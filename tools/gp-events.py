@@ -119,6 +119,17 @@ def merge(L):
     o["ev"] = pd.concat(o["ev"], ignore_index=True); o.update({a: np.concatenate(o[a]) for a in ARR}); s = np.lexsort((o["ev"]["t"].to_numpy(str), o["ev"]["day"])); o["ev"] = o["ev"].iloc[s].reset_index(drop=True); o.update({a: o[a][s] for a in ARR}); print(f"합침: 종목 {len(best)} · 신호 {len(s)} · 두 표에 겹쳐 뺀 신호 {dup}"); return o
 
 
+def slim(L):
+    """여러 표에서 주식이 아닌 상품의 날짜·종가만."""
+    o = {}
+    for f in L:
+        T = pickle.load(open(f, "rb")); T = T.get("S", T)
+        for t, z in T.items():
+            if z["kind"] != "주식" and (t not in o or len(z["day"]) > len(o[t]["day"])): o[t] = {k: z[k] for k in ("t", "m", "kind", "day", "C")}
+        del T
+    return {"S": o}
+
+
 def alike(T, old):
     """이미 쓴 상품(또는 먼저 고른 새 상품)과 일간 수익 상관이 0.99를 넘는 새 상품 이름."""
     r = lambda z: pd.Series(np.diff(np.log(np.maximum(z["C"].astype(float), 1e-9))), index=z["day"][1:]); K = {"US": {}, "KR": {}}; out = []
@@ -169,14 +180,15 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--tab", nargs="+"); ap.add_argument("--merge", nargs="+"); ap.add_argument("--market"); ap.add_argument("--out"); ap.add_argument("--to", type=int); ap.add_argument("--drop-like"); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--name", default=""); a = ap.parse_args(); t0 = time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("--tab", nargs="+"); ap.add_argument("--merge", nargs="+"); ap.add_argument("--market"); ap.add_argument("--out"); ap.add_argument("--to", type=int); ap.add_argument("--drop-like", nargs="+"); ap.add_argument("--slim", nargs="+", help="이미 쓴 상품의 종가만 뽑아 둔다(닮은 상품 거르기용)"); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--name", default=""); a = ap.parse_args(); t0 = time.time()
     if a.selftest: selftest()
     if a.market: market(a.market)
+    if a.slim: S = slim(a.slim); os.makedirs(a.out, exist_ok=True); pickle.dump(S, open(os.path.join(a.out, "slim.pkl"), "wb"), protocol=4); print("이미 쓴 상품", len(S["S"])); return
     if a.tab:
         L = []
         for f in a.tab:
             T = pickle.load(open(f, "rb")); T = T if "S" in T else {**T, "S": T}
-            if a.drop_like: d = alike(T, pickle.load(open(a.drop_like, "rb"))); print(f"이미 쓴 상품과 같은 움직임이라 뺀 상품 {len(d)} / {len(T['S'])}"); T["S"] = {t: z for t, z in T["S"].items() if t not in d}
+            if a.drop_like: d = alike(T, slim(a.drop_like)); print(f"이미 쓴 상품과 같은 움직임이라 뺀 상품 {len(d)} / {len(T['S'])}"); T["S"] = {t: z for t, z in T["S"].items() if t not in d}
             L.append(build(T, a.to)); del T
         E = L[0] if len(L) == 1 else merge(L)
     elif a.merge: E = merge([pickle.load(open(f, "rb")) for f in a.merge])
