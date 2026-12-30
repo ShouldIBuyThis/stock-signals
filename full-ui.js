@@ -189,7 +189,7 @@
   }
   const close = () => shut(true, true);
   addEventListener("popstate", () => {
-    if (skip) { skip--; return; }
+    if (skip) { skip--; if (S) try { history.pushState({ fv: 1 }, ""); } catch (e) {} return; }   /* 닫자마자 다른 카드를 연 경우 */
     if (!S) return;
     if (modalOn()) { closeModal(); try { history.pushState({ fv: 1 }, ""); } catch (e) {} return; }   /* 확대 차트가 떠 있으면 그것만 닫는다 */
     shut(false, true);

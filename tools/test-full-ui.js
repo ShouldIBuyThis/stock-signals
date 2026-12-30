@@ -62,6 +62,11 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
     for (const k of ['sig|', 'rest|', 'theme|us', 'theme|kr', 'sector|', 'multi|', 'overall|', 'rev|', 'pull|', 'vol|', 'pattern|', 'board|all']) ok(`${tag} 카드에 단추: ${k}`, kinds.includes(k), kinds.join(' '));
     const pos = await p.evaluate(() => [...document.querySelectorAll('.fv-b')].filter(b => b.offsetWidth).flatMap(b => { const r = b.getBoundingClientRect(), P = b.parentElement, W = P.getBoundingClientRect(), o = []; if (r.right > innerWidth - 6 || r.left < 6 || W.right - r.right > 40) o.push(b.dataset.fv + ' 오른쪽 끝 아님'); if (r.height < 24) o.push(b.dataset.fv + ' 낮음'); [...P.children].forEach(c => { const q = c.getBoundingClientRect(); if (c !== b && q.width && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1) o.push(b.dataset.fv + ' 겹침'); }); return o; }));
     ok(tag + ' 단추가 카드 오른쪽 위 · 겹침 없음', !pos.length, pos.join(' '));
+    const tap = await p.evaluate(() => { const o = [], at = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };
+      [...document.querySelectorAll('.fv-b')].filter(b => b.offsetWidth).forEach(b => { b.scrollIntoView({ block: 'center' }); if (at(b) !== b) { const h = at(b); if (!h || !h.closest('.ai-tip,#fabAi,[class*=fab],[id*=fab]')) o.push(b.dataset.fv + ' 못 누름'); }
+        const y = b.getBoundingClientRect(); document.querySelectorAll('button,a,summary').forEach(e => { if (e === b || !e.offsetWidth) return; const r = e.getBoundingClientRect(); if (Math.abs(r.top - y.top) < 70 && at(e) === b) o.push(b.dataset.fv + '가 ' + (e.className || e.textContent).toString().slice(0, 12) + ' 가림'); }); });
+      scrollTo(0, 0); return o; });
+    ok(tag + ' 단추가 다른 누르는 곳을 가리지 않음', !tap.length, tap.slice(0, 6).join(' / '));
     const before = await p.snap(), hs = await p.evaluate(() => state.data.stocks ? JSON.stringify(state.data.stocks).length : 0);
     let i = 0;
     for (const k of kinds) {
@@ -141,6 +146,8 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
       const k = await p.evaluate(() => { const nm = new Set(allStocks().concat(hkStocks()).map(s => s.name)); const o = []; const w = document.createTreeWalker(document.querySelector('.fvw'), 4); while (w.nextNode()) { const t = w.currentNode.data.trim(); if (/[가-힣]/.test(t) && !w.currentNode.parentElement.closest('.fv-n')) o.push(t); } return [...new Set(o)].slice(0, 8); });
       ok(`영어 ${q} 한글 0`, !k.length, k.join(' / ')); await p.hide('esc');
     }
+    await p.see('.fv-b[data-fv=multi]'); await p.evaluate(() => { const b = document.querySelector('.fv-b[data-fv=multi]'); FVX.open(b); FVX.close(); FVX.open(b); }); await p.waitForTimeout(300); const again = await p.evaluate(() => FVX.isOpen() && document.querySelectorAll('.fvw').length === 1); await p.evaluate(() => history.back()); await p.waitForTimeout(300);
+    ok('닫자마자 다시 열어도 뒤로 가기 한 번에 화면만 닫힘', again && (await p.evaluate(() => !FVX.isOpen() && !document.querySelector('.fvw') && typeof state !== 'undefined')));
     ok('영어 스크립트 오류 0', !p.er.length, p.er.join(' | ')); await p.context().close();
     const f = await open(390, { fail: true }); await f.see('.fv-b[data-fv=multi]'); await f.click('.fv-b[data-fv=multi]'); await f.waitForTimeout(600);
     ok('받기 실패: 안내하고 화면은 그대로', await f.evaluate(() => !document.querySelector('.fvw') && /전체보기를 불러오지 못했어요/.test(document.body.innerText)));
