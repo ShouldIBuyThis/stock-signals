@@ -42,6 +42,8 @@ on:
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
       - 'tools/test-full-ui.js'
+      - 'tools/test-kr-earnings.py'
+      - 'tools/test-kr-earnings-ui.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
@@ -124,6 +126,12 @@ jobs:
         run: |
           node tools/test-full-ui.js
           BROWSER=webkit node tools/test-full-ui.js
+      - name: 국장 실적 예정일(수집 규칙 · 보류 = 앞뒤 하루 · 날짜 없는 종목 표시 · 보류 없는 날 순위 그대로)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/test-kr-earnings.py
+          node tools/test-kr-earnings-ui.js
+          BROWSER=webkit node tools/test-kr-earnings-ui.js
       - name: 전체순위(카드 정보·누르는 곳 분리 · 3거래일 점 = 60거래일 팝업 · 기술 상태 전환 · 실적 캘린더)
         if: ${{ !cancelled() }}
         run: |
