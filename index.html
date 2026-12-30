@@ -3466,8 +3466,10 @@ function currentOverallRanked(){
   };
   /* 등급이 같으면 '개별 예측 적중률 순위'를 먼저 본다(사용자 지시).
      같은 강한매수라도 그 종목에서 신호가 실제로 잘 맞았는지가 다음 근거다.
-     둘 중 하나라도 순위가 없으면(표본 5건 미만) 이 기준을 건너뛰고 기존
-     상대점수 비교로 내려간다 — 표본이 없다는 이유로 뒤로 밀지 않기 위해서다.
+     순위가 없는 종목(표본 5건 미만)은 적중률 순위의 가운데 값으로 견준다 —
+     표본이 없다는 이유로 뒤로 밀지 않기 위해서다. 전에는 한쪽이라도 없으면 이 기준을
+     건너뛰었는데, 그러면 A>B>C>A처럼 앞뒤가 안 맞는 묶음이 생겨 브라우저의 정렬
+     방식에 따라 순위가 달랐다(2026-12-31 사용자 승인으로 수정).
      _ranking 가드: 적중률 계산이 다시 이 함수를 부르게 되는 경로가 생겨도
      무한 재귀로 화면이 죽지 않게 한 번만 잠근다. */
   let hitMap = null;
@@ -3476,13 +3478,13 @@ function currentOverallRanked(){
     try { hitMap = tickerHitRanks(); } catch(e){ hitMap = null; }
     finally { currentOverallRanked._busy = false; }
   }
-  const hr = tk => { const x = hitMap && hitMap[tk]; return x ? x.rank : null; };
+  const ranks = universe.map(s=>hitMap && hitMap[s.ticker]).filter(Boolean).map(x=>x.rank).sort((a,b)=>a-b);
+  const mid = ranks.length ? ranks[Math.floor(ranks.length/2)] : 0;
+  const hr = tk => { const x = hitMap && hitMap[tk]; return x ? x.rank : mid; };
   return universe.slice().sort((a,b)=>{
     const ar=relative(a), br=relative(b);
-    const ah=hr(a.ticker), bh=hr(b.ticker);
-    const hcmp = (ah!==null && bh!==null) ? ah-bh : 0;
-    return b.sig.grade-a.sig.grade || hcmp || br.best-ar.best ||
-      br.other-ar.other || a.ticker.localeCompare(b.ticker);
+    return b.sig.grade-a.sig.grade || hr(a.ticker)-hr(b.ticker) || br.best-ar.best ||
+      br.other-ar.other || (a.ticker<b.ticker ? -1 : a.ticker>b.ticker ? 1 : 0);
   });
 }
 function overallRankMap(){

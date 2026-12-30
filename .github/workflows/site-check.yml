@@ -44,6 +44,7 @@ on:
       - 'tools/test-full-ui.js'
       - 'tools/test-kr-earnings.py'
       - 'tools/test-kr-earnings-ui.js'
+      - 'tools/test-rank-order.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
@@ -126,6 +127,11 @@ jobs:
         run: |
           node tools/test-full-ui.js
           BROWSER=webkit node tools/test-full-ui.js
+      - name: 종합 순위(종목을 넣는 순서·브라우저가 달라도 같은 순위)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-rank-order.js
+          BROWSER=webkit node tools/test-rank-order.js
       - name: 국장 실적 예정일(수집 규칙 · 보류 = 앞뒤 하루 · 날짜 없는 종목 표시 · 보류 없는 날 순위 그대로)
         if: ${{ !cancelled() }}
         run: |
