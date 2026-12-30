@@ -20,7 +20,9 @@ const read = () => ({ hit: JSON.stringify(Object.entries(tickerHitRanks()).map((
     await p.route('**/*', r => { const u = r.request().url(); if (!u.startsWith(base)) return r.abort(); if (sig && /\/signals\.json/.test(u)) return r.fulfill({ contentType: 'application/json', body: sig }); return r.continue(); });
     if (at) await p.clock.setFixedTime(new Date(at)); await p.goto(base + 'index.html' + (en ? '?lang=en' : '')); await p.waitForFunction(() => typeof state !== 'undefined' && state.data && TICKER_BT, null, { timeout: 60000 });
     if (th) await p.evaluate(t => t === 'sb' ? document.documentElement.setAttribute('data-sb', '1') : document.documentElement.setAttribute('data-theme', 'dark'), th); return p; };
-  const cal = async (p, mk = 'all') => { await p.evaluate(m => { state.tab = 'all'; state.market = m; state.sort = 'hold'; render(); }, mk); await p.waitForTimeout(300); };
+  /* 늦게 온 보조 자료로 화면을 한 번 더 그리는 순간(renderSoon)과 누름이 겹치면 단추가 바뀌어 누름이 사라진다 — 다시 그리기가 끝나 0.7초 조용해진 뒤에 누른다 */
+  const calm = async p => { await p.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); await p.evaluate(() => new Promise(r => { let q = 0; const mo = new MutationObserver(() => { q = 0; }); mo.observe(document.getElementById('main'), { childList: true }); let k = 0; const iv = setInterval(() => { q = RENDER_SOON_T ? 0 : q + 1; if (q >= 14 || ++k > 300) { clearInterval(iv); mo.disconnect(); r(); } }, 50); })); };
+  const cal = async (p, mk = 'all') => { await p.evaluate(m => { state.tab = 'all'; state.market = m; state.sort = 'hold'; render(); }, mk); await calm(p); };
   const T0 = '2026-12-30T07:10:00Z', T1 = '2027-01-26T23:00:00Z', now = fake(false), hold = fake(true);
   await Promise.all([
     (async () => { const a = await open({ sig: NONE, at: T0 }), b = await open({ sig: now, at: T0 }), c = await open({ sig: hold, at: T1 }); const [x, y, z] = [await a.evaluate(read), await b.evaluate(read), await c.evaluate(read)];
