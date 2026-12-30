@@ -14,7 +14,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); P = os.path.join(ROOT, "tools/ix-collect.py"); S = open(P).read()
-ap = argparse.ArgumentParser(); ap.add_argument("--part", required=True, choices=["west", "japan"]); ap.add_argument("--out", required=True); ap.add_argument("--few", default="0"); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument("--part", required=True, choices=["west", "japan"]); ap.add_argument("--out", required=True); ap.add_argument("--few", default="0"); ap.add_argument("--top", type=int, default=99999, help="이름 해시 순 앞에서 몇 개"); A = ap.parse_args()
 FX = {"USD": 1., "CAD": .75, "EUR": 1.1, "CHF": 1.1, "KRW": 1., "JPY": 9.5}
 EX = {"west": ["TOR", "EBS", "PAR", "AMS", "BRU", "HEL", "MCE", "MIL", "GER"], "japan": ["JPX"]}[A.part]      # 앞에 있는 거래소가 먼저(독일 거래소에는 다른 나라 회사가 많아 맨 뒤)
 CUT = set("INC INCORPORATED CORP CORPORATION CO COMPANY LTD LIMITED PLC SA AG SE NV SPA OYJ AB ASA KGAA AKTIENGESELLSCHAFT SOCIETE ANONYME HOLDING HOLDINGS GROUP GROUPE GRUPPE THE KABUSHIKI KAISHA CLASS ADR ADS COMMON STOCK SHARES ORDINARY PUBL S A N V P B C D E DE LP LLC KG CIE ET AND".split())
@@ -65,7 +65,7 @@ def jobs(C, watch):
     for ex in EX:
         for z in C.SECTORS:
             for t in C.pick(E("and", [E("eq", ["exchange", ex]), E("eq", ["sector", z])])): C.SEC[t] = z
-    J = sorted(got.values(), key=lambda x: h(x[0])); print("업종 있음", f"{sum(t in C.SEC for t, _ in J) / len(J):.0%}"); return [(t, n, "주식") for t, n in J], {t: "새 종목" for t, _ in J}
+    J = sorted(got.values(), key=lambda x: h(x[0])); print(f"이름 해시 순 앞 {A.top}개만" if A.top < len(J) else "명단 전부"); J = J[:A.top]; print("업종 있음", f"{sum(t in C.SEC for t, _ in J) / len(J):.0%}"); return [(t, n, "주식") for t, n in J], {t: "새 종목" for t, _ in J}
 
 
 def rename(out):
