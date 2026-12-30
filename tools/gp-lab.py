@@ -42,7 +42,7 @@ def usday(E, mk, cut=None):
     c, sp, vx, vi, v3, sk, vv, tn, ir, dx = (al(t) for t in ("QQQ", "SPY", "^VXN", "^VIX", "^VIX3M", "^SKEW", "^VVIX", "^TNX", "^IRX", "DX-Y.NYB")); cr = al("HYG") / al("IEF"); d = np.r_[0, np.diff(c)]; u, w = (pd.Series(np.maximum(s * d, 0)).ewm(alpha=1 / 14, adjust=False).mean().to_numpy() for s in (1, -1)); rsi = 100 - 100 / (1 + u / np.where(w > 0, w, 1e-12)); rsi[:30] = 50; qt = E["qt"]
     rv = pd.Series(np.r_[np.nan, np.diff(np.log(sp))]).rolling(20).std().to_numpy() * 252 ** .5 * 100
     with np.errstate(invalid="ignore"):
-        O["VXN 25↑"], O["VXN 30↑"] = vx >= 25, vx >= 30; O["공포 꺾임"] = (pd.Series(vx).rolling(5).max().to_numpy() >= 28) & (vx < lag(vx, 1)); O["나스닥 강한매수"] = np.array([qt.get(int(x), [0, 0])[0] == 5 for x in day]); O["QQQ RSI 30 이하(5일 안)"] = W.X.roll((rsi <= 30).astype(float), 5) > 0
+        O["VXN 25↑"], O["VXN 30↑"] = vx >= 25, vx >= 30; O["공포 꺾임"] = (pd.Series(vx).rolling(5).max().to_numpy() >= 28) & (vx < lag(vx, 1)); O["나스닥 강한매수"] = np.array([qt.get(int(x), [0, 0])[0] == 2 for x in day]); O["QQQ RSI 30 이하(5일 안)"] = W.X.roll((rsi <= 30).astype(float), 5) > 0
         O["단기 변동성 > 3개월"], O["VIX÷VIX3M 0.9 이하"] = vi > v3, vi <= .9 * v3; r = rank_pct(sk); O["SKEW 하위 20%"], O["SKEW 상위 20%"] = r <= .2, r >= .8; O["VVIX 상위 10%"] = rank_pct(vv) >= .9; O["VIX < 실제 변동성"] = vi < rv; x = W.opex(day); O["만기 주"], O["만기 다음 주"] = x[:, 0], x[:, 1]
         L = json.load(open(os.path.join(ROOT, "backtest/liquidity.json")))["weekly"]; from datetime import date, timedelta; dd = [int((date.fromisoformat(a) + timedelta(2)).strftime("%Y%m%d")) for a in L["d"]]; nl = np.array([np.nan if a is None else a for a in L["nl"]], float); g = nl - lag(nl, 13); k = np.searchsorted(dd, day, side="right") - 1; g = np.where(k >= 0, g[np.maximum(k, 0)], np.nan)      # 수요일 값 → 금요일부터
         O["순유동성 증가"], O["순유동성 감소"] = g > 0, g < 0
@@ -61,7 +61,7 @@ def own(E, mk, m, cut=None):
     o = {"200일선 위": a > 0, "200일선 아래": a < 0, "지수 고점 −10%↓": b <= -.1, "지수 고점 −20%↓": b <= -.2}
     z = E["br"].get(m)
     if z is not None:
-        z = z if cut is None else z[z.index <= cut]; z = z[z["n"] >= 40]; r = lambda k, n: (z[k] / z[n]).where(z[n] >= 40); hi, lo, a2, a20 = r("hi", "n52"), r("lo", "n52"), r("a20", "n20"), r("a200", "n200"); pk = lo.rolling(5).max(); o.update({"신고가 10%↑": hi >= .1, "신저가 20%↑": lo >= .2, "신저가 줄어듦": (pk >= .2) & (lo <= pk / 2), "20일선 위 20% 이하": a2 <= .2, "20일선 위 늘어남": a2 - a2.shift(5) >= .1, "200일선 위 30% 이하": a20 <= .3, "강한다중 8%↑": z["st3"] / z["n"] >= .08})
+        z = z if cut is None else z[z.index <= cut]; z = z[z["n"] >= 40]; r = lambda k, n: (z[k] / z[n]).where(z[n] >= 40); hi, lo, a2, a20 = r("hi", "n52"), r("lo", "n52"), r("a20", "n20"), r("a200", "n200"); pk = lo.rolling(5).max(); yr = lambda v: v.rolling(252, min_periods=200).rank(pct=True); many = yr(lo) >= .9; o.update({"신고가 많음": yr(hi) >= .8, "신저가 많음": many, "신저가 줄어듦": (many.astype(float).rolling(5).max() > 0) & (lo <= pk / 2), "20일선 위 20% 이하": a2 <= .2, "20일선 위 늘어남": a2 - a2.shift(5) >= .1, "200일선 위 30% 이하": a20 <= .3, "강한다중 8%↑": z["st3"] / z["n"] >= .08})
     return o
 
 
@@ -92,7 +92,7 @@ def conds(E, mk, env, cut=None):
     sc = {k: np.array([R[k][s][j] if s in R[k] else 0 for s, j in zip(sec, g)]) * fresh for k in R}
     put("실물경제", "업종 실물 상위", sc["ECON_F"] == 1); put("실물경제", "업종 실물 하위", sc["ECON_F"] == -1); put("실물경제", "실물 개선 테마 절반↑", fresh & (np.nan_to_num(sh, nan=-1)[g] >= .5)); put("실물경제", "실물 개선 테마 절반 미만", fresh & np.isfinite(sh[g]) & (np.nan_to_num(sh, nan=9)[g] < .5))
     put("AI 테마 순위", "업종 AI 상위", sc["ENS2"] == 1); put("AI 테마 순위", "업종 AI 하위", sc["ENS2"] == -1); put("AI 테마 순위", "AI 픽 있는 주", fresh & (ai[g] == 1)); put("AI 테마 순위", "AI 관망 주", fresh & (ai[g] == 0))
-    for k in ("신고가 10%↑", "신저가 20%↑", "신저가 줄어듦", "20일선 위 20% 이하", "20일선 위 늘어남", "200일선 위 30% 이하", "강한다중 8%↑"): put("신고가 확산", k, mine(k))
+    for k in ("신고가 많음", "신저가 많음", "신저가 줄어듦", "20일선 위 20% 이하", "20일선 위 늘어남", "200일선 위 30% 이하", "강한다중 8%↑"): put("신고가 확산", k, mine(k))
     f = lambda k: e[k].to_numpy(float)
     with np.errstate(invalid="ignore"):
         for k, v in (("주봉 RSI 35 이하", f("wrsi") <= 35), ("주봉 볼밴 하단", f("wbb") <= 10), ("40주선 위", f("w40") > 0), ("40주선 아래", f("w40") < 0), ("이번 주 양봉", f("wup") > 0), ("10개월선 위", f("m10") > 0), ("월봉 RSI 40 이하", f("mrsi") <= 40), ("월봉 RSI 55 이상", f("mrsi") >= 55), ("52주 고점 −40%↓", f("dd52") <= -.4)): put("주봉·월봉", k, v)
