@@ -10,4 +10,4 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); P = os.path.join(ROOT, "tools/ix-build.py"); S = open(P).read()
 R = [("D0X = None ", 'D0X = ("2001-06-01", "2001-03-01") ')] + ([('"2023-06-30", 20230519', '"2005-06-30", 20050519')] if "--cut-old" in sys.argv else [])
 for a, b in R: assert S.count(a) == 1, a; S = S.replace(a, b)
-if __name__ == "__main__": sys.argv = [P] + [x for x in sys.argv[1:] if x != "--cut-old"]; exec(compile(S, P, "exec"), {"__name__": "__main__", "__file__": P})
+if __name__ == "__main__": sys.argv = [P] + [x for x in sys.argv[1:] if x != "--cut-old"]; __file__ = P; exec(compile(S, P, "exec"), globals())      # 작업자 프로세스가 work()를 __main__에서 찾는다
