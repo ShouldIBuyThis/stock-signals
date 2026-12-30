@@ -30,8 +30,23 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
     ok(`${t} 신호 설명 6종 — 한 번에 하나 · 화면 안`, pops.every(Boolean), pops.join());
     await p.keyboard.press('Escape'); await p.click('[data-mu-info]'); ok(`${t} Esc·다시 누름 → 모두 닫힘`, await p.evaluate(() => !document.querySelector('.mu-pop, .mu-gx')));
     await p.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await p.waitForFunction(() => document.querySelector('.mu-m3'), null, { timeout: 15000 }).catch(() => {});
-    const m = await p.evaluate(async () => { const e = await (await fetch('backtest/econ_dash.json')).json(), c = e.core.find(x => /^AI 종합/.test(x.title || '')), n = document.querySelector('.mu-mkt'); return { three: n.querySelectorAll('.mu-m3>div').length, table: n.querySelectorAll('table, details').length, win: !c || c.ind.win == null || n.innerText.includes(c.ind.win + '%') }; });
-    ok(`${t} 마켓 브리핑 세 칸 · 표 없음 · 적중률은 자료 값 그대로`, m.three === 3 && !m.table && m.win);
+    const m = await p.evaluate(async () => { const e = await (await fetch('backtest/econ_dash.json')).json(), c = e.core.find(x => /^AI 종합/.test(x.title || '')), n = document.querySelector('.mu-mkt'); return { three: n.querySelectorAll('.mu-m3>div').length, table: n.querySelectorAll('table').length, fold: [...n.querySelectorAll('details')].map(x => !!x.closest('.mu-ai') && !x.open), win: !c || c.ind.win == null || n.innerText.includes(c.ind.win + '%') }; });
+    ok(`${t} 마켓 브리핑 세 칸 · 표 없음 · 접이식은 AI 자세히 하나(처음엔 접힘) · 적중률은 자료 값 그대로`, m.three === 3 && !m.table && m.fold.length === 1 && m.fold[0] && m.win, JSON.stringify(m));
+    /* AI 종합 분석(v2) — 요약 파일이 아니라 원본(주간 전진 기록 · 연구 결과)과 직접 대조한다. 실제 운영과 과거 백테스트가 한 줄에 섞이지 않는지도 본다 */
+    const ai = await p.evaluate(async en => {
+      const J = f => fetch('backtest/' + f).then(r => r.json()), [e, F, Q] = await Promise.all(['econ_dash.json', 'liquidity-forward.json', 'liquidity-research.json'].map(J)), c = e.core.find(x => x.id === 'c3'), U = Q.markets.us, L = U.live.composite2, T = U.selected.composite2[L.h].test, bx = document.querySelector('.mu-ai');
+      const nm = Object.fromEntries(U.themes.map(x => [x.key, x.name])), es = F.entries.filter(x => x.mkt === 'us' && x.fam === 'composite2').sort((a, b) => a.signal < b.signal ? -1 : 1), pk = es.filter(x => x.picks.length), lp = pk[pk.length - 1], md = d => +d.slice(5, 7) + '.' + +d.slice(8, 10), tx = q => (q ? q.textContent : '').replace(/\s+/g, ' ');
+      const R = [...bx.querySelectorAll('.ag>.ar')].map(tx), B = tx(bx.querySelector('.ab')), D = bx.querySelector('details'), o = { same: c.asof === U.live_date, R, B }; if (!o.same) return o;   /* 주간 연구 직후 요약이 다시 만들어지기 전 몇 분 */
+      const has = (x, a) => a.every(v => x.includes(v)), w3 = L.rows.slice(0, 3).filter(x => !x.picked);
+      o.now = en || has(R[0], ['이번 주 픽', md(U.live_date) + ' 종가 기준']) && (L.abstain ? R[0].includes('이번 주 관망') : has(R[0], L.live_pick.map(k => nm[k])));
+      o.last = en || (lp ? has(R[1], lp.picks.map(k => nm[k]).concat(md(lp.signal) + ' 선정')) : has(R[1], ['운영 이후 선정 이력 없음', `${md(es[0].signal)}부터 ${es.length}주 모두 관망`]));
+      o.obs = en || !w3.length || has(R[2], ['관찰 순위', '정식 픽 아님'].concat(w3.map(x => x.rank + x.name)));
+      o.past = has(B, [T.freq + '%', T.hit_abs + '%', T.n + (en ? '' : '건')]) && (en || has(B, ['과거 백테스트', '실제 운영 기록 아님']));
+      o.mix = R.every(x => !x.includes(T.hit_abs + '%') && !x.includes(T.freq + '%') && !/백테스트|backtest/i.test(x)) && !/관망|선정|No pick/.test(B);
+      D.open = true; await new Promise(z => setTimeout(z, 60)); const S = document.querySelector('.mu-mkt').getBoundingClientRect(); o.inn = [...bx.querySelectorAll('*')].every(q => { const r = q.getBoundingClientRect(); return !r.width || (r.left >= S.left - 1 && r.right <= S.right + 1); });
+      o.ko = !en || !/[가-힣]/.test(bx.textContent); D.open = false; return o;
+    }, en);
+    ok(`${t} AI 종합 분석 — 이번 주 픽 · 최근 실제 선정 · 관찰 순위 · 과거 백테스트가 원본 기록과 같고 서로 섞이지 않음`, !ai.same || ['now', 'last', 'obs', 'past', 'mix', 'inn', 'ko'].every(k => ai[k]), JSON.stringify(ai));
     /* 글자만 있으면 통과하던 빈틈(2026-12-25: 시장 버튼과 스타일 이름이 겹쳐 상자가 24px로 눌림) — 실제 자리를 잰다 */
     const g = await p.evaluate(() => { const n = document.querySelector('.mu-mkt'), R = e => e.getBoundingClientRect(), s = R(n), x = R(n.querySelector('.mu-mk')), L = [...n.querySelectorAll('.mu-h,.mu-mid,.mu-m3,.mu-ml,.mu-go')].map(R), nx = n.nextElementSibling; return { box: x.width > s.width * .8 && x.height > 150, order: L.every((q, i) => !i || q.top >= L[i - 1].bottom - 2 || q.left >= L[i - 1].right - 2), inn: L.every(q => q.left >= s.left - 1 && q.right <= s.right + 1 && q.bottom <= s.bottom + 1), nx: !nx || R(nx).top >= s.bottom - 1, h: Math.round(x.height) }; });
     ok(`${t} 마켓 브리핑 칸이 겹치거나 상자 밖으로 나가지 않음`, g.box && g.order && g.inn && g.nx, JSON.stringify(g));

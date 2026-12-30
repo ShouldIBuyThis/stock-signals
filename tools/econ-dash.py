@@ -203,6 +203,38 @@ def lq_card(lqr, cid, fam, title, defn, use):
             "rows": rows, "theme_win": True}
 
 
+# 공식 주간 기록(2026-12-18~)이 시작되기 전의 주중 계산 — 그때 모델은 합격선(상승 적중 60%) 미달로 채택되지 않아 실제 선정으로 세지 않는다.
+# 값: 커밋 2f2fc39의 backtest/liquidity-research.json(markets.us.live.composite2) · 적중률은 ai-model-versions.json v2-2026-12-15 rechecks.
+AI_PRE = {"asof": "2026-12-14", "keys": ["hbm", "ai_infra", "biotech"], "win": 59.1, "need": 60}
+
+
+def ai_record(bt, lqr, cx):
+    """첫 화면 'AI 종합 분석(v2)' 표시용. 실제 운영 기록(live)과 과거 백테스트(bt)를 따로 담는다 — 두 값을 더하거나 섞지 않는다.
+    live = liquidity-forward.json(주간 전진 기록 · 덧붙이기만) + cross_analysis.json ai_since(선정 이후 수익률) · bt = 연구 파일의 시험 구간(2021~) 값 그대로."""
+    R = g(lqr, "markets", "us") or {}
+    h = g(R, "live", "composite2", "h")
+    t = g(R, "selected", "composite2", str(h), "test") or {}
+    b = {"from": (g(lqr, "meta", "test_start") or "2021")[:4], "weeks": t.get("weeks"), "sig_weeks": t.get("sig_weeks"), "freq": num(t.get("freq"))} if t else None
+    nm = {x["key"]: x.get("name") for x in R.get("themes") or []}
+    F = J(bt, "liquidity-forward.json")
+    if not F:
+        return {"bt": b, "live": None}
+    es = sorted((e for e in F.get("entries") or [] if e.get("mkt") == "us" and e.get("fam") == "composite2"), key=lambda e: e["signal"])
+    pk = [e for e in es if e.get("picks")]
+    sm = g(F, "summary", "us:composite2") or {}
+    L = {"from": es[0]["signal"] if es else None, "to": es[-1]["signal"] if es else None, "weeks": len(es), "rest": len(es) - len(pk),
+         "picks": sum(len(e["picks"]) for e in pk), "scored": sm.get("n") or 0, "win": num(sm.get("hit_abs")), "last": None,
+         "pre": dict({k: v for k, v in AI_PRE.items() if k != "keys"}, names=[nm.get(k, k) for k in AI_PRE["keys"]])}
+    if pk:
+        e = pk[-1]
+        q = g(cx, "ai_since") or {}
+        q = q if q.get("signal") == e["signal"] else {}               # 새로 고른 직후에는 이전 픽의 수익률을 붙이지 않는다
+        r = {x["key"]: x.get("ret") for x in q.get("picks") or []}
+        L["last"] = {"signal": e["signal"], "h": e["h"], "picks": [{"key": k, "name": nm.get(k, k), "ret": num(r.get(k))} for k in e["picks"]],
+                     **{k: q.get(k) for k in ("entry", "asof", "n", "done", "ret", "bench", "cost")}}
+    return {"bt": b, "live": L}
+
+
 def obs_card(cid, title, defn, use, L, src, asof, val_note, unit=None, keyv=None):
     rows = []
     for r in (L or {}).get("rows") or []:
@@ -237,6 +269,7 @@ def cards(bt):
         core.append(lq_card(lqr, "c3", "composite2", "AI 종합 분석(v2)",
                             "기술·옵션·실물경제·유동성 지표 전부를 트리 모형(GBM)이 함께 보고 60거래일 초과수익 가능성 순으로 줄 세운 순위",
                             "여러 지표를 한 번에 요약한 참고 순위로"))
+        core[-1].update(ai_record(bt, lqr, cx))
     if lx:
         core.append(lx_card(lx, "c4", "N3", "다중조건 교집합",
                             "기술 모멘텀·옵션 흐름·실물경제 강세·성장 가속·지정학 다섯 조건 중 3개 이상이 동시에 맞는 테마",

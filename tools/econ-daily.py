@@ -177,6 +177,41 @@ def _index(C, etfs, stocks, since="2016-06-30"):
 def theme_index(C, key):
     return _index(C, TH[key]["etf"], TH[key]["stocks"])
 
+def ai_since(repo, C, asof):
+    """표시 전용 — AI 종합 분석(v2)이 실제 운영에서 마지막으로 고른 테마의 선정 이후 수익률. 고른 적이 없으면 None.
+    고르는 일은 하지 않는다: 주간 전진 기록(liquidity-forward.json)에 적힌 픽을 읽기만 한다.
+    계산은 그 기록의 채점(tools/liquidity-research.py forward_update)과 같다 — 선정일 다음 거래일 종가 진입, 최대 h거래일, 왕복 비용 차감,
+    테마 지수는 연구 파일에 적힌 방식(ETF 또는 구성 종목 동일가중) 그대로."""
+    bt = os.path.join(repo, "backtest")
+    es = [e for e in (jload(os.path.join(bt, "liquidity-forward.json"), {}) or {}).get("entries", [])
+          if e.get("mkt") == "us" and e.get("fam") == "composite2" and e.get("picks")]
+    if not es:
+        return None
+    e = max(es, key=lambda x: x["signal"])
+    R = jload(os.path.join(bt, "liquidity-research.json"), {}) or {}
+    how = {t["key"]: t.get("how") or "" for t in R["markets"]["us"]["themes"]}
+    cost = float(R["meta"]["cost_pct"]["us"]) / 100
+    B = C["SPY"].dropna().loc[:asof]
+    after = B.index[B.index > pd.Timestamp(e["signal"])]
+    o = {"signal": e["signal"], "h": e["h"], "entry": None, "asof": None, "n": None, "done": False, "ret": None, "bench": None, "cost": cost * 100,
+         "picks": [{"key": k, "ret": None} for k in e["picks"]]}
+    if not len(after):
+        return o                                                     # 아직 진입 전(선정일 다음 거래일 종가를 기다리는 중)
+    n = min(len(after) - 1, int(e["h"]))
+    d0, d1 = after[0], after[n]
+    o.update(entry=str(d0.date()), asof=str(d1.date()), n=n, done=n >= int(e["h"]), bench=rnd((B[d1] / B[d0] - 1) * 100, 2))
+    for x in o["picks"]:
+        m = re.match(r"ETF:([^(]+)", how.get(x["key"], ""))
+        s = C[m.group(1)].dropna() if m and m.group(1) in C else None if m or x["key"] not in TH else _index(C, [], TH[x["key"]]["stocks"])[0]
+        if s is None:
+            continue
+        s = s.reindex(B.index).ffill(limit=3)
+        if np.isfinite(s[d0]) and np.isfinite(s[d1]):
+            x["ret"] = rnd((s[d1] / s[d0] - 1 - cost) * 100, 2)
+    r = [x["ret"] for x in o["picks"]]
+    o["ret"] = rnd(sum(r) / len(r), 2) if None not in r else None    # 하나라도 가격이 없으면 평균을 만들지 않는다
+    return o
+
 def theme_year(C, asof):
     """테마별 S&P500 대비 초과수익률(표시 전용): 20·60·120·250거래일 차이(%p)와 250거래일 테마 수익률(%). 순위·점수에는 쓰지 않는다."""
     if C is None or "SPY" not in C or not asof:
@@ -2297,6 +2332,10 @@ def main():
             val["expiry_options"] = {"status": f"누적 중 — 실제 옵션 스냅샷 {n_opt}거래일(만기 4회·약 250거래일 이상 필요)"}
             val["strike_sr"] = {"status": f"누적 중 — 콜·풋 벽(최대 미결제 행사가) 지지·저항 검증은 스냅샷 20거래일 이상부터"}
             cross["validation"] = val
+            try:
+                cross["ai_since"] = ai_since(repo, C, asof)          # 첫 화면 표시용 — 순위·점수·판정 계산에는 쓰지 않는다
+            except Exception as e:
+                log(f"  AI 픽 이후 수익률 건너뜀 {type(e).__name__} {str(e)[:120]}")
             import shutil
             shutil.rmtree(tmp, ignore_errors=True)
         except Exception as e:
