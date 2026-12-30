@@ -1660,6 +1660,9 @@ html[data-theme="dark"] .cx-tl{color:#fff}
 .cx-cn em{display:block;font-style:normal;font-size:11.5px;line-height:1.5;color:var(--faint);word-break:keep-all}
 .cx-cc{font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:7px;background:var(--surface2);color:var(--muted);white-space:nowrap}.cx-cc.ok{background:var(--cx-goldbg);color:var(--cx-gold)}
 .cx-cnone{margin-top:12px;padding:13px 0 3px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.cx-ch span{word-break:keep-all}.cx-krow{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.cx-krd{font-size:12px;color:var(--muted);white-space:nowrap;padding-top:2px}.cx-krd b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.cx-krn{display:flex;flex-wrap:wrap;gap:2px 12px}.cx-krn button{min-height:26px;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}.cx-krn i{margin-left:4px;padding:1px 5px;border-radius:5px;font-size:10.5px;font-style:normal;background:var(--surface2);color:var(--muted)}.cx-krn i.ok{background:var(--cx-goldbg);color:var(--cx-gold)}
+.cx-krm{display:block;width:100%;min-height:36px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}.cx-krp{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted);word-break:keep-all}
 .cx-crow+.cx-cq{border-top:0;margin-top:0}.cx-cq{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.6;color:var(--faint)}.cx-cq b{font-size:12px;color:var(--muted)}.cx-cq p{word-break:keep-all}
 /* 60거래일 팝업 */
 .modal-box .cx-tlm{--surface2:transparent}html[data-theme="dark"] .modal-box:has(.cx-tlm){background:#1a212d}
@@ -4311,7 +4314,7 @@ function chatKw(k){
   if(k==="earnStreak"){
     chatMe("실적 전 연속 음봉이 뭐야?");
     const xs = allStocks().map(s2=>({s:s2, left:earnDaysLeft(s2), n:earnDownStreak(s2)}))
-                 .filter(x=>x.left!==null && x.left<=14 && x.n>=1)
+                 .filter(x=>x.left!==null && x.left<=14 && x.n>=1 && x.s.earnings.market!=="KR")
                  .sort((a,b)=>b.n-a.n || a.left-b.left);
     const B = EARN_FACTS.base, R3 = EARN_FACTS.rows.find(x=>x.k==="3"), R4 = EARN_FACTS.rows.find(x=>x.k==="4");
     chatBot(`실적 발표를 앞두고 주가가 <span class="hl">며칠 연속 음봉</span>으로 눌린 자리예요.
@@ -4903,6 +4906,7 @@ function isoAddDays(iso,n){
 }
 function earningTimingKst(e){
   const t=(e&&e.timing)||"UNKNOWN";
+  if(e&&e.market==="KR") return e.estimated===false ? "국장 · 발표 시간 미확인" : "국장 · 야후 예상일 · 발표 시간 미확인";
   if(t==="BMO") return "BMO · 한국시간 당일 미국장 시작 전 (서머 22:30 / 겨울 23:30 이전)";
   if(t==="AMC") return "AMC · 한국시간 다음날 새벽 미국장 마감 후 (서머 05:00 / 겨울 06:00 이후)";
   return "시간 미확인";
@@ -4911,15 +4915,30 @@ function releaseKstText(s){
   const d=s.earnings_release_date;
   if(!d) return "다음 정상 미국장부터";
   const op=s.earnings_release_open_kst || (s.earnings&&s.earnings.release_open_kst) || "";
+  if(s.earnings&&s.earnings.market==="KR") return `국장 ${esc(d)}장부터 · 09:00 개장`;
   return `미국 ${esc(d)}장부터${op?` · ${esc(op)} 개장`:""}`;
 }
 /* 정렬 '실적'(옛 이름 '보류') 화면의 미니 캘린더 — 자료·기간(미국 날짜 기준 어제~3일 뒤)·품질 집계는 예전과 같고 모양만 달력으로 바꿨다(2026-12-27 사용자 확정).
    수집된 실적 날짜만 보여 준다. 일정이 없으면 예전 안내 문구를 그대로 쓴다. */
-const CX_CAL = {sel:null, more:true};
+const CX_CAL = {sel:null, more:true, kr:false};
+/* 국장은 발표일이 한두 달 뒤라 닷새 달력에 안 걸린다 — 다가오는 날짜를 따로 모아 보여 준다(2026-12-30 사용자 요청). 날짜가 없는 종목은 만들지 않고 '자료 없음'으로 적는다. */
+function krEarningsUpcoming(xs){
+  const c=state.data&&state.data.calendar_status&&state.data.calendar_status.kr; if(state.market==="us"||!c) return "";
+  const t=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Seoul"}), L=xs.filter(x=>x.e.market==="KR"&&(x.e.date>=t||x.s.earnings_hold)).sort((a,b)=>a.e.date.localeCompare(b.e.date)||a.s.ticker.localeCompare(b.s.ticker));
+  const D=[...new Set(L.map(x=>x.e.date))], EN=window.__LANG==="en", wd=d=>(EN?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:[..."일월화수목금토"])[new Date(d+"T00:00:00Z").getUTCDay()], shown=CX_CAL.kr?D:D.slice(0,4);
+  const no=allStocks().filter(s=>s._kr&&!s._benchmark&&!(s.earnings&&s.earnings.date)&&!KR_NO_EARN.has(s.ticker)), sure=L.filter(x=>x.e.estimated===false).length;
+  return `<div class="cx-kr"><div class="cx-cday"><b>다가오는 국장 실적</b><span>${L.length}종목</span></div>
+    ${shown.map(d=>`<div class="cx-krow"><span class="cx-krd"><b>${+d.slice(5,7)}/${+d.slice(8)}</b> ${wd(d)}</span><span class="cx-krn">${L.filter(x=>x.e.date===d).map(x=>`<button type="button" data-goto="${esc(x.s.ticker)}">${esc(x.s.name||x.s.ticker)}${x.s.earnings_hold?`<i class="hd">보류</i>`:""}${x.e.estimated===false?`<i class="ok">확정</i>`:""}</button>`).join("")}</span></div>`).join("")||`<div class="cx-cnone">받아 온 국장 실적 날짜가 없어요</div>`}
+    ${D.length>4||no.length?`<button type="button" class="cx-krm" data-cxcal="kr" aria-expanded="${CX_CAL.kr}">${CX_CAL.kr?"접기":"모두 보기"}</button>`:""}
+    ${CX_CAL.kr&&no.length?`<p class="cx-krp"><b>날짜 자료 없음 ${no.length}종목</b><br>${no.map(s=>esc(s.name||s.ticker)).join(" · ")}</p>`:""}
+    <p class="cx-krp">${sure?"‘확정’ 표시가 없는 날짜는 야후가 추정한 예상일이에요.":"야후가 추정한 예상일이에요."} 회사가 정하면 바뀔 수 있어요. 앞뒤 하루까지 ‘보류’가 붙어요.</p></div>`;
+}
+const KR_NO_EARN = new Set(["069500.KS","229200.KS","0173Y0.KS","0123G0.KS","453650.KS","0183J0.KS"]);   /* 실적 발표가 없는 국장 ETF — main.py NO_EARNINGS_TICKERS와 같은 목록 */
 function recentEarningsCalendar(){
-  const xs=allStocks().map(s=>({s,e:s.earnings||{}})).filter(x=>x.e.date);
+  const all=allStocks().map(s=>({s,e:s.earnings||{}})).filter(x=>x.e.date), mk=state.market, hasKr=all.some(x=>x.e.market==="KR");
+  const xs=mk==="kr"||mk==="us" ? all.filter(x=>(x.e.market==="KR")===(mk==="kr")) : all;
   const cs=state.data&&state.data.calendar_status;
-  const ny=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+  const ny=new Date().toLocaleDateString("en-CA",{timeZone:mk==="kr"?"Asia/Seoul":"America/New_York"});
   const lo=isoAddDays(ny,-1), hi=isoAddDays(ny,3), days=[-1,0,1,2,3].map(k=>isoAddDays(ny,k));
   const rows=xs.filter(x=>x.e.date>=lo&&x.e.date<=hi)
     .sort((a,b)=>a.e.date.localeCompare(b.e.date)||a.s.ticker.localeCompare(b.s.ticker));
@@ -4935,9 +4954,9 @@ function recentEarningsCalendar(){
   }else if(!rows.length){
     body=`<div class="cx-cnone">관심종목 실적 일정 없음</div>`;
   }else{
-    const D=on(sel), G=[["BMO","장 시작 전"],["AMC","장 종료 후"],["","시간 미확인"]], kind=x=>x.e.timing==="BMO"||x.e.timing==="AMC"?x.e.timing:"";
+    const D=on(sel), G=[["BMO","장 시작 전"],["AMC","장 종료 후"],["","시간 미확인"],["KR","국장"]], kind=x=>x.e.market==="KR"?"KR":x.e.timing==="BMO"||x.e.timing==="AMC"?x.e.timing:"";
     body=`<div class="cx-cday"><b>${EN?`${wd(sel)} ${P(sel)[1]}/${P(sel)[2]}`:`${P(sel)[1]}월 ${P(sel)[2]}일 ${wd(sel)}요일`}</b><span>${D.length}건</span></div>${D.length
-      ? G.map(([k,l])=>D.filter(x=>kind(x)===k).map((x,i)=>`<div class="cx-crow"><span class="cx-cw">${i?"":l}</span><span class="cx-cn"><b>${esc(x.s.name||x.s.ticker)}</b> <small>${esc(x.s.ticker)}</small><em>${esc(earningTimingKst(x.e))}</em></span><span class="cx-cc${k?" ok":""}">${k?"시간 확인":"시간 미확인"}</span></div>`).join("")).join("")
+      ? G.map(([k,l])=>D.filter(x=>kind(x)===k).map((x,i)=>`<div class="cx-crow"><span class="cx-cw">${i?"":l}</span><span class="cx-cn"><b>${esc(x.s.name||x.s.ticker)}</b> <small>${esc(x.s.ticker)}</small><em>${k==="KR"?"발표 시간 미확인":esc(earningTimingKst(x.e))}</em></span><span class="cx-cc${k&&(k!=="KR"||x.e.estimated===false)?" ok":""}">${k==="KR"?(x.e.estimated===false?"확정일":"예상일"):k?"시간 확인":"시간 미확인"}</span></div>`).join("")).join("")
       : `<div class="cx-cnone">이 날은 관심종목 실적 일정이 없어요</div>`}`;
   }
 
@@ -4950,13 +4969,13 @@ function recentEarningsCalendar(){
     : "";
   const [y1,m1,d1]=P(lo), [y2,m2,d2]=P(hi);
   return `<div class="cx-cal earnings-calendar">
-    <div class="cx-ch">${cxI("cal")}<div><b>실적 일정</b><span>${EN?`${m1}/${d1}/${y1} – ${m2}/${d2}/${y2} · US dates`:`${y1}년 ${m1}월 ${d1}일 ~ ${y1!==y2?`${y2}년 `:""}${m1!==m2?`${m2}월 `:""}${d2}일 · 미국 날짜`}</span></div>${quality?`<button type="button" class="cx-cm" data-cxcal="more" aria-expanded="${CX_CAL.more}">자세히${cxI("dn","ch")}</button>`:""}</div>
+    <div class="cx-ch">${cxI("cal")}<div><b>실적 일정</b><span>${EN?`${m1}/${d1}/${y1} – ${m2}/${d2}/${y2} · ${mk==="kr"?"Korea dates":hasKr&&mk==="all"?"local market dates":"US dates"}`:`${y1}년 ${m1}월 ${d1}일 ~ ${y1!==y2?`${y2}년 `:""}${m1!==m2?`${m2}월 `:""}${d2}일 · ${mk==="kr"?"한국 날짜":hasKr&&mk==="all"?"현지 날짜":"미국 날짜"}`}</span></div>${quality?`<button type="button" class="cx-cm" data-cxcal="more" aria-expanded="${CX_CAL.more}">자세히${cxI("dn","ch")}</button>`:""}</div>
     <div class="cx-cds">${days.map(d=>{ const n=on(d).length; return `<button type="button" class="${d===sel?"on":""}${d===ny?" today":""}" data-cxcal="${d}" aria-pressed="${d===sel}" aria-label="${P(d)[1]}월 ${P(d)[2]}일 ${wd(d)}요일${d===ny?" 오늘":""} 실적 ${n}건"><small>${wd(d)}</small><b>${P(d)[2]}</b><i${n?` class="dot"`:""}></i><em>${d===ny?"오늘":""}</em></button>`; }).join("")}</div>
-    ${body}${quality&&CX_CAL.more?quality:""}
+    ${body}${quality&&CX_CAL.more&&mk!=="kr"?quality:""}${krEarningsUpcoming(all)}
   </div>`;
 }
 document.addEventListener("click", e => { const b=e.target.closest&&e.target.closest("[data-cxcal]"); if(!b) return;
-  if(b.dataset.cxcal==="more") CX_CAL.more=!CX_CAL.more; else CX_CAL.sel=b.dataset.cxcal;
+  if(b.dataset.cxcal==="more") CX_CAL.more=!CX_CAL.more; else if(b.dataset.cxcal==="kr") CX_CAL.kr=!CX_CAL.kr; else CX_CAL.sel=b.dataset.cxcal;
   const k=b.dataset.cxcal, box=b.closest(".cx-cal"); box.outerHTML=recentEarningsCalendar();
   const nb=document.querySelector(`[data-cxcal="${k}"]`); if(nb) nb.focus({preventScroll:true}); });
 
@@ -4968,7 +4987,7 @@ function earningsHoldSection(title="실적발표 보류"){
   const xs=earningsHoldStocks(); if(!xs.length) return "";
   return `<details class="acc earnings-hold-block" style="margin-top:10px">
     <summary><b>${title} ${xs.length}종목</b> · 자세히</summary>
-    <div class="strip" style="margin-top:8px">실적 영향권에서는 <b>순위와 매수 등급을 보류</b>하고 신뢰도 검증에서도 해당 영향 구간을 제외합니다.</div>
+    <div class="strip" style="margin-top:8px">실적 영향권에서는 <b>순위와 매수 등급을 보류</b>하고 신뢰도 검증에서도 해당 영향 구간을 제외합니다.${xs.some(s=>s.earnings&&s.earnings.market==="KR")?" 국장은 예상일이 많아 검증 기록에서는 빼지 않아요.":""}</div>
     <div class="card" style="overflow:hidden;margin-top:8px">${xs.map(s=>{
       const e=s.earnings||{};
       return `<div class="wrow" style="cursor:default"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")} · ${esc(e.date||"")} · ${esc(earningTimingKst(e))}</span>
@@ -8403,6 +8422,7 @@ function earnDaysLeft(s){
 /* 뱃지를 붙일 자리인가 — 실적이 14일 안이고, 연속 음봉이 실제로 있어야 한다.
    보류(earnings_hold) 중인 카드에도 붙인다. 그때가 오히려 제일 궁금한 자리다. */
 function earnStreakMark(s){
+  if(s && s.earnings && s.earnings.market==="KR") return "";   // 과거 통계가 미장 종목 것이라 국장에는 붙이지 않는다
   const left = earnDaysLeft(s);
   if(left === null || left > 14) return "";
   const n = earnDownStreak(s);
@@ -8582,6 +8602,7 @@ function earningsWindowsForValidation(s,hs){
     frozenA.forEach(d=>affected.add(d));
     return {blocked,affected};
   }
+  if(e.market==="KR") return {blocked,affected};   // 국장 예정일은 대부분 예상 — 적중률·표본 수를 바꾸지 않는다
   if(!e.date||!hs||!hs.length) return {blocked,affected};
   const metaB=Array.isArray(e.blocked_signal_dates)?e.blocked_signal_dates:[];
   const metaA=Array.isArray(e.affected_close_dates)?e.affected_close_dates:[];
