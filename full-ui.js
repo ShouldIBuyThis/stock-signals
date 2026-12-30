@@ -25,7 +25,7 @@
 .fv-l{display:flex;align-items:center;gap:6px}
 .fv-m{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:1px 8px;min-height:64px;padding:10px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
 .fv-m.nr{grid-template-columns:0 minmax(0,1fr) auto;column-gap:0}.fv-m.nr .fv-p,.fv-m.nr .fv-c1{padding-left:8px}
-.fv-k{grid-row:1;min-width:20px;font-size:13px;font-weight:700;color:var(--faint);text-align:center}.fv-k.t{color:var(--cx-ac)}
+.fv-k{grid-row:1;min-width:26px;font-size:13px;font-weight:700;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}.fv-k.t{color:var(--cx-ac)}
 .fv-n{grid-column:2;display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fv-n b{font-size:16px;font-weight:700;letter-spacing:-.03em}.fv-n small{margin-left:5px;font-size:11.5px;color:var(--faint);letter-spacing:0}
 .fv-p{grid-column:3;font-size:15px;font-weight:600;text-align:right;white-space:nowrap}.fv-c1{grid-column:3;grid-row:2;font-size:12.5px;font-weight:600;text-align:right;white-space:nowrap}
 .fv-s{grid-column:2;grid-row:2;display:block;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fv-s.no{color:var(--faint)}.fv-s b{font-weight:600;color:var(--ink)}.fv-s .cx-d{margin-right:5px}
