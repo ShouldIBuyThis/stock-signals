@@ -168,7 +168,6 @@ html[data-theme="dark"] .mchip.bad{border-color:#5c2b2b}
 .fv-b:focus-visible{outline:2px solid #3565b0;outline-offset:2px;border-radius:6px}
 html[data-theme="dark"] .fv-b{color:#a9d4ff}
 .widget-h .ws{margin-left:auto}.widget-h .fv-b{margin-left:4px}.sb-gh:has(.fv-b){display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px}
-.s-tcol{display:flex;flex-direction:column;align-items:flex-end}.s-tcol .fv-b{margin:0;padding-block:5px}.s-tcol .fv-b::after{inset:0 -7px -5px -4px}
 .wrow{display:flex;align-items:center;gap:9px;width:100%;padding:9px 13px;border-bottom:1px solid #f4f5f7;font-size:13px;text-align:left}
 .wrow:last-child{border-bottom:none}
 .wrow:hover{background:var(--navy-soft)}
@@ -1545,6 +1544,7 @@ html[data-theme="dark"] .cx-seg button.on{background:#3a475b;box-shadow:none}
 .cx .s-tools{gap:0;margin:-3px -7px 0 0;align-items:center}
 .cx .s-tools button,.cx .s-tools button.own{display:inline-flex;align-items:center;gap:2px;min-height:32px;padding:2px 6px;font-size:12px;font-weight:500;color:var(--muted);border-radius:9px}
 .cx .s-tools .cx-i{width:21px;height:21px;stroke-width:1.5}.cx .s-tools .hide .cx-i{width:18px;height:18px}
+.cx-id .fv-i{position:relative;flex:none;align-self:center;display:inline-grid;place-items:center;width:20px;height:20px;margin:-2px -4px -2px auto;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.cx-id .fv-i .cx-i{width:19px;height:19px;stroke-width:1.5}.cx-id .fv-i::after{content:"";position:absolute;inset:-7px -6px -7px -8px;border-radius:9px}.cx-id .fv-i:hover{color:var(--navy)}
 .cx .s-tools button.on{color:var(--cx-ac)}.cx .s-tools .on .cx-i{fill:currentColor}.cx .s-tools .cart.on .cx-i{fill:var(--cx-soft)}
 .cx .s-price{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;margin:5px 0 0}
 .cx-dc{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;min-width:0;line-height:1.3}
@@ -5879,6 +5879,8 @@ function realMiniCandles(s, n, k){
    fvBtn = 카드 오른쪽 위의 '전체보기'(누르면 full-ui.js를 그때 한 번 받는다) · plainThumb = 신호 이름 없이 실제 봉만 그린 미니 차트.
    누르면 신호가 있는 종목과 같은 확대 창(openCandleModal)이 신호 이름 없이 열린다. */
 const fvBtn = (k, v, t) => `<button type="button" class="fv-b" data-fv="${esc(k)}"${v == null ? "" : ` data-fvv="${esc(v)}"`} aria-haspopup="dialog">${t || "전체보기"}</button>`;
+/* 종목 카드는 '보유' 바로 왼쪽에 아이콘으로 넣는다. 이름이 길어 자리가 모자라면 티커 줄 오른쪽으로 내려가서 이름·기존 단추 자리는 그대로다 */
+const fvIcon = (k, v) => `<button type="button" class="fv-i" data-fv="${esc(k)}" data-fvv="${esc(v)}" title="전체보기" aria-label="전체보기" aria-haspopup="dialog">${cxI("grid")}</button>`;
 function plainThumb(s){
   const real = realMiniCandles(s, 5);
   return real ? `<button type="button" class="edu-big sb-thumb" data-edubig="" data-edutk="${esc(s.ticker)}" title="실제 최근 5거래일 일봉(장 마감 확정 봉만) · 오른쪽 끝이 마지막 확정일 · 눌러서 크게">${real}</button>` : "";
@@ -7932,6 +7934,7 @@ const CX_P = {
   globe:'<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c5 5.2 5 12 0 17.2M12 3.4c-5 5.2-5 12 0 17.2"/>',
   flow:'<path d="M4 20v-3M8 20v-5M12 20v-4M16 20v-7M20 20v-9"/><path d="M3.5 12.5l5-4.5 3.7 2.8L20 4"/>',
   cal:'<rect x="3.6" y="5" width="16.8" height="15" rx="2.4"/><path d="M3.6 9.7h16.8M8.2 3v4M15.8 3v4M8.2 13.2v.1M12 13.2v.1M15.8 13.2v.1M8.2 16.6v.1M12 16.6v.1"/>',
+  grid:'<rect x="4.2" y="4.2" width="6.3" height="6.3" rx="1.5"/><rect x="13.5" y="4.2" width="6.3" height="6.3" rx="1.5"/><rect x="4.2" y="13.5" width="6.3" height="6.3" rx="1.5"/><rect x="13.5" y="13.5" width="6.3" height="6.3" rx="1.5"/>',
   dn:'<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', rt:'<path d="M9.5 6l6 6-6 6"/>'
 };
 const cxI = (k, c) => `<svg class="cx-i${c ? " " + c : ""}" viewBox="0 0 24 24" aria-hidden="true">${CX_P[k]}</svg>`;
@@ -8061,12 +8064,12 @@ function stockCard(s, i, rankless=false){
   return `<div class="stock cx g${g}${s.earnings_hold?" hold-card":""}${LEVERAGED[s.ticker]?" lev-card":""}${s._multiStrict?" multi-strict":""}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       ${rankMark(i, rankless, s)}
-      <span class="cx-id"><span class="s-nm${nm.length>9?" lg":""}">${esc(nm)}</span><span class="cx-id2"><span class="s-tk${externalRiskInfo(s)?" risk-ticker":""}"${riskTickerAttrs(s)}>${esc(s.ticker)}</span>${levMark(s.ticker)}${s._multiStrict?multiBulb(s.ticker):""}${nqMark(s)}${resTouchMark(s)}${earnStreakMark(s)}${LEVERAGED[s.ticker]?` <span class="levnote">(고변동 레버리지)</span>`:""}</span></span>
-      <span class="s-tcol"><span class="s-tools">
+      <span class="cx-id"><span class="s-nm${nm.length>9?" lg":""}">${esc(nm)}</span><span class="cx-id2"><span class="s-tk${externalRiskInfo(s)?" risk-ticker":""}"${riskTickerAttrs(s)}>${esc(s.ticker)}</span>${levMark(s.ticker)}${s._multiStrict?multiBulb(s.ticker):""}${nqMark(s)}${resTouchMark(s)}${earnStreakMark(s)}${LEVERAGED[s.ticker]?` <span class="levnote">(고변동 레버리지)</span>`:""}</span>${fvIcon("stock", s.ticker)}</span>
+      <span class="s-tools">
         <button data-act="own" class="own ${s._hold?"on":""}" title="보유 종목으로 표시" aria-pressed="${!!s._hold}">보유${cxI("star")}</button>
         <button data-act="cart" class="cart ${s._cart?"on":""}" title="관심종목 담기" aria-label="관심종목 담기" aria-pressed="${!!s._cart}">${cxI("cart")}</button>
         <button data-act="hide" class="hide" title="숨기기" aria-label="숨기기">${cxI("x")}</button>
-      </span>${fvBtn("stock", s.ticker)}</span>
+      </span>
     </div>
     <div class="s-price">
       <span class="p num">${fmtPrice(s)}</span><span class="cx-dc">${s.last_date?`<span class="close-date">${cxDate(s.last_date)}</span>`:""}<span class="c num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span></span>

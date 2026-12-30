@@ -143,7 +143,7 @@
     const box = li.querySelector(".fv-c"), b = li.querySelector(".fv-m"); b.setAttribute("aria-expanded", String(on)); box.hidden = !on;
     if (!on) { box.innerHTML = ""; return; }
     const s = STOCK(li.dataset.t); box.innerHTML = s._hk ? hkCard(s) : stockCard(vis().find(x => x.ticker === s.ticker) || s, 0, !!s.earnings_hold);
-    box.querySelectorAll(".fv-b,.s-rank").forEach(e => e.remove()); box.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+    box.querySelectorAll("[data-fv],.s-rank").forEach(e => e.remove()); box.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
   }
   function onClick(e) {
     const t = e.target, x = q => t.closest(q); let b;

@@ -98,7 +98,15 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
     const card = `.stock[data-tk="${s.t}"]`; ok(`${tag} 카드로 이동 + 검색어 유지`, (await p.inputValue('#q')) === s.n && (await p.locator(card).count()) === 1);
     const th = await p.evaluate(q => { const c = document.querySelector(q), t = c.querySelector('.cx-s1.off .sb-thumb'), s = allStocks().find(x => x.ticker === c.dataset.tk), k = realMiniCandles(s, 5, 0); return { on: !!t, txt: c.querySelector('.cx-s1.off') ? c.querySelector('.cx-s1.off').innerText.trim() : '', same: (() => { const d = document.createElement('div'); d.innerHTML = plainThumb(s); return !!t && t.outerHTML === d.firstElementChild.outerHTML && k.length > 0; })() }; }, card);
     ok(`${tag} 신호 없는 카드에도 실제 봉 · 신호 이름 없음`, th.on && th.same && /신호 없음/.test(th.txt), JSON.stringify(th));
-    await p.show(card + ' .fv-b'); const snap = await p.snap();
+    /* 아이콘 자리: '보유' 왼쪽, 이름·기존 단추는 아이콘이 없을 때와 같은 자리 */
+    const ic = await p.evaluate(() => { const o = [], B = e => e.getBoundingClientRect(), C = [...document.querySelectorAll('#main .stock:not(.hk-stock)')], read = c => ['.s-nm', '.own', '.cart', '.hide'].map(q => { const r = B(c.querySelector(q)), z = B(c); return [r.left - z.left, r.top - z.top, r.width, r.height].map(Math.round).join(); }).join('|');
+      const A = C.map(read); C.forEach(c => { const b = c.querySelector('.fv-i'); if (!b) { o.push(c.dataset.tk + ' 없음'); return; } const r = B(b), w = B(c.querySelector('.own')), pr = B(c.querySelector('.s-price')); if (r.right > w.left - 4 || w.left - r.right > 24) o.push(c.dataset.tk + ' 보유 왼쪽 아님'); if (r.bottom > pr.top + 2) o.push(c.dataset.tk + ' 가격 줄 침범');
+        [c.querySelector('.s-nm'), ...c.querySelectorAll('.cx-id2 > *')].forEach(e => { const q = B(e); if (q.width && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1) o.push(c.dataset.tk + ' 겹침'); }); });
+      C.forEach(c => { const b = c.querySelector('.fv-i'); if (b) b.style.display = 'none'; }); C.forEach((c, i) => { if (read(c) !== A[i]) o.push(c.dataset.tk + ' 자리 이동'); }); C.forEach(c => { const b = c.querySelector('.fv-i'); if (b) b.style.display = ''; }); return { n: C.length, o }; });
+    ok(`${tag} 종목 카드 ${ic.n}장: 전체보기 아이콘이 보유 왼쪽 · 이름과 기존 단추 자리 그대로`, ic.n > 20 && !ic.o.length, ic.n + ' ' + ic.o.slice(0, 6).join(' / '));
+    const hit = await p.evaluate(q => { const c = document.querySelector(q), at = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); }, b = c.querySelector('.fv-i'); return at(b).closest('.fv-i') === b && ['.own', '.cart', '.hide'].every(k => { const e = c.querySelector(k); return at(e).closest(k) === e; }) && b.getAttribute('aria-label') === '전체보기'; }, card);
+    ok(`${tag} 아이콘과 기존 단추가 각각 눌림`, hit);
+    await p.show(card + ' .fv-i'); const snap = await p.snap();
     const r = await p.evaluate(t => { const li = document.querySelector('.fvw .fv-r.on'), b = li && li.getBoundingClientRect(); return { t: li && li.dataset.t, see: b && b.top > 60 && b.bottom < innerHeight, n: document.querySelectorAll('.fvw .fv-r').length, v: sortedByState(decorateMultiFlags(visible())).map(s => s.ticker).join(), l: [...document.querySelectorAll('.fvw .fv-r')].map(e => e.dataset.t).join(), k: document.querySelector('.fvw .fv-r.on .fv-k') && document.querySelector('.fvw .fv-r.on .fv-k').textContent, rk: state._ranks.overall[t] }; }, s.t);
     ok(`${tag} 지금 목록 전체가 같은 순서 · 그 종목이 보임 · 순번 그대로`, r.t === s.t && r.see && r.l.startsWith(r.v) && +r.k === r.rk, JSON.stringify({ ...r, v: 0, l: 0 }));
     /* 미니 차트 → 기존 확대 창 */
@@ -113,14 +121,14 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
     const g = await p.evaluate(() => { const e = [...document.querySelectorAll('.fvw .sb-thumb')].find(b => b.dataset.edubig); if (!e) return null; e.click(); const x = document.getElementById('modal').innerText, o = { bb: /볼린저/.test(x), no: /오늘 발생한 신호는 없어요/.test(x), nm: x.includes(e.dataset.edubig) }; closeModal(); return o; });
     if (g) ok(`${tag} 신호 있는 종목은 기존 확대 창 그대로`, g.bb && !g.no && g.nm, JSON.stringify(g));
     /* 줄을 누르면 기존 종목 카드 */
-    await p.click('.fvw .fv-r.on .fv-m'); const c = await p.evaluate(t => { const s = document.querySelector('.fvw .fv-r.on .fv-c .stock'); return { on: !!s && s.dataset.tk === t, dup: [...document.querySelectorAll('[id]')].map(e => e.id).filter((x, i, a) => a.indexOf(x) !== i && x), btn: !!document.querySelector('.fvw .stock .fv-b') }; }, s.t);
+    await p.click('.fvw .fv-r.on .fv-m'); const c = await p.evaluate(t => { const s = document.querySelector('.fvw .fv-r.on .fv-c .stock'); return { on: !!s && s.dataset.tk === t, dup: [...document.querySelectorAll('[id]')].map(e => e.id).filter((x, i, a) => a.indexOf(x) !== i && x), btn: !!document.querySelector('.fvw .stock [data-fv]') }; }, s.t);
     ok(`${tag} 누르면 기존 종목 카드가 펼쳐짐`, c.on && !c.btn && !c.dup.length, JSON.stringify(c));
     const f = await fit(p); ok(`${tag} 펼친 뒤에도 안 잘림`, !f.length, f.join(' '));
     await p.click('[data-fvtab="1"]'); const th2 = await p.evaluate(c => ({ l: [...document.querySelectorAll('.fvw .fv-r')].map(e => e.dataset.t).sort().join(), v: visible().filter(s => (s.category || '기타') === c).map(s => s.ticker).sort().join() }), s.c); ok(`${tag} 같은 테마 전부`, th2.l === th2.v, th2.l);
     await p.click('[data-fvtab="0"]'); if (await p.locator('.fv-q').count()) { await p.fill('.fv-q', s.n); const q = await p.evaluate(() => [...document.querySelectorAll('.fvw .fv-r')].filter(e => !e.hidden).map(e => e.dataset.t)); ok(`${tag} 목록 안에서 찾기`, q.includes(s.t) && q.length < 20, q.join()); }
     ok(`${tag} 여는 동안에도 바깥 상태 그대로`, snap === (await p.snap()));
     await p.hide('back'); const e = await p.evaluate(t => { const b = document.querySelector(`.stock[data-tk="${t}"]`).getBoundingClientRect(); return { q: document.getElementById('q').value, tab: state.tab, see: b.bottom > 0 && b.top < innerHeight, foc: document.activeElement.className }; }, s.t);
-    ok(`${tag} 나오면 검색어·카드 자리 그대로`, e.q === s.n && e.tab === 'all' && e.see && /fv-b/.test(e.foc), JSON.stringify(e));
+    ok(`${tag} 나오면 검색어·카드 자리 그대로`, e.q === s.n && e.tab === 'all' && e.see && /fv-i/.test(e.foc), JSON.stringify(e));
     ok(tag + ' 스크립트 오류 0', !p.er.length, p.er.join(' | ')); await p.context().close();
   };
 
