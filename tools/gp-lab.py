@@ -100,6 +100,11 @@ def conds(E, mk, env, cut=None):
     assert len(C) == 57, len(C); return C
 
 
+def conds_br(E, mk, env, br, cut=None):
+    """확인용: 2007년부터의 시장 확산은 찾을 때 쓴 시장 표(br)를 그대로 쓴다(새 종목 표에는 2007년 뒤 한국 주식이 없다). 그 전 날짜는 그 자료의 표."""
+    b = {m: v if cut is None else v[v.index <= cut] for m, v in br.items()}; new = (E["ev"]["day"] >= 20070101).to_numpy(); A, B = conds(E, mk, env, cut), conds({**E, "br": b}, mk, env, cut); return {k: (A[k][0], np.where(new, B[k][1], A[k][1])) for k in A}
+
+
 def group(E): e = E["ev"]; st = (e["kind"] == "주식") & ~e["watch"] & ~e["pool"]; return {"미국 주식": (st & (e["m"] == "US")).to_numpy(), "한국 주식": (st & (e["m"] == "KR")).to_numpy(), "일반 ETF": (e["kind"] == "일반").to_numpy(), "레버리지": (e["kind"] == "레버리지").to_numpy()}
 
 
@@ -286,7 +291,7 @@ def confirm(E, C, J, sets):
     return out
 
 
-def selftest(E, mk, env, C):
+def selftest(E, mk, env, C, conds=conds):
     """뒤 자료를 잘라도 앞 조건이 같은가 · 한꺼번에 센 값과 하나씩 센 값이 같은가."""
     cut = 20230630 if E["ev"]["day"].max() > 20240101 else 20050630; B = {**E, "br": {m: b[b.index <= cut] for m, b in E["br"].items()}}; D = conds(B, mk, env, cut); k = (E["ev"]["day"] <= cut).to_numpy(); bad = [n for n in C if not np.array_equal(C[n][1][k], D[n][1][k])]; assert not bad, bad
     g = max(GRP, key=lambda g: group(E)[g].sum()); s = Set(E, C, group(E)[g]); cs, o, _ = s.grid(); rng = np.random.default_rng(1)
@@ -300,9 +305,12 @@ def selftest(E, mk, env, C):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--ev", nargs="+", required=True); ap.add_argument("--env", required=True); ap.add_argument("--out"); ap.add_argument("--confirm"); ap.add_argument("--sets"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--only-test", action="store_true"); a = ap.parse_args(); t0 = time.time()
-    E = [pickle.load(open(f, "rb")) for f in a.ev]; E = E[0] if len(E) == 1 else V.merge(E); mk = pickle.load(open(os.path.join(a.env, "mkt.pkl"), "rb")); env = pickle.load(open(os.path.join(a.env, "env2.pkl"), "rb")); C = conds(E, mk, env); GR = group(E); print(f"신호 {len(E['ev']):,} · 조건 {len(C)} · {time.time() - t0:.0f}초")
-    print("조건이 켜진 비율(%) " + " | ".join(f"{g}: " + ", ".join(f"{k} {100 * v[1][GR[g]].mean():.0f}" for k, v in C.items()) for g in GRP if GR[g].any())); selftest(E, mk, env, C)
+    ap = argparse.ArgumentParser(); ap.add_argument("--ev", nargs="+", required=True); ap.add_argument("--env", required=True); ap.add_argument("--out"); ap.add_argument("--confirm"); ap.add_argument("--sets"); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--only-test", action="store_true"); ap.add_argument("--br", action="store_true", help="env의 br.pkl(찾을 때 쓴 시장 확산 표)을 2007년부터 쓴다"); a = ap.parse_args(); t0 = time.time()
+    E = [pickle.load(open(f, "rb")) for f in a.ev]; E = E[0] if len(E) == 1 else V.merge(E); mk = pickle.load(open(os.path.join(a.env, "mkt.pkl"), "rb")); env = pickle.load(open(os.path.join(a.env, "env2.pkl"), "rb")); cf = conds
+    if a.br: br = pickle.load(open(os.path.join(a.env, "br.pkl"), "rb")); cf = lambda E, mk, env, cut=None: conds_br(E, mk, env, br, cut)
+    C = cf(E, mk, env); GR = group(E); print(f"신호 {len(E['ev']):,} · 조건 {len(C)} · {time.time() - t0:.0f}초")
+    print("조건이 켜진 비율(%) " + " | ".join(f"{g}: " + ", ".join(f"{k} {100 * v[1][GR[g]].mean():.0f}" for k, v in C.items()) for g in GRP if GR[g].any())); selftest(E, mk, env, C, cf)
+    if a.br: P0 = conds(E, mk, env); new = (E["ev"]["day"] >= 20070101).to_numpy() & (E["ev"]["m"] == "US").to_numpy(); print("미국 확산 조건이 새 종목 표와 같은 비율(%) " + ", ".join(f"{k} {100 * (P0[k][1] == C[k][1])[new].mean():.0f}" for k in C if C[k][0] == "신고가 확산"))
     if a.only_test: return
     if a.confirm: o = confirm(E, C, json.load(open(a.confirm)), json.load(open(a.sets)))
     else: o = explore(E, C, a.jobs)
