@@ -6,7 +6,6 @@ R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
 pip install -q pillow
-$B/avdmanager list device -c | tr '\n' ' '; echo
 (yes | $B/sdkmanager --install "$IMG" emulator platform-tools > $O/sdk.log 2>&1; echo "image $?") &
 (cd widget && gradle --no-daemon -q :app:assembleCheck :app:assembleRelease 2>&1 | grep -v '^$' | tail -40)
 wait
@@ -16,7 +15,7 @@ sha256sum $A; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump badging 
 base64 -w 3000 $A | sed 's/^/@@F app.apk /'
 [ "${ONLY_BUILD:-}" = 1 ] && exit 0
 export ANDROID_AVD_HOME=$O/avd; mkdir -p $ANDROID_AVD_HOME
-echo no | $B/avdmanager create avd -n f -k "$IMG" -d pixel_fold --force > $O/avd.log 2>&1 || { tail -20 $O/avd.log; ls $ANDROID_HOME/system-images; tr '\r' '\n' < $O/sdk.log | grep -v '\[=' | tail -5; exit 1; }
+echo no | $B/avdmanager create avd -n f -k "$IMG" -d "7.6in Foldable" --force > $O/avd.log 2>&1 || { tail -20 $O/avd.log; ls $ANDROID_HOME/system-images; tr '\r' '\n' < $O/sdk.log | grep -v '\[=' | tail -5; exit 1; }
 sed -i '/hw.ramSize/d;/disk.dataPartition.size/d' $ANDROID_AVD_HOME/f.avd/config.ini; printf 'hw.ramSize=4096\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/f.avd/config.ini
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 nohup emulator -avd f -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none -timezone Asia/Seoul > $O/emu.log 2>&1 &
