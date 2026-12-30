@@ -19,8 +19,10 @@ object Plan {
   /** 평소: 3시간마다 '바뀌었나'만 확인(배터리 부족이면 쉼) + 사이트 자료가 바뀌는 시각에 한 번씩 */
   fun arm(c: Context) {
     if (js(c).getPendingJob(PERIOD) == null) js(c).schedule(job(c, PERIOD).setPeriodic(3 * HOUR, HOUR).setRequiresBatteryNotLow(true).setPersisted(true).build())
-    js(c).schedule(job(c, SLOT).setMinimumLatency(Clock.next()).setPersisted(true).build())
+    if (js(c).getPendingJob(SLOT) == null) slot(c)
   }
+  /** 다음 자료 시각에 한 번. 도는 중인 작업과 같은 번호로 예약하면 그 작업이 멈추므로, 끝난 뒤에만 다시 잡는다. */
+  fun slot(c: Context) = js(c).schedule(job(c, SLOT).setMinimumLatency(Clock.next()).setPersisted(true).build())
   fun off(c: Context) = js(c).cancelAll()
 
   /** 새로고침을 눌렀을 때: 바로 실행. 인터넷이 없으면 기다리지 않고 실패로 알린다. */
@@ -41,7 +43,14 @@ class UpdateJob : JobService() {
     if (!Draw.none(c)) Plan.arm(c)
     if (running) return false
     running = true; mine = true
-    fun finish(why: String?) { if (!mine) return; mine = false; running = false; reader = null; if (why != null) { Store.fail(c, why); if (p.jobId != Plan.NOW) Plan.retry(c) }; Draw.all(c); jobFinished(p, false) }
+    fun finish(why: String?) {
+      if (!mine) return
+      mine = false; running = false; reader = null
+      if (why != null) Store.fail(c, why)
+      Draw.all(c); jobFinished(p, false)
+      if (p.jobId == Plan.SLOT) Plan.slot(c)
+      if (why != null && p.jobId != Plan.NOW) Plan.retry(c)
+    }
     io.execute {
       val sp = Store.sp(c)
       try {
