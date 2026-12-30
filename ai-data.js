@@ -166,7 +166,7 @@
     [/많이\s*(내|떨|빠|하락)|급락|하락률|떡락|(biggest )?los(er|t)|fell most/i, "하루 하락률이 큰 순", "Biggest one-day falls", s => s.change_1d, 1, v => sg(v)],
     [/많이\s*(오|상승)|급등|상승률|떡상|gain|rose most/i, "하루 상승률이 큰 순", "Biggest one-day gains", s => s.change_1d, -1, v => sg(v)],
     [/거래량|volume/i, "거래량이 평소보다 많은 순", "Highest volume vs average", s => s.vol_ratio, -1, v => K(`20일 평균의 ${v.toFixed(1)}배`, `${v.toFixed(1)}x the 20-day average`)],
-    [/실적|earning/i, "실적 발표가 가까운 순", "Nearest earnings dates", s => { const d = typeof earnDaysLeft === "function" ? earnDaysLeft(s) : null; return d != null && d >= 0 ? d : null; }, 1, (v, s) => K(`${s.earnings.date} (${v}일 뒤)`, `${s.earnings.date} (in ${v} days)`)],
+    [/실적|earning/i, "실적 발표가 가까운 순", "Nearest earnings dates", s => { const d = typeof earnDaysLeft === "function" ? earnDaysLeft(s) : null; return d != null && d >= 0 ? d : null; }, 1, (v, s) => { const g = s.earnings.market === "KR" && s.earnings.estimated !== false; return K(`${s.earnings.date}${g ? " 예상" : ""} (${v}일 뒤)`, `${s.earnings.date}${g ? " est." : ""} (in ${v} days)`); }],
     [/신고가|52.?week high/i, "52주 고점에 가까운 순", "Closest to 52-week high", s => s.pct_from_high, -1, v => K(`52주 고점 대비 ${sg(v)}`, `${sg(v)} from the 52-week high`)],
     [/신저가|52.?week low/i, "52주 저점에 가까운 순", "Closest to 52-week low", s => s.pct_from_low, 1, v => K(`52주 저점 대비 ${sg(v)}`, `${sg(v)} from the 52-week low`)],
     [/지지|support/i, "지지(20일 저점)에 가까운 순", "Closest to support", s => { const v = C.lv(s).sup1; return v ? (s.price / v - 1) * 100 : null; }, 1, (v, s) => K(`지지 ${C.lv(s).f(C.lv(s).sup1)}까지 ${v.toFixed(1)}%`, `${v.toFixed(1)}% above support ${C.lv(s).f(C.lv(s).sup1)}`)],

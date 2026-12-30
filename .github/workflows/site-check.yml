@@ -42,6 +42,9 @@ on:
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
       - 'tools/test-full-ui.js'
+      - 'tools/test-kr-earnings.py'
+      - 'tools/test-kr-earnings-ui.js'
+      - 'tools/test-rank-order.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
@@ -73,7 +76,7 @@ jobs:
     # ubuntu-latest가 26.04로 바뀐 뒤 playwright 1.48.2의 --with-deps 설치가 옛 패키지 이름(libicu74 등)을 못 찾아
     # 2026-12-04부터 '의존성' 단계에서 계속 실패했다 → 지원되는 24.04에 고정.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -124,6 +127,17 @@ jobs:
         run: |
           node tools/test-full-ui.js
           BROWSER=webkit node tools/test-full-ui.js
+      - name: 종합 순위(종목을 넣는 순서·브라우저가 달라도 같은 순위)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-rank-order.js
+          BROWSER=webkit node tools/test-rank-order.js
+      - name: 국장 실적 예정일(수집 규칙 · 보류 = 앞뒤 하루 · 날짜 없는 종목 표시 · 보류 없는 날 순위 그대로)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/test-kr-earnings.py
+          node tools/test-kr-earnings-ui.js
+          BROWSER=webkit node tools/test-kr-earnings-ui.js
       - name: 전체순위(카드 정보·누르는 곳 분리 · 3거래일 점 = 60거래일 팝업 · 기술 상태 전환 · 실적 캘린더)
         if: ${{ !cancelled() }}
         run: |

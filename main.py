@@ -10,6 +10,8 @@
 #  · 이동평균 신호 중복 방지 (한 종목당 추세 점수는 한 갈래만)
 # ============================================================
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -333,6 +335,72 @@ def us_session_open_kst(day):
     except Exception:
         return ""
 
+def current_or_next_kr_session(now):
+    """현재 시각에 실제로 진입 가능한 KRX 세션. 정규장 마감 전이면 당일, 마감 뒤·휴장일이면 다음 세션."""
+    try:
+        k = now.astimezone(_KST) if now.tzinfo else now.replace(tzinfo=_KST)
+        d = pd.Timestamp(k.date())
+        if _KR_CAL.is_session(d):
+            return _session_str(d if k.time() <= kr_close_time(_session_str(d)) else _KR_CAL.next_session(d))
+        return _session_str(_KR_CAL.date_to_session(d, direction="next"))
+    except Exception:
+        return None
+
+def _kr_hold_window(day):
+    """국장 실적 예정일 → (보류할 세션들, 다시 보는 세션, 예정일의 세션).
+    발표 시각을 모르므로 미장의 '시간 미확인'과 같은 규칙(전날·당일·다음 날)을 KRX 달력으로 센다."""
+    try:
+        ev = _KR_CAL.date_to_session(pd.Timestamp(day), direction="next")
+        post = _KR_CAL.next_session(ev)
+        return [_session_str(x) for x in (_KR_CAL.previous_session(ev), ev, post)], _session_str(_KR_CAL.next_session(post)), _session_str(ev)
+    except Exception:
+        return [], "", ""
+
+# 우선주는 회사가 같아 보통주의 발표일을 그대로 쓴다(야후가 우선주에는 날짜를 주지 않는다).
+KR_EARN_SAME = {"005935.KS": "005930.KS", "005387.KS": "005380.KS"}
+KR_EARN_AHEAD = 100      # 다음 분기 발표까지 보이도록 앞으로 100일
+
+def _kr_earnings_raw(tk):
+    """야후 calendarEvents 한 종목 → {dates:[KST 날짜], est:추정 여부}. 응답이 없으면 None(자료 없음과 구분)."""
+    for i in range(3):
+        try:
+            r = yf.Ticker(tk)._quote._fetch(modules=["calendarEvents"])
+            res = ((r or {}).get("quoteSummary") or {}).get("result")
+            if not res: raise ValueError("빈 응답")
+            e = (res[0].get("calendarEvents") or {}).get("earnings") or {}
+            raw = [(v.get("raw") if isinstance(v, dict) else v) for v in (e.get("earningsDate") or [])]
+            return {"dates": sorted({datetime.fromtimestamp(v, _KST).strftime("%Y-%m-%d") for v in raw if v}),
+                    "est": e.get("isEarningsDateEstimate") is not False}
+        except Exception:
+            time.sleep(0.6 * (i + 1))
+    return None
+
+def fetch_kr_earnings(now_kst, wanted_tickers, get=None):
+    """국장 관심종목의 실적 예정일(2026-12-30 사용자 요청). 야후가 준 날짜만 쓰고 없으면 만들지 않는다.
+    '확정'은 야후가 추정이 아니라고 표시한 날짜뿐이고 나머지는 전부 예상(estimated)이다.
+    검증 기록·적중률에는 쓰지 않는다 — blocked_signal_dates를 넣지 않는 이유다."""
+    want = [t for t in wanted_tickers if is_kr_ticker(t) and t not in NO_EARNINGS_TICKERS]
+    day = (now_kst.astimezone(_KST) if now_kst.tzinfo else now_kst).date()
+    lo, hi = str(day - timedelta(days=7)), str(day + timedelta(days=KR_EARN_AHEAD))
+    src = sorted({KR_EARN_SAME.get(t, t) for t in want})
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        raw = dict(zip(src, ex.map(get or _kr_earnings_raw, src)))
+    out, failed = {}, []
+    for t in want:
+        r = raw.get(KR_EARN_SAME.get(t, t))
+        if r is None: failed.append(t); continue
+        ds = [d for d in r["dates"] if lo <= d <= hi]
+        d = next((x for x in ds if x >= str(day)), ds[-1] if ds else None)
+        if not d: continue
+        hold, release, session = _kr_hold_window(d)
+        out[t] = {"date": d, "timing": "UNKNOWN", "timing_raw": "", "market": "KR", "estimated": bool(r["est"]),
+                  "source": "Yahoo calendarEvents", "hold_dates": hold, "event_session": session,
+                  "release_session": release, "release_open_kst": f"{release} 09:00 KST" if release else ""}
+    st = {"eligible": len(want), "matched": len(out), "confirmed": sum(1 for e in out.values() if not e["estimated"]),
+          "estimated": sum(1 for e in out.values() if e["estimated"]), "missing": len(want) - len(out) - len(failed), "failed": len(failed)}
+    print(f"국장 실적 예정일: 대상 {st['eligible']} · 날짜 있음 {st['matched']}(확정 {st['confirmed']} · 예상 {st['estimated']}) · 자료 없음 {st['missing']} · 조회 실패 {st['failed']}")
+    return out, failed, st
+
 def _earnings_windows(ev):
     """실적 이벤트의 신규진입 금지 세션과 실제 가격 오염 종가를 분리한다."""
     if not ev or not ev.get("date"):
@@ -581,6 +649,7 @@ def fetch_event_calendars(now_kst, wanted_tickers):
 def attach_earnings_holds(results, earnings, now_kst):
     """저장 종가가 아니라 현재 시점의 실제 진입 NYSE 세션으로 실적 보류를 판정한다."""
     entry_session = current_or_next_us_session(now_kst)
+    kr_session = current_or_next_kr_session(now_kst)
     for r in results:
         ev = earnings.get(r.get("ticker"))
         r["earnings"] = ev
@@ -590,6 +659,16 @@ def attach_earnings_holds(results, earnings, now_kst):
         r["earnings_release_date"] = ""
         r["earnings_release_open_kst"] = ""
         if not ev: continue
+
+        if ev.get("market") == "KR":      # 국장 — KRX 세션으로만 센다
+            hold = list(ev.get("hold_dates") or [])
+            if kr_session and kr_session in hold:
+                r["earnings_hold"] = True
+                r["earnings_hold_reason"] = f"국장 실적 {'예상일' if ev.get('estimated') else '발표일'} {ev['date']} 전후 — 발표 시간 미확인, 신규 진입 보류"
+                r["earnings_hold_date"] = hold[0]
+                r["earnings_release_date"] = ev.get("release_session") or ""
+                r["earnings_release_open_kst"] = ev.get("release_open_kst") or ""
+            continue
 
         blocked = list(ev.get("blocked_signal_dates") or [])
         affected = list(ev.get("affected_close_dates") or [])
@@ -628,6 +707,7 @@ def freeze_validation_earnings_dates(results, prev_rows):
         old_a = set(prev.get("validation_affected_dates") or [])
 
         ev = r.get("earnings") or {}
+        if ev.get("market") == "KR": ev = {}      # 국장 예정일은 대부분 예상이라 검증 표본을 바꾸는 데 쓰지 않는다
         cur_b = set(ev.get("blocked_signal_dates") or [])
         cur_a = set(ev.get("affected_close_dates") or [])
         if ev.get("date") and not (cur_b or cur_a):
@@ -2923,6 +3003,12 @@ def main():
     all_tickers = [tk for items in WATCHLIST.values() for tk in items]
     now_kst = datetime.now(_KST)
     earnings_map, market_events, calendar_status = fetch_event_calendars(now_kst, all_tickers)
+    kr_earn, kr_earn_failed = {}, None
+    try:
+        kr_earn, kr_earn_failed, calendar_status["kr"] = fetch_kr_earnings(now_kst, all_tickers)
+        earnings_map.update(kr_earn)
+    except Exception as e:
+        print("국장 실적 예정일 조회 실패(무시 · 직전 값 유지):", type(e).__name__, e)
     event_map_now = market_event_map(market_events)
     market_events_ok = bool((calendar_status or {}).get("economic_events_ok"))
 
@@ -3001,6 +3087,9 @@ def main():
     prev_earn = {r.get("ticker"): r.get("earnings") for r in (prev_payload or {}).get("stocks", []) if r.get("earnings")}
     for tk, ev in prev_earn.items():
         if tk not in earnings_map and ev:
+            # 국장은 조회 자체가 실패한 종목만 직전 값을 쓴다. 정상 응답인데 날짜가 없으면 '자료 없음'이다.
+            if ev.get("market") == "KR" and (kr_earn_failed is not None and tk not in kr_earn_failed
+                                              or (ev.get("release_session") or "") < now_kst.strftime("%Y-%m-%d")): continue
             earnings_map[tk]=ev
 
     results, failed, carried, fetch_carried = [], [], 0, []
