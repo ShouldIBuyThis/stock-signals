@@ -29,8 +29,12 @@ object Plan {
   fun now(c: Context) {
     if (!Net.online(c)) { Store.fail(c, "인터넷 연결 없음"); Draw.all(c); return }
     Store.busy(c); Draw.all(c)
-    if (js(c).schedule(job(c, NOW).setExpedited(true).build()) != JobScheduler.RESULT_SUCCESS) js(c).schedule(job(c, NOW).build())
+    /* '급한 작업'은 절전모드에서도 인터넷을 쓸 수 있다. 하루 몫을 다 써서 거절되면 보통 작업으로 — 막혀 있으면 보통 작업은 시작되지 않으므로 바로 알린다 */
+    if (js(c).schedule(job(c, NOW).setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS) return
+    if (Net.blocked(c) == null) js(c).schedule(job(c, NOW).build()) else stuck(c)
   }
+  /** 눌렀는데 작업이 시작되지 못했을 때: 기다리게 두지 않고 까닭을 적는다 */
+  fun stuck(c: Context) { if (UpdateJob.running || !Store.state(c).busy || Net.blocked(c) == null) return; js(c).cancel(NOW); Store.fail(c, "뒤에서 받지 못함"); Draw.all(c) }
   fun retry(c: Context) { val n = Store.sp(c).getInt("tries", 0); if (n in 1..3) js(c).schedule(job(c, RETRY).setMinimumLatency(n * 15 * 60_000L).build()) }
 }
 
@@ -71,5 +75,9 @@ class UpdateJob : JobService() {
   /** 시스템이 중간에 멈추면(연결 끊김 등) 실패로 적고 나중에 다시 한다 */
   override fun onStopJob(p: JobParameters): Boolean { if (mine) { mine = false; running = false; Store.fail(applicationContext, "중간에 멈춤"); Draw.all(applicationContext) }; reader?.stop(); reader = null; return p.jobId != Plan.NOW }
 
-  private companion object { var running = false; val io = Executors.newSingleThreadExecutor()!!; val main = Handler(Looper.getMainLooper()) }
+  companion object {
+    var running = false
+      private set
+    private val io = Executors.newSingleThreadExecutor()!!; private val main = Handler(Looper.getMainLooper())
+  }
 }

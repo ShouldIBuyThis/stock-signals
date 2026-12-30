@@ -4,10 +4,12 @@ import android.content.Context
 import org.json.JSONObject
 
 /** 휴대전화 안에만 저장한다: 마지막 정상 자료, 확인 시각, 위젯별 모양. 개인 정보는 없다. */
-class St(val snap: Snap?, val okAt: Long, val failAt: Long, val busyAt: Long) {
+class St(val snap: Snap?, val okAt: Long, val failAt: Long, val busyAt: Long, private val block: String?) {
   private val now = System.currentTimeMillis()
   val busy = busyAt > maxOf(okAt, failAt) && now - busyAt < 90_000
   val failed = failAt > okAt
+  /** 실패했을 때 이 앱의 인터넷이 막혀 있었으면 그 까닭(절전모드 등) */
+  val held = if (failed) block else null
   /** 12시간 넘게 확인하지 못했거나, 사이트 자료 자체가 나흘 넘게 그대로일 때(주말·연휴보다 긴 기간) */
   val late = snap != null && (now - okAt > 12 * HOUR || now - (Clock.gen(snap.gen) ?: now) > 96 * HOUR)
   val old = snap != null && (failed || late)
@@ -20,13 +22,13 @@ object Store {
 
   fun state(c: Context): St {
     val p = sp(c)
-    return St(p.getString("snap", null)?.let { s -> runCatching { Snap(JSONObject(s)) }.getOrNull() }, p.getLong("ok", 0), p.getLong("fail", 0), p.getLong("busy", 0))
+    return St(p.getString("snap", null)?.let { s -> runCatching { Snap(JSONObject(s)) }.getOrNull() }, p.getLong("ok", 0), p.getLong("fail", 0), p.getLong("busy", 0), p.getString("block", null))
   }
 
   fun busy(c: Context) = sp(c).edit().putLong("busy", System.currentTimeMillis()).commit()
 
   /** 받지 못했을 때: 저장된 정상 자료는 그대로 두고 실패한 시각만 적는다. */
-  fun fail(c: Context, why: String) = sp(c).edit().putLong("fail", System.currentTimeMillis()).putString("why", why.take(120)).putInt("tries", sp(c).getInt("tries", 0) + 1).commit()
+  fun fail(c: Context, why: String) = sp(c).edit().putLong("fail", System.currentTimeMillis()).putString("why", why.take(120)).putString("block", Net.blocked(c)).putInt("tries", sp(c).getInt("tries", 0) + 1).commit()
 
   /** 바뀐 것이 없음을 확인함 */
   fun same(c: Context) = sp(c).edit().putLong("ok", System.currentTimeMillis()).putInt("tries", 0).commit()

@@ -23,7 +23,10 @@
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
 <TextView style="@style/A.H" android:text="갱신"/>
-<TextView style="@style/A.S" android:layout_marginTop="4dp" android:text="3시간마다, 그리고 미국장(07:20)·한국장(16:20) 자료가 나오는 때에 자동으로 확인해요. 바뀐 것이 없으면 받지 않아요.\n\n자동 갱신이 멈추면 휴대전화 설정 → 배터리 → 백그라운드 사용 제한 → 절전 예외 앱에 지금이니?를 넣어 주세요."/>
+<TextView style="@style/A.S" android:layout_marginTop="4dp" android:text="3시간마다, 그리고 미국장(07:20)·한국장(16:20) 자료가 나오는 때에 자동으로 확인해요. 바뀐 것이 없으면 받지 않아요.\n\n절전모드에서는 자동 갱신이 쉬고, 위젯의 새로고침을 누를 때만 받아요. 절전모드에서도 자동으로 받으려면 아래 단추 → 배터리에서 제한 없음을 골라 주세요."/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp">
+<TextView style="@style/Btn" android:id="@+id/go_bat" android:text="앱 설정 열기"/>
+</LinearLayout>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
 <TextView style="@style/A.H" android:text="알아 두세요"/>

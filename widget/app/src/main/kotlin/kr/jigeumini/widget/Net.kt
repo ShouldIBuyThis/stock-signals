@@ -2,6 +2,8 @@ package kr.jigeumini.widget
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.PowerManager
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -13,7 +15,11 @@ object Net {
   const val RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/"
   private val WATCH = listOf(SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json")
 
-  fun online(c: Context) = c.getSystemService(ConnectivityManager::class.java)!!.activeNetwork != null
+  private fun cm(c: Context) = c.getSystemService(ConnectivityManager::class.java)!!
+  /** 전화기에 인터넷이 있는지. 절전모드는 뒤에 있는 앱의 연결만 막는데, 그때 activeNetwork는 '연결 없음'과 똑같이 비어 보인다 → 연결 목록으로 본다. */
+  @Suppress("DEPRECATION") fun online(c: Context) = cm(c).allNetworks.any { cm(c).getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+  /** 전화기에는 인터넷이 있는데 이 앱만 막혀 있을 때 그 까닭. 막히지 않았으면 null */
+  fun blocked(c: Context) = if (cm(c).activeNetwork != null || !online(c)) null else if (c.getSystemService(PowerManager::class.java)!!.isPowerSaveMode) "절전모드" else "연결 제한"
 
   /** 시험판에서만 시험 서버로 바꾼다. 배포판은 MIRROR가 비어 있어 항상 실제 사이트다. */
   private fun open(u: String): HttpURLConnection {

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -32,11 +33,14 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     super.onCreate(b); setContentView(R.layout.a_main); fit(requireViewById(R.id.page))
     requireViewById<View>(R.id.go_now).setOnClickListener { Plan.now(this) }
     requireViewById<View>(R.id.go_site).setOnClickListener { startActivity(Intent(this, SiteActivity::class.java).setData(Uri.parse("jg://go/home"))) }
+    requireViewById<View>(R.id.go_bat).setOnClickListener { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
     requireViewById<View>(R.id.go_web).setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Net.SITE))) } }
     val add = requireViewById<LinearLayout>(R.id.add)
     Draw.KINDS.forEach { k -> line(add, NAME[k]!!, "", base(k) to { pin(k, false) }, "리스트형" to { pin(k, true) }) }
   }
-  override fun onResume() { super.onResume(); Store.sp(this).registerOnSharedPreferenceChangeListener(this); show(); val s = Store.state(this); if (s.snap == null && !s.busy || !s.busy && System.currentTimeMillis() - s.okAt > 4 * HOUR) Plan.now(this) }
+  override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i }
+  override fun onResume() { super.onResume(); val get = intent?.action == "get"; if (get) intent = Intent(this, MainActivity::class.java)
+    Store.sp(this).registerOnSharedPreferenceChangeListener(this); show(); val s = Store.state(this); if (get || s.snap == null && !s.busy || !s.busy && System.currentTimeMillis() - s.okAt > 4 * HOUR) Plan.now(this) }
   override fun onPause() { Store.sp(this).unregisterOnSharedPreferenceChangeListener(this); super.onPause() }
   override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { runOnUiThread { show() } }
 

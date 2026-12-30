@@ -85,6 +85,8 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   }
   private fun tap(id: Int, to: String) = r.setOnClickPendingIntent(id, go(to))
   private val again get() = PendingIntent.getBroadcast(c, 0, Intent(c, Tap::class.java).setAction("r"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  /** 절전모드로 막혔을 때: 앱을 열면 막히지 않으므로 앱에서 받는다 */
+  private val open get() = PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).setAction("get").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   private fun pct(v: Double?, d: Int = 2) = when { v == null -> "–"; abs(v) < .5 * Math.pow(10.0, -d.toDouble()) -> String.format(Locale.US, "%.${d}f%%", 0.0); else -> (if (v > 0) "+" else "−") + String.format(Locale.US, "%,.${d}f%%", abs(v)) }
   private fun dir(v: Double?) = when { v == null || pct(v).startsWith("0") -> R.color.sub; v > 0 -> R.color.up; else -> R.color.dn }
   private fun dir(p: String) = when (p.firstOrNull()) { '+' -> R.color.up; '−', '-' -> R.color.dn; else -> R.color.sub }
@@ -112,10 +114,10 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     val on = st.old && !st.busy
     fade(*dim)
     show(R.id.stale, on && room); if (!on) return
-    t(R.id.stale, if (st.failed) (if (w < 310) "" else "${Clock.at(st.failAt)} ") + "새 자료를 못 받았어요 · 눌러서 다시 받기" else "새 자료를 확인하지 못했어요 · 눌러서 다시 받기", 11.5f)
-    r.setOnClickPendingIntent(R.id.stale, again)
+    t(R.id.stale, if (st.held != null) (if (st.held == "절전모드") "절전모드라 " else "연결이 제한돼 ") + (if (w < 310) "앱에서 받기" else "못 받았어요 · 눌러서 앱에서 받기") else if (st.failed) (if (w < 310) "" else "${Clock.at(st.failAt)} ") + "새 자료를 못 받았어요 · 눌러서 다시 받기" else "새 자료를 확인하지 못했어요 · 눌러서 다시 받기", 11.5f)
+    r.setOnClickPendingIntent(R.id.stale, if (st.held != null) open else again)
   }
-  private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, again) }
+  private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, if (st.held != null) open else again) }
 
   private fun stocks(layout: Int, room: Float) {
     r.removeAllViews(R.id.rows); val k = (room / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9); val narrow = w < 345

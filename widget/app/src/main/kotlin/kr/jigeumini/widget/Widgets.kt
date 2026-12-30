@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 
 /** 위젯 세 종류의 공통 동작. 저장된 자료로 바로 그리고, 자료가 없거나 오래됐을 때만 새로 확인한다. */
 open class Base : AppWidgetProvider() {
@@ -24,7 +26,7 @@ class W2 : Base()
 /** 새로고침 단추, 앱에서 위젯을 붙였을 때의 모양 지정 */
 class Tap : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
-    if (i.action == "r") return Plan.now(c)
+    if (i.action == "r") { Plan.now(c); val w = goAsync(); Handler(Looper.getMainLooper()).postDelayed({ Plan.stuck(c); w.finish() }, 7000); return }
     val id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
     if (i.action == "pin" && id != 0) { Store.list(c, id, i.getBooleanExtra("list", false)); Draw.one(c, AppWidgetManager.getInstance(c), id) }
   }
