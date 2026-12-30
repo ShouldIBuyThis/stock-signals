@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- 인터넷(공개 사이트 읽기) · 연결 상태 확인 · 다시 켠 뒤에도 갱신 예약 유지. 그 밖의 권한은 쓰지 않는다. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <application android:label="@string/app" android:icon="@mipmap/ic_app" android:theme="@style/App" android:allowBackup="false" android:supportsRtl="false" android:resizeableActivity="true">
+    <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
+    <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+    <activity android:name=".SiteActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="kr.jigeumini.site" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|keyboard|keyboardHidden|navigation|fontScale"/>
+    <activity android:name=".StyleActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity=""><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>
+    <receiver android:name=".W8" android:exported="true" android:label="@string/w8"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w8"/></receiver>
+    <receiver android:name=".W4" android:exported="true" android:label="@string/w4"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w4"/></receiver>
+    <receiver android:name=".W2" android:exported="true" android:label="@string/w2"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w2"/></receiver>
+    <receiver android:name=".Tap" android:exported="false"/>
+    <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+  </application>
+</manifest>

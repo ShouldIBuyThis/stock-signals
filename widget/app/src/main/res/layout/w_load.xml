@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_card" android:clipToOutline="true" android:paddingLeft="16dp" android:paddingTop="14dp" android:paddingRight="14dp" android:paddingBottom="14dp">
+<LinearLayout android:id="@+id/hd" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView style="@style/T.X" android:id="@+id/hd_nm" android:text="지금이니?"/>
+<TextView style="@style/T.F" android:id="@+id/hd_tm" android:gravity="end" android:paddingStart="6dp" android:paddingEnd="7dp" android:layout_width="0dp" android:layout_weight="1"/>
+<FrameLayout android:id="@+id/hd_rf" android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/rd_soft" android:contentDescription="새로고침">
+<ImageView android:id="@+id/hd_ic" android:layout_width="13dp" android:layout_height="13dp" android:layout_gravity="center" android:src="@drawable/ic_re" android:contentDescription="@null"/>
+<ProgressBar android:id="@+id/hd_pb" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:indeterminate="true" android:indeterminateTint="@color/blue" android:visibility="gone"/>
+</FrameLayout>
+</LinearLayout>
+<TextView style="@style/T.B" android:id="@+id/msg" android:gravity="center" android:maxLines="3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:textSize="13.5dp" android:textColor="@color/sub" android:text="자료를 받는 중이에요"/>
+</LinearLayout>

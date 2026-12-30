@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="2dp" android:paddingBottom="2dp">
+<TextView style="@style/T.X" android:id="@+id/i" android:textColor="@color/blue" android:layout_width="15dp"/>
+<TextView style="@style/T" android:id="@+id/n" android:layout_width="0dp" android:layout_weight="1"/>
+</LinearLayout>

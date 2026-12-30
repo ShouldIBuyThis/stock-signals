@@ -1,0 +1,6 @@
+<resources>
+  <string name="app">지금이니?</string>
+  <string name="w8">지금이니 대형 4×4</string><string name="w8d">매수 신호 종목 · AI 종합분석 · 모의 로봇</string>
+  <string name="w4">지금이니 중형 4×2</string><string name="w4d">황금신호 · 강한다중 · 강한매수 · 주도 테마</string>
+  <string name="w2">지금이니 소형 2×2</string><string name="w2d">시장 국면 · 신호 개수</string>
+</resources>

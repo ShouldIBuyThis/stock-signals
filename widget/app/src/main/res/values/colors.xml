@@ -1,0 +1,35 @@
+<resources>
+  <color name="card">#FFFFFF</color>
+  <color name="tile">#FFFFFF</color>
+  <color name="box">#E9EFF8</color>
+  <color name="ink">#191F28</color>
+  <color name="sub">#6B7684</color>
+  <color name="faint">#6E7885</color>
+  <color name="line">#ECEEF1</color>
+  <color name="blue">#2F74E6</color>
+  <color name="soft">#EEF4FC</color>
+  <color name="gold">#8A6C2C</color>
+  <color name="strict">#34519A</color>
+  <color name="multi">#3A69BD</color>
+  <color name="strong">#33755B</color>
+  <color name="gb">#C2A662</color>
+  <color name="sb">#3F5FAE</color>
+  <color name="mb">#5B9BF0</color>
+  <color name="rb">#67B394</color>
+  <color name="up">#E5484D</color>
+  <color name="dn">#2F6FED</color>
+  <color name="cau">#C9502F</color>
+  <color name="caubg">#FDF1EC</color>
+  <color name="hero1">#1C2743</color>
+  <color name="hero2">#27498C</color>
+  <color name="page">#F4F7FC</color>
+  <!-- 라이트·다크 같은 색 -->
+  <color name="h_ink">#FFFFFF</color>
+  <color name="h_time">#C3D3EE</color>
+  <color name="h_side">#D5E1F6</color>
+  <color name="h_say">#E4ECFA</color>
+  <color name="h_old">#FFC3B0</color>
+  <color name="h_soft">#29FFFFFF</color>
+  <color name="icon_bg">#1F2A44</color>
+  <color name="btn">#2F74E6</color>
+</resources>

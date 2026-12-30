@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <!-- 시험판 전용: 시험 서버(http)를 읽고, 원하는 크기로 위젯을 늘어놓는 화면을 더한다 -->
+  <application android:usesCleartextTraffic="true" android:label="지금이니? 시험" tools:replace="android:label">
+    <activity android:name=".HostActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|fontScale"/>
+  </application>
+</manifest>

@@ -1,0 +1,15 @@
+<resources>
+  <!-- 위젯 글자: 크기는 코드(Draw.kt)에서 dp로 정한다 -->
+  <style name="T"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item><item name="android:letterSpacing">-0.02</item><item name="android:fontFeatureSettings">tnum</item><item name="android:textColor">@color/ink</item><item name="android:textSize">13dp</item></style>
+  <style name="T.S"><item name="android:textColor">@color/sub</item><item name="android:textSize">11.5dp</item></style>
+  <style name="T.F"><item name="android:textColor">@color/faint</item><item name="android:textSize">11dp</item></style>
+  <style name="T.B"><item name="android:textFontWeight">600</item></style>
+  <style name="T.X"><item name="android:textFontWeight">700</item><item name="android:fontFeatureSettings">normal</item></style>
+  <!-- 앱 화면 -->
+  <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowActionBar">false</item><item name="android:windowNoTitle">true</item><item name="android:colorAccent">@color/blue</item><item name="android:windowBackground">@color/page</item></style>
+  <style name="A"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:textColor">@color/ink</item><item name="android:textSize">15sp</item><item name="android:lineSpacingMultiplier">1.15</item></style>
+  <style name="A.S"><item name="android:textColor">@color/sub</item><item name="android:textSize">13sp</item></style>
+  <style name="A.H"><item name="android:textSize">16sp</item><item name="android:textFontWeight">700</item></style>
+  <style name="Btn"><item name="android:layout_width">0dp</item><item name="android:layout_height">wrap_content</item><item name="android:layout_weight">1</item><item name="android:minHeight">46dp</item><item name="android:gravity">center</item><item name="android:textSize">14sp</item><item name="android:textFontWeight">600</item><item name="android:textColor">@color/blue</item><item name="android:background">@drawable/bg_btn2</item><item name="android:clickable">true</item><item name="android:focusable">true</item></style>
+  <style name="Btn.Main"><item name="android:textColor">#FFFFFF</item><item name="android:background">@drawable/bg_btn</item></style>
+</resources>

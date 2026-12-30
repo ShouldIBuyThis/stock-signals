@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_box" android:clipToOutline="true" android:paddingLeft="9dp" android:paddingTop="9dp" android:paddingRight="9dp" android:paddingBottom="9dp">
+<FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingLeft="7dp" android:paddingRight="5dp" android:paddingTop="2dp">
+<LinearLayout android:id="@+id/hd" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView style="@style/T.X" android:id="@+id/hd_nm" android:text="지금이니?"/>
+<TextView style="@style/T.F" android:id="@+id/hd_tm" android:gravity="end" android:paddingStart="6dp" android:paddingEnd="7dp" android:layout_width="0dp" android:layout_weight="1"/>
+<FrameLayout android:id="@+id/hd_rf" android:layout_width="22dp" android:layout_height="22dp" android:background="@drawable/rd_tile" android:contentDescription="새로고침">
+<ImageView android:id="@+id/hd_ic" android:layout_width="13dp" android:layout_height="13dp" android:layout_gravity="center" android:src="@drawable/ic_re" android:contentDescription="@null"/>
+<ProgressBar android:id="@+id/hd_pb" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:indeterminate="true" android:indeterminateTint="@color/blue" android:visibility="gone"/>
+</FrameLayout>
+</LinearLayout>
+</FrameLayout>
+<LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_weight="1" android:layout_marginTop="7dp" android:baselineAligned="false">
+<LinearLayout android:id="@+id/tu" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
+<TextView style="@style/T.S" android:id="@+id/lu" android:text="미국"/>
+<TextView style="@style/T.X" android:id="@+id/nu" android:textSize="18dp" android:layout_marginTop="1dp" android:text="–"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/tk" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp" android:layout_marginStart="7dp">
+<TextView style="@style/T.S" android:id="@+id/lk" android:text="한국"/>
+<TextView style="@style/T.X" android:id="@+id/nk" android:textSize="18dp" android:layout_marginTop="1dp" android:text="–"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/low" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_weight="1" android:layout_marginTop="7dp" android:baselineAligned="false">
+<LinearLayout android:id="@+id/t0" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
+<TextView style="@style/T.S" android:id="@+id/l0" android:text="황금"/>
+<TextView style="@style/T.X" android:id="@+id/n0" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/ta" android:layout_width="0dp" android:layout_marginStart="7dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
+<TextView style="@style/T.S" android:id="@+id/la" android:text="전체 신호"/>
+<TextView style="@style/T.X" android:id="@+id/na" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

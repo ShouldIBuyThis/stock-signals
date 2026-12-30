@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/page" android:clipToPadding="false">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingLeft="16dp" android:paddingTop="14dp" android:paddingRight="16dp" android:paddingBottom="28dp">
+<TextView style="@style/A" android:textSize="22sp" android:textFontWeight="700" android:layout_marginTop="10dp" android:layout_marginLeft="4dp" android:text="지금이니? 위젯"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
+<TextView style="@style/A.H" android:id="@+id/st1"/>
+<TextView style="@style/A.S" android:id="@+id/st2" android:layout_marginTop="4dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="14dp">
+<TextView style="@style/Btn.Main" android:id="@+id/go_now" android:text="지금 새로고침"/>
+<TextView style="@style/Btn" android:id="@+id/go_site" android:layout_marginLeft="8dp" android:text="사이트 열기"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
+<TextView style="@style/A.H" android:text="바탕화면에 붙이기"/>
+<TextView style="@style/A.S" android:layout_marginTop="3dp" android:text="모양을 누르면 바로 붙일 수 있어요"/>
+<LinearLayout android:id="@+id/add" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/mine_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
+<TextView style="@style/A.H" android:text="붙인 위젯 모양"/>
+<LinearLayout android:id="@+id/mine" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
+<TextView style="@style/A.H" android:text="갱신"/>
+<TextView style="@style/A.S" android:layout_marginTop="4dp" android:text="3시간마다, 그리고 미국장(07:20)·한국장(16:20) 자료가 나오는 때에 자동으로 확인해요. 바뀐 것이 없으면 받지 않아요.\n\n자동 갱신이 멈추면 휴대전화 설정 → 배터리 → 백그라운드 사용 제한 → 절전 예외 앱에 지금이니?를 넣어 주세요."/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
+<TextView style="@style/A.H" android:text="알아 두세요"/>
+<TextView style="@style/A.S" android:layout_marginTop="4dp" android:text="위젯 값은 사이트가 계산한 그대로예요. 앱 안 사이트의 관심종목·설정은 원래 쓰던 브라우저와 따로 저장돼요."/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp">
+<TextView style="@style/Btn" android:id="@+id/go_web" android:text="브라우저로 사이트 열기"/>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</ScrollView>
