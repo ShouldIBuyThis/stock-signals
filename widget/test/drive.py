@@ -93,7 +93,22 @@ def find(s, us=None, k=0, exact=False):
     return m[k] if len(m) > k else None
 
 
+def again(us):
+    """새로고침 단추. 안드로이드 17은 처음에 화면 맨 위에 안내 말풍선을 띄워 첫 위젯의 단추를 가리므로 그 아래 것을 고른다"""
+    return next((x for x in us or [] if '새로고침' in x['t'] + x['d'] and x['b'][1] > 330), None) or find('새로고침', us)
+
+
+def look(why):
+    """누를 것이 안 보일 때 무엇이 앞에 있는지 남긴다"""
+    us = ui() or []
+    print('LOOK', why, '|', (re.findall(r'topResumedActivity=(.*)', sh('dumpsys activity activities')) or ['?'])[0][:120], '|', re.findall(r'mCurrentFocus=(.*)', sh('dumpsys window displays'))[:1], '|', sorted({x['p'] for x in us}), [x['t'] for x in us if x['t']][:12], flush=True)
+    print(sh('logcat -d -b crash | grep -E "Process:|Exception|Error" | tail -12').strip()[:1500], flush=True)
+
+
 def tap(n):
+    if not n:
+        look('누를 곳 없음')
+        grab().save(OUT + '/99-look.webp', quality=80)
     x, y = (n['b'][0] + n['b'][2]) // 2, (n['b'][1] + n['b'][3]) // 2
     sh(f'input tap {x} {y}')
 
@@ -194,14 +209,17 @@ print('TEXTS', [x['t'] for x in us if x['t']])
 
 # ── 2. 바뀐 것이 없을 때의 수동 새로고침 — 표시만 물어보고 끝
 s1, before = nlog(), p['ok']
-tap(find('새로고침', us))
+tap(again(us))
 p2 = wait(lambda: (lambda x: x if x.get('ok', 0) > before else None)(prefs()), 40)
 n = net(s1)
 ok('바뀐 것 없으면 받지 않음', bool(p2) and n[3] == 0 and n[2] == 4, f'요청 {n}')
+if not p2:
+    look('새로고침 뒤 응답 없음')
+    print('PREFS', {k: v for k, v in prefs().items() if k != 'snap'}, re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)), sh('dumpsys jobscheduler ' + PK + ' | grep -iE "unsatisfied|quota|bucket" | head -8'))
 
 # ── 3. 인터넷·사이트 장애 — 이전 자료 유지 + 실패 표시
 open(OVER + '/DOWN', 'w').close()
-tap(find('새로고침', ui()))
+tap(again(ui()))
 p3 = wait(lambda: (lambda x: x if x.get('fail', 0) > x.get('ok', 0) else None)(prefs()), 60)
 time.sleep(1.5)
 ok('실패해도 이전 자료 유지', bool(p3) and p3['snap'] == p['snap'], p3 and p3.get('why'))
@@ -243,7 +261,7 @@ for x in ('econ_dash.json', 'robot-forward.json'):
 # ── 5. 일부 자료만 실패(로봇 기록) — 그 칸만 이전 자료
 json.dump({}, open(OVER + '/backtest/robot-forward.json', 'w'))
 os.makedirs(OVER + '/backtest', exist_ok=True)
-tap(find('새로고침', ui()))
+tap(again(ui()))
 p5 = wait(lambda: (lambda x: x if x.get('read', 0) > p4['read'] else None)(prefs()), 90)
 print('PART', p5 and {k: json.loads(p5['snap']).get(k) for k in ('rbOld', 'aiOld')}, p5 and json.dumps(json.loads(p5['snap'])['rb'], ensure_ascii=False)[:300])
 us = ui()
@@ -252,7 +270,7 @@ ok('로봇 기록만 못 받으면 그 칸은 이전 값 + 이전 자료 표시'
 time.sleep(1.5)
 shot('05-part')
 os.remove(OVER + '/backtest/robot-forward.json')
-tap(find('새로고침', ui()))
+tap(again(ui()))
 p6 = wait(lambda: (lambda x: x if x.get('read', 0) > (p5 or p4)['read'] else None)(prefs()), 90)
 ok('원래 자료로 복귀', bool(p6) and {k: v for k, v in json.loads(p6['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
 
