@@ -49,6 +49,8 @@ def grab():
 
 
 def shot(n, crop=None):
+    if int(re.sub(r'\D', '', sh('getprop ro.build.version.sdk')) or 0) >= 37:
+        ui()   # 가린 창이 있으면 닫는다
     im = grab()
     if im.width < 200:
         return ok('화면 찍기 ' + n, False)
@@ -59,7 +61,7 @@ def shot(n, crop=None):
 
 
 def ui():
-    for _ in range(4):
+    for _ in range(7):
         sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml', 40)
         s = sh('cat /sdcard/u.xml')
         i = s.find('<?xml')
@@ -72,6 +74,15 @@ def ui():
             for n in r.iter('node'):
                 b = [int(x) for x in re.findall(r'-?\d+', n.get('bounds', ''))]
                 o.append(dict(t=n.get('text', ''), d=n.get('content-desc', ''), id=n.get('resource-id', '').split('/')[-1], b=b, p=n.get('package', '')))
+            x = next((n for n in o if n['t'] == 'Close app'), None)
+            if x:   # 가상 기기의 다른 앱(전화 등)이 멈췄다는 창이 가리면 닫고 다시 본다
+                t = next((n['t'] for n in o if 'stopping' in n['t'] or 'stopped' in n['t']), '')
+                print('DIALOG', t, flush=True)
+                if '지금이니' in t:
+                    bad.append('앱 멈춤: ' + t)
+                sh('input tap %d %d' % ((x['b'][0] + x['b'][2]) // 2, (x['b'][1] + x['b'][3]) // 2))
+                time.sleep(1)
+                continue
             return o
         time.sleep(1)
     return []
@@ -149,6 +160,7 @@ OPEN = next((v for k, v in names.items() if k in ('opened', 'open', 'unfolded'))
 print(adb('install', '-r', '-g', APK, t=180).strip())
 sh(f'pm grant {PK} android.permission.ACCESS_LOCAL_NETWORK')   # 안드로이드 17: 시험 서버가 내부망 주소
 sh('settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed; cmd uimode night no; settings put system time_12_24 24; svc power stayon true')
+sh('cmd uimode night yes; sleep 2; cmd uimode night no')   # 위 설정(오류 창 숨기기)은 화면 설정이 한 번 바뀌어야 적용된다
 print(sh(f'appwidget grantbind --package {PK} --user 0').strip())
 print('WEBVIEW', re.sub(r'\s+', ' ', sh('dumpsys webviewupdate | grep "Current WebView"')).strip())
 ALL = '8,350,400,0;8,350,400,1;4,350,185,0;4,350,185,1;2,165,185,0;2,165,185,1'

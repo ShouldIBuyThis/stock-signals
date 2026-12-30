@@ -43,8 +43,9 @@ print('TEXTS', [x['t'] for x in us if x['t'] and x['p'] != 'com.android.systemui
 n = next((x for x in us if x['id'] == 'nm'), None)
 if n:
     tap(n)
-    time.sleep(12)
-    ok('실제 사이트에서 종목 화면으로 이동', bool(find(n['t'], ui())), n['t'])
+    time.sleep(6)
+    r = wait(lambda: next((x for x in ui() if n['t'] in (x['t'] + x['d']) and x['p'] == PK and x['id'] != 'nm'), None), 60, 2)
+    ok('실제 사이트에서 종목 화면으로 이동', bool(r), n['t'])
     shot('22-go-live')
 print('CRASH', sh('logcat -d -b crash | tail -20').strip()[:900])
 print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad))
