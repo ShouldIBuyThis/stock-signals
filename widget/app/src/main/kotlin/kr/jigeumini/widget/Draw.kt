@@ -118,7 +118,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, again) }
 
   private fun stocks(layout: Int, room: Float) {
-    r.removeAllViews(R.id.rows); val k = (room / 29f).toInt().coerceIn(1, 9); val narrow = w < 345
+    r.removeAllViews(R.id.rows); val k = (room / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9); val narrow = w < 345
     show(R.id.rows, s.stocks.isNotEmpty()); show(R.id.none, s.stocks.isEmpty())
     if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 매수 신호가 없어요", 13f)
     val bar = layout == R.layout.r_stock; val zp = if (narrow) 12.5f else 13.5f; val zc = if (narrow) 12f else 13f; val chg = if (slim) 54f else 61f
@@ -134,7 +134,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private fun held() = s.rb!!.list.count { it.held > 0 }.let { if (it == 0) "매수 대기" else "${it}개 보유 중" }
   private fun lastPick(a: Ai, lines: Boolean): String { val p = a.last
     return when { !a.hasLive -> "최근 실제 픽 확인 전"; p == null || p.names.isEmpty() -> "최근 실제 픽 없음 (${Clock.md(a.from)}~)"
-      else -> "최근 실제 픽 ${Clock.md(p.signal)}" + (if (lines) "\n" else " · ") + p.names[0] + (if (p.names.size > 1) " 외 ${p.names.size - 1}" else "") + (if (p.ret != null) " ${pct(p.ret)}" else "") + (if (p.days != null) " · ${p.days}거래일" else "") } }
+      else -> "최근 실제 픽 ${Clock.md(p.signal)}" + (if (lines) "\n" else " · ") + p.names[0] + (if (p.names.size > 1) " 외 ${p.names.size - 1}" else "") + (if (p.ret == null) "" else if (lines) "\n${pct(p.ret)}" else " ${pct(p.ret)}") + (if (p.days != null) " · ${p.days}거래일" else "") } }
 
   // ── 대형 · 2안 큰 숫자
   private fun bigNumber() {
@@ -149,7 +149,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     Grade.entries.forEach { g -> show(g.seg, g in on); if (g in on) r.setViewLayoutWidth(g.seg, (full * s.count(g) / sum).coerceAtLeast(4f), TypedValue.COMPLEX_UNIT_DIP) }
     t(R.id.say, s.say, 12.5f); show(R.id.say, !tight && s.say != null)
     val warn = st.old && !st.busy
-    val more = if (slim) { val x = aiLine(); robotTable(); (if (tight) 302 else 328) + x } else { ai(two); robots(); (if (tight) 252 else 278) + (if (two) 13 else 0) }
+    val more = if (slim) { val x = aiLine(); robotTable(); (if (tight) 280 else 306) + x + (if (a.count { it == '\n' } > 1) 9 else 0) } else { ai(two); robots(); (if (tight) 252 else 278) + (if (two) 26 else 0) }
     val small = slim && h < 332; show(R.id.bar, sum > 0 && !small)   // 아주 낮은 칸에서는 막대를 빼고 종목 한 줄을 남긴다
     stocks(R.layout.r_stock, h - (more - (if (small) 16 else 0) + (if (warn) 36 else 0)) * (1 + (f - 1) * .8f))
     tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.say, "brief"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot"); stale(true, R.id.sum, R.id.bar, R.id.say, R.id.rows, R.id.two)
