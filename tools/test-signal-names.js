@@ -53,7 +53,8 @@ same('기회(3일 누적)', pick(/const strictChase = !has\(s\.run3_sum\) \|\| s
     /* 자주 여는 창: 신호 설명, 등급 기준, 60거래일 */
     const M = await p.evaluate(() => ['openSignalScoringHelp', 'openTimeline'].filter(f => typeof window[f] === 'function'));
     for (const f of M) { await p.evaluate(f => window[f](allStocks()[0].ticker), f); await p.waitForTimeout(250); await scan(p, f, hit); await closeAll(p); }
-    ok(`${t}모든 화면에 옛 이름 0곳`, !hit.length, `${hit.length}곳 ${[...new Set(hit)].slice(0, 6).join(' | ')}`); ok(`${t}훑는 동안 화면 오류 없음`, !p.er.length, p.er.join().slice(0, 200)); await p.context().close(); };
+    ok(`${t}모든 화면에 옛 이름 0곳`, !hit.length, `${hit.length}곳 ${[...new Set(hit)].slice(0, 6).join(' | ')}`); if (en) { await p.waitForFunction(() => window.__i18n); const L = await p.evaluate(() => { const U = new Map(); allStocks().forEach(s => { const hs = histStocks(s) || []; hs.forEach((h, i) => { const r = Object.assign({}, s, h); if (i) withPrev(r, hs[i - 1]); const q = evaluate(r).line; if (q) U.set(q.replace(/\d[\d.,]*/g, '#'), q); }); }); return { n: U.size, o: [...U.values()].map(q => __i18n.tr(q)).filter(e => /[가-힣{}]/.test(e)) }; }); ok('EN 모든 기록일의 판정 근거 문장에 한글 없음', L.n > 30 && !L.o.length, `${L.n}종류 중 ${L.o.length} ${L.o.slice(0, 4).join(' | ')}`); }
+    ok(`${t}훑는 동안 화면 오류 없음`, !p.er.length, p.er.join().slice(0, 200)); await p.context().close(); };
 
   /* 3. 피라미드: 도움말 첫 줄, 접힘이 기본, 펼칠 때만 받음, 네 층 순서, 층마다 세 가지 자료, 넘침 없음 */
   const pyr = async (w, o = {}) => { const p = await open(w, o), t = `${w}px${o.dark ? ' 다크' : ''}${o.en ? ' EN' : ''}`;
