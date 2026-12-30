@@ -245,7 +245,7 @@ shot('02-open-light')
 us = ui()
 S = json.loads(p['snap'])
 ok('대형: 신호 수', bool(find(str(S['n']['all']), us, exact=True)))
-ok('리스트형: 제목', bool(find(f"{S['n']['all']}종목에서 매수 신호가 켜졌어요", us)))
+ok('리스트형: 제목', bool(find(f"{S['n']['all']}종목에서 신호가 켜졌어요", us)))
 ok('첫 종목 이름·현재가', bool(find(S['st'][0]['n'], us)) and bool(find(S['st'][0]['p'], us)))
 rows = [x['t'] for x in us if x['id'] in ('nm', 'pr', 'ch', 'kd')]
 print('ROWS', rows)

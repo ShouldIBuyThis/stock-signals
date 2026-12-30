@@ -38,7 +38,7 @@ pin(0, '큰 숫자')
 sh('input keyevent KEYCODE_HOME')
 time.sleep(3)
 for _ in range(3):   # 위젯이 붙은 쪽으로 넘긴다
-    if find('종목 매수 신호', ui()) or next((x for x in ui() if x['id'] == 'nm'), None):
+    if find('종목 신호', ui()) or next((x for x in ui() if x['id'] == 'nm'), None):
         break
     sh('input swipe 900 1200 150 1200 200')
     time.sleep(2)

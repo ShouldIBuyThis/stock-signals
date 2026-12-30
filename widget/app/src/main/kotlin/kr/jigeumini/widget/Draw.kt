@@ -122,7 +122,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private fun stocks(layout: Int, room: Float) {
     r.removeAllViews(R.id.rows); val k = (room / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9); val narrow = w < 345
     show(R.id.rows, s.stocks.isNotEmpty()); show(R.id.none, s.stocks.isEmpty())
-    if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 매수 신호가 없어요", 13f)
+    if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 신호가 없어요", 13f)
     val bar = layout == R.layout.r_stock; val zp = if (narrow) 12.5f else 13.5f; val zc = if (narrow) 12f else 13f; val chg = if (slim) 54f else 61f
     s.stocks.take(k).forEach { x -> val v = row(layout); val kind = if (bar) x.grade.brief else x.grade.full
       if (bar) v.setInt(R.id.mk, "setBackgroundResource", x.grade.bar)
@@ -144,7 +144,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     t(R.id.big, "${s.all}", 40f)
     // 신호 수 옆 설명은 자리가 되는 만큼만 길게, 그래도 넘치면 신호 종류를 두 줄로
     val left = { u: String -> w - 36 - 5 - 6 - len("${s.all}", 40f) - len(u, 14f) }; val need = len(Grade.entries.filter { s.count(it) > 0 }.joinToString(" · ") { "${it.brief} ${s.count(it)}" }, 12f)
-    val unit = listOf("종목 매수 신호", "종목 신호", "종목").let { u -> u.firstOrNull { left(it) >= need } ?: u[1] }; t(R.id.unit, unit)
+    val unit = listOf("종목 신호", "종목").let { u -> u.firstOrNull { left(it) >= need } ?: u[0] }; t(R.id.unit, unit)
     val a = SpannableStringBuilder("미국 "); fun b(x: String?) { val i = a.length; a.append(x ?: "–"); a.setSpan(StyleSpan(android.graphics.Typeface.BOLD), i, a.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     b(s.us); a.append(" · 한국 "); b(s.kr); a.append("\n").append(grades(left(unit)).ifEmpty { "켜진 신호 없음" }); t(R.id.side, a, if (a.count { it == '\n' } > 1) 11.5f else if (slim) 12f else 12.5f)
     val on = Grade.entries.filter { s.count(it) > 0 }; val full = w - 36 - 3 * on.size; val sum = on.sumOf { s.count(it) }
@@ -198,7 +198,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   // ── 리스트형 · 1안
   private fun listBig() {
     val warn = st.old && !st.busy; val tight = h < 372
-    t(R.id.ttl, if (s.all > 0) "${s.all}종목에서 매수 신호가 켜졌어요" else "켜진 매수 신호가 없어요", if (w < 345) 16f else 17f)
+    t(R.id.ttl, if (s.all > 0) "${s.all}종목에서 신호가 켜졌어요" else "켜진 신호가 없어요", if (w < 345) 16f else 17f)
     t(R.id.say, s.say, 12.5f); show(R.id.say, s.say != null && !tight); t(R.id.base, "미장 ${s.baseUs ?: "–"} · 국장 ${s.baseKr ?: "–"} 종가", 11f); show(R.id.base, !tight)
     val x = aiLine(); robotTable()
     stocks(R.layout.r_item, h - ((if (tight) 234 else 270) + x + (if (warn) 36 else 0)) * (1 + (f - 1) * .8f))
@@ -230,14 +230,14 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     listOf(Grade.GOLD, Grade.STRICT, Grade.STRONG).forEach { g -> val v = row(R.layout.r_two); t(R.id.n, g.full, 13.5f, R.color.ink, v); t(R.id.a, "${s.count(g)}", if (h < 165) 16f else 19f, if (s.count(g) > 0) g.ink else R.color.sub, v); r.addView(R.id.t0, v) }
     val k = if (h > 180) 2 else 1
     listOf("미국" to s.themeUs, "한국" to s.themeKr).forEach { (m, x) -> x.take(k).forEachIndexed { i, y -> val v = row(R.layout.r_theme); t(R.id.k, if (i == 0) m else "", 11.5f, 0, v); t(R.id.n, y.name, fit(y.name, 13f, (w - 37) * 1.35f / 2.17f - 46 - len(y.pct, 13f)), 0, v); t(R.id.a, y.pct, 13f, dir(y.pct), v); r.addView(R.id.tu, v) } }
-    t(R.id.foot, "다중신호 ${s.count(Grade.MULTI)} 포함 전체 ${s.all}종목 · 오른쪽은 주도 테마", 11f); show(R.id.foot, h >= 150 && !(st.old && !st.busy && h < 205))
+    t(R.id.foot, "정밀신호 ${s.count(Grade.MULTI)} 포함 전체 ${s.all}종목 · 오른쪽은 주도 테마", 11f); show(R.id.foot, h >= 150 && !(st.old && !st.busy && h < 205))
     tap(R.id.t0, "signals"); tap(R.id.tu, "theme"); stale(h >= 180, R.id.t0, R.id.tu)
   }
   private fun listSmall() {
     r.removeAllViews(R.id.t0)
     fun line(n: String, x: String, ink: Int, to: String) { val v = row(R.layout.r_two); t(R.id.n, n, if (h < 150) 12f else 13f, 0, v); t(R.id.a, x, if (h < 150) 13.5f else 16f, ink, v); v.setOnClickPendingIntent(R.id.r, go(to)); r.addView(R.id.t0, v) }
     if (h >= 130) { line("미국 시장", s.us ?: "–", R.color.ink, "brief"); line("한국 시장", s.kr ?: "–", R.color.ink, "brief") }
-    line(if (w < 172) "신호" else "매수 신호", "${s.all}", if (s.all > 0) R.color.blue else R.color.sub, "signals"); line("황금신호", "${s.count(Grade.GOLD)}", if (s.count(Grade.GOLD) > 0) R.color.gold else R.color.sub, "signals")
+    line("신호", "${s.all}", if (s.all > 0) R.color.blue else R.color.sub, "signals"); line("황금신호", "${s.count(Grade.GOLD)}", if (s.count(Grade.GOLD) > 0) R.color.gold else R.color.sub, "signals")
     fade(R.id.t0)
   }
 }

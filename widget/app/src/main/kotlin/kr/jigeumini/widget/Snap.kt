@@ -2,13 +2,13 @@ package kr.jigeumini.widget
 
 import org.json.JSONObject
 
-/** 사이트의 네 매수 신호. 표시 순서 = 사이트 순서.
+/** 사이트의 네 신호. 표시 순서 = 사이트 순서.
  *  새 신호(예: 독립 검증을 통과해 정식 승인된 조합)는 여기 한 줄과 assets/read.js의 KO 한 칸만 더하면 위젯에 나온다. 승인 전에는 넣지 않는다. */
 enum class Grade(val key: String, val full: String, val brief: String, val ink: Int, val bar: Int, val seg: Int) {
   GOLD("gold", "황금신호", "황금", R.color.gold, R.drawable.bar_gold, R.id.bar0),
-  STRICT("strict", "강한다중", "강한다중", R.color.strict, R.drawable.bar_strict, R.id.bar1),
-  MULTI("multi", "다중신호", "다중", R.color.multi, R.drawable.bar_multi, R.id.bar2),
-  STRONG("strong", "강한매수", "강한매수", R.color.strong, R.drawable.bar_strong, R.id.bar3);
+  STRICT("strict", "기회신호", "기회", R.color.strict, R.drawable.bar_strict, R.id.bar1),
+  MULTI("multi", "정밀신호", "정밀", R.color.multi, R.drawable.bar_multi, R.id.bar2),
+  STRONG("strong", "매수신호", "매수", R.color.strong, R.drawable.bar_strong, R.id.bar3);
 
   companion object { fun of(k: String) = entries.firstOrNull { it.key == k } }
 }

@@ -16,11 +16,11 @@
 <TextView style="@style/T.X" android:id="@+id/n0" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
 </LinearLayout>
 <LinearLayout android:id="@+id/t1" android:layout_width="0dp" android:layout_marginStart="7dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
-<TextView style="@style/T.S" android:id="@+id/l1" android:text="강한다중"/>
+<TextView style="@style/T.S" android:id="@+id/l1" android:text="기회신호"/>
 <TextView style="@style/T.X" android:id="@+id/n1" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
 </LinearLayout>
 <LinearLayout android:id="@+id/t3" android:layout_width="0dp" android:layout_marginStart="7dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
-<TextView style="@style/T.S" android:id="@+id/l3" android:text="강한매수"/>
+<TextView style="@style/T.S" android:id="@+id/l3" android:text="매수신호"/>
 <TextView style="@style/T.X" android:id="@+id/n3" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
 </LinearLayout>
 </LinearLayout>

@@ -11,7 +11,7 @@
 </LinearLayout>
 <LinearLayout android:id="@+id/sum" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:layout_marginTop="5dp" android:layout_marginBottom="9dp">
 <TextView style="@style/T.X" android:id="@+id/big" android:textSize="40dp" android:letterSpacing="-0.05" android:textColor="@color/h_ink" android:text="–"/>
-<TextView style="@style/T.B" android:id="@+id/unit" android:textSize="14dp" android:textColor="@color/h_ink" android:layout_marginStart="5dp" android:layout_marginBottom="5dp" android:text="종목 매수 신호"/>
+<TextView style="@style/T.B" android:id="@+id/unit" android:textSize="14dp" android:textColor="@color/h_ink" android:layout_marginStart="5dp" android:layout_marginBottom="5dp" android:text="종목 신호"/>
 <TextView style="@style/T" android:id="@+id/side" android:maxLines="3" android:gravity="end" android:textSize="12.5dp" android:textColor="@color/h_side" android:lineSpacingMultiplier="1.12" android:layout_marginBottom="3dp" android:layout_width="0dp" android:layout_weight="1"/>
 </LinearLayout>
 <LinearLayout android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="7dp" android:orientation="horizontal" android:gravity="center_vertical">
