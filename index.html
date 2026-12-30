@@ -11,8 +11,8 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=17"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=8" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=8" defer></script><script src="ai-ui.js?v=10" defer></script><script src="robot-ui.js?v=1" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
-<script src="themeflow.js?v=1" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=9" defer></script><script src="cart-ui.js?v=7" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=4" defer></script><script src="ai-data.js?v=8" defer></script><script src="ai-ui.js?v=10" defer></script><script src="robot-ui.js?v=1" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
 :root{
@@ -161,6 +161,13 @@ html[data-theme="dark"] .mchip.bad{border-color:#5c2b2b}
 .widget-h{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-bottom:1px solid var(--line);background:var(--surface2)}
 .widget-h .wt{font-size:13px;font-weight:800}
 .widget-h .ws{font-size:10.5px;color:var(--faint)}
+/* 카드 오른쪽 위 '전체보기'(2026-12-30) — 배경 없는 작은 글자 단추, 누르는 자리는 ::after로 넓힌다 */
+.fv-b{position:relative;flex:none;display:inline-flex;align-items:center;margin:-4px 0 -4px auto;padding:4px 0 4px 8px;border:0;background:none;color:#3565b0;font:inherit;font-size:12px;font-weight:600;line-height:1.4;letter-spacing:-.2px;white-space:nowrap;cursor:pointer}
+.fv-b::before{content:"";order:2;width:5px;height:5px;margin:0 1px 0 4px;border-right:1.5px solid;border-top:1.5px solid;transform:rotate(45deg)}
+.fv-b::after{content:"";position:absolute;inset:-8px -8px -8px 0}
+.fv-b:focus-visible{outline:2px solid #3565b0;outline-offset:2px;border-radius:6px}
+html[data-theme="dark"] .fv-b{color:#a9d4ff}
+.widget-h .ws{margin-left:auto}.widget-h .fv-b{margin-left:4px}.sb-gh:has(.fv-b){display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px}
 .wrow{display:flex;align-items:center;gap:9px;width:100%;padding:9px 13px;border-bottom:1px solid #f4f5f7;font-size:13px;text-align:left}
 .wrow:last-child{border-bottom:none}
 .wrow:hover{background:var(--navy-soft)}
@@ -1537,6 +1544,7 @@ html[data-theme="dark"] .cx-seg button.on{background:#3a475b;box-shadow:none}
 .cx .s-tools{gap:0;margin:-3px -7px 0 0;align-items:center}
 .cx .s-tools button,.cx .s-tools button.own{display:inline-flex;align-items:center;gap:2px;min-height:32px;padding:2px 6px;font-size:12px;font-weight:500;color:var(--muted);border-radius:9px}
 .cx .s-tools .cx-i{width:21px;height:21px;stroke-width:1.5}.cx .s-tools .hide .cx-i{width:18px;height:18px}
+.cx-id .fv-i{position:relative;flex:none;align-self:center;display:inline-grid;place-items:center;width:20px;height:20px;margin:-2px -4px -2px auto;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.cx-id .fv-i .cx-i{width:19px;height:19px;stroke-width:1.5}.cx-id .fv-i::after{content:"";position:absolute;inset:-7px -6px -7px -8px;border-radius:9px}.cx-id .fv-i:hover{color:var(--navy)}
 .cx .s-tools button.on{color:var(--cx-ac)}.cx .s-tools .on .cx-i{fill:currentColor}.cx .s-tools .cart.on .cx-i{fill:var(--cx-soft)}
 .cx .s-price{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;margin:5px 0 0}
 .cx-dc{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;min-width:0;line-height:1.3}
@@ -1560,6 +1568,7 @@ html[data-theme="dark"] .cx-seg button.on{background:#3a475b;box-shadow:none}
 .cx-sr{display:grid;grid-template-columns:minmax(0,1fr);border-bottom:1px solid var(--line)}
 .cx-sr.two{grid-template-columns:minmax(0,1fr) auto}
 .cx-s1{display:flex;align-items:center;min-width:0}
+.cx-s1.off .cx-sn{font-size:12.5px;color:var(--faint);padding-left:2px}
 .cx-s1>.cx-d{margin-right:4px}
 .cx .cx-s1 .sb-thumb{flex:none;padding:6px 4px 6px 2px;min-height:44px;line-height:0}
 .cx-tg{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:5px 0 5px 4px;font-size:12.5px;font-weight:700;color:var(--ink);text-align:left;letter-spacing:-.4px}
@@ -3566,7 +3575,7 @@ function sectorStats(list){
 /* 위젯의 숫자는 목록 내 순번(i+1)이 아니라 computeRanks()의 글로벌 순위를 쓴다.
    숨김/보유만/테마 필터가 걸려도 상세카드 배지와 항상 같은 숫자가 나온다.
    rank가 없는 행만 예외적으로 순번으로 떨어진다. */
-function widget(title, sub, rows, emptyMsg, jumpSort="overall"){
+function widget(title, sub, rows, emptyMsg, jumpSort="overall", fv=""){
   const body = rows.length ? rows.map((r,i)=>{
     const rnum = Number.isFinite(Number(r.rank)) ? Number(r.rank) : i+1;
     return `
@@ -3581,7 +3590,7 @@ function widget(title, sub, rows, emptyMsg, jumpSort="overall"){
   }).join("")
     : `<div class="widget-empty">${emptyMsg||"해당 신호 없음"}</div>`;
   return `<div class="widget">
-    <div class="widget-h"><span class="wt">${title}</span><span class="ws">${sub}</span></div>
+    <div class="widget-h"><span class="wt">${title}</span><span class="ws">${sub}</span>${fv ? fvBtn(fv) : ""}</div>
     ${body}
   </div>`;
 }
@@ -4832,7 +4841,7 @@ function hkMarketHtml(withSwitch){
       </span>` : "";
   const last = list.map(s => s.last_date || "").sort().pop();
   return `<div class="section hk-market">
-    <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span></div>
+    <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span>${list.length ? fvBtn("hk") : ""}</div>
     ${list.length ? cxPlain(hkRankWidgetsHtml(list) + hkSortBar()) + `<div class="grid">${(R => hkOrdered(list).map(s => hkCard(s, R)).join(""))(rankMapsFor(list))}</div>`
       : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
     <div class="hk-note">랭킹·다중신호·통계·원장에 넣지 않는 따로 보기예요 · 순위 목록과 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개 · 종합·다중 순위는 국장·미장 원장으로 잰 적중률을 써서 홍콩에는 없어요) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
@@ -5519,7 +5528,7 @@ function eduBlockHtml(codes){
   </details>`;
 }
 /* 실제 발생 사례 — 최근 60봉 실제 가격으로 일봉·볼밴(20,2σ)·거래량, 마지막 봉(신호일)에 화살표 */
-function realChartSvg(s, big){
+function realChartSvg(s, big, noSig){
   const D = (s.ohlc60||[]).filter(r=>r && has(r[2]) && has(r[3]) && has(r[4]));
   if (D.length < 25) return "";
   const cl = D.map(r=>r[4]);
@@ -5535,7 +5544,7 @@ function realChartSvg(s, big){
     g += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r[2])}" y2="${y(r[3])}" stroke="${col}" stroke-width="1"/><rect x="${(x(i)-cw*0.35).toFixed(1)}" width="${(cw*0.7).toFixed(1)}" y="${y(Math.max(o,c)).toFixed(1)}" height="${Math.max(1, Math.abs(y(o)-y(c))).toFixed(1)}" fill="${col}"><title>${esc(r[0])} 시 ${o} 고 ${r[2]} 저 ${r[3]} 종 ${c}</title></rect>`;
     const vh = (r[5]||0)/vmax*(Hv-6); g += `<rect x="${(x(i)-cw*0.35).toFixed(1)}" width="${(cw*0.7).toFixed(1)}" y="${(Hp+Hv-vh).toFixed(1)}" height="${vh.toFixed(1)}" fill="${col}" opacity=".45"/>`; });
   const li = V.length-1, ly = y(V[li][2]) - 6;
-  g += `<path d="M${x(li)},${ly} l-6,-12 h12 z" fill="#111"/><text x="${x(li)-8}" y="${ly-15}" text-anchor="end" font-size="${big?13:11}" font-weight="700" fill="var(--text,#111)">신호일 ${esc(String(V[li][0]).slice(5))}</text>`;
+  g += `<path d="M${x(li)},${ly} l-6,-12 h12 z" fill="var(--ink,#111)"/><text x="${x(li)-8}" y="${ly-15}" text-anchor="end" font-size="${big?13:11}" font-weight="700" fill="var(--ink,#111)">${noSig ? "마지막 거래일" : "신호일"} ${esc(String(V[li][0]).slice(5))}</text>`;
   [hi, (hi+lo)/2, lo].forEach(v=>{ g += `<text x="${W-R+4}" y="${y(v)+4}" font-size="10" fill="var(--muted,#888)">${Number(v).toFixed(v>=100?0:2)}</text>`; });
   g += `<text x="${L}" y="${Hp+10}" font-size="10" fill="var(--muted,#888)">거래량</text><text x="${L}" y="${Hp+Hv+12}" font-size="10" fill="var(--muted,#888)">${esc(V[0][0])}</text><text x="${W-R}" y="${Hp+Hv+12}" text-anchor="end" font-size="10" fill="var(--muted,#888)">${esc(V[li][0])}</text>`;
   return `<svg viewBox="0 0 ${W} ${Hp+Hv+16}" width="100%" role="img" aria-label="${esc(s.ticker)} 실제 일봉">${g}</svg>`;
@@ -5866,6 +5875,16 @@ function realMiniCandles(s, n, k){
        + `<rect x="${x-3*k}" width="${6*k}" y="${y(Math.max(o,c)).toFixed(1)}" height="${Math.max(1.2*k, Math.abs(y(o)-y(c))).toFixed(1)}" fill="${col}"${last?` stroke="var(--ink,#111)" stroke-width="${0.8*k}"`:""}/>`; });
   return `<svg class="edu-glyph" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="실제 최근 ${D.length}거래일 일봉">${g}</svg>`;
 }
+/* 2026-12-30 사용자 지시 "카드별 전체보기 · 오늘 신호가 없는 종목도 실제 캔들 미니 차트" — 표시·탐색 전용(점수·등급·순위·원장과 무관).
+   fvBtn = 카드 오른쪽 위의 '전체보기'(누르면 full-ui.js를 그때 한 번 받는다) · plainThumb = 신호 이름 없이 실제 봉만 그린 미니 차트.
+   누르면 신호가 있는 종목과 같은 확대 창(openCandleModal)이 신호 이름 없이 열린다. */
+const fvBtn = (k, v, t) => `<button type="button" class="fv-b" data-fv="${esc(k)}"${v == null ? "" : ` data-fvv="${esc(v)}"`} aria-haspopup="dialog">${t || "전체보기"}</button>`;
+/* 종목 카드는 '보유' 바로 왼쪽에 아이콘으로 넣는다. 이름이 길어 자리가 모자라면 티커 줄 오른쪽으로 내려가서 이름·기존 단추 자리는 그대로다 */
+const fvIcon = (k, v) => `<button type="button" class="fv-i" data-fv="${esc(k)}" data-fvv="${esc(v)}" title="전체보기" aria-label="전체보기" aria-haspopup="dialog">${cxI("grid")}</button>`;
+function plainThumb(s){
+  const real = realMiniCandles(s, 5);
+  return real ? `<button type="button" class="edu-big sb-thumb" data-edubig="" data-edutk="${esc(s.ticker)}" title="실제 최근 5거래일 일봉(장 마감 확정 봉만) · 오른쪽 끝이 마지막 확정일 · 눌러서 크게">${real}</button>` : "";
+}
 function sbThumb(group){
   const s = group[0].s;
   const n = group.map(g=>CODE_EDU[g.code]).find(Boolean) || todayShape(s);
@@ -6088,7 +6107,7 @@ async function sbGoldKick(){
   try { await Promise.all([0, 1, 2].map(work)); } finally { SB_GOLD.run = false; }
   if (SB_GOLD.cands.some(c => !SB_GOLD.m.has(sbGoldKey(c.s)))) sbGoldKick();
 }
-function sbBoardHtml(list){
+function sbBoardGroups(list){   // 신호판과 '전체보기'가 같은 묶음·같은 순서를 쓴다
   const all = [];
   list.forEach(s=>{ sbItemsFor(s, {main:true}).forEach(x=>all.push(x)); });
   const groups = {};
@@ -6096,10 +6115,17 @@ function sbBoardHtml(list){
   /* 반등 줄에만, 실제 변동성 주의 조건이 있는 종목에만 ⚠️ (2026-11-08) */
   all.forEach(x=>{ x._cau = x.kind==="green" && hasVolCaution(x.s); });
   const rank = x => (x.verdict==="75% 달성"?0:x.good?1:(x.rare||x.research)?2:3)*10 + (x.site?0:1);
+  const out = {};
+  SB_ORDER.forEach(k => { out[k] = Object.values(groups[k]||{}).map(g=>g.sort((a,b)=>rank(a)-rank(b))).sort((a,b)=>rank(a[0])-rank(b[0]) || String(a[0].s.ticker).localeCompare(String(b[0].s.ticker))); });
+  return out;
+}
+const sbBoardList = () => allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr)) && !state.hidden.includes(s.ticker));
+function sbBoardHtml(list){
+  const G = sbBoardGroups(list);
   const SHOW = 5;
   const sec = SB_ORDER.map(k=>{
     const K = SB_KIND[k];
-    const rows = Object.values(groups[k]||{}).map(g=>g.sort((a,b)=>rank(a)-rank(b))).sort((a,b)=>rank(a[0])-rank(b[0]) || String(a[0].s.ticker).localeCompare(String(b[0].s.ticker)));
+    const rows = G[k];
     if (!rows.length) return "";   // 오늘 신호가 없는 유형은 자리 자체를 만들지 않는다
     /* 같은 사이트 판정(예: 반등 강한매수)이 여러 종목에 같은 숫자로 반복되면 숫자·배지는 묶음 머리에 한 번만 (2026-11-06 "중복 배지 안내 통합").
        행의 종목·썸네일·이름·펼침 카드는 그대로 — 표시 숫자와 계산은 바뀌지 않는다. */
@@ -6109,7 +6135,7 @@ function sbBoardHtml(list){
     rows.forEach(g=>{ g[0]._compact = shared.includes(sigOf(g)); });
     const gnote = shared.map(k2=>{ const x = rows.find(g=>sigOf(g)===k2)[0];
       return `<div class="sb-gnote">${esc(x.name.replace(/ \(사이트 판정\)/,""))} — ${esc(sbShortHit(x))} ${sbBadge(x)} <small>· ${cnt[k2]}종목 공통</small></div>`; }).join("");
-    return `<div class="sb-group sb-${k}"><div class="sb-gh">${K.icon} <b>${K.title}</b> <small>${rows.length}종목</small></div>${gnote}
+    return `<div class="sb-group sb-${k}"><div class="sb-gh">${K.icon} <b>${K.title}</b> <small>${rows.length}종목</small>${fvBtn("board", k)}</div>${gnote}
       ${rows.slice(0,SHOW).map(sbRowHtml).join("")}
       ${rows.length > SHOW ? `<details class="sb-rest"><summary>전체 신호 보기 (${rows.length}종목)</summary>${rows.slice(SHOW).map(sbRowHtml).join("")}</details>` : ""}
     </div>`;
@@ -6117,7 +6143,7 @@ function sbBoardHtml(list){
   let gold = []; try { gold = sbGoldCands(list); } catch(e){}
   SB_GOLD.cands = gold;
   if (gold.length) setTimeout(() => { try { sbGoldKick(); } catch(e){} }, 0);
-  return `<div class="section sb-board"><div class="section-h"><h2>🚦 오늘의 신호</h2><span class="sub">일봉 종가 기준 · 강한매수와 캔들패턴 (교집합은 맨 아래 🏆 황금신호) · 종목을 누르면 자세히</span></div>
+  return `<div class="section sb-board"><div class="section-h"><h2>🚦 오늘의 신호</h2><span class="sub">일봉 종가 기준 · 강한매수와 캔들패턴 (교집합은 맨 아래 🏆 황금신호) · 종목을 누르면 자세히</span>${fvBtn("board", "all")}</div>
     <div class="sb-legend"><span class="vb vb-g">✅ 검증</span> <span class="vb vb-y">🟡 연구 후보</span> <span class="vb vb-n">⚪ 평소 수준</span> <small>= 과거에 이 신호가 얼마나 믿을 만했나</small></div>
     ${sec}<div class="sb-gold-wrap">${sbGoldInner(gold)}</div></div>`;
 }
@@ -6448,7 +6474,7 @@ function patternWidget(list){
         return `<small class="wstat">${isSmallCand(st.n, st.hit10, st.base10) ? "🟡 소표본 연구 후보 · " : ""}10일 ${up?"상승":"하락"} ${pctS(st.hit10)} · 평소 ${pctS(st.base10)} (${st.n}건)</small>`; })()}</span>
     </button>`).join("") : `<div class="widget-empty">오늘 뜬 캔들·패턴 신호 없음</div>`;
   return `<div class="widget">
-    <div class="widget-h"><span class="wt">🕯 캔들·패턴 신호</span><span class="ws"><button class="strategy-info" onclick="openPatternHorizonHelp()">3일~2주 관점</button></span></div>
+    <div class="widget-h"><span class="wt">🕯 캔들·패턴 신호</span><span class="ws"><button class="strategy-info" onclick="openPatternHorizonHelp()">3일~2주 관점</button></span>${fvBtn("pattern")}</div>
     ${body}
     <div class="widget-empty" style="text-align:left;font-size:11px">
       뜻 보기: <button class="pl-pill pl-red" data-explain="패턴하락">사지 마</button> <button class="pl-pill pl-orange" data-explain="패턴위험">비중 줄이기</button>
@@ -6833,14 +6859,14 @@ function renderTheme(){
       <button class="chip tgl mini2 ${state.showHoldings?"on":""}" data-hold="1">⭐ 보유종목</button>
       ${basisNote()}</div>
     <div class="widgets">
-      ${widget("🔵 다중 신호","<button class=\"swinglink\" data-swing=\"1\">3~20일 스윙 관점</button>",multi,"오늘은 매수 신호가 없어요","signal")}
-      ${widget("🏆 종합 신호","최종 등급 · 매수강도",overall,"종합 신호 없음","overall")}
-      ${widget("🔄 반등 신호","<button class=\"strategy-info\" data-strategyinfo=\"reversal\">저점매수 — 바닥권 전환</button>",rev,"반등 신호 없음","overall")}
-      ${widget("📈 추세 신호","<button class=\"strategy-info\" data-strategyinfo=\"trend\">상승추세 중 좋은 눌림목</button>",pull,"추세 신호 없음","overall")}
-      ${widget("⚡ 거래량 폭발","20일 평균 대비",byVol,"—","overall")}
+      ${widget("🔵 다중 신호","<button class=\"swinglink\" data-swing=\"1\">3~20일 스윙 관점</button>",multi,"오늘은 매수 신호가 없어요","signal","multi")}
+      ${widget("🏆 종합 신호","최종 등급 · 매수강도",overall,"종합 신호 없음","overall","overall")}
+      ${widget("🔄 반등 신호","<button class=\"strategy-info\" data-strategyinfo=\"reversal\">저점매수 — 바닥권 전환</button>",rev,"반등 신호 없음","overall","rev")}
+      ${widget("📈 추세 신호","<button class=\"strategy-info\" data-strategyinfo=\"trend\">상승추세 중 좋은 눌림목</button>",pull,"추세 신호 없음","overall","pull")}
+      ${widget("⚡ 거래량 폭발","20일 평균 대비",byVol,"—","overall","vol")}
       ${patternWidget(list)}
       <div class="widget">
-        <div class="widget-h"><span class="wt">🗂 테마별 종목</span><span class="ws">${list.length}종목</span></div>
+        <div class="widget-h"><span class="wt">🗂 테마별 종목</span><span class="ws">${list.length}종목</span>${fvBtn("sector")}</div>
         <div class="sectorlist">
           ${secs.map(x=>`<button data-sector="${esc(x.name)}">${esc(x.name)}<b>${x.cnt}</b></button>`).join("")}
         </div>
@@ -6849,7 +6875,7 @@ function renderTheme(){
     ${earningsHoldSection()}
   </div>
 
-  ${sbBoardHtml(allStocks().filter(s => (state.market==="all" || (state.market==="kr" ? s._kr : state.market==="us" && !s._kr)) && !state.hidden.includes(s.ticker)))}
+  ${sbBoardHtml(sbBoardList())}
 
   <div class="section">
     <div class="section-h"><h2>테마 흐름</h2><span class="pill">전일 종가 기준</span><span class="sub">레버리지 1배 환산 · 상승=빨강, 하락=파랑</span></div>
@@ -7908,6 +7934,7 @@ const CX_P = {
   globe:'<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c5 5.2 5 12 0 17.2M12 3.4c-5 5.2-5 12 0 17.2"/>',
   flow:'<path d="M4 20v-3M8 20v-5M12 20v-4M16 20v-7M20 20v-9"/><path d="M3.5 12.5l5-4.5 3.7 2.8L20 4"/>',
   cal:'<rect x="3.6" y="5" width="16.8" height="15" rx="2.4"/><path d="M3.6 9.7h16.8M8.2 3v4M15.8 3v4M8.2 13.2v.1M12 13.2v.1M15.8 13.2v.1M8.2 16.6v.1M12 16.6v.1"/>',
+  grid:'<rect x="4.2" y="4.2" width="6.3" height="6.3" rx="1.5"/><rect x="13.5" y="4.2" width="6.3" height="6.3" rx="1.5"/><rect x="4.2" y="13.5" width="6.3" height="6.3" rx="1.5"/><rect x="13.5" y="13.5" width="6.3" height="6.3" rx="1.5"/>',
   dn:'<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', rt:'<path d="M9.5 6l6 6-6 6"/>'
 };
 const cxI = (k, c) => `<svg class="cx-i${c ? " " + c : ""}" viewBox="0 0 24 24" aria-hidden="true">${CX_P[k]}</svg>`;
@@ -7919,20 +7946,22 @@ const cxPlain = h => String(h).replace(CX_EMO, (_, sp, dot, w) => ">" + (dot ? `
 const cxPanel = h => String(h).replace(/(?:📈|📷|📅|📇|🕯)\uFE0F?\s*/gu, "");
 /* 오늘의 신호 줄 — 누르는 곳 셋을 따로 둔다: ① 캔들 5개 = 기존 큰 캔들 팝업(sbThumb 버튼 그대로) ② 신호 이름·화살표 = 적중률·표본·검증 배지·근거
    ③ RSI = 기존 상세 근거. 신호가 여러 갈래면 첫 줄 아래에 한 줄씩 더 놓는다. */
-function cxSigParts(s){
-  const items = sbItemsFor(s), byKind = {}; items.forEach(x => (byKind[x.kind] = byKind[x.kind] || []).push(x));
+/* 첫 화면 '오늘의 신호'에만 나오는 연구 후보(mainOnly)만 있는 날 — 카드에는 원래 안 보이지만 "신호 없음"이라고 적지도 않는다 */
+const onlyCand = s => !sbItemsFor(s).length && sbItemsFor(s, { main: true }).length > 0;
+function cxSigParts(s, opts){
+  const items = sbItemsFor(s, opts), byKind = {}; items.forEach(x => (byKind[x.kind] = byKind[x.kind] || []).push(x));
   return SB_ORDER.filter(k => byKind[k]).map(k => { const g = byKind[k].sort((a,b)=>((b.good||b.research||b.rare)?1:0)-((a.good||a.research||a.rare)?1:0)), x = g[0];
     const names = [...new Set(g.map(y=>y.name.replace(/ \(사이트 판정\)| \(희귀 고적중 후보\)/g,"")))];
-    return { k, head: `<span class="cx-s1"><i class="cx-d ${({green:"g",blue:"b",orange:"o",red:"r",caution:"y"})[k]}" title="${esc(SB_KIND[k].title)}"></i>${sbThumb(g)}<button class="cx-tg" type="button" data-cxtg="${k}" aria-expanded="false"><span class="cx-sn">${esc(names[0])}${names.length>1?` <small>+${names.length-1}</small>`:""}${x._cau?` <span title="변동성 주의도 있어요 — 펼치면 뜻">${cxI("warn")}</span>`:""}</span>${cxI("dn","ch")}</button></span>`,
+    return { k, g, nm: names, head: `<span class="cx-s1"><i class="cx-d ${({green:"g",blue:"b",orange:"o",red:"r",caution:"y"})[k]}" title="${esc(SB_KIND[k].title)}"></i>${sbThumb(g)}<button class="cx-tg" type="button" data-cxtg="${k}" aria-expanded="false"><span class="cx-sn">${esc(names[0])}${names.length>1?` <small>+${names.length-1}</small>`:""}${x._cau?` <span title="변동성 주의도 있어요 — 펼치면 뜻">${cxI("warn")}</span>`:""}</span>${cxI("dn","ch")}</button></span>`,
       pan: `<div class="cx-pan" data-cxpan="${k}" hidden><div class="cx-hit"><span class="sb-hit">${esc(sbShortHit(x))}</span>${sbBadge(x)}</div>${cxPanel(sbCardHtml(g))}</div>` }; });
 }
 function cxSigHtml(s){
-  const P = cxSigParts(s), R = sbRsi35Html(s); if (!P.length && !R) return "";
+  const P = cxSigParts(s), R = sbRsi35Html(s), off = P.length ? "" : plainThumb(s); if (!P.length && !R && !off) return "";
   let rsi = "", rsiPan = "";
   if (R){ const m = R.match(/<b class="t">(?:📉\s*)?([\s\S]*?)<\/b>[\s\S]*?<\/summary>([\s\S]*)<\/details>\s*$/);
     rsi = `<button class="cx-tg cx-rsi" type="button" data-cxtg="rsi" aria-expanded="false">${cxI("rt","ch")}<span class="cx-sn">${m[1]}</span></button>`;
     rsiPan = `<div class="cx-pan" data-cxpan="rsi" hidden>${m[2]}</div>`; }
-  const f = P[0];
+  const f = P[0] || (off ? { head: `<span class="cx-s1 off"><i class="cx-d n"></i>${off}<span class="cx-sn">${s.earnings_hold ? "실적 보류 중" : onlyCand(s) ? "연구 후보 신호만 있어요" : "오늘 신호 없음"}</span></span>`, pan: "" } : null);
   return `<div class="cx-sig"><div class="cx-sr${f && rsi ? " two" : ""}">${f ? f.head : ""}${rsi}</div>${f ? f.pan : ""}${rsiPan}${P.slice(1).map(p => `<div class="cx-sr">${p.head}</div>${p.pan}`).join("")}</div>`;
 }
 /* 순위 — 값과 전체 종목 수는 그대로, 칸 없이 숫자와 얇은 선만 */
@@ -8035,7 +8064,7 @@ function stockCard(s, i, rankless=false){
   return `<div class="stock cx g${g}${s.earnings_hold?" hold-card":""}${LEVERAGED[s.ticker]?" lev-card":""}${s._multiStrict?" multi-strict":""}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       ${rankMark(i, rankless, s)}
-      <span class="cx-id"><span class="s-nm${nm.length>9?" lg":""}">${esc(nm)}</span><span class="cx-id2"><span class="s-tk${externalRiskInfo(s)?" risk-ticker":""}"${riskTickerAttrs(s)}>${esc(s.ticker)}</span>${levMark(s.ticker)}${s._multiStrict?multiBulb(s.ticker):""}${nqMark(s)}${resTouchMark(s)}${earnStreakMark(s)}${LEVERAGED[s.ticker]?` <span class="levnote">(고변동 레버리지)</span>`:""}</span></span>
+      <span class="cx-id"><span class="s-nm${nm.length>9?" lg":""}">${esc(nm)}</span><span class="cx-id2"><span class="s-tk${externalRiskInfo(s)?" risk-ticker":""}"${riskTickerAttrs(s)}>${esc(s.ticker)}</span>${levMark(s.ticker)}${s._multiStrict?multiBulb(s.ticker):""}${nqMark(s)}${resTouchMark(s)}${earnStreakMark(s)}${LEVERAGED[s.ticker]?` <span class="levnote">(고변동 레버리지)</span>`:""}</span>${fvIcon("stock", s.ticker)}</span>
       <span class="s-tools">
         <button data-act="own" class="own ${s._hold?"on":""}" title="보유 종목으로 표시" aria-pressed="${!!s._hold}">보유${cxI("star")}</button>
         <button data-act="cart" class="cart ${s._cart?"on":""}" title="관심종목 담기" aria-label="관심종목 담기" aria-pressed="${!!s._cart}">${cxI("cart")}</button>
@@ -8444,6 +8473,15 @@ function showStrictMultiToast(){
 }
 
 function renderAll(){ return `<div class="cx cx-page">${renderAllBody()}</div>`; }
+function sortedByState(list){   // 지금 고른 정렬 — 전체순위 목록과 '전체보기'가 같은 함수를 쓴다
+  return state.sort==="signal" ? signalRanked(list)
+      : state.sort==="overall" ? visibleOverallOrdered(list)
+      : (state.sort==="pull"||state.sort==="trend") ? visibleStrategyOrdered(list,"pull")
+      : state.sort==="reversal" ? visibleStrategyOrdered(list,"reversal")
+      : state.sort==="volume" ? visibleVolumeOrdered(list)
+      : list.slice().sort((a,b)=>sortKey(b)-sortKey(a) || Math.abs(b.change_1d||0)-Math.abs(a.change_1d||0));
+}
+const sortLabelNow = () => state.sort==="overall" ? "종합 순" : state.sort==="pull" ? "추세 순" : state.sort==="reversal" ? "반등 순" : state.sort==="volume" ? "거래량 순" : "다중 신호순";
 function renderAllBody(){
   if(state.sort==="break") state.sort="pull";
   if (state.market === "hk") return filterBar() + hkMarketHtml(false);   // 🇭🇰 — 정렬·뱃지와 무관한 따로 보기
@@ -8452,7 +8490,7 @@ function renderAllBody(){
   const compact = state.view === "compact";
   const wrapCls = compact ? "compactlist" : "grid";
   const holdCards = holds.length ? `<div class="section earnings-hold">
-      <div class="section-h"><h2>보류 ${holds.length}종목</h2><span class="sub">실적 영향권 · 순위 산정 안 함</span></div>
+      <div class="section-h"><h2>보류 ${holds.length}종목</h2><span class="sub">실적 영향권 · 순위 산정 안 함</span>${fvBtn("hold")}</div>
       <div class="${wrapCls}">${holds.map((s,i)=>compact?compactRow(s,i,true):stockCard(s,i,true)).join("")}</div></div>` : "";
   if (state.sort === "hold") return filterBar() + recentEarningsCalendar() + (holdCards || `<div class="empty-state">현재 보류된 종목이 없어요.</div>`);
 
@@ -8466,20 +8504,14 @@ function renderAllBody(){
     list.forEach(s => { const c=s.category||"기타"; if(!m.has(c)) m.set(c,[]); m.get(c).push(s); });
     for (const [cat, arr] of m){
       arr.splice(0,arr.length,...visibleOverallOrdered(arr));
-      body += `<div class="section"><div class="section-h"><h2>${esc(cat)}</h2><span class="sub">${arr.length}종목</span></div>
+      body += `<div class="section"><div class="section-h"><h2>${esc(cat)}</h2><span class="sub">${arr.length}종목</span>${fvBtn("cat", cat)}</div>
         <div class="${wrapCls}">${arr.map(item).join("")}</div></div>`;
     }
   } else {
-    const sorted = state.sort==="signal" ? signalRanked(list)
-      : state.sort==="overall" ? visibleOverallOrdered(list)
-      : (state.sort==="pull"||state.sort==="trend") ? visibleStrategyOrdered(list,"pull")
-      : state.sort==="reversal" ? visibleStrategyOrdered(list,"reversal")
-      : state.sort==="volume" ? visibleVolumeOrdered(list)
-      : list.slice().sort((a,b)=>sortKey(b)-sortKey(a) || Math.abs(b.change_1d||0)-Math.abs(a.change_1d||0));
-    const label = state.sort==="overall" ? "종합 순" : state.sort==="pull" ? "추세 순" : state.sort==="reversal" ? "반등 순" : state.sort==="volume" ? "거래량 순" : "다중 신호순";
+    const sorted = sortedByState(list), label = sortLabelNow();
     const limit = Math.max(20, state.displayLimit || 20);
     const shown = sorted.slice(0, limit);
-    body = `<div class="section"><div class="section-h"><h2>${label}</h2><span class="sub">${sorted.length}종목${compact?" · 누르면 상세보기":""}</span></div>
+    body = `<div class="section"><div class="section-h"><h2>${label}</h2><span class="sub">${sorted.length}종목${compact?" · 누르면 상세보기":""}</span>${fvBtn("list")}</div>
       <div class="${wrapCls}">${shown.map(item).join("")}</div></div>`;
     if (shown.length < sorted.length){
       const remain = sorted.length - shown.length;
@@ -8534,7 +8566,7 @@ function badgePicker(){
 function badgeList(){
   const hit = visible().filter(s => badgeMatches(s, state.badge));
   if (!hit.length) return `<div class="empty-state">이 뱃지에 해당하는 종목이 없어요.</div>`;
-  return `<div class="section-h"><h2>${esc(state.badge)}</h2><span class="sub">${hit.length}종목 · 누르면 상세 카드로 이동</span></div>
+  return `<div class="section-h"><h2>${esc(state.badge)}</h2><span class="sub">${hit.length}종목 · 누르면 상세 카드로 이동</span>${fvBtn("badge")}</div>
     <div class="tklist">${hit.map(s=>`<button data-goto2="${esc(s.ticker)}">
       <span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}</span>
       <span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")}</div>`;
@@ -9633,7 +9665,7 @@ function signalHistory20(st){
     ${lines.length ? lines.join("") : `<div class="sb-note">최근 20거래일 동안 기록된 캔들·패턴 신호가 없어요.</div>`}
     <div class="sb-note" style="color:var(--muted);font-size:11px">그날 사이트가 실제로 기록한 신호(원장)예요. 신호 코드는 2026-11-05 이후부터 쌓였어요.</div></details>`;
 }
-function openCandleModal(n, tk){ const st = tk ? allStocks().find(z=>z.ticker===tk) : null; const rc = st ? realChartSvg(st, true) : "";
+function openCandleModal(n, tk){ const st = tk ? allStocks().find(z=>z.ticker===tk) || (/\.HK$/.test(tk) ? hkStocks().find(z=>z.ticker===tk) : null) : null; const rc = st ? realChartSvg(st, true, !n) : "";
     /* 2026-11-06 사용자 지적 "교육용이면 견본이야? 실제여야지" — 종목에서 열면 맨 위를 실제 일봉으로 둔다.
        교육용 견본 그림은 접힌 칸으로만 남긴다(갤러리처럼 종목 없이 열 때만 견본이 주인공). */
     const lastBar = st && st.ohlc60 && st.ohlc60.length ? st.ohlc60[st.ohlc60.length-1] : null;
@@ -9641,15 +9673,16 @@ function openCandleModal(n, tk){ const st = tk ? allStocks().find(z=>z.ticker===
     const fmtP = v => !has(v) ? "—" : (st && st.currency==="KRW" ? Math.round(v).toLocaleString("ko-KR") : Number(v).toFixed(2));
     const eduPart = `<div class="md-tag">교육용 그림 — 모양 견본</div><div style="text-align:center;margin:6px 0">${eduGlyph(n, 4)}</div>
       <p style="font-size:15px;line-height:1.7;margin:4px 0 10px">${esc((CANDLE_EDU[n]||{}).d||"")}</p>`;
-    openModal(`<h3>🕯 ${candleLight(n)}${esc(n)}${st?` · ${esc(st.name||st.ticker)} (${esc(st.ticker)})`:""}</h3>
+    const plain = !n && !!st;   /* 오늘 신호가 없는 종목 — 모양 이름·교육용 그림 없이 실제 봉만 */
+    openModal(`<h3>🕯 ${plain?"최근 캔들":candleLight(n)+esc(n)}${st?` · ${esc(st.name||st.ticker)} (${esc(st.ticker)})`:""}</h3>
       ${realTop && lastBar ? `<div class="md-tag md-real">실제 일봉 — 최근 5거래일 · 오른쪽 끝 = ${esc(lastBar[0])} 확정 봉</div>
       <div style="text-align:center;margin:8px 0">${realTop}</div>
       <div style="font-size:12.5px;text-align:center;margin-bottom:2px">${basicLegend()}</div>
       <div style="font-size:12.5px;color:var(--muted);text-align:center;margin-bottom:6px">${esc(lastBar[0])} · 시가 ${fmtP(lastBar[1])} · 고가 ${fmtP(lastBar[2])} · 저가 ${fmtP(lastBar[3])} · 종가 ${fmtP(lastBar[4])}</div>
-      <p style="font-size:15px;line-height:1.7;margin:4px 0 10px">${(()=>{ const CL = candleLabel(st); return CL
+      ${plain ? `<p style="font-size:13.5px;line-height:1.7;margin:4px 0 10px;color:var(--muted);text-align:center">${st && !st._hk && onlyCand(st) ? "연구 후보 신호만 있어요 — 첫 화면 '오늘의 신호'에서 볼 수 있어요" : "오늘 발생한 신호는 없어요"}</p>` : `<p style="font-size:15px;line-height:1.7;margin:4px 0 10px">${(()=>{ const CL = candleLabel(st); return CL
         ? `실제 마지막 봉: <span class="c-light">${CL.light}</span><u class="edu-link" data-edubig="${esc(CL.link)}"><b>${esc(CL.label)}</b></u><br>${esc(CL.desc)}`
         : `실제 마지막 봉 정보가 없어요.`; })()}${(()=>{ const CL = candleLabel(st); return CL && CL.link!==n && CL.label!==n ? `<br><span style="font-size:12.5px;color:var(--muted)">‘${esc(n)}’는 신호 규칙이 보는 모양 이름입니다(마지막 봉 하나가 아니라 며칠 흐름).</span>` : ""; })()}</p>
-      <details class="sb-sec2" style="margin-bottom:8px"><summary>📘 같은 모양의 교육용 견본 그림 보기</summary>${eduPart}</details>` : eduPart}
+      <details class="sb-sec2" style="margin-bottom:8px"><summary>📘 같은 모양의 교육용 견본 그림 보기</summary>${eduPart}</details>`}` : plain ? "" : eduPart}
       ${rc ? `<div class="md-tag md-real">실제 일봉 — 최근 40거래일 실측 가격</div>${rc}<div style="font-size:11px;color:var(--muted)">▼ = 마지막 거래일 · 주황 선 = 볼린저(20, 2σ) · 아래 막대 = 거래량</div>` : (tk ? `<div style="font-size:12px;color:var(--muted)">이 종목의 실제 일봉 데이터는 다음 갱신부터 보여요.</div>` : "")}
       ${st ? signalHistory20(st) : ""}
       <div class="modal-actions md-sticky"><button class="primary" onclick="closeModal()">닫기</button></div>`);
@@ -11071,12 +11104,13 @@ function runSearch(){
   qRes.classList.remove("hidden");
 }
 qEl.addEventListener("input", runSearch);
-qEl.addEventListener("focus", runSearch);
+let qPicked = false;
+qEl.addEventListener("focus", () => { if (qPicked){ qPicked = false; try { qEl.select(); } catch(e){} } runSearch(); });   /* 남은 말은 다시 누르면 통째로 선택돼 바로 새로 찾을 수 있다 */
 qRes.addEventListener("click", e=>{
   const b = e.target.closest("[data-goto]");
   // 검색창 결과는 항상 글로벌 종합순의 해당 종목 위치로 이동한다.
   // 다중신호 랭킹 클릭만 별도로 signal 목적지를 넘기므로 이 규칙과 충돌하지 않는다.
-  if (b){ e.stopPropagation(); gotoStock(b.dataset.goto, "overall"); }
+  if (b){ e.stopPropagation(); const w = qEl.value; gotoStock(b.dataset.goto, "overall"); qEl.value = w; qPicked = true; }   /* 찾은 말은 검색칸에 남긴다(2026-12-30) */
 });
 document.addEventListener("click", e=>{ if(!e.target.closest(".search")) qRes.classList.add("hidden"); });
 
@@ -11131,6 +11165,7 @@ function preferredDestination(s, sort){
   return null;
 }
 function gotoStock(tk, preferredSort=null){
+  if (window.FVX) window.FVX.leave();
   if(/\.HK$/.test(tk)){
     /* 홍콩 종목은 시장 버튼 🇭🇰 화면(홍콩 따로 보기)의 그 카드로 보낸다 — 일반 목록·랭킹에는 없다. */
     state.tab="theme"; state.market="hk";
@@ -11247,7 +11282,7 @@ document.getElementById("recoGuideBtn")?.addEventListener("click", ()=>{
   </div>`);
 });
 
-document.getElementById("main").addEventListener("click", e=>{
+const mainClick = e=>{
   const lev = e.target.closest("[data-lev]");
   if (lev){ e.stopPropagation(); openLevModal(lev.dataset.lev); return; }
   const qfav = e.target.closest("[data-qfav]");
@@ -11421,7 +11456,22 @@ document.getElementById("main").addEventListener("click", e=>{
   else if (act==="expand"){ if(!state.expanded.includes(tk)) state.expanded.push(tk); }
   else if (act==="collapse"){ state.expanded = state.expanded.filter(t=>t!==tk); }
   save(); render();
-});
+};
+document.getElementById("main").addEventListener("click", mainClick);
+
+/* 카드별 '전체보기' — 처음 누를 때만 full-ui.js를 받는다(첫 화면 요청 0). 지금 화면 위에 덮어 열어서 검색어·필터·스크롤을 건드리지 않는다. */
+let fvJs = null;
+function fvLoad(){
+  if (window.FVX) return Promise.resolve();
+  if (!fvJs) fvJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "full-ui.js?v=1"; sc.async = true;
+    sc.onload = () => window.FVX ? ok() : no(new Error("full-ui")); sc.onerror = () => { fvJs = null; sc.remove(); no(new Error("full-ui")); }; document.head.appendChild(sc); });
+  return fvJs;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-fv]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();   /* 접힌 줄 안에 있어도 그 줄이 접히거나 펴지지 않게 */
+  fvLoad().then(() => window.FVX.open(b)).catch(() => toast("전체보기를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"));
+}, true);
 
 /* 위로가기 버튼 */
 const fabTop = document.getElementById("fabTop");

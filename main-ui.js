@@ -44,6 +44,7 @@
     ".mu-h>span{font-size:12.5px;color:var(--mu-t3);text-align:right;min-width:0}",
     ".mu-big{font-size:26px;font-weight:700;line-height:1.35;letter-spacing:-.035em;word-break:keep-all}",
     ".mu-mid{font-size:18px;font-weight:600;line-height:1.5;letter-spacing:-.03em;word-break:keep-all}",
+    ".mu-bs{display:flex;align-items:baseline;gap:4px}.mu-bs .fv-b{padding-left:4px}.mu-gc,.mu-sub{position:relative}.mu-gc .gh .fv-b{position:absolute;top:-6px;right:16px;margin:0;padding:8px 0 0}.mu-sub .fv-b{letter-spacing:-.2px}@media (max-width:460px){.mu-sub .fv-b{position:absolute;right:0;top:-22px;margin:0;padding:4px 0}}@media (max-width:379px){.mu-sub .fv-b{top:0}}",
     ".mu-bs{font-size:13px;color:var(--mu-t3);margin-top:4px!important;word-break:keep-all}",
     ".mu-seg{flex:none;display:inline-flex;padding:2px;border-radius:9px;background:#eceff3}html[data-theme=\"dark\"] .mu-seg{background:rgba(255,255,255,.07)}html[data-theme=\"dark\"] .mu-seg button[aria-pressed=true]{background:rgba(255,255,255,.13)}",
     ".mu-seg button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:500;line-height:18px;letter-spacing:-.02em;color:var(--muted,#6b7684);padding:5px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}",
@@ -597,10 +598,11 @@
   }
   /* ── 황금신호: 최근 3거래일 안에 확정된 종목(집계 칸의 황금신호와 같은 종목)을 여기에만 모은다. 후보·확정 조건은 기존 값을 읽는다.
         이름을 누르면 기존 상세 분석(3거래일 이력·과거 성적·일봉)이 펼쳐지고, 기존 황금 상자는 통째로 아코디언 안에 둔다 ── */
+  const fvB = k => fvBtn(k, null, K("전체보기", "View all"));   /* 카드 오른쪽 위 '전체보기'(index.html fvBtn · full-ui.js) */
   const goldRows = () => { const ix = new Map((SB_GOLD.cands || []).map((c, i) => [c.s.ticker, i])), o = x => (x.on.gold.last === 0 && ix.has(x.s.ticker) ? ix.get(x.s.ticker) : 1e3 + x.on.gold.last); return sigRows().filter(x => x.S.buy === "gold").sort((a, b) => o(a) - o(b)); };
   function goldTop(G) {
     const cd = new Map((SB_GOLD.cands || []).map(c => [c.s.ticker, c])), dt = x => x.H.ds[x.on.gold.last], ds = [...new Set(G.map(x => md(dt(x))))];
-    return `<div class="gh">${SPK(20)}<b data-noi18n>${K(`황금신호 ${G.length}종목`, `${G.length} golden signal${G.length === 1 ? "" : "s"}`)}</b><span data-noi18n>${ds.join(" · ")}</span></div>
+    return `<div class="gh">${SPK(20)}<b data-noi18n>${K(`황금신호 ${G.length}종목`, `${G.length} golden signal${G.length === 1 ? "" : "s"}`)}</b><span data-noi18n>${ds.join(" · ")}</span>${fvB("gold")}</div>
       <div class="gl">${G.map(x => {
         const s = x.s, S = x.S, t = s.ticker, c = x.on.gold.last === 0 ? cd.get(t) : null, open = MU.gs === t, I = intraday(s), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length), k = c ? tierKey(c.tier) : ["strict", "multi", "strong"].find(q => x.on[q]), R = xRows(S);
         let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
@@ -638,11 +640,11 @@
     const fr = KO4.filter(k => fresh(k)).map(k => `${L(k)} <em>${fresh(k)}</em>`).join(" · ");
     const rest = rows.filter(x => !MU.goldIn.has(x.s.ticker)), nG = rows.length - rest.length, show = MU.all ? rest : rest.slice(0, NV()), mix = ["gold", "strict", "multi", "strong"].map(k => [k, rest.filter(x => x.S.buy === k).length]).filter(q => q[1]).map(q => L(q[0]) + " " + q[1]).join(" · ");
     return [`<p class="mu-big" data-noi18n>${lead}</p>
-      <p class="mu-bs" data-noi18n>${K("최근 3거래일 · ", "Last 3 trading days · ")}${E(basis)} ${K("종가 기준", "close")}</p>
+      <p class="mu-bs" data-noi18n><span>${K("최근 3거래일 · ", "Last 3 trading days · ")}${E(basis)} ${K("종가 기준", "close")}</span>${list.length ? fvB("sig") : ""}</p>
       ${has1.length ? `<div class="mu-bar" role="img" data-noi18n aria-label="${E(has1.map(k => K(KD[k][0], KD[k][1]) + " " + cnt(k)).join(" · "))}">${has1.map(k => `<i class="k-${k}" style="flex-grow:${cnt(k)}"></i>`).join("")}</div>
       <div class="mu-c3">${has1.map(line3).join("")}</div>` : ""}
       <p class="mu-new f" data-noi18n>${zero.map(k => `<span class="z0" data-k="${k}">${tn(k)} <em>0</em> ${K("오늘 ", "today ")}${now(k)}</span>`).concat(rows.length ? [`<span>${K("교차 충족 ", "Overlap met on ")}<em>${nA}</em>${K("종목", "")}</span>`] : [], fr ? [`<span>${K("오늘 새로 켜짐 ", "New today ")}${fr}</span>`] : []).join("")}</p>`,
-      `${rest.length ? `<p class="mu-sub" data-noi18n>${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}<small>${mix}</small></p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
+      `${rest.length ? `<p class="mu-sub" data-noi18n>${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}<small>${mix}</small>${fvB("rest")}</p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
       <details class="mu-how" data-h="sig"${MU.how.has("sig") ? " open" : ""}><summary><span data-noi18n>${K("숫자 읽는 법", "How to read the numbers")}</span><span class="mu-chev"></span></summary><ul data-noi18n>
         <li>${K("종목마다 최근 3거래일에 켜진 신호 중 가장 높은 것 하나로만 세요(황금신호 > 강한다중 > 다중신호 > 강한매수). 네 신호의 종목 수를 더하면 전체 종목 수와 같아요. 함께 켜진 아래 단계 신호는 ‘자세히’에 있어요.", "Each stock is counted once, at its highest signal of the last 3 trading days (Golden > Strong Multi > Multi signal > Strong Buy), so the four counts add up to the number of stocks. Lower signals that were also on are under “Details”.")}</li>
         <li>${K("황금신호는 확정된 것만 세요.", "Only confirmed golden signals are counted.")}${nUn ? K(` 장중 자료가 없어 확정하지 못한 날이 있는 ${nUn}종목은 뺐어요.`, ` ${nUn} stock(s) with an unconfirmed day (no intraday data) are left out.`) : ""}</li>
@@ -943,7 +945,7 @@
   /* 장바구니 화면(cart-ui.js)이 같은 표시 부품을 쓰게 여는 연결부 — 읽기 전용, 화면에는 아무 영향이 없다 */
   const buyNear = on => ["gold", "strict", "multi", "strong"].find(k => on[k]) || null;   /* 최근 3거래일 안에 켜진 매수 신호 가운데 가장 높은 것(onset이 이미 3거래일만 본다) */
   const rowOf = (s, mm) => { const H = histOf(s, mm), C = crossOf(s), on = { strong: onset(H.lab, ON.strong), strict: onset(H.lab, ON.strict), multi: onset(H.lab, ON.multi), gold: onset(H.gold, ON.gold) }; return { s: s, H: H, on: on, C: C, S: Object.assign(stOf(C), { buy: buyNear(on) }) }; };
-  window.__muKit = { MU, K, E, T, N, md, L, SPK, mk, isKr, dot, clean, nf, px, pwName, HZ, XT, onStr, xState, xParts, xLab, xRows, xBlk, tlHtml, recOf, recGrid, intraday, idFlow, vwS, chartBox, idMain, drawCharts, popKind, popSig, rowOf };
+  window.__muKit = { MU, K, E, T, N, md, L, SPK, mk, isKr, dot, clean, nf, px, pwName, HZ, XT, onStr, xState, xParts, xLab, xRows, xBlk, tlHtml, recOf, recGrid, intraday, idFlow, vwS, chartBox, idMain, drawCharts, popKind, popSig, rowOf, sigRows, goldRows, inM };
   apply();
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-mu-mode]"); if (!b) return;
