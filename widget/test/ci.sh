@@ -16,7 +16,7 @@ base64 -w 3000 $A | sed 's/^/@@F app.apk /'
 [ "${ONLY_BUILD:-}" = 1 ] && exit 0
 export ANDROID_AVD_HOME=$O/avd; mkdir -p $ANDROID_AVD_HOME
 echo no | $B/avdmanager create avd -n f -k "$IMG" -d "7.6in Foldable" --force > $O/avd.log 2>&1 || { tail -20 $O/avd.log; ls $ANDROID_HOME/system-images; tr '\r' '\n' < $O/sdk.log | grep -v '\[=' | tail -5; exit 1; }
-sed -i '/hw.ramSize/d;/disk.dataPartition.size/d' $ANDROID_AVD_HOME/f.avd/config.ini; printf 'hw.ramSize=4096\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/f.avd/config.ini
+sed -i '/hw.ramSize/d;/disk.dataPartition.size/d' $ANDROID_AVD_HOME/f.avd/config.ini; printf "hw.ramSize=${RAM:-4096}\n" >> $ANDROID_AVD_HOME/f.avd/config.ini; printf 'disk.dataPartition.size=6G\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/f.avd/config.ini
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 nohup emulator -avd f -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none -timezone Asia/Seoul > $O/emu.log 2>&1 &
 timeout 300 adb wait-for-device; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done

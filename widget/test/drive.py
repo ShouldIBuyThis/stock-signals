@@ -114,8 +114,38 @@ def system(tag):
     if SYS and SYS[-1] != p:
         print('SYSTEM 다시 시작됨', tag, SYS[-1], '→', p, '|', sh('dumpsys dropbox | grep -iE "system_server|SYSTEM_RESTART|anr|watchdog|crash" | tail -8').strip()[:900], flush=True)
         print(sh('for t in system_server_watchdog system_server_crash system_server_anr; do dumpsys dropbox --print $t 2>/dev/null | grep -vE "^$" | head -25 | cut -c1-200; done').strip()[:4000], flush=True)
+        print(sh('dumpsys dropbox --print system_server_lowmem 2>/dev/null | grep -vE "^$" | head -45 | cut -c1-160').strip()[:5000], flush=True)
     SYS.append(p)
+    free = re.findall(r'(MemTotal|MemAvailable|SwapFree):\s+(\d+)', sh('cat /proc/meminfo'))
+    use = lambda n: (re.findall(r'TOTAL PSS:\s+(\d+)', sh('dumpsys meminfo ' + n, 40)) or ['0'])[0]
+    print('MEM', tag, ' '.join(f'{k} {int(v) // 1024}MB' for k, v in free), '| 이 앱', int(use(PK)) // 1024, '| 시스템', int(use('system')) // 1024, '| 시스템 화면', int(use('com.android.systemui')) // 1024, flush=True)
     return p
+
+
+def steady(t=300):
+    """시스템이 다시 시작된 직후에는 화면 읽기 도구도 바탕화면도 준비되지 않는다 — 같은 시스템이 이어지고 화면을 읽을 수 있을 때까지 기다린다"""
+    e, last, n = time.time() + t, '', 0
+    while time.time() < e:
+        p = sh('pidof system_server').strip()
+        n = n + 1 if p and p == last and sh('getprop sys.boot_completed').strip() == '1' and ui() else 0
+        last = p
+        if n >= 3:
+            sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+            return True
+        time.sleep(4)
+    return False
+
+
+def redo(name, f, n=4):
+    """f를 한 번 한다. 도중에 가상 기기의 시스템이 다시 시작됐을 때만(기록을 남기고) 다시 한다 — 앱이 틀린 것은 그대로 실패로 둔다"""
+    for _ in range(n):
+        p = system(name)
+        r = f()
+        if sh('pidof system_server').strip() == p:
+            break
+        system(name + ' 도중')
+        print('REDO', name, steady(), flush=True)
+    return r
 
 
 def tap(n):
@@ -345,7 +375,7 @@ put("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + ET.tostring(r
 for i, s in enumerate(['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,350,420,0;4,350,190,0', '8,350,420,1;4,350,190,1', '2,165,185,0;2,165,185,1']):
     board(s)
     if i == 0:
-        ok('시험용 긴 값이 화면에 나옴', bool(find('AI 인프라(서버·냉각)', ui())))
+        ok('시험용 긴 값이 화면에 나옴', bool(redo('긴 값', lambda: wait(lambda: find('AI 인프라(서버·냉각)', ui()), 60) or board(s))))
     shot(f'14-long-{i + 1}')
 put(raw)
 board('8,380,430,0;4,380,190,0')
@@ -354,11 +384,16 @@ ok('시험용 값을 되돌림', {k: v for k, v in json.loads(prefs()['snap']).i
 system('8')
 # ── 8. 눌러서 이동
 def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
+    ok('이동: ' + name, *redo('이동 ' + name, lambda: go1(target, want, big, wait_s)))
+    shot('08-go-' + name)
+
+
+def go1(target, want, big, wait_s):
     board(big)
-    us = ui()
-    n = target(us)
+    n = wait(lambda: target(ui()), 30)
     if not n:
-        return ok('이동: ' + name, False, '누를 곳 없음')
+        look('누를 곳 없음')
+        return False, '누를 곳 없음'
     tap(n)
     top = lambda: (re.findall(r'topResumedActivity=.*?/(\S+)', sh('dumpsys activity activities')) or [''])[0]
     a = wait(lambda: 'SiteActivity' in top(), 10)
@@ -366,8 +401,7 @@ def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
     time.sleep(2.5)
     r = next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None)
     H = int(re.findall(r'cur=\d+x(\d+)', sh('dumpsys window displays'))[0])
-    ok('이동: ' + name, bool(a) and bool(r) and r['b'][1] < H * .75, r and f"'{(r['t'] or r['d'])[:24]}' 위치 {r['b'][1]}/{H}")
-    shot('08-go-' + name)
+    return bool(a) and bool(r) and r['b'][1] < H * .75, r and f"'{(r['t'] or r['d'])[:24]}' 위치 {r['b'][1]}/{H}"
 
 
 sh('logcat -c')
@@ -387,7 +421,7 @@ def pin(k, label):
     time.sleep(2)
     if k == 0:
         shot('09-app')
-    n = find(label, ui(), k)
+    n = wait(lambda: find(label, ui(), k), 30)
     if not n:
         return ok('붙이기 단추', False, label)
     tap(n)
