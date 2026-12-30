@@ -28,8 +28,12 @@ def ok(name, cond, info=''):
 
 
 def shot(n, crop=None):
-    b = adb('exec-out', 'screencap', '-p', raw=True)
-    i = b.find(b'\x89PNG')
+    for _ in range(4):
+        b = adb('exec-out', 'screencap', '-p', raw=True)
+        i = b.find(b'\x89PNG')
+        if i >= 0 and len(b) > 5000:
+            break
+        time.sleep(3)
     im = Image.open(io.BytesIO(b[i:])).convert('RGB')
     if crop:
         im = im.crop(crop)
@@ -332,3 +336,4 @@ if '--reboot' in sys.argv:
 # ── 11. 모두 떼면 예약도 사라진다
 print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad), f'{time.time() - t0:.0f}초')
 srv.kill()
+sys.exit(1 if bad else 0)

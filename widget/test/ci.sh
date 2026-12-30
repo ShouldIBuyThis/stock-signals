@@ -1,6 +1,6 @@
 #!/bin/bash
 # 빌드 → 접히는 가상 기기 켜기 → drive.py 시험 → 화면과 서명 전 APK를 로그로 내보내기 (lab-quick에서 실행)
-#   API=36 bash widget/test/ci.sh [--reboot]
+#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   ONLY_BUILD=1 = 빌드만
 set -u
 R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API;${KIND:-google_apis};x86_64"; B=$ANDROID_HOME/cmdline-tools/latest/bin
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -20,6 +20,20 @@ sed -i '/hw.ramSize/d;/disk.dataPartition.size/d' $ANDROID_AVD_HOME/f.avd/config
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 nohup emulator -avd f -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none -timezone Asia/Seoul > $O/emu.log 2>&1 &
 timeout 300 adb wait-for-device; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
-echo "boot $((i * 3))s"; sleep 10; adb shell input keyevent 82
-timeout ${LIMIT:-1500} python3 widget/test/drive.py $R $R/$C $O "$@" 2>&1; tail -3 $O/emu.log
+echo "boot $((i * 3))s"
+# 켜진 직후 시스템이 한 번 더 시작되는 일이 있어, 필요한 서비스가 연달아 8번 보일 때까지 기다린다
+k=0; for i in $(seq 90); do
+  if [ "$(for x in package window device_state appwidget activity; do adb shell service check $x; done 2>/dev/null | grep -c ': found')" = 5 ] && [ -n "$(adb shell pidof com.android.systemui)" ]; then k=$((k + 1)); else k=0; fi
+  [ $k = 8 ] && break; sleep 3
+done; echo "ready $((i * 3))s ($k)"; adb shell input keyevent 82
+[ $k = 8 ] || adb shell logcat -d -b crash | tail -40
+if [ "${LIVE:-}" = 1 ]; then   # 설치용 코드로 실제 사이트를 한 번만 읽는다(시험용 임시 서명)
+  keytool -genkeypair -keystore $O/t.p12 -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=t 2> /dev/null
+  $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner sign --ks $O/t.p12 --ks-pass pass:testtest --out $O/live.apk $A
+  timeout 500 python3 widget/test/live.py $R $O/live.apk $O 2>&1; E=$?
+else
+  timeout ${LIMIT:-1500} python3 widget/test/drive.py $R $R/$C $O "$@" 2>&1; E=$?
+fi
+tail -3 $O/emu.log
 for f in $O/*.webp; do base64 -w 3000 $f | sed "s/^/@@F $(basename $f) /"; done
+exit $E
