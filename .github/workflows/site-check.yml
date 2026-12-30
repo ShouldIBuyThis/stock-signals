@@ -18,6 +18,7 @@ on:
       - 'backtest/theme_rel*.json'
       - 'help-ui.js'
       - 'main-ui.js'
+      - 'full-ui.js'
       - 'cart-ui.js'
       - 'peak-ui.js'
       - 'ai-ui.js'
@@ -40,6 +41,7 @@ on:
       - 'tools/test-ledger-gate.py'
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
+      - 'tools/test-full-ui.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
@@ -117,6 +119,11 @@ jobs:
         run: |
           node tools/test-main-ui.js
           BROWSER=webkit node tools/test-main-ui.js
+      - name: 카드별 전체보기(목록·순서가 카드와 동일 · 실제 5거래일 봉 · 신호 없는 종목에 신호 안 만듦 · 닫으면 검색어·필터·스크롤 그대로)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-full-ui.js
+          BROWSER=webkit node tools/test-full-ui.js
       - name: 전체순위(카드 정보·누르는 곳 분리 · 3거래일 점 = 60거래일 팝업 · 기술 상태 전환 · 실적 캘린더)
         if: ${{ !cancelled() }}
         run: |

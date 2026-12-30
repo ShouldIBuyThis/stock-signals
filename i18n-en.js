@@ -189,6 +189,10 @@
     '시장': 'Market', '🏷️ 뱃지': '🏷️ Badges', '📖 모두 펼치기': '📖 Expand all', '▴ 접기': '▴ Collapse', '▾ 자세히 보기 (기술 상태·가격 위치)': '▾ More (technical state · price position)',
     '다중 신호순': 'By multi signal', '보류 1종목': 'On hold: {}', '실적 영향권 · 순위 산정 안 함': 'Earnings window · not ranked',
     '순위 산정 안 함': 'not ranked', '실적 시간 미확인 — 장전·장후 양쪽 가능성 보수적 보류': 'Earnings time unconfirmed — held conservatively (pre- or post-market possible)',
+    /* 카드별 전체보기 · 신호 없는 종목의 실제 봉 */
+    '최근 캔들': 'Recent candles', '마지막 거래일 12-18': 'Last trading day {}{}', '실제 일봉 — 최근 5거래일 · 오른쪽 끝 = 2026-12-18 확정 봉': 'Actual daily candles — last {} trading days · right end = closed bar of {}{}{}', '실제 일봉 — 최근 40거래일 실측 가격': 'Actual daily candles — last {} trading days', '▼ = 마지막 거래일 · 주황 선 = 볼린저(20, 2σ) · 아래 막대 = 거래량': '▼ = last trading day · orange = Bollinger ({} {}σ) · bars = volume',
+    '전체보기': 'View all', '오늘 신호 없음': 'No signal today', '연구 후보 신호만 있어요': 'Research-candidate signal only', "연구 후보 신호만 있어요 — 첫 화면 '오늘의 신호'에서 볼 수 있어요": "Research-candidate signal only — see Today's signals on the first screen", '실적 보류 중': 'On hold for earnings', '최근 5거래일 실제 봉': 'Last 5 real daily candles', '오늘 발생한 신호는 없어요': 'No signal fired today',
+    '전체보기를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요': 'Could not load the full list. Please tap again shortly',
     '보유☆': 'Hold☆', '보유 종목으로 표시': 'Mark as holding', '관심종목 담기': 'Add to watchlist', '관심종목': 'Watchlist',
     '📈 최근 60거래일 신호 흐름': '📈 Signal flow, last 60 trading days', '중립 → 매수 전환 시점을 한눈에': 'See when Neutral turned to Buy at a glance',
     '기술 상태': 'Technical state', '지표를 읽기 쉽게 옮긴 것 — 점수·순위와는 별개예요': 'Indicators in plain words — separate from score and rank',

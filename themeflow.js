@@ -30,7 +30,7 @@ html[data-theme="dark"] .tfx{--oe-bg:var(--surface);--oe-surface:var(--surface2)
 .tfx-p{min-width:0}\
 .tfx-ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px}\
 .tfx-ph h3{font-size:17px;font-weight:650;line-height:1.4;margin:0}\
-.tfx-ph span{font-size:12px;color:var(--oe-text-tertiary)}\
+.tfx-ph span{font-size:12px;color:var(--oe-text-tertiary)}.tfx-ph h3{flex:1}.tfx-ph .fv-b{margin-left:-4px}\
 .tfx-k{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--oe-text-secondary)}\
 .tfx-k b{font-weight:650;color:var(--oe-text-primary);margin:0 3px 0 0}\
 .tfx-k i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}\
@@ -188,7 +188,7 @@ html[data-theme="dark"] .tfx{--oe-bg:var(--surface);--oe-surface:var(--surface2)
       var up = R.filter(function (x) { return ok(x.avg) && x.avg > 0; }).length, dn = R.filter(function (x) { return ok(x.avg) && x.avg < 0; }).length, fl = R.length - up - dn;
       var pc = function (n) { return Math.round(n / R.length * 100); };
       var hot = o.hotOf ? o.hotOf(R) : [], cold = o.coldOf ? o.coldOf(R) : [];
-      return '<section class="tfx-p"><div class="tfx-ph"><h3>' + E(lab || "테마") + '</h3><span>테마 ' + R.length + '개</span></div>'
+      return '<section class="tfx-p"><div class="tfx-ph"><h3>' + E(lab || "테마") + '</h3><span>테마 ' + R.length + '개</span>' + (typeof fvBtn === "function" ? fvBtn("theme", /한국/.test(lab) ? "kr" : /미국/.test(lab) ? "us" : "all") : "") + '</div>'
         + '<div class="tfx-k"><span class="u"><i></i><b>상승 ' + up + '개</b><span class="num">' + pc(up) + '%</span></span>'
         + (fl ? '<span class="f"><i></i><b>보합·자료 없음 ' + fl + '개</b></span>' : "")
         + '<span class="d"><i></i><b>하락 ' + dn + '개</b><span class="num">' + pc(dn) + '%</span></span></div>'
