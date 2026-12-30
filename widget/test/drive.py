@@ -147,7 +147,8 @@ names = dict((m.group(2).lower(), m.group(1)) for m in re.finditer(r"identifier=
 FOLD = next((v for k, v in names.items() if 'closed' in k or k == 'folded'), '0')
 OPEN = next((v for k, v in names.items() if k in ('opened', 'open', 'unfolded')), '2')
 print(adb('install', '-r', '-g', APK, t=180).strip())
-sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed; cmd uimode night no; settings put system time_12_24 24; svc power stayon true')
+sh(f'pm grant {PK} android.permission.ACCESS_LOCAL_NETWORK')   # 안드로이드 17: 시험 서버가 내부망 주소
+sh('settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed; cmd uimode night no; settings put system time_12_24 24; svc power stayon true')
 print(sh(f'appwidget grantbind --package {PK} --user 0').strip())
 print('WEBVIEW', re.sub(r'\s+', ' ', sh('dumpsys webviewupdate | grep "Current WebView"')).strip())
 ALL = '8,350,400,0;8,350,400,1;4,350,185,0;4,350,185,1;2,165,185,0;2,165,185,1'
