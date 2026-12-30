@@ -131,7 +131,7 @@ def confirm(picks, sets):
     for r in out["rows"]:
         if "note" in r or not r["s"]["n"]: continue
         r["chk"]["보정 p < .05"] = r.get("holm", 1.) < .05; r["ok"] = not r["few"] and all(r["chk"].values()); x = next(x for x in picks if all(x[k] == r[k] for k in ("g", "term", "tier"))); G = out["gold"][r["set"]][r["q"]]
-        print(f"\n[{r['set']} · {r['term']} · {r['tier']}] 황금신호 + {' + '.join(r['cs'])} · {OUT[r['q']]}\n  찾을 때 유지율 {P(x['found']['keep'])}% {L.line(x['found'])}\n  확인    유지율 {P(r['keep'])}% {L.line(r['s'])}\n  새 자료 전체 {L.line(G)}\n  t {r['t']:.2f} p {r['p']:.4f} 보정 {r.get('holm', np.nan):.4f} · {'표본 부족 → 판정 보류' if r['few'] else '합격' if r['ok'] else '불합격'} · 못 넘은 것 {[k for k, v in r['chk'].items() if not v]}")
+        print(f"\n[{r['set']} · {r['term']} · {r['tier']}] 황금신호 + {' + '.join(r['cs'])} · {OUT[r['q']]}\n  찾을 때 유지율 {P(x['found']['keep'])}% 승률 {P(x['found']['win'])}/{P(x['found']['dwin'])}% 평균 {P(x['found']['avg'], 1)}/{P(x['found']['davg'], 1)}% 총이익÷손실 {x['found']['pf']:.1f}\n  확인    유지율 {P(r['keep'])}% {L.line(r['s'])}\n  새 자료 전체 {L.line(G)}\n  t {r['t']:.2f} p {r['p']:.4f} 보정 {r.get('holm', np.nan):.4f} · {'표본 부족 → 판정 보류' if r['few'] else '합격' if r['ok'] else '불합격'} · 못 넘은 것 {[k for k, v in r['chk'].items() if not v]}")
     return out
 
 
