@@ -5544,7 +5544,7 @@ function realChartSvg(s, big, noSig){
     g += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r[2])}" y2="${y(r[3])}" stroke="${col}" stroke-width="1"/><rect x="${(x(i)-cw*0.35).toFixed(1)}" width="${(cw*0.7).toFixed(1)}" y="${y(Math.max(o,c)).toFixed(1)}" height="${Math.max(1, Math.abs(y(o)-y(c))).toFixed(1)}" fill="${col}"><title>${esc(r[0])} 시 ${o} 고 ${r[2]} 저 ${r[3]} 종 ${c}</title></rect>`;
     const vh = (r[5]||0)/vmax*(Hv-6); g += `<rect x="${(x(i)-cw*0.35).toFixed(1)}" width="${(cw*0.7).toFixed(1)}" y="${(Hp+Hv-vh).toFixed(1)}" height="${vh.toFixed(1)}" fill="${col}" opacity=".45"/>`; });
   const li = V.length-1, ly = y(V[li][2]) - 6;
-  g += `<path d="M${x(li)},${ly} l-6,-12 h12 z" fill="#111"/><text x="${x(li)-8}" y="${ly-15}" text-anchor="end" font-size="${big?13:11}" font-weight="700" fill="var(--text,#111)">${noSig ? "마지막 거래일" : "신호일"} ${esc(String(V[li][0]).slice(5))}</text>`;
+  g += `<path d="M${x(li)},${ly} l-6,-12 h12 z" fill="var(--ink,#111)"/><text x="${x(li)-8}" y="${ly-15}" text-anchor="end" font-size="${big?13:11}" font-weight="700" fill="var(--ink,#111)">${noSig ? "마지막 거래일" : "신호일"} ${esc(String(V[li][0]).slice(5))}</text>`;
   [hi, (hi+lo)/2, lo].forEach(v=>{ g += `<text x="${W-R+4}" y="${y(v)+4}" font-size="10" fill="var(--muted,#888)">${Number(v).toFixed(v>=100?0:2)}</text>`; });
   g += `<text x="${L}" y="${Hp+10}" font-size="10" fill="var(--muted,#888)">거래량</text><text x="${L}" y="${Hp+Hv+12}" font-size="10" fill="var(--muted,#888)">${esc(V[0][0])}</text><text x="${W-R}" y="${Hp+Hv+12}" text-anchor="end" font-size="10" fill="var(--muted,#888)">${esc(V[li][0])}</text>`;
   return `<svg viewBox="0 0 ${W} ${Hp+Hv+16}" width="100%" role="img" aria-label="${esc(s.ticker)} 실제 일봉">${g}</svg>`;

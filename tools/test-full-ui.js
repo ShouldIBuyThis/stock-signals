@@ -24,6 +24,7 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
     await p.goto(base + (o.en ? '?lang=en' : ''));
     await p.waitForFunction(() => typeof state !== 'undefined' && state.data && allStocks().length > 0 && document.querySelector('.mu-seg'), null, { timeout: 60000 });
     await p.waitForTimeout(o.en ? 4000 : 1200);
+    if (o.dark) { await p.click('#themeBtn'); await p.waitForTimeout(200); if (await p.evaluate(() => document.documentElement.dataset.theme !== 'dark')) throw new Error('다크로 바뀌지 않음'); }   /* 사이트는 기기 설정이 아니라 달 단추로 다크를 켠다 */
     p.snap = () => p.evaluate(() => { const s = {}; for (const k in state) if (!/^(data|_)/.test(k)) try { s[k] = JSON.stringify(state[k]); } catch (e) {} return JSON.stringify([s, Object.keys(localStorage).sort().map(k => k + '=' + localStorage[k]), document.getElementById('q').value, location.href]); });
     p.see = q => p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; for (let d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!d.open) d.open = true; e.scrollIntoView({ block: 'center' }); return Math.round(scrollY); }, q);
     p.show = async q => { await p.see(q); await p.waitForTimeout(120); await p.click(q); await p.waitForSelector('.fvw'); await p.waitForTimeout(60); };
@@ -103,6 +104,8 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
     /* 미니 차트 → 기존 확대 창 */
     await p.click('.fvw .fv-r.on .sb-thumb'); await p.waitForFunction(() => modal.classList.contains('on'));
     const m = await p.evaluate(t => { const h = document.getElementById('modal').innerHTML, x = document.getElementById('modal').innerText, z = [getComputedStyle(document.querySelector('.fvw')).zIndex, getComputedStyle(modal).zIndex]; return { t: x.includes(t), bb: /볼린저/.test(x), no: /오늘 발생한 신호는 없어요/.test(x), sd: /신호일/.test(x), pat: /이런 모양|교육|패턴 설명/.test(x), svg: document.querySelectorAll('#modal svg').length, z: +z[1] > +z[0], h: h.length, over: document.getElementById('modal').scrollWidth <= innerWidth }; }, s.t);
+    const mk = await p.evaluate(() => { const T = [...document.querySelectorAll('#modal svg text')].find(e => /마지막 거래일|신호일/.test(e.textContent)); if (!T) return null; const n = c => { const a = c.match(/[\d.]+/g).map(Number).slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * a[0] + .7152 * a[1] + .0722 * a[2]; }; let b = T, bg = ''; while (b && b.nodeType === 1) { bg = getComputedStyle(b).backgroundColor; if (bg && !/, 0\)|transparent/.test(bg)) break; b = b.parentElement; } const x = n(getComputedStyle(T).fill), y = n(bg); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1); });
+    ok(tag + ' 확대 차트의 날짜 표시가 배경에서 또렷함', mk >= 4.5, '대비 ' + mk);
     ok(`${tag} 기존 확대 창(큰 봉 + 볼린저 차트) · 신호 이름 없음`, m.t && m.bb && m.no && !m.sd && !m.pat && m.svg >= 2 && m.z && m.over, JSON.stringify(m));
     await p.evaluate(() => history.back()); await p.waitForTimeout(150); ok(`${tag} 뒤로 가기는 확대 창만 닫음`, await p.evaluate(() => !modal.classList.contains('on') && FVX.isOpen()));
     await p.click('.fvw .fv-r.on .sb-thumb'); await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok(`${tag} Esc도 확대 창부터`, await p.evaluate(() => !modal.classList.contains('on') && FVX.isOpen()));
@@ -155,6 +158,6 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
   };
   const quick = process.argv.includes('빠르게');
   await Promise.all([cards(390, {}), search(390, {}), filters(), misc()]);
-  if (!quick) { await Promise.all([cards(344, { dark: true }), cards(884, {}), search(344, {}), search(884, { dark: true })]); await Promise.all([cards(1280, { dark: true }), search(1280, {}), cards(390, { sb: true })]); }
+  if (!quick) { await Promise.all([cards(344, { dark: true }), cards(884, {}), search(344, {}), cards(884, { dark: true }), search(884, { dark: true })]); await Promise.all([cards(1280, { dark: true }), search(1280, {}), cards(390, { sb: true })]); }
   console.log(`${process.env.BROWSER || 'chromium'}: ${n}가지 확인 · 실패 ${bad}`); await B.close(); srv.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
