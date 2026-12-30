@@ -1,6 +1,6 @@
 #!/bin/bash
 # 빌드 → 접히는 가상 기기 켜기 → drive.py 시험 → 화면과 서명 전 APK를 로그로 내보내기 (lab-quick에서 실행)
-#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   ONLY_BUILD=1 = 빌드만
+#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   SAVER=1 = 절전모드 시험   ·   ONLY_BUILD=1 = 빌드만
 set -u
 R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API;${KIND:-google_apis};x86_64"; B=$ANDROID_HOME/cmdline-tools/latest/bin
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -34,6 +34,8 @@ if [ "${LIVE:-}" = 1 ]; then   # 설치용 코드로 실제 사이트를 한 번
   keytool -genkeypair -keystore $O/t.p12 -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=t 2> /dev/null
   $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner sign --ks $O/t.p12 --ks-pass pass:testtest --out $O/live.apk $A
   timeout 500 python3 widget/test/live.py $R $O/live.apk $O 2>&1; E=$?
+elif [ "${SAVER:-}" = 1 ]; then   # 절전모드에서 새로고침
+  timeout ${LIMIT:-1500} python3 widget/test/saver.py $R $R/$C $O "$@" 2>&1; E=$?
 elif [ "${WHY:-}" = 1 ]; then   # 시스템이 다시 시작되는 까닭 가리기
   timeout ${LIMIT:-1500} python3 widget/test/why.py $R $R/$C $O 2>&1; E=$?
 else
