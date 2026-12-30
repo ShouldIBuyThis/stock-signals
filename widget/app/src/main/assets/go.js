@@ -10,6 +10,7 @@
     setTimeout(function f() {
       if (off || id !== window.__jgGo) return;
       var e = null; for (var i = 0; i < list.length && !e; i++) e = $(list[i]);
+      if (e && e.matches(".tfx")) e = e.closest(".section") || e;   /* 제목 줄부터 보이게 */
       if (e) {
         if (open && e.tagName === "DETAILS" && !e.open) { open = false; var s = e.querySelector("summary"); if (s) s.click(); else e.open = true; }
         var bar = $("header"), top = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().height : 0, d = e.getBoundingClientRect().top - top - 10;
