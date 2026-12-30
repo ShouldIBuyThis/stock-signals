@@ -15,6 +15,8 @@ object Clock {
   fun gen(s: String) = runCatching { LocalDateTime.parse(s.take(16), IN).atZone(KST).toInstant().toEpochMilli() }.getOrNull()
   /** "2026-12-30 07:16 KST" → "12.30 07:16" */
   fun data(s: String) = if (s.length >= 16) s.substring(5, 16).replace('-', '.') else s
+  /** 좁은 위젯용: 오늘 자료면 시각만, 아니면 날짜만 */
+  fun brief(s: String) = if (s.length < 16) s else if (s.startsWith(LocalDate.now(KST).toString())) s.substring(11, 16) else md(s)
   /** "2026-12-30" → "12.30" */
   fun md(s: String?) = s?.takeIf { it.length >= 10 }?.substring(5, 10)?.replace('-', '.') ?: ""
   fun at(ms: Long): String { val z = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()); return (if (z.toLocalDate() == LocalDate.now()) "" else "${z.monthValue}.${z.dayOfMonth} ") + z.format(HM) }

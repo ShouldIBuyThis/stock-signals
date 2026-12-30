@@ -104,10 +104,21 @@ def board(s):
 
 
 def fold(on):
+    """접기·펼치기 신호와 함께 화면 크기도 실제로 바꾼다(가상 기기는 화면이 하나라 신호만으로는 크기가 그대로다)"""
     sh('cmd device_state state ' + (FOLD if on else OPEN))
-    time.sleep(4)
+    sh('wm size 1080x2520' if on else 'wm size reset')
+    time.sleep(6)
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
     time.sleep(1)
+    cur = re.findall(r'cur=(\d+)x(\d+)', sh('dumpsys window displays'))
+    print('SCREEN', 'fold' if on else 'open', cur[:1], flush=True)
+    return bool(cur) and (int(cur[0][0]) == 1080) == on
+
+
+def ink(n):
+    """그 글자의 가장 진한 점(0~255) — 흐리게 표시됐는지 본다"""
+    b = adb('exec-out', 'screencap', '-p', raw=True)
+    return Image.open(io.BytesIO(b[b.find(b'\x89PNG'):])).convert('L').crop(n['b']).getextrema()[0]
 
 
 # ── 준비
@@ -169,6 +180,7 @@ us = ui()
 ok('실패 표시', bool(find('갱신 실패 · 이전 자료', us)) and bool(find('눌러서 다시 받기', us)))
 ok('실패 때도 종목 보임', bool(find(S['st'][0]['n'], us)))
 shot('03-fail-light')
+faint = ink(find(S['st'][0]['n'], us))
 print('JOBS', re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)))
 
 # ── 4. 다시 연결 + 자료 변경(시험용 값: 실제 픽 3개 선정 · 로봇 보유 중) — '다시 받기' 줄을 눌러 받기
@@ -194,6 +206,8 @@ ok('이번 주 픽 표시', bool(find('이번 주 픽 · ', us)))
 ok('최근 실제 픽 선정일·수익률·경과일', bool(find('최근 실제 픽 12.31', us)) and bool(find('+1.23% · 4거래일', us)))
 ok('로봇 보유 중 표시', bool(find('2개 보유 중', us)))
 shot('04-pick-test')
+n1 = ink(find(S['st'][0]['n'], us))
+ok('이전 자료는 흐리게, 새 자료를 받으면 다시 진하게', faint > n1 + 40, f'{faint} → {n1}')
 for x in ('econ_dash.json', 'robot-forward.json'):
     os.remove(f'{OVER}/backtest/{x}')
 
@@ -203,6 +217,9 @@ os.makedirs(OVER + '/backtest', exist_ok=True)
 tap(find('새로고침', ui()))
 p5 = wait(lambda: (lambda x: x if x.get('read', 0) > p4['read'] else None)(prefs()), 90)
 print('PART', p5 and {k: json.loads(p5['snap']).get(k) for k in ('rbOld', 'aiOld')}, p5 and json.dumps(json.loads(p5['snap'])['rb'], ensure_ascii=False)[:300])
+us = ui()
+q5 = p5 and json.loads(p5['snap'])
+ok('로봇 기록만 못 받으면 그 칸은 이전 값 + 이전 자료 표시', bool(q5) and q5.get('rbOld') is True and q5['rb'] == json.loads(p4['snap'])['rb'] and not q5.get('aiOld') and bool(find('이전 자료', us, exact=True)))
 time.sleep(1.5)
 shot('05-part')
 os.remove(OVER + '/backtest/robot-forward.json')
@@ -220,7 +237,7 @@ sh('cmd uimode night no')
 time.sleep(2)
 
 # ── 7. 접은 화면 크기
-fold(True)
+ok('접은 화면으로 바뀜', fold(True))
 for i, s in enumerate(['8,380,430,0;4,380,190,0', '8,380,430,1;4,380,190,1', '8,336,366,0;4,336,165,0;2,160,165,0;2,160,165,1', '8,336,366,1;4,336,140,0;2,150,135,0;2,150,135,1']):
     board(s)
     shot(f'07-fold-{i + 1}')
@@ -292,7 +309,10 @@ shot('10-home-fold2')
 sh('input swipe 900 1000 100 1000 200')
 time.sleep(2)
 shot('10-home-fold3')
-fold(False)
+mine = lambda: len(re.findall(r'host=HostId\{[^}]*launcher[^}]*\} provider=ProviderId\{[^}]*jigeumini', re.sub(r'\s+', ' ', sh('dumpsys appwidget'))))
+k1 = mine()
+ok('펼친 화면으로 바뀜', fold(False))
+ok('접었다 펴도 바탕화면 위젯 유지', mine() == k1 and k1 > 0, f'{k1} → {mine()}')
 sh('input keyevent KEYCODE_HOME')
 time.sleep(3)
 shot('11-home-open')

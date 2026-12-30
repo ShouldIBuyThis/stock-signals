@@ -48,7 +48,7 @@
       last: l ? { signal: l.signal, picks: (l.picks || []).map(nm), n: num(l.n), h: num(l.h), done: !!l.done, ret: num(l.ret) } : null };
   }
   function robots(L, F) {
-    if (!L && !F) return null;
+    if (!L || !L.bots || !F || !F.names || !F.acc || !(F.days || []).length) return null;   /* 한쪽이라도 못 받았으면 통째로 비운다 → 앱이 이전 값을 그대로 두고 '이전 자료'로 표시 */
     var back = {}; ((L && L.bots) || []).forEach(function (b) { back[b.id] = b; });
     var day = F && F.days && F.days.filter(function (d) { return d.eq; }).slice(-1)[0], pc = function (v) { return num(v) == null || !F.seed ? null : (v / F.seed - 1) * 100; };
     /* 화면 순서는 사이트 로봇 목록 그대로(robot-log.json) · 운영 = 전진 기록 원본의 마지막 종가, 백테스트 = 로봇 화면의 누적 수익률 */

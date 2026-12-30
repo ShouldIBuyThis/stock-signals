@@ -22,7 +22,10 @@ nohup emulator -avd f -no-window -gpu swiftshader_indirect -no-snapshot -no-audi
 timeout 300 adb wait-for-device; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 echo "boot $((i * 3))s"
 # 켜진 직후 시스템이 한 번 더 시작되는 일이 있어, 필요한 서비스가 연달아 8번 보일 때까지 기다린다
+# 안드로이드 17 가상 기기는 화면 아래 손짓 막대를 그리다 멈추는 일이 있어(기기 그림 처리 문제) 단추 세 개 방식으로 바꿔 둔다
+nav() { [ "${API%%.*}" -ge 37 ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton 2>/dev/null; true; }
 k=0; for i in $(seq 90); do
+  [ $k -lt 2 ] && nav > /dev/null
   if [ "$(for x in package window device_state appwidget activity; do adb shell service check $x; done 2>/dev/null | grep -c ': found')" = 5 ] && [ -n "$(adb shell pidof com.android.systemui)" ]; then k=$((k + 1)); else k=0; fi
   [ $k = 8 ] && break; sleep 3
 done; echo "ready $((i * 3))s ($k)"; adb shell input keyevent 82

@@ -82,7 +82,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private fun dir(p: String) = when (p.firstOrNull()) { '+' -> R.color.up; '−', '-' -> R.color.dn; else -> R.color.sub }
 
   private fun head(hero: Boolean, wide: Boolean) {
-    val z = st.snap?.let { Clock.data(it.gen) }
+    val slim = w < 172; val z = st.snap?.let { if (slim) Clock.brief(it.gen) else Clock.data(it.gen) }
     val x = when {
       st.busy -> if (wide) "새 자료 확인 중" else "확인 중"
       z == null -> if (st.failed) "갱신 실패" else ""
@@ -97,10 +97,12 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     show(R.id.hd_ic, !st.busy); show(R.id.hd_pb, st.busy)
     r.setOnClickPendingIntent(R.id.hd_rf, again)
   }
+  /** 값 흐리게. 바탕화면은 전에 그린 것 위에 덧그리므로, 정상으로 돌아올 때도 꼭 다시 적는다. */
+  private fun fade(vararg v: Int) = v.forEach { r.setFloat(it, "setAlpha", if (st.old) .58f else 1f) }
   /** 이전 자료일 때: 값은 흐리게, 아래에 다시 받기 줄 */
   private fun stale(room: Boolean, vararg dim: Int) {
     val on = st.old && !st.busy
-    if (st.old) dim.forEach { r.setFloat(it, "setAlpha", .58f) }
+    fade(*dim)
     show(R.id.stale, on && room); if (!on) return
     t(R.id.stale, if (st.failed) "${Clock.at(st.failAt)} 새 자료를 못 받았어요 · 눌러서 다시 받기" else "새 자료를 확인하지 못했어요 · 눌러서 다시 받기", 11.5f)
     r.setOnClickPendingIntent(R.id.stale, again)
@@ -144,34 +146,34 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     val rest = a.rest || a.picks.isEmpty()
     t(R.id.ai_s, if (a.old) "이전 자료" else if (rest) "관망" else "픽 ${a.picks.size}개", 11.5f, if (a.old) R.color.cau else if (rest) R.color.sub else R.color.blue)
     t(R.id.ai_l, if (rest) "관찰 테마 · 정식 픽 아님" else "이번 주 픽 · ${Clock.md(a.asof)} 기준", 11f)
-    (if (rest) a.top else a.picks).take(3).forEachIndexed { i, n -> val v = row(R.layout.r_rank); t(R.id.i, "${i + 1}", 13f, 0, v); t(R.id.n, n, 13f, 0, v); r.addView(R.id.ai_r, v) }
-    t(R.id.ai_f, lastPick(a, two), 11f)
+    (if (rest) a.top else a.picks).take(3).forEachIndexed { i, n -> val v = row(R.layout.r_rank); t(R.id.i, "${i + 1}", 13f, 0, v); t(R.id.n, n, if (w < 372) 12.5f else 13f, 0, v); r.addView(R.id.ai_r, v) }
+    t(R.id.ai_f, lastPick(a, two), if (w < 372) 10.5f else 11f)
   }
   private fun robots() {
     t(R.id.rb_t, "모의 로봇", 11.5f); r.removeAllViews(R.id.rb_r); val b = s.rb
     if (b == null) { t(R.id.rb_s, "자료 없음", 11.5f); t(R.id.rb_f, "", 11f); return }
     t(R.id.rb_s, if (b.old) "이전 자료" else held(), 11.5f, if (b.old) R.color.cau else R.color.sub)
-    fun line(n: String, x: Double?, y: Double?, soft: Boolean) { val v = row(R.layout.r_robot); t(R.id.n, n, 12.5f, if (soft) R.color.sub else 0, v); t(R.id.a, pct(x), 12.5f, dir(x), v); t(R.id.b, pct(y, 0), 12.5f, dir(y), v); r.addView(R.id.rb_r, v) }
+    fun line(n: String, x: Double?, y: Double?, soft: Boolean) { val v = row(R.layout.r_robot); val z = if (w < 372) 12f else 12.5f; t(R.id.n, n, z, if (soft) R.color.sub else 0, v); t(R.id.a, pct(x), z, dir(x), v); t(R.id.b, pct(y, 0), z, dir(y), v); r.addView(R.id.rb_r, v) }
     b.list.take(2).forEach { line(it.name, it.live, it.back, false) }; line("나스닥100", b.qLive, b.qBack, true)
-    t(R.id.rb_f, "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", 11f)
+    t(R.id.rb_f, "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", if (w < 372) 10.5f else 11f)
   }
 
   // ── 중형·소형 · 3안 조각 타일
-  private fun count(l: Int, n: Int, g: Grade, size: Float) { t(l, if (w < 225) g.brief else g.full, 11.5f); t(n, "${s.count(g)}", size, if (s.count(g) > 0) g.ink else R.color.sub) }
-  private fun theme(m: Int, p: Int, x: List<Theme>) { val a = x.firstOrNull(); t(m, a?.name ?: "자료 없음", 13.5f); t(p, a?.pct ?: "", 13.5f, dir(a?.pct ?: "")) }
+  private fun count(l: Int, n: Int, g: Grade, size: Float) { t(l, if (w < 225) g.brief else g.full, if (h < 165) 10.5f else 11.5f); t(n, "${s.count(g)}", size, if (s.count(g) > 0) g.ink else R.color.sub) }
+  private fun theme(m: Int, p: Int, x: List<Theme>) { val a = x.firstOrNull(); val z = if (h < 165) 12.5f else 13.5f; t(m, a?.name ?: "자료 없음", z); t(p, a?.pct ?: "", z, dir(a?.pct ?: "")) }
   private fun tileWide() {
-    val z = if (h < 165) 21f else 26f
+    val z = if (h < 165) 19f else 26f; val q = if (h < 165) 10.5f else 11.5f
     count(R.id.l0, R.id.n0, Grade.GOLD, z); count(R.id.l1, R.id.n1, Grade.STRICT, z); count(R.id.l3, R.id.n3, Grade.STRONG, z)
-    t(R.id.lu, "미국 주도 테마", 11.5f); t(R.id.lk, "한국 주도 테마", 11.5f); theme(R.id.mu, R.id.pu, s.themeUs); theme(R.id.mk, R.id.pk, s.themeKr)
+    t(R.id.lu, "미국 주도 테마", q); t(R.id.lk, "한국 주도 테마", q); theme(R.id.mu, R.id.pu, s.themeUs); theme(R.id.mk, R.id.pk, s.themeKr)
     show(R.id.low, h >= 140)
     listOf(R.id.t0, R.id.t1, R.id.t3).forEach { tap(it, "signals") }; tap(R.id.tu, "theme"); tap(R.id.tk, "theme"); stale(h >= 205, R.id.top, R.id.low)
   }
   private fun tileSmall() {
-    val z = if (h < 165) 20f else 26f
-    t(R.id.lu, "미국", 11.5f); t(R.id.lk, "한국", 11.5f); t(R.id.nu, s.us, if (h < 165) 15f else 18f); t(R.id.nk, s.kr, if (h < 165) 15f else 18f)
-    count(R.id.l0, R.id.n0, Grade.GOLD, z); t(R.id.la, "전체 신호", 11.5f); t(R.id.na, "${s.all}", z, if (s.all > 0) R.color.blue else R.color.sub)
+    val z = if (h < 165) 18f else 26f; val q = if (h < 165) 10.5f else 11.5f
+    t(R.id.lu, "미국", q); t(R.id.lk, "한국", q); t(R.id.nu, s.us, if (h < 165) 15f else 18f); t(R.id.nk, s.kr, if (h < 165) 15f else 18f)
+    count(R.id.l0, R.id.n0, Grade.GOLD, z); t(R.id.la, if (w < 172) "전체" else "전체 신호", q); t(R.id.na, "${s.all}", z, if (s.all > 0) R.color.blue else R.color.sub)
     show(R.id.top, h >= 130)
-    tap(R.id.tu, "brief"); tap(R.id.tk, "brief"); tap(R.id.t0, "signals"); tap(R.id.ta, "signals"); if (st.old) listOf(R.id.top, R.id.low).forEach { r.setFloat(it, "setAlpha", .58f) }
+    tap(R.id.tu, "brief"); tap(R.id.tk, "brief"); tap(R.id.t0, "signals"); tap(R.id.ta, "signals"); fade(R.id.top, R.id.low)
   }
 
   // ── 리스트형 · 1안
@@ -202,9 +204,9 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   }
   private fun listSmall() {
     r.removeAllViews(R.id.t0)
-    fun line(n: String, x: String, ink: Int, to: String) { val v = row(R.layout.r_two); t(R.id.n, n, 13f, 0, v); t(R.id.a, x, 16f, ink, v); v.setOnClickPendingIntent(R.id.r, go(to)); r.addView(R.id.t0, v) }
+    fun line(n: String, x: String, ink: Int, to: String) { val v = row(R.layout.r_two); t(R.id.n, n, if (h < 150) 12f else 13f, 0, v); t(R.id.a, x, if (h < 150) 13.5f else 16f, ink, v); v.setOnClickPendingIntent(R.id.r, go(to)); r.addView(R.id.t0, v) }
     if (h >= 130) { line("미국 시장", s.us ?: "–", R.color.ink, "brief"); line("한국 시장", s.kr ?: "–", R.color.ink, "brief") }
-    line("매수 신호", "${s.all}", if (s.all > 0) R.color.blue else R.color.sub, "signals"); line("황금신호", "${s.count(Grade.GOLD)}", if (s.count(Grade.GOLD) > 0) R.color.gold else R.color.sub, "signals")
-    if (st.old) r.setFloat(R.id.t0, "setAlpha", .58f)
+    line(if (w < 172) "신호" else "매수 신호", "${s.all}", if (s.all > 0) R.color.blue else R.color.sub, "signals"); line("황금신호", "${s.count(Grade.GOLD)}", if (s.count(Grade.GOLD) > 0) R.color.gold else R.color.sub, "signals")
+    fade(R.id.t0)
   }
 }

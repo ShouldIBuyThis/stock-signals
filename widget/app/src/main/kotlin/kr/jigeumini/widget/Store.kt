@@ -40,7 +40,7 @@ object Store {
       fun keep(flag: String?, vararg k: String) { if (k.all { j.isNull(it) || (j.opt(it) as? JSONObject)?.length() == 0 }) { var hit = false; k.forEach { if (!b.isNull(it)) { j.put(it, b.get(it)); hit = true } }; if (hit && flag != null) j.put(flag, true) } }
       keep("aiOld", "ai"); keep("rbOld", "rb"); keep(null, "say"); keep(null, "th")
     }
-    val part = j.optBoolean("aiOld") || j.optBoolean("rbOld")
+    val part = j.isNull("ai") || j.isNull("rb") || j.optBoolean("aiOld") || j.optBoolean("rbOld")
     val now = System.currentTimeMillis()
     p.edit().putString("snap", j.toString()).putString("tags", if (part) "" else tags).putLong("ok", now).putLong("read", now).putInt("tries", 0).commit()
     Hook.after(c, b, j)
