@@ -5,7 +5,7 @@
   // t = 재생 시간(장면 파일의 단계 길이 합과 같아야 한다 — check.js가 대조). 아직 안 만든 편은 t 없이 '준비 중'. au = 미리 녹음한 소리 파일(없으면 기기 음성).
   var STEPS = [
     { n: 1, k: "buy", ti: "오늘의 매수 후보 찾기", de: "첫 화면에서 찾는 법", t: 37, au: "hv-s01.mp3?v=2", ic: I('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>') },
-    { n: 2, k: "sell", ti: "매수 신호 이해하기", de: "장중·캔들·볼린저밴드", t: 40, au: "hv-s02.mp3", ic: I('<path d="M7 4v3M7 15v5M17 3v5M17 14v6"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="8" width="5" height="6" rx="1"/>') },
+    { n: 2, k: "sell", ti: "신호 이해하기", de: "장중·캔들·볼린저밴드", t: 40, au: "hv-s02.mp3", ic: I('<path d="M7 4v3M7 15v5M17 3v5M17 14v6"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="8" width="5" height="6" rx="1"/>') },
     { n: 3, k: "ai", ti: "장바구니로 매수 준비하기", de: "근거·위험·총평", t: 63, au: "hv-s03.mp3", ic: I('<path d="M3 5h2.500l2.200 10.500h9.600L19.500 8H6.300"/><circle cx="9" cy="19" r="1.300"/><circle cx="16" cy="19" r="1.300"/>') },
     { n: 4, k: "opex", ti: "익절과 고점 위험 살펴보기", de: "저항선·밴드·고점판독기", t: 53, au: "hv-s04.mp3", ic: I('<path d="M4 18l5-6 3 3 5-8"/><path d="M4 5h16"/><path d="M17 7l3 5"/>') },
     { n: 5, k: "econ", ti: "옵션·경제로 시장 흐름 읽기", de: "브리핑·공포지수·만기일", t: 52, au: "hv-s05.mp3", ic: I('<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>') },
@@ -29,7 +29,7 @@
   function mmss(s) { return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
   var BASE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
   var got = {};
-  function load(f) { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = BASE + f + "?v=8"; s.onload = ok; s.onerror = function () { delete got[f]; no(new Error(f)); }; document.head.appendChild(s); })); }
+  function load(f) { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = BASE + f + "?v=9"; s.onload = ok; s.onerror = function () { delete got[f]; no(new Error(f)); }; document.head.appendChild(s); })); }
   function play(n) {
     // 소리 파일은 누른 그 순간에 받기 시작해야 아이폰에서 소리가 막히지 않는다(자동 재생 아님 · 누르기 전에는 받지 않음)
     var f = STEPS[n - 1].au, au = null; if (f) try { au = new Audio(BASE + f); au.preload = "auto"; au.load(); } catch (e) { au = null; }

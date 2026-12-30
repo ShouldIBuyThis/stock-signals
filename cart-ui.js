@@ -83,7 +83,7 @@
     [/^(\S+?)는 20일선 위예요\. 단기 지지선은 살아있는 자리입니다\./g, "$1 is above its 20-day average, so short-term support holds."],
     [/담은 (\d+)종목이 전부 20일선 위예요\. 단기 지지선은 살아있는 자리들이에요\./g, "All $1 stocks are above their 20-day averages."],
     [/(\d+)종목 중 (\d+)개가 20일선 위라 흐름은 나쁘지 않아요\./g, "$2 of $1 stocks are above their 20-day averages, so the trend is not bad."],
-    [/강한매수가 (\d+)종목이나 되네요\./g, "$1 stocks are graded Strong Buy."],
+    [/매수신호가 (\d+)종목이나 되네요\./g, "$1 stocks are graded Buy signal."],
     [/(\d+)개 테마에 나눠 담아서 한쪽으로 쏠리진 않았어요\./g, "Spread over $1 themes, so it is not concentrated in one."],
     [/시장\(QQQ\)도 20일선 위 강세 국면이라 흐름을 타기엔 무난한 때예요\./g, "The market (QQQ) is also above its 20-day average."],
     [/담은 종목들은 가까운 20일 저항까지 대체로 5% 이상 여유가 있어요\. 분할 진입 후 저항 접근 때 일부 익절 여부를 점검해볼 만해요\./g, "Most have 5%+ of room to the 20-day resistance. Review partial profits as they approach it."],
@@ -140,7 +140,7 @@
     [/<b>저항<\/b>\(20일 고점\) <span class="hl">첫 돌파<\/span> → <span class="hl">일부 익절<\/span> 검토 자리/g, "<b>Resistance</b> (20-day high) <span class=\"hl\">first breakout</span> → consider <span class=\"hl\">partial profit</span>"],
     [/<b>지지<\/b>\(20일 저점\) <span class="hl">첫 이탈<\/span> → 분할이 아니라 <span class="hl">청산\(손절\)<\/span> 신호/g, "<b>Support</b> (20-day low) <span class=\"hl\">first break</span> → a signal to <span class=\"hl\">exit (stop)</span>, not to scale in"],
     [/<b>여러 번 두드린 저항<\/b>을 넘었다면 → 밀어붙이기보다 <span class="hl">일부 익절<\/span> 쪽/g, "If it clears <b>resistance tested several times</b> → lean to <span class=\"hl\">partial profit</span>"],
-    [/실측: 2번\+ 두드림 뒤 강한매수 \+3일 (.+?)\((\d+)건\) vs 처음~1번 ([\d.]+)%\((\d+)건\) — 평균수익 ([+\-\d.]+)%/g, "Measured: Strong Buy +3d after 2+ tests $1 ($2 cases) vs 0–1 test $3% ($4 cases); average return $5%"],
+    [/실측: 2번\+ 두드림 뒤 매수신호 \+3일 (.+?)\((\d+)건\) vs 처음~1번 ([\d.]+)%\((\d+)건\) — 평균수익 ([+\-\d.]+)%/g, "Measured: Buy signal +3d after 2+ tests $1 ($2 cases) vs 0–1 test $3% ($4 cases); average return $5%"],
     [/1년 최고가보다 <b>(\d+)% 아래<\/b> · 1년 최저가보다 <b>(\d+)% 위<\/b>/g, "<b>$1% below</b> the 1-year high · <b>$2% above</b> the 1-year low"],
     [/<b>52주 신고가 근처<\/b>\(1년 중 가장 비싼 가격 −1% 안\)/g, "<b>Near the 52-week high</b> (within 1%)"],
     [/<b>52주 신저가 근처<\/b>\(1년 중 가장 싼 가격 \+1% 안\)/g, "<b>Near the 52-week low</b> (within 1%)"],
@@ -148,7 +148,7 @@
     [/개별 예측 적중률 <b>공동 /g, "Hit-rank <b>tied "],
     [/개별 예측 적중률/g, "Hit-rank"],
     [/<b>(tied )?(\d+)위<\/b> \/ (\d+)종목/g, "<b>$1#$2</b> / $3 stocks"],
-    [/최고 (강한매수|강한다중|다중신호) \+(\d)일/g, "best: $1 +$2d"],
+    [/최고 (매수신호|기회신호|정밀신호) \+(\d)일/g, "best: $1 +$2d"],
     [/이 종목에 <b>그 신호가 뜬 날<\/b>만 모은 성적이에요\.\s*위: 이길 확률 · 가운데: 평균수익 · 아래: 표본 수\./g, "Only the days <b>this signal appeared</b> on this stock. Top: hit rate · middle: average return · bottom: cases."],
     [/전체 승률과 다를 수 있습니다\. <b>전체가 좋아도 이 종목은 다를 수 있어요\.<\/b>/g, "It can differ from the overall rate. <b>A good overall rate does not carry over to this stock.</b>"],
     [/표본 부족은 색으로 구분해요 — (<b[^>]*>)2건 이하 빨강<\/b>, 3~4건 회색\. 한두 건은 한 번만 뒤집혀도 0%↔100%를 오가니 숫자보다 색을 먼저 보세요\./g, "Small samples are colored: $12 or fewer red</b>, 3–4 grey. One result can swing them from 0% to 100%, so check the color first."],
@@ -156,9 +156,9 @@
     [/시장 국면·항복 바닥·실적발표 영향권은 원장과 똑같이 뺐지만, 생존 편향은 남습니다\./g, "Market-phase, capitulation and earnings days are excluded as in the ledger, but survivorship bias remains."],
     [/실적발표 영향권도 빼지 못했습니다\./g, "Earnings days could not be excluded."],
     [/위 검증표\(원장 (\d+)거래일\)와 직접 비교하지 마세요\./g, "Do not compare it directly with the $1-day ledger table."],
-    [/(강한매수)/g, "Strong Buy"],
-    [/(강한다중)/g, "Strong Multi"],
-    [/(다중신호|다중 신호)/g, "Multi Signal"],
+    [/(매수신호)/g, "Buy signal"],
+    [/(기회신호)/g, "Opportunity signal"],
+    [/(정밀신호)/g, "Precision signal"],
     [/전날 저가보다 낮게 시작했어요\./g, "Opened below the previous low."],
     [/전날 고가보다 높게 시작했어요\./g, "Opened above the previous high."],
     [/장중 고점에서 밀렸고/g, "Fell from the day's high,"],
@@ -192,7 +192,7 @@
     if (!x || s.earnings_hold) return null;
     const S = x.S, R = M.xRows(S), k = topKey(x), c = shape(s), I = idOf(s), rk = recKey(x) || "strong", h5 = ((M.recOf(s) || {})[rk] || {})[5];
     return [
-      ["buy", "매수 신호", "Buy signal", !!k],
+      ["buy", "켜진 신호", "Signal", !!k],
       ["today", "오늘의 신호", "Today's signal", S.tUn ? null : R.up.length > 0],
       ["cs", "캔들 신호", "Candle signal", S.cUn ? null : S.cBull && R.dupC ? "dup" : !!S.cBull],
       ["shape", "캔들 모양", "Candle shape", c ? c.v[0] === "g" : null],
@@ -250,7 +250,7 @@
   }
   function sigLine(s, x) {
     if (s._benchmark) return T("지수라서 종목 신호는 만들지 않아요", "Index — no stock signals");
-    const k = topKey(x); if (!k) return T("최근 3거래일 안에 켜진 매수 신호가 없어요", "No buy signal in the last 3 trading days");
+    const k = topKey(x); if (!k) return T("최근 3거래일 안에 켜진 신호가 없어요", "No signal in the last 3 trading days");
     return `${dot(k === "gold" ? "gd" : "b")}<b class="${k === "gold" ? "gd" : ""}" data-noi18n>${L(k)}</b><span data-noi18n>${M.onStr(x.on[k], k === "gold")}</span>`;
   }
   function card(s) {
@@ -438,7 +438,7 @@
     [/^(\S+?)는 20일선 위예요\. .+$/, "20일선 위 — $1"],
     [/^담은 (\d+)종목이 전부 20일선 위예요\. .+$/, "담은 $1종목이 모두 20일선 위예요."],
     [/^(\d+)종목 중 (\d+)개가 20일선 위라 .+$/, "$1종목 중 $2개가 20일선 위예요."],
-    [/^강한매수가 (\d+)종목이나 되네요\.$/, "강한매수가 $1종목이에요."],
+    [/^매수신호가 (\d+)종목이나 되네요\.$/, "매수신호가 $1종목이에요."],
     [/^(\d+)개 테마에 나눠 담아서 .+$/, "$1개 테마에 나눠 담아 한쪽으로 쏠리지 않았어요."],
     [/^시장\(QQQ\)도 20일선 위 .+$/, "시장(QQQ)도 20일선 위예요."],
     [/^담은 종목들은 가까운 20일 저항까지 .+$/, "가까운 저항 가격까지 5% 넘게 남아 있어요."],
@@ -503,7 +503,7 @@
     const L0 = LS.map(q => q[0]), got = L0.filter(s => idOf(s));
     const idr = got.map(s => { const F4 = M.idFlow(s, idOf(s)); return F4 ? one(s, `<span data-noi18n>${E(F4.q.map(z => `${z[1]}: ${z[2]}`).join(" · "))}</span>`) : ""; }).join("");
     const fr = L0.filter(s => !s._benchmark), fd = fr.map(s => [s, M.intraday(s)]), days = [...new Set(fd.filter(q => q[1]).map(q => q[1].day))], hs = fd.filter(q => q[1] && q[1].sig && !(q[1].day < q[0].last_date)), done = fd.filter(q => q[1] && q[1].scanned && !(q[1].day < q[0].last_date)).length, anyB = fr.some(idBusy);
-    const fh = K("VWAP|30분|15분|5분", "VWAP|30m|15m|5m").split("|"), flow = !fr.length ? "" : `<div class="cu-fl" data-noi18n><table><thead><tr><th scope="col">${K("장중 흐름", "Intraday")}</th>${fh.map(v => `<th scope="col">${v}</th>`).join("")}</tr></thead><tbody>${fd.map(q => { const F4 = q[1] ? M.idFlow(q[0], q[1]) : null, e = CU.idErr.get(q[0].ticker); return `<tr><th scope="row">${E(Bk.name(q[0]))}${F4 && (days.length > 1 || F4.old) ? `<small>${md(F4.day)}${F4.old ? K(" 자료", " data") : ""}</small>` : ""}</th>${F4 ? F4.q.map(z => `<td class="${z[3]}" title="${E(z[2])}">${E(z[4])}</td>`).join("") : `<td colspan="4" class="z">${e === "…" ? K("불러오는 중", "loading") : e ? K("미확인 · 장중 자료를 받지 못했어요", "n/a · could not load") : K("미확인", "n/a")}</td>`}</tr>`; }).join("")}</tbody></table>${hs.map(q => `<p class="on">${dot("b")}${E(Bk.name(q[0]))} ${N(q[1].sig.nm)} <b>${(+q[1].sig.hit).toFixed(1)}%</b>${q[1].sig.n ? ` · ${nf(q[1].sig.n)}${K("건", " cases")}` : ""}${q[1].sig.at ? ` · ${E(q[1].sig.at)}` : ""}</p>`).join("")}${days.length || (done && !hs.length) ? `<p>${[days.length === 1 ? `${md(days[0])} ${fd.some(q => q[1] && q[1].open) ? K("장중 기준", "in session") : K("마지막 거래일 기준", "last session")}` : "", hs.length || anyB ? "" : done ? K("적중률 55% 이상인 장중 매수 신호는 없었어요", "no intraday buy signal with a hit rate of 55% or more") : K("장중 매수 신호는 확인하지 못했어요", "intraday buy signals could not be checked"), done && fd.some(q => q[1] && q[1].pend) ? K("업종 비교 조건은 미확인", "sector-peer condition not checked") : ""].filter(Boolean).join(" · ")}</p>` : ""}${!anyB && fd.some(q => !q[1]) ? `<button type="button" class="lk" data-cu-ida>${K("장중 자료 다시 받기", "Load intraday data")}</button>` : ""}</div>`;
+    const fh = K("VWAP|30분|15분|5분", "VWAP|30m|15m|5m").split("|"), flow = !fr.length ? "" : `<div class="cu-fl" data-noi18n><table><thead><tr><th scope="col">${K("장중 흐름", "Intraday")}</th>${fh.map(v => `<th scope="col">${v}</th>`).join("")}</tr></thead><tbody>${fd.map(q => { const F4 = q[1] ? M.idFlow(q[0], q[1]) : null, e = CU.idErr.get(q[0].ticker); return `<tr><th scope="row">${E(Bk.name(q[0]))}${F4 && (days.length > 1 || F4.old) ? `<small>${md(F4.day)}${F4.old ? K(" 자료", " data") : ""}</small>` : ""}</th>${F4 ? F4.q.map(z => `<td class="${z[3]}" title="${E(z[2])}">${E(z[4])}</td>`).join("") : `<td colspan="4" class="z">${e === "…" ? K("불러오는 중", "loading") : e ? K("미확인 · 장중 자료를 받지 못했어요", "n/a · could not load") : K("미확인", "n/a")}</td>`}</tr>`; }).join("")}</tbody></table>${hs.map(q => `<p class="on">${dot("b")}${E(Bk.name(q[0]))} ${N(q[1].sig.nm)} <b>${(+q[1].sig.hit).toFixed(1)}%</b>${q[1].sig.n ? ` · ${nf(q[1].sig.n)}${K("건", " cases")}` : ""}${q[1].sig.at ? ` · ${E(q[1].sig.at)}` : ""}</p>`).join("")}${days.length || (done && !hs.length) ? `<p>${[days.length === 1 ? `${md(days[0])} ${fd.some(q => q[1] && q[1].open) ? K("장중 기준", "in session") : K("마지막 거래일 기준", "last session")}` : "", hs.length || anyB ? "" : done ? K("적중률 55% 이상인 장중 신호는 없었어요", "no intraday signal with a hit rate of 55% or more") : K("장중 신호는 확인하지 못했어요", "intraday signals could not be checked"), done && fd.some(q => q[1] && q[1].pend) ? K("업종 비교 조건은 미확인", "sector-peer condition not checked") : ""].filter(Boolean).join(" · ")}</p>` : ""}${!anyB && fd.some(q => !q[1]) ? `<button type="button" class="lk" data-cu-ida>${K("장중 자료 다시 받기", "Load intraday data")}</button>` : ""}</div>`;
     const pos = Q.A.map(a => one(a.s, `<span data-noi18n>${E(a.zone.t)}${a.key ? ` · ${L(a.key)}${a.kind ? ` · ${E(a.kind)}` : ""}` : ""}</span>`)).join(""), rec = Q.A.filter(a => !a.s._benchmark).map(a => one(a.s, `<span data-noi18n>${a.hn ? K(`${a.rl} 뒤 5거래일 ${Math.round(a.hn.rate)}% · ${a.hn.n}건${a.hn.n < 15 ? " · 표본 부족" : ""}`, `${a.rl}, 5 days ${Math.round(a.hn.rate)}% · ${a.hn.n} cases${a.hn.n < 15 ? " · few" : ""}`) : K("기록 없음", "no record")}</span>`)).join("");
     const eco = Q.A.map(a => { const q = a.basis.find(z => z.k === "ec"); return q && q.t ? one(a.s, `<span data-noi18n>${E(q.t)}</span>`) : ""; }).join(""), th = [...Q.cats].map(c => `${N(c[0] || "–")} <span data-noi18n>${c[1]}/${n}</span>`).join(" · "), er = Q.A.map(a => { const q = a.basis.find(z => z.k === "er"); return q && q.t ? one(a.s, `<span data-noi18n>${E(q.t)}</span>`) : ""; }).join("");
     const evr = Q.A.map(a => { const q = a.basis.find(z => z.k === "ev"); return q && q.t ? one(a.s, `<span data-noi18n>${E(q.t)}</span>`) : ""; }).join("");

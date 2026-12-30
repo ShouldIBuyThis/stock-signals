@@ -112,7 +112,7 @@ html[data-theme="dark"] .hx-ic{--ib:rgba(255,255,255,.09)}html[data-theme="dark"
 .hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin:18px 0 0;padding:12px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hx-go::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 0 auto;border:solid var(--oe-text-tertiary);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
 .hx-go span{min-width:0}.hx-go b{display:block;font-size:15px;font-weight:600}.hx-go small{display:block;font-size:12px;line-height:1.5;color:var(--oe-text-secondary)}
-.hx-go:active{opacity:.6}.hx-go+.hx-f{margin-top:0}
+.hx-go:active{opacity:.6}.hx-go+.hx-f,.hx-pyw+.hx-go{margin-top:0}
 .hx-key{font-style:normal;font-size:12px;font-weight:700;line-height:1.6;border-radius:999px;padding:0 9px;background:rgba(250,204,21,.22);color:#8a6508;white-space:nowrap}
 .hx-n>summary>span{flex:1}
 .hx-rt{flex:none;font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--oe-text-primary);white-space:nowrap}
@@ -213,7 +213,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     try {
       const BT = (typeof VALID_BT !== "undefined" && VALID_BT && VALID_BT.table) ? VALID_BT : null, T = BT && BT.table, H = 3;
       if (!T) return null;
-      const base = T.baseline && T.baseline[H], rows = [["강한다중", T.strict], ["다중신호", T.multi], ["강한매수", T.strongBuy]]
+      const base = T.baseline && T.baseline[H], rows = [["기회신호", T.strict], ["정밀신호", T.multi], ["매수신호", T.strongBuy]]
         .map(([lab, o]) => ({ lab, c: o && o[H] })).filter(x => x.c && x.c.n && x.c.rate != null && base && base.rate != null)
         .map(x => Object.assign(x, { d: x.c.rate - base.rate })).filter(x => x.c.n >= 50 && x.d >= 5).sort((a, b) => b.d - a.d);
       return { BT, base, rows };
@@ -228,7 +228,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
         const base = R.base, rows = R.rows;
         const yrs = Math.max(1, Math.round(BT.days / 245));
         top = rows.length ? (() => { const x = rows[0];
-          return `<div class="hx-top">${hero({ win: x.c.rate, base: base.rate, d: x.d, lab: "이 신호", name: `${x.lab} 신호`, what: `신호가 뜬 날 종가에 사서 ${H}거래일 뒤 오른 비율` })}
+          return `<div class="hx-top">${hero({ win: x.c.rate, base: base.rate, d: x.d, lab: "이 신호", name: x.lab, what: `신호가 뜬 날 종가에 사서 ${H}거래일 뒤 오른 비율` })}
             <div>${meta([["검증 표본", nf(x.c.n) + "건", grade(x.c.n)], ["예측 기간", "+" + H + "거래일", ""], ["검증 구간", yrs + "년 백테스트", E(BT.from) + " ~ " + E(BT.to), 1]])}
             ${rows.length > 1 ? `<p class="hx-t">같은 기준을 넘은 다른 신호 · ${rows.slice(1).map(y => `${y.lab} ${y.c.rate}% (${nf(y.c.n)}건)`).join(" · ")}</p>` : ""}</div></div>`; })()
           : `<div class="hx-no"><b>지금은 대표로 내세울 신호가 없어요.</b> 표본 50건 이상이면서 기준선보다 5%p 이상 높은 신호만 대표로 보여 드려요.</div>`;
@@ -253,7 +253,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     { ko: "3년", en: "3 years", w: "2023-12-26 ~ 2026-12-09", b: [742, 56.1, 57.8, 57.3, 60.4], down3: [57, 63.2, 59.6, 61.4, 71.9], vxn: [33, 66.7, 66.7, 57.6, 69.7], bottomVxn: [96, 56.2, 53.1, 54.2, 58.3], multi: [27, 70.4, 66.7, 66.7, 74.1], down2: [143, 60.1, 62.9, 61.5, 66.4], bottom: [197, 51.8, 54.3, 55.8, 58.9] },
     { ko: "5년", en: "5 years", w: "2021-12-23 ~ 2026-12-09", b: [1245, 53.7, 55.0, 56.2, 57.4], down3: [114, 63.2, 54.4, 60.5, 61.4], vxn: [136, 53.7, 50.7, 50.0, 52.2], bottomVxn: [194, 54.6, 52.1, 56.2, 57.7], multi: [89, 60.7, 56.2, 57.3, 53.9], down2: [270, 57.8, 58.5, 59.6, 58.1], bottom: [391, 52.2, 53.2, 58.6, 58.8] }];
   const CD = { down3: ["3일 이상 연속 하락", "3+ straight down days"], vxn: ["VXN 28 이상에서 꺾임", "VXN 28+ turning down"], bottomVxn: ["바닥권 + VXN 꺾임", "Washed-out breadth + VXN down"], multi: ["강한 조건 2개 이상 겹침", "2+ strong conditions at once"], down2: ["2일 연속 하락", "2 straight down days"], bottom: ["바닥권(20일선 위 종목 30% 미만)", "Washed-out breadth (<30% above 20-day)"] };
-  const GR = { multi: ["강한다중", "Strong Multi"], s2: ["강한 매수 우위", "Strong Buy edge"], s1: ["매수 우위", "Buy edge"], base: ["평소 상승률", "Any day"] };
+  const GR = { multi: ["기회신호", "Opportunity signal"], s2: ["큰 매수 우위", "Big buy edge"], s1: ["매수 우위", "Buy edge"], base: ["평소 상승률", "Any day"] };
   let QH = 3;
   function cData(h) {
     if (typeof QQQ_FACTS === "undefined") return null;
@@ -274,12 +274,12 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       <div class="hq-seg" role="group" aria-label="${K("며칠 뒤", "Days later")}">${HZ.map(h => `<button type="button" data-hq="${h}" aria-pressed="${h === QH}">${h}${K("일", "d")}</button>`).join("")}</div>
       <p class="hq-cap">${K("나스닥100 ETF가 <b class=\"hq-h\">" + QH + "거래일</b> 뒤 올라 있던 비율이에요. 지난 기록이고 앞으로 오를 확률이 아니에요.", "Share of times the Nasdaq-100 ETF was higher <b class=\"hq-h\">" + QH + " trading days</b> later. Past record, not a forecast.")}</p>
       <div class="hq-g">${d.rows.map(r => `<div class="hq-r${r.k === c ? " on" : ""}" data-k="${r.k}"><div class="t"><b>${K(GR[r.k][0], GR[r.k][1])}</b>${r.k === c ? `<em>${K("지금 여기", "now")}</em>` : ""}${r.k === "base" ? "" : `<em class="no">${K("검증 미통과", "not validated")}</em>`}<span class="v num"></span></div><div class="k" role="img"><i></i>${r.k === "base" ? "" : "<u></u>"}</div><small></small></div>`).join("")}</div>
-      <p class="hq-key">${K("세로선은 평소 상승률이에요. 강한 매수 우위의 막대는 조건 3개 중 가장 낮은 값부터 가장 높은 값까지예요. 신뢰구간이 아니에요.", "The tick is the any-day rate. The Strong Buy edge bar runs from the lowest to the highest of its three conditions; it is not a confidence interval.")}</p>
-      <table class="hq-t"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("오른 비율", "Rose")}</th><th>${K("평소 대비", "vs any day")}</th><th>${K("표본", "Cases")}</th></tr></thead><tbody>${cRows(d).map(k => `<tr data-c="${k}"${d.on.includes(k) ? ' class="on"' : ""}><td>${k === "multi" ? K("강한다중: ", "Strong Multi: ") : ""}${K(CD[k][0], CD[k][1])}</td><td class="num"></td><td class="num"></td><td class="num">${d.F[k].n}${K("건", "")}${d.F[k].n < 30 ? `<small>${K("부족", "few")}</small>` : d.F[k].n < 50 ? `<small>${K("방향만", "direction")}</small>` : ""}</td></tr>`).join("")}</tbody></table>
+      <p class="hq-key">${K("세로선은 평소 상승률이에요. 큰 매수 우위의 막대는 조건 3개 중 가장 낮은 값부터 가장 높은 값까지예요. 신뢰구간이 아니에요.", "The tick is the any-day rate. The Big buy edge bar runs from the lowest to the highest of its three conditions; it is not a confidence interval.")}</p>
+      <table class="hq-t"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("오른 비율", "Rose")}</th><th>${K("평소 대비", "vs any day")}</th><th>${K("표본", "Cases")}</th></tr></thead><tbody>${cRows(d).map(k => `<tr data-c="${k}"${d.on.includes(k) ? ' class="on"' : ""}><td>${k === "multi" ? K("기회신호: ", "Opportunity signal: ") : ""}${K(CD[k][0], CD[k][1])}</td><td class="num"></td><td class="num"></td><td class="num">${d.F[k].n}${K("건", "")}${d.F[k].n < 30 ? `<small>${K("부족", "few")}</small>` : d.F[k].n < 50 ? `<small>${K("방향만", "direction")}</small>` : ""}</td></tr>`).join("")}</tbody></table>
       <p class="hq-key">${K("대표 성과 기준: 3거래일 뒤 기록이 평소보다 5%p 이상 · 앞뒤 절반 모두 통과 · 표본 15건 이상. ", "Headline rules at 3 days: 5+ points over any day, both halves, 15+ cases. ")}${E(d.F.window).replace("거래일", K("거래일", " trading days"))}</p>
-      ${fold(K("검증 기간별로 비교", "Compare test periods"), K("기존 기록 · 3년 · 5년", "original · 3 years · 5 years"), `<div class="hx-sc"><table class="hq-t hq-w"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("기존 기록", "Original")}</th>${QW.map(w => `<th>${K(w.ko, w.en)}</th>`).join("")}</tr></thead><tbody>${["b"].concat(cRows(d), cRows(d).includes("down2") ? [] : ["down2"]).map(k => `<tr data-w="${k}"><td>${k === "b" ? K("평소 상승률", "Any day") : (k === "multi" ? K("강한다중: ", "Strong Multi: ") : "") + K(CD[k][0], CD[k][1])}</td><td class="num"></td>${QW.map(() => `<td class="num"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      ${fold(K("검증 기간별로 비교", "Compare test periods"), K("기존 기록 · 3년 · 5년", "original · 3 years · 5 years"), `<div class="hx-sc"><table class="hq-t hq-w"><thead><tr><th>${K("조건", "Condition")}</th><th>${K("기존 기록", "Original")}</th>${QW.map(w => `<th>${K(w.ko, w.en)}</th>`).join("")}</tr></thead><tbody>${["b"].concat(cRows(d), cRows(d).includes("down2") ? [] : ["down2"]).map(k => `<tr data-w="${k}"><td>${k === "b" ? K("평소 상승률", "Any day") : (k === "multi" ? K("기회신호: ", "Opportunity signal: ") : "") + K(CD[k][0], CD[k][1])}</td><td class="num"></td>${QW.map(() => `<td class="num"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
         <p class="hq-key">${K(`같은 산식을 최신 자료로 다시 센 값이에요. 3년은 ${QW[0].w}, 5년은 ${QW[1].w}. 바닥권 조건은 지금 관심종목으로 다시 세어 기존 기록과 건수가 달라요.`, `The same rules recounted on newer data. 3 years: ${QW[0].w}; 5 years: ${QW[1].w}. Breadth conditions were recounted on the current watchlist, so counts differ from the original.`)}</p>
-        <p class="hq-key"><b>${K("5년으로 늘리면 평소와의 차이가 크게 줄어요.", "Over five years the edge shrinks a lot.")}</b> ${K("3거래일 뒤 기준으로 대표 성과 기준을 5년에서도 넘은 조건은 없었어요. 다음 날 기록은 3일 이상 연속 하락(63%)과 강한다중(61%)이 평소(54%)보다 높았어요.", "At 3 days, no condition met the headline rules over five years. The next-day rate was higher after 3+ straight down days (63%) and Strong Multi (61%) than on any day (54%).")}</p>`)}
+        <p class="hq-key"><b>${K("5년으로 늘리면 평소와의 차이가 크게 줄어요.", "Over five years the edge shrinks a lot.")}</b> ${K("3거래일 뒤 기준으로 대표 성과 기준을 5년에서도 넘은 조건은 없었어요. 다음 날 기록은 3일 이상 연속 하락(63%)과 기회신호(61%)이 평소(54%)보다 높았어요.", "At 3 days, no condition met the headline rules over five years. The next-day rate was higher after 3+ straight down days (63%) and Opportunity signal (61%) than on any day (54%).")}</p>`)}
       ${t ? fold(K("기존 상세 검증표", "Original detailed table"), K("원래 표 그대로", "unchanged"), `<div class="hx-inner hx-sc">${t}</div>`) : ""}</section>`;
   }
   /* 숫자와 막대를 부드럽게 바꾼다. 움직임을 줄인 기기에서는 바로 바꾼다 */
@@ -299,7 +299,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hq]"); if (!b) return; const h = +b.dataset.hq; if (h === QH) return; const o = QH; QH = h; cPaint(b.closest(".hx-sh"), o); });
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.open && d.getAttribute && d.getAttribute("data-hx") === "C") cPaint(d.closest(".hx-sh")); }, true);
   /* 줄 오른쪽 한 마디 — 3거래일 뒤 기록. 대표 성과가 아니라 '과거 기록'임을 함께 적는다 */
-  const keyC = () => { const d = cData(3); if (!d) return ["", "", 0]; const s = d.rows.find(r => r.k === "s2").r; return [`${s[0]}~${s[1]}%`, `<span data-noi18n>${K(`강한 매수 우위 · 평소 ${d.b}% · 검증 미통과`, `Strong Buy edge · any day ${d.b}% · not validated`)}</span>`, 0]; };
+  const keyC = () => { const d = cData(3); if (!d) return ["", "", 0]; const s = d.rows.find(r => r.k === "s2").r; return [`${s[0]}~${s[1]}%`, `<span data-noi18n>${K(`큰 매수 우위 · 평소 ${d.b}% · 검증 미통과`, `Big buy edge · any day ${d.b}% · not validated`)}</span>`, 0]; };
 
   /* ── 묶기 — 줄 하나는 옵션·경제 접힘 줄 규격(48px + 꺾쇠). key = 화면 자료에서 읽은 짧은 한 마디 ── */
   /* 줄 아이콘 — 전부 같은 크기의 선형 그림(2026-12-26). 색은 묶음 뜻: 블루=기술·안내, 샴페인 골드=황금신호, 민트=상승 사례·추세, 보라=실물경제, 회색=상세 설명 */
@@ -310,6 +310,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     A: ["vio", '<path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/>'],
     B: ["blue", '<path d="M7 4v3M7 14v3M17 7v3M17 17v3"/><rect x="4.800" y="7" width="4.400" height="7" rx="1"/><rect x="14.800" y="10" width="4.400" height="7" rx="1"/>'],
     C: ["mint", '<path d="M3.500 18c3.500 0 4-6.500 7.500-6.500S15.500 14 20.500 6"/><path d="M3.500 21h17" opacity=".45"/>'],
+    pyr: ["vio", '<path d="M12 3.500 21 20H3z"/><path d="M9 9h6M6 14.500h12"/>'],
     robot: ["blue", '<rect x="5" y="8" width="14" height="11" rx="3.500"/><path d="M12 8V4.500M9.500 13v1.500M14.500 13v1.500M2.800 12.500v3M21.200 12.500v3"/>'],
     hv: ["blue", '<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M10.300 9.200v5.600l4.700-2.800z" fill="currentColor"/>'],
     way: ["gray", '<path d="M12 20v-6M12 14c0-4-6-3-6-8M12 14c0-4 6-3 6-8"/><path d="M3.700 8.200 6 5.500l2.300 2.700M15.700 8.200 18 5.500l2.300 2.700"/>'],
@@ -353,8 +354,8 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const rest = (rs, pick) => { const r = (rs || []).filter(x => !pick.has(key(x))), d = (rs || []).map(x => x.date).sort(), up = r.filter(x => x.ret > 1).length, dn = r.filter(x => x.ret < -1).length;
       return up + dn ? `<p class="hx-rest">이 밖에 3거래일 뒤 1% 넘게 오른 사례 ${up}건 · 내린 사례 ${dn}건 (${E(idMDsafe(d[0]))}~${E(idMDsafe(d[d.length - 1]))} 기록)</p>` : ""; };
     const sR = ((v && v._phaseRows || {}).strongBuy || {})[3];
-    let out = sHtml ? fold(`${mini("strong")}강한매수`, sN ? `대표 ${sN}건` : "", wrap(sHtml + rest(sR, new Set(used)))) : "";
-    if (v) [[x => x.tier === 1, "strict", "강한다중", (v._strict || {})[3]], [() => true, "multi", "다중신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
+    let out = sHtml ? fold(`${mini("strong")}매수신호`, sN ? `대표 ${sN}건` : "", wrap(sHtml + rest(sR, new Set(used)))) : "";
+    if (v) [[x => x.tier === 1, "strict", "기회신호", (v._strict || {})[3]], [() => true, "multi", "정밀신호", (v.multi || {})[3]]].forEach(([f, ic, nm, st]) => {
       let cards = "", n = 0; const mine = new Set();
       try {
         const ok = rows.filter(x => f(x) && x.ret > 1 && !gold.has(x.ticker + "|" + x.date) && !used.has(key(x))).sort((a, b) => b.ret - a.ret);
@@ -371,11 +372,23 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   /* 2026-12-25 사용자 지시 "모든 도움말 기본 접힘, 한 번에 한 항목만 펼치기, 영상은 펼친 후 재생할 때만 로딩".
      한 번에 한 항목만 펼친다 — 같은 단계에서 다른 줄을 열면 먼저 열려 있던 줄은 닫는다. 닫힐 때는 안쪽에 열어 둔 것도 같이 닫아, 다시 열면 접힌 상태로 시작한다.
      위쪽 줄이 닫히며 누른 줄이 화면 밖으로 밀리지 않게, 누른 줄의 화면 위치를 그대로 지킨다(스크롤 보정). */
-  let hvP = null, hvOpen = true, rbOpen = false;
+  let hvP = null, hvOpen = true, rbOpen = false, pyOpen = false, pyP = null, pySel = null;
+  /* 신호 4단계 한눈에 보기 — 펼칠 때만 sig-pyramid.js를 받는다(값은 이미 화면에 있는 것만 읽는다) */
+  const pyMount = () => {
+    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=1"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+    get().then(() => { const el = document.getElementById("hxPyr"); if (el && window.sigPyramid) { window.sigPyramid(el, pySel); pySel = null; } }).catch(() => { const el = document.getElementById("hxPyr"); if (el) el.innerHTML = `<p class="hx-no">${window.__LANG === "en" ? "Could not load. Close and open this row again." : "불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요."}</p>`; });
+  };
+  /* 첫 화면의 신호 설명 창에서 넘어오는 길 — 도움말을 열고 이 줄을 펼친 뒤 그 신호 층을 고른다 */
+  window.hxPyramid = k => {
+    pySel = k || null; pyOpen = true; const tab = document.querySelector('#tabs [data-tab="help"]'); if (state.tab !== "help" && tab) tab.click();
+    let n = 0; const go = () => { const d = document.querySelector('.hx-sh [data-hx="pyr"]'); if (!d) { if (n++ < 40) setTimeout(go, 50); return; }
+      if (!d.open) d.open = true; else pyMount(); const y = d.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({ top: Math.max(0, y) }); const s = d.querySelector("summary"); if (s) s.focus({ preventScroll: true }); };
+    setTimeout(go, 0);
+  };
   /* 모의매매 로봇(실험실) — 펼칠 때만 robot-ui.js가 화면·기록을 받는다. 안쪽은 따로 그린 영역이라 여기의 '하나만 펼치기'가 닿지 않는다 */
   const rbMount = () => { const el = document.getElementById("hxRobot"); if (el && window.__robotUi) window.__robotUi.help(el); };
   const hvMount = () => {
-    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=6"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
+    const get = () => hvP || (hvP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hv-list.js?v=7"; sc.onload = ok; sc.onerror = () => { hvP = null; no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxHv"); if (el && !el.dataset.on && window.hvList) { el.dataset.on = "1"; window.hvList(el); } }).catch(() => { });
   };
   document.addEventListener("toggle", e => {
@@ -383,6 +396,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const root = d.closest(".hx-sh"); if (!root) return;
     if (d.getAttribute("data-hx") === "hv") { hvOpen = d.open; if (d.open) hvMount(); return; }   /* STEP 영상은 기본 펼침(2026-12-26). 다른 줄을 열어도 닫지 않고, 목록만 받는다 — 재생 엔진·장면은 카드를 눌러 재생할 때 그 편만 받는다 */
     if (d.getAttribute("data-hx") === "robot") { rbOpen = d.open; if (d.open) rbMount(); }
+    if (d.getAttribute("data-hx") === "pyr") { pyOpen = d.open; if (d.open) pyMount(); }
     if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }
     const up = d.parentElement.closest("details"), top0 = d.getBoundingClientRect().top;
     root.querySelectorAll("details[open]").forEach(o => { if (o !== d && o.getAttribute("data-hx") !== "hv" && !o.contains(d) && o.parentElement.closest("details") === up) o.open = false; });
@@ -402,7 +416,9 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const rest = kids.filter(k => k !== guest && k !== gold && k !== valid);
     if (!gold && !valid && !rest.length) return origHtml;   // 알아볼 구역이 없으면 손대지 않는다
     css();
-    let rows = recoRow(), sHtml = "", sN = 0;
+    const en = window.__LANG === "en", py = `<div class="hx-pyw" data-noi18n>${row("pyr", en ? "The 4 signals at a glance" : "신호 4단계 한눈에 보기", "", en ? "Tap a layer for its meaning and past record" : "층을 누르면 뜻과 과거 기록이 나와요", `<div id="hxPyr"></div>`, "hx-py", "", pyOpen)}</div>`;
+    if (pyOpen) setTimeout(pyMount, 0);
+    let rows = py + recoRow(), sHtml = "", sN = 0;
     if (window.__robotUi) { rows += row("robot", "모의매매 로봇 (실험실)", "", "지금이니 기능을 이렇게 써서 모의로 사고팔아 봤어요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */

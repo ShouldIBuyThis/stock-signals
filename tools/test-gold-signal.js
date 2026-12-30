@@ -1,6 +1,6 @@
 /* 🏆 황금신호 · 장바구니 ⏱ 장중 마지막 신호 브라우저 시험 — 가짜 중계 서버(합성 5분봉).
    사용: (저장소에서 python3 -m http.server 8765) node tools/test-gold-signal.js
-   확인: 부제 문구 · 후보 = (강한매수|다중|💡) ∩ 상승 캔들패턴 · 장중 판정 = idMtf() 재생과 일치 · 일봉 날짜 뒤 봉은 안 씀 ·
+   확인: 부제 문구 · 후보 = (매수신호|정밀|💡) ∩ 상승 캔들패턴 · 장중 판정 = idMtf() 재생과 일치 · 일봉 날짜 뒤 봉은 안 씀 ·
          후보만 호출(≤20) · 🏆는 세 조건 충족 종목만 · 장바구니 ⏱ 줄 · 도움말 세 가지 · 페이지 오류 0 */
 const { chromium } = require('playwright');
 function gen(t, lastDay){
@@ -28,13 +28,13 @@ function gen(t, lastDay){
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(1500);
   LD = await pg.evaluate(() => Object.fromEntries(allStocks().map(s => [String(s.ticker).toUpperCase(), s.last_date])));
-  /* 실제 원장 기준 후보 수(오늘 0일 수 있음)를 먼저 세고, 화면 모양 시험을 위해 패턴이 뜬 몇 종목을 '강한매수'로 가정한다(시험 안에서만) */
+  /* 실제 원장 기준 후보 수(오늘 0일 수 있음)를 먼저 세고, 화면 모양 시험을 위해 패턴이 뜬 몇 종목을 '매수신호'로 가정한다(시험 안에서만) */
   const real = await pg.evaluate(() => SB_GOLD.cands.map(c => c.s.ticker + '(' + c.tier + ')'));
   console.log(`ℹ️ 실제 오늘 후보 ${real.length}종목 ${real.join(',')}`);
   /* 국장 쪽은 그날 원장에 상승 캔들패턴이 뜬 국장 종목을 골라 가정한다(2026-12-18: 069500.KS 고정이었다가 그날 패턴이 없으면 원장 탓에 실패하던 낡은 시험 수정) */
   const krPick = await pg.evaluate(() => { const orig = window.sbDailyTier, up = s => sbItemsFor(s, { main: true }).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue'));
     const kr = allStocks().filter(s => s._kr && !state.hidden.includes(s.ticker) && up(s)).slice(0, 2).map(s => s.ticker), pick = new Set(['APLD', 'AMAT', 'NOW', 'MU', 'MSFT', ...kr]);
-    window.sbDailyTier = (s, mm) => pick.has(s.ticker) ? '강한매수' : orig(s, mm);
+    window.sbDailyTier = (s, mm) => pick.has(s.ticker) ? '매수신호' : orig(s, mm);
     window.__bulb = false; window.qqqBulbOn = () => window.__bulb; SB_GOLD.m.clear(); render(); return kr; });
   const noBulb = await pg.evaluate(() => SB_GOLD.cands.map(c => c.s.ticker));
   if (krPick.length) ok(noBulb.length > 0 && noBulb.every(t => /\.(KS|KQ)$/.test(t)), `나스닥 💡 아닌 날: 미장 후보 없음 · 국장만 (${noBulb.join(',')} · 가정한 국장 ${krPick.join(',')})`);
@@ -42,7 +42,7 @@ function gen(t, lastDay){
   await pg.evaluate(() => { window.__bulb = true; SB_GOLD.m.clear(); render(); }); seen.length = 0;
   await pg.waitForFunction(() => !SB_GOLD.run && SB_GOLD.cands.every(c => SB_GOLD.m.has(sbGoldKey(c.s))), null, { timeout: 30000 });
   const sub = await pg.textContent('.sb-board .section-h .sub');
-  ok(/일봉 종가 기준/.test(sub) && /강한매수와 캔들패턴/.test(sub) && /황금신호/.test(sub), `부제: ${sub}`);
+  ok(/일봉 종가 기준/.test(sub) && /매수신호와 캔들패턴/.test(sub) && /황금신호/.test(sub), `부제: ${sub}`);
   const R = await pg.evaluate(() => {
     let mm = new Map(currentMultiRanked().map(x => [x.ticker, x]));
     const list = allStocks().filter(s => (state.market === "all" || (state.market === "kr" ? s._kr : !s._kr)) && !state.hidden.includes(s.ticker));
@@ -60,7 +60,7 @@ function gen(t, lastDay){
     const gold = [...document.querySelectorAll('.sb-gold .sb-goldrow.on .sb-go')].map(e => e.dataset.rankgoto);
     return { exp, got, chk, gold, note: (document.querySelector('.sb-gold .sb-note') || {}).textContent || '' };
   });
-  ok(R.got.length > 0 && JSON.stringify(R.exp.slice().sort()) === JSON.stringify(R.got.slice().sort()), `후보 ${R.got.length}종목 = (강한매수|다중|💡) ∩ 상승 캔들패턴 독립 계산: ${R.got.join(',')}`);
+  ok(R.got.length > 0 && JSON.stringify(R.exp.slice().sort()) === JSON.stringify(R.got.slice().sort()), `후보 ${R.got.length}종목 = (매수신호|정밀|💡) ∩ 상승 캔들패턴 독립 계산: ${R.got.join(',')}`);
   ok(R.chk.every(c => c.same), `장중 마지막 ▲ 판정 = idMtf() 독립 재생과 일치 (${R.chk.map(c => c.t + ':' + (c.st || 'none')).join(' ')})`);
   ok(R.chk.every(c => c.future), `가짜 자료에 일봉 날짜 다음 세션이 있어도 그 봉은 쓰지 않음(lastDay = 일봉 날짜)`);
   ok(JSON.stringify(R.gold.slice().sort()) === JSON.stringify(R.chk.filter(c => c.ok).map(c => c.t).sort().map(t => R.got.find(g => g.toUpperCase() === t))), `🏆 표시 = 그날 ▲ 있는 종목만 (${R.gold.join(',') || '없음'} · 충족 ${R.chk.filter(c => c.ok).length})`);

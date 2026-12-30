@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   if (window.__robotUi || window.__LANG === "en") return;
-  const V = "?v=1", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/", E = t => { const i = document.createElement("i"); i.textContent = t; return i.innerHTML; };
+  const V = "?v=2", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/", E = t => { const i = document.createElement("i"); i.textContent = t; return i.innerHTML; };
   const LOG = "backtest/robot-log.json", GUIDE = "backtest/robot-guide.json", CROSS = "backtest/robot-cross.json", DASH = "backtest/econ_dash.json";
   const kit = window.__aiKit, P = document.getElementById("aiPanel"), narrow = () => !matchMedia("(min-width:1024px)").matches;
   const say = t => { if (typeof toast === "function") toast(t); };
@@ -15,7 +15,7 @@
   /* ── 받기 ── */
   let CSS = "", sheet = null, guideP = null, allP = null, Q = null, X = null;
   const js = (u, has) => has() ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = u + V; s.onload = () => (has() ? ok() : no(new Error(u))); s.onerror = () => { s.remove(); no(new Error(u)); }; document.head.appendChild(s); });
-  const get = (u, o) => fetch(u, o).then(r => { if (!r.ok) throw new Error(u); return r; }), json = u => get(u + V).then(r => r.json());
+  const get = (u, o) => fetch(u, o).then(r => { if (!r.ok) throw new Error(u); return r; }), json = u => get(u + V).then(r => r.text()).then(t => JSON.parse(typeof SN === "function" ? SN(t) : t));
   const guide = () => guideP || (guideP = js("robot-guide.js", () => typeof RobotGuide !== "undefined").catch(e => { guideP = null; throw e; }));
   /* 경제 요약은 첫 화면이 받아 둔 것을 쓰고, 없으면 같은 순서(저장소 최신 → 사이트)로 받는다 */
   const dash = () => { const M = window.__muKit; if (M && M.MU.eco) return Promise.resolve(M.MU.eco); return get(RAW + DASH, { cache: "no-cache" }).then(r => r.json()).catch(() => get(DASH, { cache: "no-cache" }).then(r => r.json())).catch(() => null); };

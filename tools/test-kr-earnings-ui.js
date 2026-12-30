@@ -6,6 +6,8 @@ const ROOT = path.resolve(__dirname, '..'), TY = { '.html': 'text/html; charset=
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 let n = 0, bad = 0; const ok = (t, c, d = '') => { n++; if (!c) { bad++; console.log('실패', t, String(d).slice(0, 400)); } };
 const SIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'signals.json'))), KR = SIG.stocks.filter(s => /\.K[SQ]$/.test(s.ticker)).map(s => s.ticker);
+/* 2026-12-30부터 실제 자료에도 국장 예정일이 들어온다 — 시험은 시험용 날짜만 보도록 국장 일정과 집계를 먼저 비운다(자료 파일은 그대로) */
+SIG.stocks.filter(s => /\.K[SQ]$/.test(s.ticker) && s.earnings).forEach(s => { s.earnings = null; s.earnings_hold = false; }); if (SIG.calendar_status) delete SIG.calendar_status.kr; const NONE = JSON.stringify(SIG);
 /* 자료 모양은 main.py fetch_kr_earnings()가 만드는 것과 같다 */
 const fake = (hold) => { const d = JSON.parse(JSON.stringify(SIG)), D = [['207940.KS', '2027-01-20'], ['009150.KS', '2027-01-21'], ['005930.KS', '2027-01-27'], ['005935.KS', '2027-01-27'], ['000660.KS', '2027-01-27'], ['064350.KS', '2027-01-28', false], ['006400.KS', '2027-02-02'], ['105560.KS', '2027-02-04'], ['034730.KS', '2027-03-16']]; let m = 0;
   D.forEach(([t, dt, e = true]) => { const s = d.stocks.find(x => x.ticker === t); if (!s) return; m++; s.earnings = { date: dt, timing: 'UNKNOWN', timing_raw: '', market: 'KR', estimated: e, source: 'Yahoo calendarEvents', hold_dates: ['2027-01-26', '2027-01-27', '2027-01-28'], event_session: dt, release_session: '2027-01-29', release_open_kst: '2027-01-29 09:00 KST' };
@@ -21,7 +23,7 @@ const read = () => ({ hit: JSON.stringify(Object.entries(tickerHitRanks()).map((
   const cal = async (p, mk = 'all') => { await p.evaluate(m => { state.tab = 'all'; state.market = m; state.sort = 'hold'; render(); }, mk); await p.waitForTimeout(300); };
   const T0 = '2026-12-30T07:10:00Z', T1 = '2027-01-26T23:00:00Z', now = fake(false), hold = fake(true);
   await Promise.all([
-    (async () => { const a = await open({ at: T0 }), b = await open({ sig: now, at: T0 }), c = await open({ sig: hold, at: T1 }); const [x, y, z] = [await a.evaluate(read), await b.evaluate(read), await c.evaluate(read)];
+    (async () => { const a = await open({ sig: NONE, at: T0 }), b = await open({ sig: now, at: T0 }), c = await open({ sig: hold, at: T1 }); const [x, y, z] = [await a.evaluate(read), await b.evaluate(read), await c.evaluate(read)];
       ok('날짜만 들어오면 적중률·표본·순위·등급 변화 0', x.hit === y.hit && x.ord.join() === y.ord.join() && x.g === y.g); ok('보류여도 적중률·표본·등급 계산은 그대로', x.hit === z.hit && x.g === z.g);
       const H = ['005930.KS', '005935.KS', '000660.KS']; ok('보류 종목만 순위에서 빠짐(미장 보류와 같은 규칙)', H.every(t => x.ord.includes(t) && !z.ord.includes(t)) && z.ord.length === x.ord.length - 3, [x.ord.length, z.ord.length]);
       ok('국장에는 미장 통계 표시(연속 음봉)를 붙이지 않음', await c.evaluate(() => allStocks().filter(s => s._kr).every(s => earnStreakMark(s) === '')));

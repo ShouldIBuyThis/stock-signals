@@ -7,7 +7,7 @@
  * 잃지 않았는지** 확인하는 게 목적이다. 승률표만 보면 이걸 놓친다.
  *
  * 판정
- *   ✅ 강한매수(등급5)로 잡힘        — 보존됨
+ *   ✅ 매수신호(등급5)로 잡힘        — 보존됨
  *   🔶 매수관심(등급4)까지만          — 부분 보존 (화면에는 뜨지만 초록뱃지 아님)
  *   ❌ 중립(등급3)                    — 놓침
  *
@@ -127,15 +127,15 @@ function verdict(row, rank){
   if(!row) return ['❔', '데이터 없음', ''];
   const g = row.sig.grade;
   const r = rank[row.ticker];
-  const tag = r ? (r._multiStrict || r._multiTier===1 ? '💡 강한다중' : '🔵 일반다중')
-                : (g>=5 ? '🟢 강한매수' : g===4 ? '△ 매수관심' : '· 중립');
+  const tag = r ? (r._multiStrict || r._multiTier===1 ? '💡 기회신호' : '🔵 정밀신호')
+                : (g>=5 ? '🟢 매수신호' : g===4 ? '△ 매수관심' : '· 중립');
   const which = [row.sig.pullGrade===5 ? '추세' : null, row.sig.revGrade===5 ? '반등' : null].filter(Boolean).join('+')
              || (row.sig.pullGrade===4 ? '추세관심' : row.sig.revGrade===4 ? '반등관심' : '—');
   return [g>=5 ? '✅' : g===4 ? '🔶' : '❌', tag, which];
 }
 
 console.log('보존 사례 회귀 검사 — 배포 산식이 지금도 잡는가');
-console.log('✅ 강한매수(등급5) · 🔶 매수관심(등급4)까지만 · ❌ 중립\n');
+console.log('✅ 매수신호(등급5) · 🔶 매수관심(등급4)까지만 · ❌ 중립\n');
 console.log('     티커        날짜         판정          경로       +1일    +3일    +5일   설명');
 console.log('  ' + '─'.repeat(112));
 let ok=0, part=0, miss=0, gone=0;

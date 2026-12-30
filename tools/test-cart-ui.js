@@ -101,7 +101,7 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패
   const gx = async en => {
     const p = await open(390, en), t = `390px${en ? ' EN' : ''}`, [A] = p.tk;
     const v = await p.evaluate(() => { const L = [...document.querySelectorAll('.cu-s')].map(a => { const s = allStocks().find(q => q.ticker === a.dataset.t), c = candleLabel(s), q = a.querySelector('.cu-q'); return { x: !!a.querySelector('.cu-xl b'), shape: !c || (c.light && /\((좋음|보통|주의|나쁨|good|neutral|caution|bad)\)/.test(q.innerText)) }; });
-      const T = ['황금신호', '강한다중', '다중신호', '강한매수', 'Golden signal', 'Strict Multi', 'Multi signal', 'Strong Buy'], one = [...document.querySelectorAll('.cu-s .cu-sg')].every(e => T.filter(k => e.textContent.replace(/강한 매수/g, '강한매수').includes(k)).length <= 1), g = document.querySelector('.cu-gb'), li = [...g.children].map(e => e.querySelectorAll('li').length || e.querySelectorAll('p').length);
+      const T = ['황금신호', '기회신호', '정밀신호', '매수신호', 'Golden signal', 'Opportunity signal', 'Precision signal', 'Buy signal'], one = [...document.querySelectorAll('.cu-s .cu-sg')].every(e => T.filter(k => e.textContent.includes(k)).length <= 1), g = document.querySelector('.cu-gb'), li = [...g.children].map(e => e.querySelectorAll('li').length || e.querySelectorAll('p').length);
       return { L, one, li, zero: window.__cuKit.CU.idAuto.size, seen: document.querySelector('.cu-end').getBoundingClientRect().top < innerHeight }; });
     ok(`${t} 접힌 카드마다 교차 여부 · 캔들 모양(좋음/주의)`, v.L.every(z => z.x && z.shape), JSON.stringify(v.L));
     ok(`${t} 종목마다 대표 신호 하나 · 긍정·주의는 각각 최대 3개`, v.one && v.li.length === 2 && v.li.every(n => n <= 3), JSON.stringify([v.one, v.li]));

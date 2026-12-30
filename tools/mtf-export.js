@@ -23,7 +23,7 @@ page.runInPage(`this.__run = j => { const RAW = JSON.parse(j); state.data = norm
     uni.forEach(r => { const hs = r._hs, i = r._i, kr = /\\.(KS|KQ)$/.test(r.ticker);
       const f = n => hs[i+n] && has(hs[i+n].price) ? +((hs[i+n].price / r.price - 1) * 100).toFixed(3) : null;
       const tier = sbDailyTier(r, mm); let bull = false; try { bull = sbItemsFor(r, {main:true}).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue')); } catch(e){}
-      const gold = !!tier && bull && (kr ? (has(r.bb_pos) && r.bb_pos <= 10) : (QT[d] === 3 || tier === '💡 강한다중'));
+      const gold = !!tier && bull && (kr ? (has(r.bb_pos) && r.bb_pos <= 10) : (QT[d] === 3 || /^💡/.test(tier || '')));
       let trim = []; try { trim = [...new Set(prTrimSrc(r).map(x => x.k))]; } catch(e){}
       const ph = r.market_level || 'none', g5 = r.sig.grade === 5;
       out.push([r.ticker, d, ph, g5 ? 1 : 0, g5 && r.sig.revGrade === 5 ? 1 : 0, g5 && ph === 'caution' && !kr ? 1 : 0, gold ? 1 : 0, trim.join('|'),
