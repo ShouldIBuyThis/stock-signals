@@ -173,7 +173,7 @@
     '20일 평균 대비': 'vs 20-day average', '🕯 캔들·패턴 신호': '🕯 Candle & pattern signals', '3일~2주 관점': '3-day to 2-week view',
     '📈 그래프 보기': '📈 View chart', '📈 실제 차트 보기': '📈 View actual chart', '📈 실제 캔들 차트 보기': '📈 View actual candle chart',
     /* 등급·판정 라벨 */
-    '매수신호': 'Buy signal', '매수관심': 'Buy Watch', '중립': 'Neutral', '관망': 'Wait', '보류': 'On hold', '기회신호': 'Opportunity signal',
+    '매수신호': 'Buy signal', '매수관심': 'Buy Watch', '중립': 'Neutral', '불안': 'Unstable', '안정': 'Stable', '음감마·고변동': 'negative gamma · high volatility', '양감마': 'positive gamma', '관망': 'Wait', '보류': 'On hold', '기회신호': 'Opportunity signal',
     '💡 기회신호': '💡 Opportunity signal', '정밀신호': 'Precision signal', '정밀': 'Precision', '종합': 'Overall', '추세': 'Trend', '반등': 'Rebound',
     '거래량': 'Volume', '테마': 'Theme', '살 만함': 'Worth buying', '사지 마': "Don't buy", '비중 줄이기': 'Reduce', '조금 팔기': 'Trim',
     '중립 · 참고': 'Neutral · reference', '연구 후보 · 관망': 'Research candidate · wait', '매수 검토': 'Consider buying', '매매 참고': 'Trading reference',
