@@ -277,6 +277,41 @@ shot('07-fold-dark')
 sh('cmd uimode night no')
 time.sleep(2)
 
+# ── 7-2. 좁은 칸(펼친 바탕화면의 4×4가 이 폭) + 긴 이름·네 종류 신호가 한꺼번에 있을 때 — 잘리는 글자가 없어야 한다
+def put(xml):
+    """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
+    sh('input keyevent KEYCODE_HOME')
+    time.sleep(1.5)
+    sh(f"run-as {PK} sh -c 'kill -9 $(pidof {PK})'")
+    open('/tmp/w.xml', 'w', encoding='utf8').write(xml)
+    adb('push', '/tmp/w.xml', '/data/local/tmp/w.xml')
+    sh(f"chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml")
+
+
+NARROW = ['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,300,310,0;4,300,140,0', '8,320,400,0;4,320,165,0']
+for i, s in enumerate(NARROW):
+    board(s)
+    shot(f'13-narrow-{i + 1}')
+raw = sh(f'run-as {PK} cat shared_prefs/w.xml')
+raw = raw[raw.index('<?xml'):]
+r = ET.fromstring(raw)
+node = next(n for n in r.iter('string') if n.get('name') == 'snap')
+z = json.loads(node.text)
+z['n'].update(strict=3, all=z['n']['all'] + 3)
+z['st'][0]['n'] = '크라우드스트라이크 홀딩스'
+z['ai'].update(top=['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '금융(은행·카드)'], last={'signal': '2026-12-31', 'picks': ['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '바이오'], 'n': 14, 'ret': -11.23, 'done': False})
+z['th']['kr'][0] = ['반도체 소재·부품', '+12.55%']
+node.text = json.dumps(z, ensure_ascii=False)
+put("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + ET.tostring(r, encoding='unicode'))
+for i, s in enumerate(['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,350,420,0;4,350,190,0', '8,350,420,1;4,350,190,1', '2,165,185,0;2,165,185,1']):
+    board(s)
+    if i == 0:
+        ok('시험용 긴 값이 화면에 나옴', bool(find('AI 인프라(서버·냉각)', ui())))
+    shot(f'14-long-{i + 1}')
+put(raw)
+board('8,380,430,0;4,380,190,0')
+ok('시험용 값을 되돌림', {k: v for k, v in json.loads(prefs()['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
+
 # ── 8. 눌러서 이동
 def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
     board(big)
