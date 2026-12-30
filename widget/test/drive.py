@@ -27,14 +27,31 @@ def ok(name, cond, info=''):
         bad.append(name)
 
 
-def shot(n, crop=None):
+def grab():
+    """지금 화면. 안드로이드 17 가상 기기는 기기 안에서 화면을 찍으면 그림 장치가 멈춰서 바깥에서 찍는다"""
     for _ in range(4):
-        b = adb('exec-out', 'screencap', '-p', raw=True)
+        if int(re.sub(r'\D', '', sh('getprop ro.build.version.sdk')) or 0) >= 37:
+            d = f'{OUT}/cap/{time.time():.0f}'
+            os.makedirs(d, exist_ok=True)
+            m = adb('emu', 'screenrecord', 'screenshot', d)
+            time.sleep(1)
+            f = [os.path.join(d, x) for x in os.listdir(d)]
+            b = open(f[0], 'rb').read() if f else b''
+            if not b:
+                print('CAP', m.strip()[:200], flush=True)
+        else:
+            b = adb('exec-out', 'screencap', '-p', raw=True)
         i = b.find(b'\x89PNG')
         if i >= 0 and len(b) > 5000:
-            break
+            return Image.open(io.BytesIO(b[i:])).convert('RGB')
         time.sleep(3)
-    im = Image.open(io.BytesIO(b[i:])).convert('RGB')
+    return Image.new('RGB', (100, 100))
+
+
+def shot(n, crop=None):
+    im = grab()
+    if im.width < 200:
+        return ok('화면 찍기 ' + n, False)
     if crop:
         im = im.crop(crop)
     im.save(f'{OUT}/{n}.webp', quality=80)
@@ -117,8 +134,7 @@ def fold(on):
 
 def ink(n):
     """그 글자의 가장 진한 점(0~255) — 흐리게 표시됐는지 본다"""
-    b = adb('exec-out', 'screencap', '-p', raw=True)
-    return Image.open(io.BytesIO(b[b.find(b'\x89PNG'):])).convert('L').crop(n['b']).getextrema()[0]
+    return grab().convert('L').crop(n['b']).getextrema()[0]
 
 
 # ── 준비
@@ -261,7 +277,7 @@ def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
     r = wait(lambda: next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None), wait_s, 1)
     time.sleep(2.5)
     r = next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None)
-    H = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', raw=True))).size[1]
+    H = int(re.findall(r'cur=\d+x(\d+)', sh('dumpsys window displays'))[0])
     ok('이동: ' + name, bool(a) and bool(r) and r['b'][1] < H * .75, r and f"'{(r['t'] or r['d'])[:24]}' 위치 {r['b'][1]}/{H}")
     shot('08-go-' + name)
 
