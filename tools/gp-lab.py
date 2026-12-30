@@ -201,7 +201,7 @@ def line(f):
 
 
 def freq(E, C, g, cs):
-    e = E["ev"]; k = {"미국 주식": (e["kind"] == "주식") & (e["m"] == "US"), "한국 주식": (e["kind"] == "주식") & (e["m"] == "KR"), "일반 ETF": e["kind"] == "일반", "레버리지": e["kind"] == "레버리지"}[g]; m = (k & e["watch"] & (e["day"] >= 20220101)).to_numpy()
+    e = E["ev"]; k = {"미국 주식": (e["kind"] == "주식") & (e["m"] == "US"), "한국 주식": (e["kind"] == "주식") & (e["m"] == "KR"), "일반 ETF": e["kind"] == "일반", "레버리지": e["kind"] == "레버리지"}[g]; m = (k & e["watch"] & (e["day"] >= 20220101)).to_numpy(bool).copy()
     for c in cs: m &= C[c][1]
     return float(m.sum() / 5), float(e["day"].to_numpy()[m].size and np.unique(e["day"].to_numpy()[m]).size / 5)
 
