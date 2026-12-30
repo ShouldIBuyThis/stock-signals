@@ -251,135 +251,139 @@ rows = [x['t'] for x in us if x['id'] in ('nm', 'pr', 'ch', 'kd')]
 print('ROWS', rows)
 print('TEXTS', [x['t'] for x in us if x['t']])
 
-system('2')
-# ── 2. 바뀐 것이 없을 때의 수동 새로고침 — 표시만 물어보고 끝
-s1, before = nlog(), p['ok']
-tap(again(us))
-p2 = wait(lambda: (lambda x: x if x.get('ok', 0) > before else None)(prefs()), 40)
-n = net(s1)
-ok('바뀐 것 없으면 받지 않음', bool(p2) and n[3] == 0 and n[2] == 4, f'요청 {n}')
-if not p2:
-    look('새로고침 뒤 응답 없음')
-    print('PREFS', {k: v for k, v in prefs().items() if k != 'snap'}, re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)), sh('dumpsys jobscheduler ' + PK + ' | grep -iE "unsatisfied|quota|bucket" | head -8'))
+# --second = 새로 켠 기기에서 접은 화면·이동·붙이기·예약만 본다(가상 기기 메모리가 모자라 한 번에 끝까지 못 갈 때 둘로 나눔)
+if '--second' in sys.argv:
+    ok('접은 화면으로 바뀜', fold(True))
+else:
+    system('2')
+    # ── 2. 바뀐 것이 없을 때의 수동 새로고침 — 표시만 물어보고 끝
+    s1, before = nlog(), p['ok']
+    tap(again(us))
+    p2 = wait(lambda: (lambda x: x if x.get('ok', 0) > before else None)(prefs()), 40)
+    n = net(s1)
+    ok('바뀐 것 없으면 받지 않음', bool(p2) and n[3] == 0 and n[2] == 4, f'요청 {n}')
+    if not p2:
+        look('새로고침 뒤 응답 없음')
+        print('PREFS', {k: v for k, v in prefs().items() if k != 'snap'}, re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)), sh('dumpsys jobscheduler ' + PK + ' | grep -iE "unsatisfied|quota|bucket" | head -8'))
 
-system('3')
-# ── 3. 인터넷·사이트 장애 — 이전 자료 유지 + 실패 표시
-open(OVER + '/DOWN', 'w').close()
-tap(again(ui()))
-p3 = wait(lambda: (lambda x: x if x.get('fail', 0) > x.get('ok', 0) else None)(prefs()), 60)
-time.sleep(1.5)
-ok('실패해도 이전 자료 유지', bool(p3) and p3['snap'] == p['snap'], p3 and p3.get('why'))
-us = ui()
-ok('실패 표시', bool(find('갱신 실패 · 이전 자료', us)) and bool(find('눌러서 다시 받기', us)))
-ok('실패 때도 종목 보임', bool(find(S['st'][0]['n'], us)))
-shot('03-fail-light')
-faint = ink(find(S['st'][0]['n'], us))
-print('JOBS', re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)))
-
-system('4')
-# ── 4. 다시 연결 + 자료 변경(시험용 값: 실제 픽 3개 선정 · 로봇 보유 중) — '다시 받기' 줄을 눌러 받기
-e = json.load(open(ROOT + '/backtest/econ_dash.json'))
-for c in e['core']:
-    if c.get('title', '').startswith('AI 종합'):
-        c['abstain'] = False
-        for i, r in enumerate(c['rows']):
-            r['pick'] = i < 3
-        c.setdefault('live', {}).update({'from': '2026-12-18', 'weeks': 3, 'rest': 2, 'last': {'signal': '2026-12-31', 'picks': [{'name': r['name'], 'ret': 1.0} for r in c['rows'][:3]], 'n': 4, 'h': 60, 'done': False, 'ret': 1.23}})
-json.dump(e, open(OVER + '/backtest/econ_dash.json', 'w'), ensure_ascii=False)
-f = json.load(open(ROOT + '/backtest/robot-forward.json'))
-for i in list(f['acc'])[:2]:
-    f['acc'][i]['held'] = [{'t': 'X'}]
-json.dump(f, open(OVER + '/backtest/robot-forward.json', 'w'), ensure_ascii=False)
-os.remove(OVER + '/DOWN')
-tap(find('눌러서 다시 받기', us))
-p4 = wait(lambda: (lambda x: x if x.get('ok', 0) > p3['fail'] else None)(prefs()), 90)
-ok('다시 받기로 새 자료 받음', bool(p4) and p4['snap'] != p['snap'])
-time.sleep(2)
-us = ui()
-ok('이번 주 픽 표시', bool(find('이번 주 픽 · ', us)))
-ok('최근 실제 픽 선정일·수익률·경과일', bool(find('최근 실제 픽 12.31', us)) and bool(find('+1.23% · 4거래일', us)))
-ok('로봇 보유 중 표시', bool(find('2개 보유 중', us)))
-shot('04-pick-test')
-n1 = ink(find(S['st'][0]['n'], us))
-ok('이전 자료는 흐리게, 새 자료를 받으면 다시 진하게', faint > n1 + 40, f'{faint} → {n1}')
-for x in ('econ_dash.json', 'robot-forward.json'):
-    os.remove(f'{OVER}/backtest/{x}')
-
-system('5')
-# ── 5. 일부 자료만 실패(로봇 기록) — 그 칸만 이전 자료
-json.dump({}, open(OVER + '/backtest/robot-forward.json', 'w'))
-os.makedirs(OVER + '/backtest', exist_ok=True)
-tap(again(ui()))
-p5 = wait(lambda: (lambda x: x if x.get('read', 0) > p4['read'] else None)(prefs()), 90)
-print('PART', p5 and {k: json.loads(p5['snap']).get(k) for k in ('rbOld', 'aiOld')}, p5 and json.dumps(json.loads(p5['snap'])['rb'], ensure_ascii=False)[:300])
-us = ui()
-q5 = p5 and json.loads(p5['snap'])
-ok('로봇 기록만 못 받으면 그 칸은 이전 값 + 이전 자료 표시', bool(q5) and q5.get('rbOld') is True and q5['rb'] == json.loads(p4['snap'])['rb'] and not q5.get('aiOld') and bool(find('이전 자료', us, exact=True)))
-time.sleep(1.5)
-shot('05-part')
-os.remove(OVER + '/backtest/robot-forward.json')
-tap(again(ui()))
-p6 = wait(lambda: (lambda x: x if x.get('read', 0) > (p5 or p4)['read'] else None)(prefs()), 90)
-ok('원래 자료로 복귀', bool(p6) and {k: v for k, v in json.loads(p6['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
-
-system('6')
-# ── 6. 다크 모드 — 다시 받지 않고 색만 바뀐다
-s6 = nlog()
-sh('cmd uimode night yes')
-time.sleep(4)
-shot('06-open-dark')
-ok('다크 전환에 통신 없음', nlog() == s6)
-sh('cmd uimode night no')
-time.sleep(2)
-
-system('7')
-# ── 7. 접은 화면 크기
-ok('접은 화면으로 바뀜', fold(True))
-for i, s in enumerate(['8,380,430,0;4,380,190,0', '8,380,430,1;4,380,190,1', '8,336,366,0;4,336,165,0;2,160,165,0;2,160,165,1', '8,336,366,1;4,336,140,0;2,150,135,0;2,150,135,1']):
-    board(s)
-    shot(f'07-fold-{i + 1}')
-sh('cmd uimode night yes')
-time.sleep(3)
-board('8,380,430,0;4,380,190,0')
-shot('07-fold-dark')
-sh('cmd uimode night no')
-time.sleep(2)
-
-system('7-2')
-# ── 7-2. 좁은 칸(펼친 바탕화면의 4×4가 이 폭) + 긴 이름·네 종류 신호가 한꺼번에 있을 때 — 잘리는 글자가 없어야 한다
-def put(xml):
-    """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
-    sh('input keyevent KEYCODE_HOME')
+    system('3')
+    # ── 3. 인터넷·사이트 장애 — 이전 자료 유지 + 실패 표시
+    open(OVER + '/DOWN', 'w').close()
+    tap(again(ui()))
+    p3 = wait(lambda: (lambda x: x if x.get('fail', 0) > x.get('ok', 0) else None)(prefs()), 60)
     time.sleep(1.5)
-    sh(f"run-as {PK} sh -c 'kill -9 $(pidof {PK})'")
-    open('/tmp/w.xml', 'w', encoding='utf8').write(xml)
-    adb('push', '/tmp/w.xml', '/data/local/tmp/w.xml')
-    sh(f"chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml")
+    ok('실패해도 이전 자료 유지', bool(p3) and p3['snap'] == p['snap'], p3 and p3.get('why'))
+    us = ui()
+    ok('실패 표시', bool(find('갱신 실패 · 이전 자료', us)) and bool(find('눌러서 다시 받기', us)))
+    ok('실패 때도 종목 보임', bool(find(S['st'][0]['n'], us)))
+    shot('03-fail-light')
+    faint = ink(find(S['st'][0]['n'], us))
+    print('JOBS', re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)))
+
+    system('4')
+    # ── 4. 다시 연결 + 자료 변경(시험용 값: 실제 픽 3개 선정 · 로봇 보유 중) — '다시 받기' 줄을 눌러 받기
+    e = json.load(open(ROOT + '/backtest/econ_dash.json'))
+    for c in e['core']:
+        if c.get('title', '').startswith('AI 종합'):
+            c['abstain'] = False
+            for i, r in enumerate(c['rows']):
+                r['pick'] = i < 3
+            c.setdefault('live', {}).update({'from': '2026-12-18', 'weeks': 3, 'rest': 2, 'last': {'signal': '2026-12-31', 'picks': [{'name': r['name'], 'ret': 1.0} for r in c['rows'][:3]], 'n': 4, 'h': 60, 'done': False, 'ret': 1.23}})
+    json.dump(e, open(OVER + '/backtest/econ_dash.json', 'w'), ensure_ascii=False)
+    f = json.load(open(ROOT + '/backtest/robot-forward.json'))
+    for i in list(f['acc'])[:2]:
+        f['acc'][i]['held'] = [{'t': 'X'}]
+    json.dump(f, open(OVER + '/backtest/robot-forward.json', 'w'), ensure_ascii=False)
+    os.remove(OVER + '/DOWN')
+    tap(find('눌러서 다시 받기', us))
+    p4 = wait(lambda: (lambda x: x if x.get('ok', 0) > p3['fail'] else None)(prefs()), 90)
+    ok('다시 받기로 새 자료 받음', bool(p4) and p4['snap'] != p['snap'])
+    time.sleep(2)
+    us = ui()
+    ok('이번 주 픽 표시', bool(find('이번 주 픽 · ', us)))
+    ok('최근 실제 픽 선정일·수익률·경과일', bool(find('최근 실제 픽 12.31', us)) and bool(find('+1.23% · 4거래일', us)))
+    ok('로봇 보유 중 표시', bool(find('2개 보유 중', us)))
+    shot('04-pick-test')
+    n1 = ink(find(S['st'][0]['n'], us))
+    ok('이전 자료는 흐리게, 새 자료를 받으면 다시 진하게', faint > n1 + 40, f'{faint} → {n1}')
+    for x in ('econ_dash.json', 'robot-forward.json'):
+        os.remove(f'{OVER}/backtest/{x}')
+
+    system('5')
+    # ── 5. 일부 자료만 실패(로봇 기록) — 그 칸만 이전 자료
+    json.dump({}, open(OVER + '/backtest/robot-forward.json', 'w'))
+    os.makedirs(OVER + '/backtest', exist_ok=True)
+    tap(again(ui()))
+    p5 = wait(lambda: (lambda x: x if x.get('read', 0) > p4['read'] else None)(prefs()), 90)
+    print('PART', p5 and {k: json.loads(p5['snap']).get(k) for k in ('rbOld', 'aiOld')}, p5 and json.dumps(json.loads(p5['snap'])['rb'], ensure_ascii=False)[:300])
+    us = ui()
+    q5 = p5 and json.loads(p5['snap'])
+    ok('로봇 기록만 못 받으면 그 칸은 이전 값 + 이전 자료 표시', bool(q5) and q5.get('rbOld') is True and q5['rb'] == json.loads(p4['snap'])['rb'] and not q5.get('aiOld') and bool(find('이전 자료', us, exact=True)))
+    time.sleep(1.5)
+    shot('05-part')
+    os.remove(OVER + '/backtest/robot-forward.json')
+    tap(again(ui()))
+    p6 = wait(lambda: (lambda x: x if x.get('read', 0) > (p5 or p4)['read'] else None)(prefs()), 90)
+    ok('원래 자료로 복귀', bool(p6) and {k: v for k, v in json.loads(p6['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
+
+    system('6')
+    # ── 6. 다크 모드 — 다시 받지 않고 색만 바뀐다
+    s6 = nlog()
+    sh('cmd uimode night yes')
+    time.sleep(4)
+    shot('06-open-dark')
+    ok('다크 전환에 통신 없음', nlog() == s6)
+    sh('cmd uimode night no')
+    time.sleep(2)
+
+    system('7')
+    # ── 7. 접은 화면 크기
+    ok('접은 화면으로 바뀜', fold(True))
+    for i, s in enumerate(['8,380,430,0;4,380,190,0', '8,380,430,1;4,380,190,1', '8,336,366,0;4,336,165,0;2,160,165,0;2,160,165,1', '8,336,366,1;4,336,140,0;2,150,135,0;2,150,135,1']):
+        board(s)
+        shot(f'07-fold-{i + 1}')
+    sh('cmd uimode night yes')
+    time.sleep(3)
+    board('8,380,430,0;4,380,190,0')
+    shot('07-fold-dark')
+    sh('cmd uimode night no')
+    time.sleep(2)
+
+    system('7-2')
+    # ── 7-2. 좁은 칸(펼친 바탕화면의 4×4가 이 폭) + 긴 이름·네 종류 신호가 한꺼번에 있을 때 — 잘리는 글자가 없어야 한다
+    def put(xml):
+        """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
+        sh('input keyevent KEYCODE_HOME')
+        time.sleep(1.5)
+        sh(f"run-as {PK} sh -c 'kill -9 $(pidof {PK})'")
+        open('/tmp/w.xml', 'w', encoding='utf8').write(xml)
+        adb('push', '/tmp/w.xml', '/data/local/tmp/w.xml')
+        sh(f"chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml")
 
 
-NARROW = ['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,300,310,0;4,300,140,0', '8,320,400,0;4,320,165,0']
-for i, s in enumerate(NARROW):
-    board(s)
-    shot(f'13-narrow-{i + 1}')
-raw = sh(f'run-as {PK} cat shared_prefs/w.xml')
-raw = raw[raw.index('<?xml'):]
-r = ET.fromstring(raw)
-node = next(n for n in r.iter('string') if n.get('name') == 'snap')
-z = json.loads(node.text)
-z['n'].update(strict=3, all=z['n']['all'] + 3)
-z['st'][0]['n'] = '크라우드스트라이크 홀딩스'
-z['ai'].update(top=['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '금융(은행·카드)'], last={'signal': '2026-12-31', 'picks': ['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '바이오'], 'n': 14, 'ret': -11.23, 'done': False})
-z['th']['kr'][0] = ['반도체 소재·부품', '+12.55%']
-node.text = json.dumps(z, ensure_ascii=False)
-put("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + ET.tostring(r, encoding='unicode'))
-for i, s in enumerate(['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,350,420,0;4,350,190,0', '8,350,420,1;4,350,190,1', '2,165,185,0;2,165,185,1']):
-    board(s)
-    if i == 0:
-        ok('시험용 긴 값이 화면에 나옴', bool(redo('긴 값', lambda: wait(lambda: find('AI 인프라(서버·냉각)', ui()), 60) or board(s))))
-    shot(f'14-long-{i + 1}')
-put(raw)
-board('8,380,430,0;4,380,190,0')
-ok('시험용 값을 되돌림', {k: v for k, v in json.loads(prefs()['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
+    NARROW = ['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,300,310,0;4,300,140,0', '8,320,400,0;4,320,165,0']
+    for i, s in enumerate(NARROW):
+        board(s)
+        shot(f'13-narrow-{i + 1}')
+    raw = sh(f'run-as {PK} cat shared_prefs/w.xml')
+    raw = raw[raw.index('<?xml'):]
+    r = ET.fromstring(raw)
+    node = next(n for n in r.iter('string') if n.get('name') == 'snap')
+    z = json.loads(node.text)
+    z['n'].update(strict=3, all=z['n']['all'] + 3)
+    z['st'][0]['n'] = '크라우드스트라이크 홀딩스'
+    z['ai'].update(top=['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '금융(은행·카드)'], last={'signal': '2026-12-31', 'picks': ['AI 인프라(서버·냉각)', '소프트웨어·클라우드', '바이오'], 'n': 14, 'ret': -11.23, 'done': False})
+    z['th']['kr'][0] = ['반도체 소재·부품', '+12.55%']
+    node.text = json.dumps(z, ensure_ascii=False)
+    put("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + ET.tostring(r, encoding='unicode'))
+    for i, s in enumerate(['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,350,420,0;4,350,190,0', '8,350,420,1;4,350,190,1', '2,165,185,0;2,165,185,1']):
+        board(s)
+        if i == 0:
+            ok('시험용 긴 값이 화면에 나옴', bool(redo('긴 값', lambda: wait(lambda: find('AI 인프라(서버·냉각)', ui()), 60) or board(s))))
+        shot(f'14-long-{i + 1}')
+    put(raw)
+    board('8,380,430,0;4,380,190,0')
+    ok('시험용 값을 되돌림', {k: v for k, v in json.loads(prefs()['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
 
 system('8')
 # ── 8. 눌러서 이동

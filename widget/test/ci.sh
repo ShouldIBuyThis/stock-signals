@@ -34,6 +34,8 @@ if [ "${LIVE:-}" = 1 ]; then   # 설치용 코드로 실제 사이트를 한 번
   keytool -genkeypair -keystore $O/t.p12 -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=t 2> /dev/null
   $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner sign --ks $O/t.p12 --ks-pass pass:testtest --out $O/live.apk $A
   timeout 500 python3 widget/test/live.py $R $O/live.apk $O 2>&1; E=$?
+elif [ "${WHY:-}" = 1 ]; then   # 시스템이 다시 시작되는 까닭 가리기
+  timeout ${LIMIT:-1500} python3 widget/test/why.py $R $R/$C $O 2>&1; E=$?
 else
   timeout ${LIMIT:-1500} python3 widget/test/drive.py $R $R/$C $O "$@" 2>&1; E=$?
 fi
