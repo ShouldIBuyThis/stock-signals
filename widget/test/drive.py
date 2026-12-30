@@ -105,6 +105,19 @@ def look(why):
     print(sh('logcat -d -b crash | grep -E "Process:|Exception|Error" | tail -12').strip()[:1500], flush=True)
 
 
+SYS = []
+
+
+def system(tag):
+    """가상 기기의 시스템이 중간에 다시 시작됐는지 남긴다 — 앱 문제와 시험 환경 문제를 가르기 위한 기록"""
+    p = sh('pidof system_server').strip()
+    if SYS and SYS[-1] != p:
+        print('SYSTEM 다시 시작됨', tag, SYS[-1], '→', p, '|', sh('dumpsys dropbox | grep -iE "system_server|SYSTEM_RESTART|anr|watchdog|crash" | tail -8').strip()[:900], flush=True)
+        print(sh('for t in system_server_watchdog system_server_crash system_server_anr; do dumpsys dropbox --print $t 2>/dev/null | grep -vE "^$" | head -25 | cut -c1-200; done').strip()[:4000], flush=True)
+    SYS.append(p)
+    return p
+
+
 def tap(n):
     if not n:
         look('누를 곳 없음')
@@ -180,6 +193,7 @@ print(sh(f'appwidget grantbind --package {PK} --user 0').strip())
 print('WEBVIEW', re.sub(r'\s+', ' ', sh('dumpsys webviewupdate | grep "Current WebView"')).strip())
 ALL = '8,350,400,0;8,350,400,1;4,350,185,0;4,350,185,1;2,165,185,0;2,165,185,1'
 
+system('1')
 # ── 1. 첫 설치: 자료를 받는 중 → 받은 뒤
 fold(False)
 s0 = nlog()
@@ -207,6 +221,7 @@ rows = [x['t'] for x in us if x['id'] in ('nm', 'pr', 'ch', 'kd')]
 print('ROWS', rows)
 print('TEXTS', [x['t'] for x in us if x['t']])
 
+system('2')
 # ── 2. 바뀐 것이 없을 때의 수동 새로고침 — 표시만 물어보고 끝
 s1, before = nlog(), p['ok']
 tap(again(us))
@@ -217,6 +232,7 @@ if not p2:
     look('새로고침 뒤 응답 없음')
     print('PREFS', {k: v for k, v in prefs().items() if k != 'snap'}, re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)), sh('dumpsys jobscheduler ' + PK + ' | grep -iE "unsatisfied|quota|bucket" | head -8'))
 
+system('3')
 # ── 3. 인터넷·사이트 장애 — 이전 자료 유지 + 실패 표시
 open(OVER + '/DOWN', 'w').close()
 tap(again(ui()))
@@ -230,6 +246,7 @@ shot('03-fail-light')
 faint = ink(find(S['st'][0]['n'], us))
 print('JOBS', re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)))
 
+system('4')
 # ── 4. 다시 연결 + 자료 변경(시험용 값: 실제 픽 3개 선정 · 로봇 보유 중) — '다시 받기' 줄을 눌러 받기
 e = json.load(open(ROOT + '/backtest/econ_dash.json'))
 for c in e['core']:
@@ -258,6 +275,7 @@ ok('이전 자료는 흐리게, 새 자료를 받으면 다시 진하게', faint
 for x in ('econ_dash.json', 'robot-forward.json'):
     os.remove(f'{OVER}/backtest/{x}')
 
+system('5')
 # ── 5. 일부 자료만 실패(로봇 기록) — 그 칸만 이전 자료
 json.dump({}, open(OVER + '/backtest/robot-forward.json', 'w'))
 os.makedirs(OVER + '/backtest', exist_ok=True)
@@ -274,6 +292,7 @@ tap(again(ui()))
 p6 = wait(lambda: (lambda x: x if x.get('read', 0) > (p5 or p4)['read'] else None)(prefs()), 90)
 ok('원래 자료로 복귀', bool(p6) and {k: v for k, v in json.loads(p6['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
 
+system('6')
 # ── 6. 다크 모드 — 다시 받지 않고 색만 바뀐다
 s6 = nlog()
 sh('cmd uimode night yes')
@@ -283,6 +302,7 @@ ok('다크 전환에 통신 없음', nlog() == s6)
 sh('cmd uimode night no')
 time.sleep(2)
 
+system('7')
 # ── 7. 접은 화면 크기
 ok('접은 화면으로 바뀜', fold(True))
 for i, s in enumerate(['8,380,430,0;4,380,190,0', '8,380,430,1;4,380,190,1', '8,336,366,0;4,336,165,0;2,160,165,0;2,160,165,1', '8,336,366,1;4,336,140,0;2,150,135,0;2,150,135,1']):
@@ -295,6 +315,7 @@ shot('07-fold-dark')
 sh('cmd uimode night no')
 time.sleep(2)
 
+system('7-2')
 # ── 7-2. 좁은 칸(펼친 바탕화면의 4×4가 이 폭) + 긴 이름·네 종류 신호가 한꺼번에 있을 때 — 잘리는 글자가 없어야 한다
 def put(xml):
     """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
@@ -330,6 +351,7 @@ put(raw)
 board('8,380,430,0;4,380,190,0')
 ok('시험용 값을 되돌림', {k: v for k, v in json.loads(prefs()['snap']).items() if k != 'ms'} == {k: v for k, v in S.items() if k != 'ms'})
 
+system('8')
 # ── 8. 눌러서 이동
 def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
     board(big)
@@ -355,8 +377,10 @@ go('brief', lambda u: next((x for x in u if x['id'] == 'say'), None), ['마켓 �
 go('ai', lambda u: find('AI 종합분석 v2', u), ['AI 종합 분석'])
 go('robot', lambda u: find('모의 로봇', u), ['모의매매 로봇', '모의투자'])
 go('theme', lambda u: find('미국 주도 테마', u), ['테마 흐름', '미국 테마', '상승 '])
+system('끝')
 print('CRASH', sh('logcat -d -b crash | tail -30').strip()[:1500])
 
+system('9')
 # ── 9. 실제 바탕화면에 붙이기 (앱 → 붙이기 → 추가)
 def pin(k, label):
     sh(f'am start -W -n {PK}/kr.jigeumini.widget.MainActivity')
@@ -408,6 +432,7 @@ sh('cmd uimode night no')
 w = sh('dumpsys appwidget')
 print('PLACED', [re.sub(r'\s+', ' ', x)[:260] for x in re.findall(r'(\[\d+\] id=\d+[\s\S]{0,700}?)(?=\n  \[|\Z)', w) if 'jigeumini' in x][:14])
 
+system('10')
 # ── 10. 예약: 앱을 닫아도 남고, 다시 켜도 남는다
 sh(f'am kill {PK}')
 j = sh('dumpsys jobscheduler ' + PK)
@@ -435,6 +460,7 @@ if '--reboot' in sys.argv:
     ok('다시 켠 뒤에도 예약 유지', '1' in j and '2' in j, j)
     shot('13-after-reboot')
 
+system('11')
 # ── 11. 모두 떼면 예약도 사라진다
 print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad), f'{time.time() - t0:.0f}초')
 srv.kill()
