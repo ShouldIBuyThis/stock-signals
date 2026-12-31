@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/sc" android:layout_width="match_parent" android:layout_height="28dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-<ImageView android:id="@+id/sc_b" android:layout_width="4dp" android:layout_height="14dp" android:background="@drawable/bar_multi" android:contentDescription="@null"/>
+<ImageView android:id="@+id/sc_b" android:layout_width="4dp" android:layout_height="14dp" android:background="@drawable/bar_info" android:contentDescription="@null"/>
 <TextView style="@style/T.X" android:id="@+id/sc_n" android:textSize="12.5dp" android:layout_marginStart="8dp"/>
 <TextView style="@style/T.S" android:id="@+id/sc_c" android:textSize="12.5dp" android:layout_marginStart="5dp"/>
 <ImageView android:layout_width="0dp" android:layout_height="1dp" android:background="@color/line" android:layout_weight="1" android:layout_marginStart="9dp" android:contentDescription="@null"/>

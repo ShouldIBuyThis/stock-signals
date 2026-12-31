@@ -8,14 +8,14 @@
   <color name="line">#1AFFFFFF</color>
   <color name="blue">#7FB2FF</color>
   <color name="soft">#24324A</color>
-  <color name="gold">#DCC288</color>
-  <color name="strict">#B6A4FF</color>
-  <color name="multi">#8DB6F5</color>
-  <color name="strong">#86D0B0</color>
-  <color name="gb">#C9AE72</color>
-  <color name="sb">#9D8AF0</color>
-  <color name="mb">#6F9EE8</color>
-  <color name="rb">#6FBF9D</color>
+  <color name="gold">#EBC02B</color>
+  <color name="strict">#7EB0EE</color>
+  <color name="multi">#46BD94</color>
+  <color name="strong">#92BD47</color>
+  <color name="gb">#EBC02B</color>
+  <color name="sb">#3576C7</color>
+  <color name="mb">#13815D</color>
+  <color name="rb">#92BD47</color>
   <color name="up">#FF7A7A</color>
   <color name="dn">#7FAAFF</color>
   <color name="cau">#F59A82</color>
@@ -27,6 +27,7 @@
   <color name="well">#273347</color>
   <color name="track">#35425A</color>
   <color name="cb">#F08A74</color>
+  <color name="ib">#6F9EE8</color>
   <color name="nb">#6C7A90</color>
   <color name="pb">#4CC38A</color>
 </resources>

@@ -9,6 +9,6 @@
 <TextView style="@style/T.B" android:id="@+id/gu" android:textSize="12.5dp" android:gravity="end" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="6dp"/>
 </LinearLayout>
 <FrameLayout android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="4dp" android:background="@drawable/bar_well">
-<ImageView android:id="@+id/gf" android:layout_width="4dp" android:layout_height="match_parent" android:background="@drawable/bar_multi" android:contentDescription="@null"/>
+<ImageView android:id="@+id/gf" android:layout_width="4dp" android:layout_height="match_parent" android:background="@drawable/bar_info" android:contentDescription="@null"/>
 </FrameLayout>
 </LinearLayout>

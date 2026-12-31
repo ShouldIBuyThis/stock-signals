@@ -8,14 +8,14 @@
   <color name="line">#ECEEF1</color>
   <color name="blue">#2F74E6</color>
   <color name="soft">#EEF4FC</color>
-  <color name="gold">#8A6C2C</color>
-  <color name="strict">#6446D6</color>
-  <color name="multi">#3A69BD</color>
-  <color name="strong">#33755B</color>
-  <color name="gb">#C2A662</color>
-  <color name="sb">#7D62E4</color>
-  <color name="mb">#5B9BF0</color>
-  <color name="rb">#67B394</color>
+  <color name="gold">#8A6A00</color>
+  <color name="strict">#3576C7</color>
+  <color name="multi">#13815D</color>
+  <color name="strong">#567A1C</color>
+  <color name="gb">#EBC02B</color>
+  <color name="sb">#3576C7</color>
+  <color name="mb">#13815D</color>
+  <color name="rb">#92BD47</color>
   <color name="up">#E5484D</color>
   <color name="dn">#2F6FED</color>
   <color name="cau">#C9502F</color>
@@ -27,6 +27,7 @@
   <color name="well">#F3F6FB</color>
   <color name="track">#E4E9F1</color>
   <color name="cb">#E5825F</color>
+  <color name="ib">#5B9BF0</color>
   <color name="nb">#A9B4C4</color>
   <color name="pb">#4FB388</color>
   <!-- 라이트·다크 같은 색 -->
