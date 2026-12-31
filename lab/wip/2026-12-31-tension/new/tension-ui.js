@@ -49,8 +49,10 @@
   /* ── 눈금 하나에 지금과 과거를 함께 ── */
   const evs = () => J.events.slice().reverse().map(x => ({ k: x.k, day: x.day, name: en ? EV[x.k] || x.n : x.n, b: before(J, x), x }));
   const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], cases = () => S.v === "ev" ? evs() : J.quiet.map(x => ({ k: "q" + x.day, day: x.day, name: K(`${x.day.slice(0, 4)}년 ${+x.day.slice(5, 7)}월`, `${MO[+x.day.slice(5, 7) - 1]} ${x.day.slice(0, 4)}`), sub: K(`${md(x.day)}에 ${x.p} 도달`, `reached ${x.p} on ${md(x.day)}`), b: { p: x.p, real: false }, x }));
+  /* 그래프는 실제 폭으로 그린다 — 폭이 넓어져도 글자 크기는 그대로 */
+  const cw = () => { const b = W.querySelector(".tnsn-b"), c = getComputedStyle(b); return Math.max(260, Math.round(b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))); };
   function scale() {
-    const w = 354, x = p => 6 + (w - 12) * p / 100, L = evs().filter(c => c.b), n = S.now, put = {}, dots = [];
+    const w = cw(), x = p => 6 + (w - 12) * p / 100, L = evs().filter(c => c.b), n = S.now, put = {}, dots = [];
     for (const c of L.slice().sort((a, b) => a.b.p - b.b.p)) { const q = Math.round(x(c.b.p) / 11); put[q] = (put[q] || 0) + 1; dots.push([c, x(c.b.p), 34 - (put[q] - 1) * 11]); }
     const real = L.find(c => c.b.real && c.k === "cuba"), up = real ? 34 - (Math.max(...dots.filter(d => Math.abs(d[1] - x(real.b.p)) < 14).map(d => (34 - d[2]) / 11)) + 1) * 11 : 0;
     return `<svg class="tnsn-sc" viewBox="0 ${Math.min(0, up - 6)} ${w} ${66 - Math.min(0, up - 6)}" role="img" aria-label="${K("긴장도 눈금 위의 지금 값과 과거 사례", "Now and past cases on the tension scale")}"><rect x="6" y="42" width="${w - 12}" height="6" rx="3" fill="var(--line)"/>${[20, 60, 80, 95].map(p => `<rect x="${x(p) - 1}" y="42" width="2" height="6" fill="var(--surface)"/>${n && Math.abs(n.p - p) < 11 ? "" : `<text x="${x(p)}" y="62" text-anchor="middle">${p}</text>`}`).join("")}${
@@ -67,7 +69,7 @@
   /* ── 그래프 ── */
   const line = P => P.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("");
   function tens(c) {
-    const w = 354, h = 118, T = 12, B = 98, G = c.x.g || [], x = d => 24 + (w - 34) * (d + 60) / 120, y = p => B - (B - T) * p / 100; if (G.length < 2) return "";
+    const w = cw(), h = 118, T = 12, B = 98, G = c.x.g || [], x = d => 24 + (w - 34) * (d + 60) / 120, y = p => B - (B - T) * p / 100; if (G.length < 2) return "";
     const R = c.b.real ? (J.site || []).map(s => ({ d: Math.round((new Date(s.d) - new Date(c.day)) / 864e5), p: s.p })).filter(s => s.d >= -60 && s.d <= 60) : [];
     return `<svg class="tnsn-g" viewBox="0 0 ${w} ${h}" data-tng="t" role="img" aria-label="${K("사건 앞뒤 60일의 긴장도", "Tension 60 days before and after")}">${[0, 80, 100].map(p => `<path class="ax" d="M24 ${y(p)}H${w - 10}"${p === 80 ? ' stroke-dasharray="3 3"' : ""}/><text x="0" y="${y(p) + 4}">${p}</text>`).join("")}<path class="ev" d="M${x(0)} ${T - 4}V${B}"/><path class="l" d="${line(G.map(q => [x(q[0]), y(q[1])]))}"/>${
       R.map(s => `<circle cx="${x(s.d).toFixed(1)}" cy="${y(s.p).toFixed(1)}" r="5"/><text class="rv" x="${(x(s.d) + (s.d ? -8 : 8)).toFixed(1)}" y="${(y(s.p) + (s.p >= 80 ? -5 : 14)).toFixed(1)}" text-anchor="${s.d ? "end" : "start"}">${s.p}</text>`).join("")}<text x="24" y="${h - 4}">${K("60일 전", "−60 days")}</text><text x="${x(0)}" y="${h - 4}" text-anchor="middle">${md(c.day)}</text><text x="${w - 10}" y="${h - 4}" text-anchor="end">${K("60일 뒤", "+60 days")}</text></svg>`;
@@ -75,7 +77,7 @@
   const after = m => ok(m.r[2]) ? [K("20일 뒤", "20 days"), m.r[2]] : m.n > 0 ? [K(`${m.n}일째`, `Day ${m.n}`), m.path[m.path.length - 1]] : [K("아직 없음", "none yet"), null];
   function tile([k, ko, e], c) {
     const m = c.x.m && c.x.m[k]; if (!m) return `<div><p><b>${K(ko, e)}</b><small>${K("자료 없음", "no data")}</small></p></div>`;
-    const w = 168, h = 74, P = m.path, lo = Math.min(0, ...P), hi = Math.max(0, ...P), x = i => 3 + (w - 6) * i / (m.o + 60), y = v => 6 + (h - 12) * (hi - v) / Math.max(hi - lo, 2), [t, v] = after(m), q = P.map((p, i) => [x(i), y(p)]), z = q[ok(m.r[2]) ? m.o + 20 : q.length - 1];
+    const w = Math.round((cw() - 16) / 2), h = 74, P = m.path, lo = Math.min(0, ...P), hi = Math.max(0, ...P), x = i => 3 + (w - 6) * i / (m.o + 60), y = v => 6 + (h - 12) * (hi - v) / Math.max(hi - lo, 2), [t, v] = after(m), q = P.map((p, i) => [x(i), y(p)]), z = q[ok(m.r[2]) ? m.o + 20 : q.length - 1];
     return `<div data-tnm="${k}"><p><b>${K(ko, e)}</b><span class="${v === null ? "" : ud(v)}"><small>${t}</small>${v === null ? "" : " " + pc(v)}</span></p><svg class="tnsn-g" viewBox="0 0 ${w} ${h}" data-tng="${k}" role="img" aria-label="${K(ko, e)} ${t}${v === null ? "" : " " + pc(v)}"><path class="ax" d="M3 ${y(0).toFixed(1)}H${w - 3}"/><path class="ev" d="M${x(m.o).toFixed(1)} 2V${h - 2}"/><path class="l m pr" d="${line(q.slice(0, m.o + 1))}"/><path class="l m" d="${line(q.slice(m.o))}"/><circle class="z" cx="${z[0].toFixed(1)}" cy="${z[1].toFixed(1)}" r="3.6"/></svg></div>`;
   }
   function detail(c) {
@@ -97,7 +99,7 @@
       <p class="tnsn-nt">${K(`<b>차이가 작아서 긴장도만으로 주가 방향을 알 수 없어요.</b> 30일 안에 위 사건이 일어난 때는 ${J.ep.length}번 중 ${hit}번이고, 사건 ${E.length}건 중 ${low}건은 직전 값이 80보다 낮았어요. ${dot(J.from).slice(0, 4)}년부터 ${J.ep.length}번뿐이라 참고만 하세요.`, `<b>The gap is small, so tension alone does not tell you where prices go.</b> One of the events above followed within 30 days in ${hit} of ${J.ep.length} cases, and ${low} of ${E.length} events came when the reading was below 80. Only ${J.ep.length} cases since ${J.from.slice(0, 4)}, so treat this as reference.`)}</p></div>`;
   }
   function draw(keep) {
-    const b = W.querySelector(".tnsn-b"), top = b.scrollTop, n = S.now;
+    const b = W.querySelector(".tnsn-b"), top = b.scrollTop, n = S.now; S.w = cw();
     b.innerHTML = `<div class="tnsn-n">${n ? `<b>${n.p}</b><span>${lv(n.p)}</span><time>${md(n.d)} ${K("자료", "data")}</time>` : ""}</div>${scale()}<div class="tnsn-lg"><span><svg width="9" height="9" aria-hidden="true"><circle cx="4.5" cy="4.5" r="4" style="fill:var(--a)"/></svg>${K("그때 사이트에 저장된 기록", "Saved on this site at the time")}</span><span><svg width="9" height="9" aria-hidden="true"><circle cx="4.5" cy="4.5" r="3.6" fill="none" style="stroke:var(--muted)" stroke-width="1.5"/></svg>${K("지금 자료로 다시 계산", "Recalculated today")}</span></div>${near()}
       <div class="tnsn-sg" role="group"><button type="button" data-tnv="ev" aria-pressed="${S.v === "ev"}">${K("주요 사건", "Major events")}</button><button type="button" data-tnv="q" aria-pressed="${S.v !== "ev"}">${K("높았지만 별일 없던 때", "High but calm")}</button></div>${rows()}${all()}
       <div class="tnsn-f"><p>${K("전쟁이나 주가를 맞히는 신호가 아니에요. 매수 신호와 순위에도 쓰지 않아요.", "This does not predict wars or prices, and is not used in buy signals or rankings.")}</p><p>${K("뉴스에 나온 지정학 위험의 30일 평균이 최근 10년 중 어느 높이인지 0~100으로 나타낸 값이에요. 자료는 매주 월요일에 공개돼요.", "Where the 30-day average of geopolitical risk in the news sits within the last 10 years, 0 to 100. Released every Monday.")} <a href="https://www.matteoiacoviello.com/gpr.htm" target="_blank" rel="noopener noreferrer">${K("출처 Caldara·Iacoviello GPR", "Source: Caldara & Iacoviello GPR")}</a></p></div>`;
@@ -113,7 +115,9 @@
     let u = s.querySelector(".cu"); if (!u) { u = document.createElementNS("http://www.w3.org/2000/svg", "path"); u.setAttribute("class", "cu"); s.appendChild(u); } u.setAttribute("d", `M${X.toFixed(1)} 2V${vb.height - 2}`);
   }
   function unprobe(e) { const s = e.target.closest && e.target.closest("svg[data-tng]"); if (!s || (e.relatedTarget && s.contains(e.relatedTarget))) return; const u = s.querySelector(".cu"), b = s.parentNode.querySelector("p span"); if (u) u.remove(); if (b && b.dataset.h) b.outerHTML = b.dataset.h; }
-  function close() { if (!W) return; W.remove(); W = null; document.documentElement.style.overflow = S.of || ""; if (back && back.isConnected) back.focus({ preventScroll: true }); }
+  /* 접었다 펴면 폭이 달라지니 다시 그린다 */
+  const fit = () => { if (W && J && W.querySelector(".tnsn-sc") && S.w !== cw()) draw(true); };
+  function close() { if (!W) return; removeEventListener("resize", fit); W.remove(); W = null; document.documentElement.style.overflow = S.of || ""; if (back && back.isConnected) back.focus({ preventScroll: true }); }
   function click(e) {
     const t = e.target.closest("button"); if (e.target === W || (t && t.classList.contains("tnsn-x"))) return close(); if (!t) return;
     if (t.dataset.tnv) { S.v = t.dataset.tnv; S.o = ""; draw(true); W.querySelector(`[data-tnv="${S.v}"]`).focus({ preventScroll: true }); }
@@ -128,7 +132,7 @@
   window.tensionOpen = b => {
     if (W) return; back = b; const p = +b.dataset.tn, d = b.dataset.tnd || ""; S = { v: "ev", o: "", now: b.dataset.tn !== "" && p >= 0 && p <= 100 && d ? { p: Math.round(p), d } : null, of: document.documentElement.style.overflow };
     W = document.createElement("div"); W.className = "tnsn-w"; W.innerHTML = `<div class="tnsn" role="dialog" aria-modal="true" aria-labelledby="tnsnT"><div class="tnsn-h"><h2 id="tnsnT" tabindex="-1">${K("세계 긴장도와 과거 사례", "World tension: past cases")}</h2><button type="button" class="tnsn-x" aria-label="${K("닫기", "Close")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tnsn-b"></div></div>`;
-    document.body.appendChild(W); document.documentElement.style.overflow = "hidden"; W.addEventListener("click", click); W.addEventListener("pointermove", probe); W.addEventListener("pointerdown", probe); W.addEventListener("pointerout", unprobe);
+    document.body.appendChild(W); document.documentElement.style.overflow = "hidden"; addEventListener("resize", fit); W.addEventListener("click", click); W.addEventListener("pointermove", probe); W.addEventListener("pointerdown", probe); W.addEventListener("pointerout", unprobe);
     W.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); return close(); } if (e.key !== "Tab") return; const L = [...W.querySelectorAll("button,a")], i = L.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === L.length - 1) { e.preventDefault(); L[e.shiftKey ? L.length - 1 : 0].focus(); } });
     W.querySelector("h2").focus({ preventScroll: true }); fill();
   };
