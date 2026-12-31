@@ -86,7 +86,7 @@
       const rest = L.filter(s => !any.has(s.ticker)), o = visibleOverallOrdered(rest), h = new Set(o.map(s => s.ticker));
       return { t: K("오늘의 신호", "Today's signals"), g: g.concat(rest.length ? [G(K("오늘 신호 없음", "No signal today"), rows(o.concat(rest.filter(s => !h.has(s.ticker)))), { off: 1 })] : []) };
     },
-    hk() { const L = hkOrdered(hkStocks()); return { t: K("홍콩 따로 보기", "Hong Kong"), g: [G("", rows(L, null, grade))] }; },
+    hk() { const L = hkOrdered(hkStocks()); return { t: K("홍콩주식(실험실)", "Hong Kong stocks (lab)"), g: [G("", rows(L, null, grade))] }; },
     hold() { return { t: K("실적 보류", "On hold for earnings"), g: holdG({}) }; },
     badge() { return nowList(); },
     list() { return nowList(); },

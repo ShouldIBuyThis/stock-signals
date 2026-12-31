@@ -19,7 +19,7 @@
     ".cu-h .pr{flex:none;text-align:right}.cu-h .pr b{display:block;font-size:17px;font-weight:600;line-height:1.45}.cu-h .pr small{font-size:13px}",
     ".cu-h .mu-chev,.cu-ih .mu-chev{margin:-4px 3px 0 6px;width:7px;height:7px}[aria-expanded=true]>.mu-chev{transform:rotate(-135deg);margin-top:3px}",
     ".cu-x{flex:none;width:40px;height:40px;border:0;border-radius:12px;background:var(--mu-sf);color:var(--mu-t2);font-size:14px;cursor:pointer}",
-    ".cu-sg{font-size:13.5px;color:var(--mu-t2);line-height:1.6;margin-top:6px!important;word-break:keep-all}.cu-sg b{font-weight:600;color:var(--mu-t1);margin-right:6px}.cu-sg b.gd{color:var(--mu-gold)}.cu-sg .mu-dot{margin-right:6px}.cu .mu-dot.b{background:var(--mu-blue)}.cu .mu-dot.gd{background:var(--mu-gold)}",
+    ".cu-sg{font-size:13.5px;color:var(--mu-t2);line-height:1.6;margin-top:6px!important;word-break:keep-all}.cu-sg b{font-weight:600;color:var(--mu-t1);margin-right:6px}.cu-sg b.gd{color:var(--mu-gt)}.cu-sg .mu-dot{margin-right:6px}.cu .mu-dot.b{background:var(--mu-blue)}.cu .mu-dot.gd{background:var(--mu-gold)}.cu .mu-dot.k-strict{background:var(--k-strict)}.cu .mu-dot.k-multi{background:var(--k-multi)}.cu .mu-dot.k-strong{background:var(--k-strong)}",
     ".cu-r{margin-top:10px}.cu-r p{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mu-t3)}.cu-r ul{list-style:none;margin:5px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}.cu-r li{min-width:0}.cu-r li em{display:block;font-style:normal;font-size:12px;color:var(--mu-t3);white-space:nowrap}.cu-r li b{font-size:15.5px;font-weight:600;color:var(--mu-t1);letter-spacing:-.02em}.cu-r li.now em,.cu-r li.now b{color:var(--mu-blue)}.cu-r.few li b{font-weight:500;color:var(--mu-t2)}.cu-r.few li.now b{color:var(--mu-blue)}",
     ".cu-rl{font-size:13px;color:var(--mu-t3);margin-top:6px!important;word-break:keep-all}.cu-rl b{font-weight:600;color:var(--mu-t1)}",
     ".cu-xl{font-size:13px;color:var(--mu-t2);line-height:1.6;margin-top:3px!important;word-break:keep-all}.cu-xl b{font-weight:600;color:var(--mu-t1);margin-right:6px}.cu-xl .mu-dot{margin-right:6px}.cu .mu-dot.g{background:var(--mu-pos)}",
@@ -251,7 +251,7 @@
   function sigLine(s, x) {
     if (s._benchmark) return T("지수라서 종목 신호는 만들지 않아요", "Index — no stock signals");
     const k = topKey(x); if (!k) return T("최근 3거래일 안에 켜진 신호가 없어요", "No signal in the last 3 trading days");
-    return `${dot(k === "gold" ? "gd" : "b")}<b class="${k === "gold" ? "gd" : ""}" data-noi18n>${L(k)}</b><span data-noi18n>${M.onStr(x.on[k], k === "gold")}</span>`;
+    return `${dot(k === "gold" ? "gd" : "k-" + k)}<b class="${k === "gold" ? "gd" : ""}" data-noi18n>${L(k)}</b><span data-noi18n>${M.onStr(x.on[k], k === "gold")}</span>`;
   }
   function card(s) {
     const x = row(s), on = CU.tk === s.ticker, rk = risks(s, x), g = x && x.on.gold; let pr = "";

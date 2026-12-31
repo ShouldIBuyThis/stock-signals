@@ -165,7 +165,7 @@
     '🌐 전체시장': '🌐 All markets', '🇺🇸 미국': '🇺🇸 US', '🇰🇷 한국': '🇰🇷 Korea', '🇭🇰 홍콩': '🇭🇰 Hong Kong',
     '🇺🇸 미국장': '🇺🇸 US market', '🇰🇷 한국장': '🇰🇷 Korea market', '미국장': 'US market', '한국장': 'Korea market',
     /* 위젯 제목·부제 */
-    '🔵 정밀신호': '🔵 Precision signal', '3~20일 스윙 관점': '3–20 day swing view', '🏆 종합 신호': '🏆 Overall signal',
+    '정밀신호': 'Precision signal', '3~20일 스윙 관점': '3–20 day swing view', '🏆 종합 신호': '🏆 Overall signal',
     '최종 등급 · 매수강도': 'Final grade · buy strength', '🔄 반등 신호': '🔄 Rebound signal', '저점매수 — 바닥권 전환': 'Buy the dip — turning at the bottom',
     '📈 추세 신호': '📈 Trend signal', '상승추세 중 좋은 눌림목': 'Healthy pullback in an uptrend', '⚡ 거래량 폭발': '⚡ Volume surge',
     '20일 평균 대비': 'vs 20-day average', '🕯 캔들·패턴 신호': '🕯 Candle & pattern signals', '3일~2주 관점': '3-day to 2-week view',
@@ -272,6 +272,25 @@
     '눌러서 크게': 'tap to enlarge', '눌러서 보기': 'Tap to view', '눌러서 설명 보기': 'Tap for explanation',
     '마지막 종가 기준 · 볼밴 위에서 처음 나온 캔들 · 12/18종가': 'Based on last close · first candle above the Bollinger band · {}/{} close',
     '빨강 =': 'Red =', '(종가 > 시가) · 파랑 =': '(close > open) · Blue =', '(종가 < 시가)': '(close < open)',
+    '— 확정 5건 · 10일 뒤 상승 40% · 평균 +1.8% · 시가 기록 전이라 제외 1건 · 첫 기록 2026-10-06': '— {} confirmed · {}d later up {}% · avg {}% · {} excluded (before open-price records) · first record {}{}{}',
+    '일봉 종가 기준 · 매수신호와 캔들패턴 · 겹치면 황금신호': 'Daily close basis · Buy signal and candle patterns · overlap = Golden signal',
+    '이름 옆 색 = 교과서 해석:': 'Color next to the name = textbook reading:', '반등 쪽 ·': 'rebound ·', '상승 지속 ·': 'continuation up ·', '주의 ·': 'caution ·', '하락 위험 ·': 'downside risk ·',
+    '중립 — 모양 하나만으로는 과거 성적이 평소와 비슷한 경우가 많아요': 'neutral — a single shape alone often performed about the same as usual',
+    '오늘 카드 등급이': 'only the stocks whose card grade today is', '매수신호·매수관심인 종목': 'Buy signal · Buy Watch',
+    '신고가·신저가가 섞여 있으면 — 시장 방향이 뚜렷하지 않으니 다른 신호와 함께 판단': 'When new highs and new lows are mixed — the market direction is unclear, so judge together with other signals',
+    '🟡 신고가·신저가가 섞여 있으면 — 시장 방향이 뚜렷하지 않으니 다른 신호와 함께 판단': '🟡 When new highs and new lows are mixed — the market direction is unclear, so judge together with other signals',
+    '최근 2주 신고가 종목이 늘고 있어요.': 'Over the last {} weeks, more stocks are making new highs.',
+    '최근 2주 신저가 종목이 늘고 있어요.': 'Over the last {} weeks, more stocks are making new lows.',
+    '최근 2주 신저가 종목이 늘고 신고가는 줄어 관심종목 내부 흐름이 약해지고 있어요.': 'Over the last {} weeks, new lows rose and new highs fell — the watchlist is weakening inside.',
+    '최근 2주 신저가 종목이 줄고 신고가가 늘어 관심종목 참여가 나아지고 있어요.': 'Over the last {} weeks, new lows fell and new highs rose — watchlist participation is improving.',
+    '3일 이상 연속 하락 ·': 'Down {}+ days in a row ·',
+    '홍콩 4종목끼리 · 상승추세 중 눌림목': 'Among {} Hong Kong stocks · pullback in an uptrend', '홍콩 4종목끼리 · 바닥권 전환': 'Among {} Hong Kong stocks · turning at the bottom',
+    '홍콩끼리 · 20일 평균 대비': 'Hong Kong only · vs {}-day average', '홍콩은 추세·반등·거래량 순위만 있어서 추세 순으로 보여요': 'Hong Kong only has trend, rebound and volume ranks, so it is shown in trend order',
+    '랭킹·정밀신호·통계·원장에 넣지 않는 실험실 화면이에요 · 순위 목록과 카드의 순위는': 'A lab view not included in ranking, Precision signals, statistics or the ledger · the ranks here and on the cards are among',
+    '홍콩 종목끼리만': 'Hong Kong stocks only',
+    '매긴 번호예요(국장·미장 순위와 별개 · 종합·정밀 순위는 국장·미장 원장으로 잰 적중률을 써서 홍콩에는 없어요) · 등급은 같은 산식을': '(separate from KR/US ranks · overall and Precision ranks use hit rates measured on the KR/US ledger, so Hong Kong has none) · grades are the same formula computed with',
+    '이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 \'실적 영향권 보류\'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 위 시장 버튼을 누르면 원래 목록으로 돌아가요': ', and win rates have never been verified on Hong Kong stocks · no VXN bonus or market breadth either · Yahoo daily bars, only confirmed closes after the HK close (local {}:{}), so the close usually arrives with the next morning update · earnings dates are not reflected (no earnings hold as in KR/US) · change chips and signal flow are recomputed from Yahoo daily bars at each update, not from the ledger · use the market buttons above to go back to the normal list',
+    '실시간 기록 · 옛 규칙': 'Live record · old rule', '‘옛 규칙’은 미장에 나스닥 조건을 붙이기(11/11) 전에 실제로 뜬 황금신호예요. 지금 규칙으로는 황금신호가 아니라서 통계에서 뺐어요.': '"Old rule" marks Golden signals that really appeared before the Nasdaq condition was added for US stocks ({}/{}). They are not Golden under the current rule, so they are left out of the statistics.',
     '이름 옆 색 = 교과서 해석: 🟢 반등 쪽 · 🔵 상승 지속 · 🟠 주의 · 🔴 하락 위험 · ⚪ 중립 — 모양 하나만으로는 과거 성적이 평소와 비슷한 경우가 많아요': 'Color next to the name = textbook reading: 🟢 rebound · 🔵 continuation up · 🟠 caution · 🔴 downside risk · ⚪ neutral — a single shape alone often performed about the same as usual',
     '▮ 양봉': '▮ Bullish', '▮ 음봉': '▮ Bearish', '━ 볼린저(20, 2σ)': '━ Bollinger ({}, {}σ)', '▼ 신호일': '▼ Signal day', '· 아래 막대 = 거래량': '· bars below = volume',
     '▮ 둘의 차이': '▮ Difference', '━ 신고가 수': '━ New highs', '━ 신저가 수': '━ New lows',
@@ -330,20 +349,13 @@
     '= 그 모양이 나와도 과거 성적이 아무 날과 비슷했던 신호. 사이트 \'매수신호\'는 최근 실제 기록(원장)으로 같은 기준을 적용.': "= even when the shape appeared, past results were like any random day. The site's 'Buy signal' applies the same standard using the recent live record (ledger).",
     '모든 성과는 \'신호가 그날 종가로 확정 → 다음 날 시가에 사거나 판다\'로 계산해요.': "All results assume 'the signal is fixed at that day's close → buy or sell at the next day's open'.",
     /* 시장·나스닥 카드 */
-    '🌐 QQQ · 나스닥100 시장 기준': '🌐 QQQ · Nasdaq-100 market benchmark', '시장 국면': 'Market regime', '시장 중립 · 신고가 1 · 신저가 0': 'Market neutral · new highs {} · new lows {}',
-    '· 나스닥 전용 등급은 개별주 매수강도·추세·반등 점수를 쓰지 않습니다. · 12/17종가': '· The Nasdaq-only grade does not use single-stock buy strength, trend or rebound scores. · {}/{} close',
-    '나스닥 전용 등급': 'Nasdaq-only grade', '이 등급은 나스닥 지수(QQQ)에만 씁니다 — 개별 종목 등급과는 다른 잣대예요.': 'This grade is only for the Nasdaq index (QQQ) — a different yardstick from single-stock grades.',
-    '매수 우위': 'Buy edge', '큰 매수 우위': 'Big buy edge',
-    '= 이틀 연속 내렸거나, 바닥권(관심종목 중 20일 평균가 위에 있는 게 30%도 안 될 때)': '= down two days in a row, or near the bottom (fewer than {1}% of the watchlist above its {0}-day average)',
-    '= 사흘 연속 내렸거나, 공포지수(VXN)가 28을 넘었다가 꺾였거나, 바닥권 + VXN 꺾임': '= down three days in a row, or the fear index (VXN) topped {} and turned down, or near the bottom + VXN turning down',
-    '= 위 큰 매수 우위 조건이 2개 이상 겹친 날 (3년에 15번뿐이라 참고용)': '= days when {0}+ of the strong conditions above overlap (only {2} times in {1} years — reference only)',
-    "왜 '내렸는데' 매수 우위인가요?": "Why a buy edge after it 'fell'?",
-    '지수는 100종목을 한 바구니에 담은 거라, 개별 종목처럼 한 회사가 망해서 계속 빠지는 일이 없어요.': 'An index is a basket of {} stocks, so it does not keep sliding because one company fails, the way a single stock can.',
-    '짧게 빠지면 도로 올라오는': 'The pull to bounce back after a short dip', '힘이 셉니다. 3년(694거래일) 동안 사흘 연속 내린 날은 47번 있었는데 그 뒤 3일 안에 올라 있던 게': 'is strong. Over {} years ({} trading days) there were {} three-day declines, and within {} days afterwards it was higher',
-    '이었어요. 아무 날이나 샀으면': '. Buying on any random day gave', '694번 중 424번(61%)': '{1} of {0} ({2}%)', '이고요.': '.',
-    '개별 종목은 반대예요': 'Single stocks are the opposite', '— 계속 내리는 종목은 더 내릴 때가 많아서, 지수에서만 통하는 이야기입니다.': '— stocks that keep falling often fall further, so this only works for the index.',
-    '⚪ 나스닥 전용 등급': '⚪ Nasdaq-only grade', '— 오늘은 발동 없음': '— not triggered today',
-    '발동 조건: 2일 이상 연속 하락 · VXN 꺾임 · 바닥권(20일선 위 30% 미만) — 2023-10 ~ 2026-08 · 694거래일 기준선 +3일 61%': 'Trigger: down {0}+ days in a row · VXN turning down · near bottom (under {2}% above the {1}-day MA) — {3}{4} ~ {5}{6} · {7} trading days, baseline {8}d {9}%',
+    '시장 국면': 'Market regime', '나스닥 전용 등급': 'Nasdaq-only grade', '이고요.': '.',
+    '나스닥100 전용 등급 기록': 'Nasdaq-{} grade record', '매수 우위 1단계': 'Buy edge level {}', '2단계 조건이 2개 이상 겹침': '{1}+ level {0} conditions together',
+    '3일 이상 연속 하락': 'Down {}+ straight days', '2일 연속 하락': 'Down {} straight days', '공포지수(VXN) 28 넘었다가 내림': 'VXN topped {} and turned down',
+    '20일선 위 종목 30% 미만 + VXN 내림': 'Under {1}% above the {0}-day average + VXN turning down', '20일선 위 종목 30% 미만': 'Under {1}% above the {0}-day average', '지금 여기': 'Now here',
+    '지수는 하루 움직임이 작아서': 'An index moves little in a day, so', '조금이라도 오르면': 'any gain', '오른 것으로 셌어요. 개별 종목 표(±1%를 넘어야 셈)와는 기준이 달라요.': 'counts as up. Single-stock tables use a different rule (moves beyond ±{}%).',
+    '공포지수 조건은 22번뿐이라 참고만 하세요. 20일선 조건 하나만으로는 앞 절반 기간에 평소보다 낮아서 1단계만 줘요.': 'The fear-index condition has only {0} cases, so treat it as reference only. The {1}-day condition alone was below any day in the first half of the period, so it only earns level {2}.',
+    '사흘 연속 내린 뒤에는 3~4일째에 올라 있던 날이 가장 많았어요(10번 중 6~7번, 평소 6번). 하루 기다렸다 사도 더 낫지는 않았어요.': 'After three straight down days, QQQ was most often higher on day {0}–{1} ({3}–{4} times in {2}, versus {5} for any day). Waiting one more day did not help.',
     'ⓘ 근거': 'ⓘ Basis', '📊 예측력 미확인 — 과거 같은 상황에서 나스닥 10일 뒤 상승 68%, 평소 64%로 비슷했어요': '📊 Predictive power unconfirmed — in similar past situations the Nasdaq was up {}d later {}% of the time, about the usual {}%',
     '나스닥 10일 뒤 상승확률': 'Nasdaq {}-day-ahead rise probability', '이런 날': 'Days like this',
     '이런 날 1024일(연속 구간 329번) · 2016-08-30~2026-11-04 · 상승확률 = 과거 같은 상황에서 QQQ 종가가 실제로 오른 비율(10일 1017건 · 20일 1011건)': 'Days like this: {} (in {} streaks) · {}{}{}~{}{}{} · rise probability = share of times QQQ actually closed higher in the same past situation ({}d: {} cases · {}d: {} cases)',
@@ -353,9 +365,9 @@
     '고위험 레버리지 상품': 'High-risk leveraged product', '레버리지 1배 환산 · 상승=빨강, 하락=파랑': 'Converted to 1x leverage · up = red, down = blue',
     '시장 기준 전용 · QQQ 시장필터 자기적용 없음 · 랭킹/정렬 제외 ·': 'Market benchmark only · QQQ market filter not self-applied · excluded from ranking/sorting ·',
     /* 홍콩 */
-    '🇭🇰 홍콩 따로 보기': '🇭🇰 Hong Kong (separate)', '홍콩 (따로 보기)': 'Hong Kong (separate)', '🇭🇰 홍콩 화면으로 크게 보기 (차트 포함)': '🇭🇰 Open the Hong Kong view (with charts)',
+    '🇭🇰 홍콩주식(실험실)': '🇭🇰 Hong Kong stocks (lab)', '홍콩주식(실험실)': 'Hong Kong stocks (lab)', '홍콩 상장 · 실험실': 'Listed in Hong Kong · lab', '🇭🇰 홍콩 화면으로 크게 보기 (차트 포함)': '🇭🇰 Open the Hong Kong view (with charts)',
     '같은 산식 · 국장 종목과 같은 규칙 · 홍콩 승률 미검증': 'Same formula · same rules as Korean stocks · HK win rate unverified',
-    '랭킹·정밀신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식을': 'A separate panel not included in ranking, Precision signals, statistics or the ledger · grades are the same formula computed with',
+    '랭킹·정밀신호·통계·원장에 넣지 않는 실험실 칸이에요 · 등급은 같은 산식을': 'A lab panel not included in ranking, Precision signals, statistics or the ledger · grades are the same formula computed with',
     '국장 종목과 같은 규칙': 'the same rules as Korean stocks', '(미국 QQQ 국면 필터 미적용)으로 계산한': '(no US QQQ regime filter) as',
     '이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요': ', and win rates have never been verified on Hong Kong stocks · no VXN bonus or market breadth either · Yahoo daily bars, only confirmed closes after the HK close (local {}:{})',
     /* 테마 화면 */
@@ -380,7 +392,7 @@
     '한 달은 큰 흐름, 일주일은 지금 자리': 'the month is the big trend, the week is where it stands now',
     "예요 — 한 달은 +인데 일주일이 −면 '오르던 테마가 잠깐 쉬는 중'이라 스윙 진입 자리로 보고, 둘 다 +면 이미 달리는 중이니 쫓아가지 말고 눌릴 때를 기다려요.": " — if the month is + but the week is −, it's 'a rising theme taking a short break', so treat it as a swing entry spot; if both are +, it's already running, so don't chase — wait for a pullback.",
     '— 이 예측은': '— This prediction measures', '를 잰 거라 1~2주 들고 가는 스윙에 맞아요. 테마 이름을 눌러 종목을 보고, 그중': ', so it suits swings held {}–{} weeks. Tap a theme name to see its stocks, and among them pick',
-    '오늘 카드 등급이 🟢 매수신호·매수관심인 종목': "only the stocks whose card grade today is 🟢 Buy signal · Buy Watch",
+    '오늘 카드 등급이 매수신호·매수관심인 종목': "only the stocks whose card grade today is Buy signal · Buy Watch",
     '만 고르세요. 테마가 1위여도 카드가 중립이면 아직 자리가 아니에요. 테마 순위 이탈만으로 매도 시점을 검증한 것은 아니에요.': '. Even if the theme is #1, a Neutral card means it is not the spot yet. Dropping out of the theme ranking has not been verified as a sell timing.',
     '— 네 가지 기준(요즘 잘 오르는 테마 · 최근 5일 많이 빠진 테마 · 최근 한 달 많이 빠진 테마 · 20일선 위 종목이 많은 테마)로 각각 상위 3개를 뽑고,': '— take the top {2} by each of four yardsticks (themes rising lately · themes that fell most in the last {0} days · themes that fell most in the last month · themes with many stocks above the 20-day MA), then',
     '여러 잣대에 동시에 걸린 테마': 'themes caught by several yardsticks at once', '를 위로 올려요. 정밀신호와 같은 방식이에요.': 'move to the top. Same approach as the Precision signal.',
@@ -726,7 +738,13 @@
   var NUM = /[+\-−]?\d[\d,]*(?:\.\d+)?/g;
   function normKey(s) { var n = []; var k = s.replace(NUM, function (x) { n.push(x); return '#'; }); return { k: k, n: n }; }
   var DX = Object.create(null);
-  function addExact(src, val) { if (val == null) return; DX[normKey(src).k] = val; }
+  /* 그림문자를 뺀 같은 글(클래식 화면)도 같은 사전으로 찾는다 — 원래 글에 뜻이 없을 때만 쓴다 */
+  var EMO = /(?:(?:\uD83C[\uDDE6-\uDDFF]){2}|\uD83C[\uDF00-\uDFFF]|[\uD83D\uD83E][\uDC00-\uDFFF]|[\u26A0\u26A1\u26AA\u26AB\u2705\u274C\u2796\u2B50\u23F0-\u23F3])\uFE0F?\s?/g;
+  var DXP = Object.create(null);
+  function addExact(src, val) {
+    if (val == null) return; DX[normKey(src).k] = val;
+    if (typeof val === 'string') { var b = src.replace(EMO, '').trim(); if (b && b !== src) DXP[normKey(b).k] = val.replace(EMO, '').trim(); }
+  }
   /* 전체순위 크리스탈 화면(2026-12-27) — 앞머리 그림글자를 뗀 문구. 이미 있는 뜻은 건드리지 않고 빈 것만 채운다. */
   var CXD = {
     '배지': 'Badges',
@@ -802,7 +820,7 @@
     });
   }
   function exact(s) {
-    var r = normKey(s), v = DX[r.k];
+    var r = normKey(s), v = DX[r.k]; if (v == null) v = DXP[r.k];
     if (v == null) return null;
     return typeof v === 'function' ? v(r.n) : fill(v, r.n);
   }
