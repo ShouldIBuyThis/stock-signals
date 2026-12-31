@@ -1,0 +1,282 @@
+/* weekly-brief.js — '지금이니 주간 브리핑' 본문 (2026-12-31 · 표시 전용)
+   weekly.js가 발행본에 brief(시장 일지·로봇 기록·연구 사례·다음 주 일정)가 있을 때만 받는다. 못 받아도 기존 리포트는 그대로 보인다.
+   - 숫자는 발행본에 저장된 값만 쓴다. 여기서 새로 판정하지 않는다. 휴장과 '아직 안 들어온 자료'는 따로 적는다.
+   - CNN 공포탐욕만 방문자 브라우저가 제공처의 공개 CSV를 직접 읽는다(newsbanner.js와 같은 방식 · 저장소에 옮기지 않음).
+   - 로봇 칸은 실제 전진 기록만, 모의주문 칸은 지난 가격으로 시험한 사례만 쓴다. 둘을 합쳐 세지 않는다.
+   - '나의 모의주문'은 이 기기(localStorage)에서만 읽고 이미지 저장·발행본 어디에도 넣지 않는다. */
+(function () {
+  "use strict";
+  if (window.WB || !window.WR) return;
+  const X = window.WR._, { K, EN, esc, ok, md, mdS, seg, foldX, mark, dotK, nameOf, topOf, tn, ST, moveTxt, rankIn, weeksOf, ymd } = X;
+  const WD = { 월: "Mon", 화: "Tue", 수: "Wed", 목: "Thu", 금: "Fri", 토: "Sat", 일: "Sun" }, IX = [["SPY", "S&P500", "S&P 500"], ["QQQ", "나스닥100", "Nasdaq 100"], ["KOSPI", "코스피", "KOSPI"]], SH = { SPY: ["S&P", "S&P"], QQQ: ["나스닥", "Nasdaq"], KOSPI: ["코스피", "KOSPI"] };
+  const rd = (v, n) => { const k = Math.pow(10, n == null ? 1 : n); return Math.round((Math.abs(v) + 1e-9) * k) / k; }, sg = (v, n) => (rd(v, n) ? (v > 0 ? "+" : "−") : "") + rd(v, n).toFixed(n == null ? 1 : n), cl = v => (v > 0 ? "up" : v < 0 ? "dn" : ""), pct = (v, n) => ok(v) ? `<b class="${rd(v, n) ? cl(v) : ""}">${sg(v, n)}%</b>` : "—";
+  const day = d => mdS(d), wd = w => K(w, WD[w] || w), num = (v, n) => (+v).toLocaleString("en-US", { maximumFractionDigits: n == null ? 2 : n }), hm = t => String(t || "").slice(11, 16);
+  const FG = [["extreme fear", "극단적 공포", "Extreme fear"], ["extreme greed", "극단적 탐욕", "Extreme greed"], ["fear", "공포", "Fear"], ["greed", "탐욕", "Greed"], ["neutral", "중립", "Neutral"]], fgN = s => { const r = FG.find(x => x[0] === String(s || "").toLowerCase()); return r ? K(r[1], r[2]) : ""; };
+  const HAN = /[가-힣]/;
+  const EVN = { "고용": "Jobs report", "네마녀의 날": "Quad witching", "옵션 만기": "Options expiry" }, evN = t => K(esc(t), esc(EVN[t] || t));
+  /* '세계에서 많이 나온 뉴스' 이름 */
+  const newsN = n => EN() ? `<span data-noi18n>${esc(HAN.test(n.t || "") ? "(Korean headline)" : n.t || "—")}</span>` : `<span>${esc(n.n)}</span>`;
+
+  /* ── CNN 공포탐욕 — 날짜별 값. 지난 발행본의 값은 더 바뀌지 않으니 이 기기에 남겨 다시 받지 않는다 ── */
+  const CK = "ss-wb-cnn"; let cnn = null, cnnSt = "";
+  const cnnKeep = () => { try { return JSON.parse(localStorage.getItem(CK)) || {}; } catch (e) { return {}; } };
+  function cnnRead(csv) {
+    const o = {}; let n = 0;
+    csv.trim().split(/\r?\n/).slice(1).forEach(r => { const a = r.split(","); if (/^\d{4}-\d\d-\d\d$/.test(a[0]) && /^\d+(\.\d+)?$/.test(a[1]) && +a[1] <= 100) { o[a[0]] = [+a[1], a[2] || ""]; n++; } });
+    if (n < 30) throw new Error("shape"); return o;
+  }
+  function cnnLoad(I, redo) {
+    if (cnn || cnnSt === "wait") return; const c = new AbortController(), t = setTimeout(() => c.abort(), 8000); cnnSt = "wait";
+    fetch("https://feargreedflow.com/api/fear-greed/csv", { signal: c.signal, priority: "low", credentials: "omit", referrerPolicy: "no-referrer" }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(x => { cnn = cnnRead(x); cnnSt = "ok"; const w = cnnWeek(I); if (w && w.days.some(Boolean)) { const k = cnnKeep(); k[I.id] = w; const ids = Object.keys(k).sort().slice(-12); try { localStorage.setItem(CK, JSON.stringify(Object.fromEntries(ids.map(i => [i, k[i]])))); } catch (e) { /* 저장소 막힘 */ } } })
+      .catch(() => { cnnSt = "err"; }).finally(() => { clearTimeout(t); redo(); });
+  }
+  /* 그 주에 미국장이 끝나 자료가 저장된 날의 값만 */
+  const usOn = d => d.us !== "closed" && !!((d.px || {}).SPY || ok(d.vix));
+  function cnnWeek(I) {
+    if (!cnn) return null; const B = I.brief, prev = d => { const k = Object.keys(cnn).filter(x => x < d).sort().pop(); return k && Date.parse(d) - Date.parse(k) <= 7 * 864e5 ? cnn[k] : null; };
+    return { d0: prev(B.days[0].d), days: B.days.map(d => usOn(d) ? cnn[d.d] || null : null) };
+  }
+  const cnnOf = I => cnnWeek(I) || cnnKeep()[I.id] || null;
+  const full = I => { const w = cnnOf(I), n = I.brief.days.filter(usOn).length; return !!w && w.days.filter(Boolean).length >= n; };
+
+  /* 주간 등락률 — 저장된 두 종가로 바로 계산해 한 번만 반올림한다(위 숫자와 그래프 숫자가 같게) */
+  const wkP = (W, k) => { const w = W[k], a = (W.d0.px || {})[k]; return !w ? null : a && w.v ? (w.v / a - 1) * 100 : w.p; };
+  /* ── 요일별 상태 ── */
+  const shut = (d, m) => d[m] === "closed", wait = (d, I) => d.us !== "closed" && !(d.px || {}).SPY && !ok(d.vix), dead = d => shut(d, "us") && shut(d, "kr");
+  const pxTxt = (d, k, m) => shut(d, m) ? `<i>${K("휴장", "closed")}</i>` : d.px[k] ? pct(d.px[k][0]) : `<i class="q">${K("미갱신", "pending")}</i>`;
+  const pxRow = d => `<span class="wb-px">${IX.map(([k]) => `<span>${esc(K(SH[k][0], SH[k][1]))} ${pxTxt(d, k, k === "KOSPI" ? "kr" : "us")}</span>`).join("")}</span>`;
+
+  /* ── 한 줄로 읽는 값들 ── */
+  const nlT = v => K(`${Math.floor(v / 1000)}조 ${Math.round(v % 1000 * 10).toLocaleString("en-US")}억 달러`, `$${(v / 1000).toFixed(2)}T`), nlD = v => ok(v) ? K(`${sg(v * 10, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}억`, `${v < 0 ? "−" : "+"}$${Math.abs(v).toFixed(0)}B`) : "";
+  const prevOf = (B, i, f) => { for (let j = i - 1; j >= 0; j--) { const v = f(B.days[j]); if (v != null) return v; } return null; };
+  const dd = (a, b, c) => `<div${c ? ` class="${c}"` : ""}><dt>${a}</dt><dd>${b}</dd></div>`, na = t => `<span class="z">${t || K("미갱신", "pending")}</span>`, dl = (v, n) => ok(v) ? ` <small class="${cl(v)}">${v ? sg(v, n) : K("그대로", "same")}</small>` : "";
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+
+  function newsBox(d) {
+    if (!d.news || !d.news.length) return dd(K("많이 나온 뉴스", "Top story"), na());
+    const n = d.news[0], u = /^https?:\/\//.test(n.url || "") ? n.url : "";
+    return dd(K("많이 나온 뉴스", "Top story"), `${EN() ? "" : `<b>${newsN(n)}</b> `}${ok(n.x) ? K(`평소의 <b>${n.x}배</b>`, `<b>${n.x}x</b> normal`) : ""} <small>${K(`기사 ${num(n.c, 0)}건 · 평소 ${num(n.u, 0)}건`, `${num(n.c, 0)} stories vs ${num(n.u, 0)}`)}</small>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><span data-noi18n>${EN() ? newsN(n) : esc(n.t)}</span><small>${esc(host(u))} · ${day(d.d)}</small></a>` : ""}${d.news.length > 1 ? `<small class="b">${K("그다음", "Then")} ${d.news.slice(1, 3).map(x => `${newsN(x)}${ok(x.x) ? ` ${x.x}${K("배", "x")}` : ""}`).join(" · ")}</small>` : ""}`, "w");
+  }
+  function mood(I, d, i) {
+    const w = cnnOf(I), c = w && w.days[i], c0 = w && (w.days.slice(0, i).filter(Boolean).pop() || w.d0), g = d.gpr, g0 = prevOf(I.brief, i, x => x.gpr && x.gpr.p) ?? I.brief.week.d0.gpr;
+    const cell = (a, v, s) => `<div><small>${a}</small><b>${v}</b><small class="s">${s || "&nbsp;"}</small></div>`;
+    return `<div class="wb-m">${cell(K("CNN 공포탐욕", "CNN Fear & Greed"), c ? `${Math.round(c[0])}${c0 ? dl(Math.round(c[0]) - Math.round(c0[0]), 0) : ""}` : na(cnnSt === "wait" ? K("확인 중", "loading") : K("미확인", "n/a")), c ? fgN(c[1]) : "")}
+      ${cell(K("나스닥 공포탐욕", "Nasdaq mood"), ok(d.ndx) ? `${d.ndx}${dl(d.dndx, 0)}` : na(), ok(d.ndx) ? K("0 공포 · 100 탐욕", "0 fear · 100 greed") : "")}
+      ${cell("VIX", ok(d.vix) ? `${d.vix.toFixed(1)}${dl(d.dvix, 1)}` : na(), ok(d.vix) ? K("높을수록 불안", "higher = nervous") : "")}
+      ${cell(K("세계 긴장도", "World tension"), g && ok(g.p) ? `${g.p}${g.new ? dl(g.p - g0, 0) : ""}` : na(), g ? (g.new ? K(`${day(g.d)} 자료 · 잠정치`, `${day(g.d)} data, provisional`) : K("새 자료 없음", "no new data")) : "")}</div>`;
+  }
+  function econBox(d) {
+    if (!d.econ) return dd(K("새 경제지표", "New data"), na());
+    if (!d.econ.length) return dd(K("새 경제지표", "New data"), `<span class="z">${K("새로 나온 지표 없음", "Nothing new")}</span>`);
+    const dec = v => (String(v).split(".")[1] || "").length, nn = (v, e) => (+v).toLocaleString("en-US", { minimumFractionDigits: Math.min(2, Math.max(dec(e.v), ok(e.p) ? dec(e.p) : 0)), maximumFractionDigits: 2 });
+    const li = e => `<li><span>${esc(e.n)}</span> <b>${nn(e.v, e)}</b>${ok(e.p) ? ` <small class="nw">${K("이전", "was")} ${nn(e.p, e)}</small>` : ""} <small class="u"><span>${esc(e.u || "")}</span> · ${K(`${day(e.o)} 기준`, `as of ${day(e.o)}`)} · ${/^https?:/.test(e.url || "") ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(e.s)}</span></a>` : `<span>${esc(e.s || "")}</span>`}</small></li>`;
+    return dd(K("새 경제지표", "New data"), `<ul>${d.econ.map(li).join("")}</ul>`, "w");
+  }
+  const evTxt = L => (L || []).map(e => `${evN(e.t)}${e.at ? ` <small>${hm(e.at)}</small>` : ""}`).join(" · "), erTxt = L => (L || []).map(e => `<span>${esc(e.n)}</span> <small>${K("실적", "earnings")}${e.w === "BMO" ? K(" · 장 시작 전", ", pre-market") : e.w === "AMC" ? K(" · 장 마감 뒤", ", after close") : ""}</small>`).join(" · ");
+  function evBox(B, d) {
+    if (B.evok === false) return dd(K("시장 이벤트", "Events"), na(K("일정 자료를 받지 못했어요", "Calendar not available")));
+    const a = [evTxt(d.ev), erTxt(d.er)].filter(Boolean).join(" · "); return dd(K("시장 이벤트", "Events"), a || `<span class="z">${K("큰 일정 없음", "None")}</span>`);
+  }
+  function detail(I, d, i) {
+    const B = I.brief, o0 = prevOf(B, i, x => x.opt && x.opt.st), st = d.opt && d.opt.st, L = d.liq && d.liq.nl;
+    return `${mood(I, d, i)}<dl class="wb-dl">${newsBox(d)}
+      ${dd(K("옵션 분위기", "Options mood"), st ? `${o0 && o0[0] !== st[0] ? `${K(o0[0], o0[1])} → ` : ""}<b>${K(st[0], st[1])}</b>${ok(d.opt.pcr) ? ` <small>${K(`하락 대비 주문이 상승 기대의 ${d.opt.pcr.toFixed(1)}배`, `put/call ${d.opt.pcr.toFixed(2)}`)}</small>` : ""}` : na())}
+      ${dd(K("시중 유동성", "Liquidity"), L ? `${nlT(L[0])} <small>${K("전날보다", "vs prior")} ${nlD(L[1])}</small>` : na())}
+      ${econBox(d)}${evBox(B, d)}</dl>`;
+  }
+  /* ── 월~금 타임라인 카드 ── */
+  function dayList(I, V) {
+    const B = I.brief;
+    return `<ol class="wb-tl">${B.days.map((d, i) => {
+      const off = dead(d), wt = !off && wait(d, I), on = V.open.day === d.d && !off && !wt, tag = off ? `<em class="wb-g">${K("휴장", "Closed")}</em>` : wt ? `<em class="wb-g q">${K("미갱신", "Pending")}</em>` : "", n = (d.news || [])[0];
+      const head = `<span class="d"><b>${wd(d.w)}</b><small>${day(d.d)}</small></span><span class="t">${off || wt ? `${tag}<span class="z">${off ? K("한국·미국 모두 쉬는 날", "Both markets closed") : d.kr === "closed" ? K("코스피 휴장 · 미국장 자료를 기다려요", "KOSPI closed. Waiting for US data") : K("미국장 자료를 기다려요", "Waiting for US data")}</span>` : `${pxRow(d)}<span class="s">${esc(K(d.say.k, d.say.e))}</span>${n ? `<span class="n">${K("뉴스 1위", "Top story")} ${newsN(n)}${ok(n.x) ? ` <b>${n.x}${K("배", "x")}</b>` : ""}</span>` : ""}`}</span>`;
+      return `<li class="${on ? "on" : ""}${off || wt ? " no" : ""}">${off || wt ? `<div class="h">${head}</div>` : `<button type="button" class="h" data-wr="day:${d.d}" aria-expanded="${on}">${head}</button>`}${on ? `<div class="wb-dd">${detail(I, d, i)}</div>` : ""}</li>`;
+    }).join("")}</ol>`;
+  }
+
+  /* ── 한 주 그래프 — 단위가 다른 값은 한 축에 겹치지 않고 칸을 나눈다. 요일을 누르면 모든 칸이 그 날 값으로 바뀐다 ── */
+  const f1 = v => Math.round(v * 10) / 10;
+  function weekPts(I) {
+    const B = I.brief, W = B.week, w = cnnOf(I), p = k => { const b = (W.d0.px || {})[k]; return [0].concat(B.days.map(d => b && d.px && d.px[k] ? (d.px[k][1] / b - 1) * 100 : null)); };
+    return { px: IX.map(([k, a, b], i) => ({ k, n: K(a, b), v: p(k), c: i })), vix: [W.d0.vix].concat(B.days.map(d => d.vix)), ndx: [W.d0.ndx].concat(B.days.map(d => d.ndx)), gpr: [W.d0.gpr].concat(B.days.map(d => d.gpr && d.gpr.p)), cnn: w ? [w.d0 && w.d0[0]].concat(w.days.map(x => x && x[0])) : null };
+  }
+  const PX = (w, big) => [8, big ? w - 92 : 8 + (w - 8) / 1.1];
+  function plot(S, w, h, sel, B, big) {                                      /* S = [{v:[6], c}] · 값이 없는 날은 점을 찍지 않고 있는 날끼리만 잇는다 */
+    const all = S.flatMap(s => s.v).filter(ok); if (all.length < 2) return "";
+    let lo = Math.min(...all), hi = Math.max(...all); if (big) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); } const pad = (hi - lo) * .14 || 1; lo -= pad; hi += pad;
+    const [x0, x1] = PX(w, big), xs = i => x0 + (x1 - x0) * i / 5, y = v => 8 + (hi - v) / (hi - lo) * (h - 32), lab = [big ? K("전주", "Prev") : ""].concat(B.days.map(d => big ? wd(d.w) : K(d.w, (WD[d.w] || d.w)[0])));
+    const ends = big ? S.filter(s => s.v.slice(1).some(ok)).map(s => { const i = s.v.reduce((a, v, j) => ok(v) ? j : a, 0); return { s, x: xs(i), y: y(s.v[i]) }; }).sort((a, b) => a.y - b.y) : [];
+    ends.forEach((e, i) => { e.ty = Math.max(e.y, i ? ends[i - 1].ty + 17 : 8); }); for (let i = ends.length - 1, m = h - 26; i >= 0; i--) { if (ends[i].ty > m) ends[i].ty = m; m = ends[i].ty - 17; }
+    const ex = Math.max(...ends.map(e => e.x), 0);
+    return `<svg class="wb-p" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${big ? `<line class="z0" x1="${x0}" x2="${x1}" y1="${f1(y(0))}" y2="${f1(y(0))}"/>` : ""}${sel > 0 ? `<line class="hr" x1="${f1(xs(sel))}" x2="${f1(xs(sel))}" y1="4" y2="${h - 20}"/>` : ""}
+      ${S.map(s => { const P = s.v.map((v, i) => ok(v) ? [xs(i), y(v)] : null).filter(Boolean); return `<g class="c${s.c}"><polyline points="${P.map(q => q.map(f1).join()).join(" ")}"/>${s.v.map((v, i) => ok(v) && (i === sel || (!big && P.length < 3)) ? `<circle cx="${f1(xs(i))}" cy="${f1(y(v))}" r="4.5"/>` : "").join("")}</g>`; }).join("")}
+      ${ends.map(e => `<g class="c${e.s.c}"><path d="M${f1(e.x + 7)} ${f1(e.y)}L${f1(ex + 15)} ${f1(e.ty)}"/><text class="e" x="${f1(ex + 19)}" y="${f1(e.ty + 4)}">${esc(e.s.n)}</text></g>`).join("")}
+      ${lab.map((t, i) => `<text class="x${i === sel ? " on" : ""}${i && dead(B.days[i - 1]) ? " o" : ""}" x="${f1(xs(i))}" y="${h - 4}" text-anchor="${i ? "middle" : "start"}">${t}</text>`).join("")}</svg>`;
+  }
+  function graph(I, V, root) {
+    const B = I.brief, P = weekPts(I), lastI = Math.max(0, ...B.days.map((d, i) => d.px && (d.px.SPY || d.px.KOSPI) || ok(d.vix) ? i + 1 : 0)); if (!lastI) return "";
+    const sel = V.open.hd && V.open.hd <= 5 ? V.open.hd : lastI, W = Math.min(X.vw(root), 560), half = Math.floor((W - 12) / 2) - 24, D = sel ? B.days[sel - 1] : null, when = D ? `${wd(D.w)} ${day(D.d)}` : "";
+    const hit = (w, big) => { const [a, b] = PX(w, big), st = (b - a) / 5; return `<span class="wb-hit" style="left:${f1((a + st / 2) / w * 100)}%;width:${f1(st * 5 / w * 100)}%">${B.days.map((d, i) => `<button type="button" data-wr="hd:${i + 1}" aria-label="${wd(d.w)} ${day(d.d)}" aria-pressed="${sel === i + 1}"></button>`).join("")}</span>`; };
+    const val = (v, n) => { const a = v && v[sel], b = v && v.slice(0, sel).filter(ok).pop(); return ok(a) ? `${n ? a.toFixed(n) : Math.round(a)}${ok(b) ? dl(n ? a - b : Math.round(a) - Math.round(b), n || 0) : ""}` : `<span class="z">${D && shut(D, "us") ? K("휴장", "closed") : K("미갱신", "pending")}</span>`; };
+    const small = (n, v, k, miss) => `<div class="wb-c"><p><span>${n}</span><b>${v ? val(v, k) : `<span class="z">${miss}</span>`}</b></p>${v ? `<div class="wb-pl">${plot([{ v, c: 0 }], half, 84, sel, B)}${hit(half)}</div>` : ""}</div>`;
+    return `<h4 class="wr-h4">${K("한 주 흐름", "The week in charts")}<small>${when}</small></h4>
+      <div class="wb-c big"><p>${P.px.map(s => `<span class="k c${s.c}"><i></i>${esc(s.n)} ${ok(s.v[sel]) ? pct(s.v[sel]) : `<em class="z">${D && shut(D, s.k === "KOSPI" ? "kr" : "us") ? K("휴장", "closed") : K("미갱신", "pending")}</em>`}</span>`).join("")}</p><div class="wb-pl b">${plot(P.px, W - 24, 132, sel, B, true)}${hit(W - 24, true)}</div></div>
+      <div class="wb-cs">${small(K("CNN 공포탐욕", "CNN mood"), P.cnn, 0, cnnSt === "err" ? K("미확인", "n/a") : K("확인 중", "loading"))}${small(K("나스닥 공포탐욕", "Nasdaq mood"), P.ndx, 0)}${small("VIX", P.vix, 1)}${small(K("세계 긴장도", "World tension"), P.gpr, 0)}</div>
+      <p class="wr-hint">${K("지수는 지난주 마지막 종가 대비 누적이에요. 요일을 누르면 그 날 값이 보여요.", "Indexes are cumulative from last week’s close. Tap a day to see its values.")}</p>`;
+  }
+
+  /* ── 작은 캔들 차트 ── */
+  function candle(b, L, ev, w, h, usd) {
+    if (!b || b.length < 3) return `<p class="wr-t">${K("일봉 자료가 없어 그래프는 그리지 않았어요.", "No daily bars, so no chart.")}</p>`;
+    const R = 74, lv = L.filter(l => ok(l.v)), all = b.flatMap(r => [r[2], r[3]]).concat(lv.map(l => l.v)), h0 = Math.max(...all), l0 = Math.min(...all), pd = (h0 - l0) * .07 || 1, y = p => 6 + (h0 + pd - p) / (h0 - l0 + 2 * pd) * (h - 28), cw = Math.min(16, (w - R - 4) / b.length), x = i => 3 + cw * (i + .5), pr = v => usd ? "$" + num(v, v < 10 ? 2 : v < 1000 ? 1 : 0) : num(v, 0);
+    const q = lv.map(l => ({ ...l, y: y(l.v) })).sort((a, c) => a.y - c.y); q.forEach((l, i) => { l.t = Math.max(l.y, i ? q[i - 1].t + 27 : 8); }); for (let i = q.length - 1, m = h - 32; i >= 0; i--) { if (q[i].t > m) q[i].t = m; m = q[i].t - 27; }
+    const M = ev.filter(e => ok(e.px)).map(e => { const i = b.findIndex(r => r[0] === e.d); return i < 0 ? "" : `<circle class="${e.k}" cx="${f1(x(i))}" cy="${f1(y(e.px))}" r="5"/>`; }).join(""), ex = x(b.length - 1) + cw / 2 + 2;
+    return `<svg class="wb-k" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${K("산 날부터 판 날까지 일봉", "Daily candles from buy to sell")}">${q.map(l => `<path class="l ${l.c}" d="M3 ${f1(l.y)}H${f1(ex)}L${f1(ex + 7)} ${f1(l.t)}"/><text class="${l.c}" x="${f1(ex + 11)}" y="${f1(l.t + 1)}">${l.n}</text><text class="v" x="${f1(ex + 11)}" y="${f1(l.t + 14)}">${pr(l.v)}</text>`).join("")}
+      ${b.map((r, i) => `<g class="${r[4] >= r[1] ? "u" : "d"}"><line x1="${f1(x(i))}" x2="${f1(x(i))}" y1="${f1(y(r[2]))}" y2="${f1(y(r[3]))}"/><rect x="${f1(x(i) - cw * .34)}" width="${f1(cw * .68)}" y="${f1(y(Math.max(r[1], r[4])))}" height="${f1(Math.max(1, Math.abs(y(r[1]) - y(r[4]))))}"/></g>`).join("")}${M}
+      <text class="x" x="3" y="${h - 4}">${day(b[0][0])}</text><text class="x" x="${f1(ex)}" y="${h - 4}" text-anchor="end">${day(b[b.length - 1][0])}</text></svg>`;
+  }
+  const isKr = t => /\.K[SQ]$/.test(t), krw = (v, d) => { try { return typeof wonTxt === "function" ? `<small class="kw" data-noi18n>${wonTxt(v, d, 1)}</small>` : ""; } catch (e) { return ""; } };
+  const money = (v, t, d, n) => !ok(v) ? "—" : isKr(t) ? K(`${num(v, 0)}원`, `₩${num(v, 0)}`) : `$${num(v, n == null ? 2 : n)}${d ? krw(v, d) : ""}`, plus = (v, t, d) => !ok(v) ? "—" : `<b class="${cl(v)}">${v > 0 ? "+" : "−"}${isKr(t) ? K(`${num(Math.abs(v), 0)}원`, `₩${num(Math.abs(v), 0)}`) : `$${num(Math.abs(v))}`}</b>${!isKr(t) && d ? krw(v, d) : ""}`;
+  const stockN = t => { const s = X.stockOf(t); return s && s.name ? s.name : t; }, nameT = t => `<span>${esc(stockN(t))}</span>${stockN(t) !== t ? ` <small data-noi18n>${esc(t)}</small>` : ""}`;
+
+  /* 산 날부터 판 날까지의 시장 — 이 브리핑에 기록된 날만 */
+  function during(I, a, b) {
+    const L = I.brief.days.filter(d => d.d >= a && d.d <= b && (d.news || d.px.QQQ)); if (!L.length) return "";
+    return dd(K("그 기간 시장", "Market then"), `<ul>${L.map(d => `<li><small>${day(d.d)}</small> ${K("나스닥100", "Nasdaq 100")} ${pxTxt(d, "QQQ", "us")}${d.news && d.news[0] ? ` <small>· ${newsN(d.news[0])}</small>` : ""}</li>`).join("")}</ul>`, "w");
+  }
+  /* ── 모의매매 로봇(실제 전진 기록) ── */
+  function robotCase(I, V, t, w) {
+    const id = t.no + t.k + t.d, on = V.open.cs === id, live = !t.x, win = !live && t.r > 0, to = t.x || I.brief.robot.to;
+    return `<li class="wb-case"><p class="h"><em class="wb-g ${live ? "q" : win ? "w" : "l"}">${live ? K("진행 중", "Open") : win ? K("익절", "Win") : K("손절", "Loss")}</em><b>${nameT(t.k)}</b><span class="r">${pct(t.r)}</span></p>
+      ${candle(t.b, [{ n: K("산 값", "Buy"), v: t.p, c: "b" }].concat(live ? [] : [{ n: K("판 값", "Sell"), v: t.xp, c: win ? "s" : "o" }]), [{ d: t.d, k: "b", px: t.p }].concat(live ? [] : [{ d: t.x, k: win ? "s" : "o", px: t.xp }]), w, 150, !isKr(t.k))}
+      <p class="wb-cp"><span><small>${K(`${day(t.d)} 산 값`, `Buy ${day(t.d)}`)}</small><b>${money(t.p, t.k)}</b></span><span><small>${live ? K("지금까지", "So far") : K(`${day(t.x)} 판 값`, `Sell ${day(t.x)}`)}</small><b>${live ? pct(t.r) : money(t.xp, t.k)}</b></span><span><small>${K("보유", "Held")}</small><b>${K(`${t.h}거래일`, `${t.h} days`)}</b></span></p>
+      <button type="button" class="wb-more" data-wr="case:${esc(id)}" aria-expanded="${on}">${K(esc(t.g[0]), esc(t.g[1]))}${t.s ? ` · ${K(`${day(t.s)} 발생`, day(t.s))}` : ""}</button>${on ? `<dl class="wb-dl">${dd(K("로봇", "Robot"), `<span>${esc(rob(t.rn, t.no))}</span>`)}
+      ${t.buy && !EN() ? dd("판단 근거", `${esc(t.buy)}<small class="b">파는 규칙 · ${esc(t.sell || "")}</small>`) : ""}
+      ${dd(K("산 값", "Bought"), money(t.p, t.k, t.d))}${live ? "" : dd(K("판 값", "Sold"), `${money(t.xp, t.k, t.x)}${t.why && !EN() ? ` <small>${esc(t.why)}</small>` : ""}`)}
+      ${dd(K("수량·투자금", "Size"), ok(t.a) ? `${num(t.q, 2)}${K("주", " sh")} · ${money(t.a, t.k, t.d, 0)}` : "—")}
+      ${live ? "" : dd(K("손익", "Result"), `${plus(t.pl, t.k, t.x)}<small class="b">${K(`비용 빼기 전 ${sg(t.gr)}% · 뺀 뒤 ${sg(t.r)}%`, `before costs ${sg(t.gr)}% · after ${sg(t.r)}%`)}</small>`)}${during(I, t.d, to)}</dl>` : ""}</li>`;
+  }
+  const rob = (n, no) => EN() && HAN.test(n) ? `Robot ${no}` : n;
+  const kpi = L => `<div class="wb-kp">${L.map(([a, b, c]) => `<div><small>${a}</small><b>${b}</b>${c ? `<small class="s">${c}</small>` : ""}</div>`).join("")}</div>`;
+  function robotBox(I, V, root) {
+    const R = I.brief.robot, w = Math.min(X.vw(root), 420) - 28, hd = `<h4 class="wr-h4">${K("모의매매 로봇", "Paper-trading robots")}<small>${R && R.from ? K(`${day(R.from)}~${day(R.to)} 실제 기록`, `live record ${day(R.from)}–${day(R.to)}`) : K("이번 주 실제 기록", "this week’s live record")}</small></h4>`;
+    if (!R || !R.from) return `${hd}<p class="wr-none">${K("이번 주 로봇 기록이 아직 없어요.", "No robot record for this week yet.")}</p>`;
+    const L = R.robots.filter(r => ok(r.r)), av = L.length ? L.reduce((a, r) => a + r.r, 0) / L.length : null, rate = n => R.n ? Math.round(n / R.n * 100) + "%" : "—";
+    return `${hd}${kpi([[K("끝난 거래", "Closed"), K(`${R.n}건`, R.n), K(`진행 중 ${R.no}건`, `${R.no} open`)], [K("평균 수익률", "Avg return"), pct(av), K(`지수 ${sg(R.qqq)}%`, `QQQ ${sg(R.qqq)}%`)], [K("승률", "Win rate"), rate(R.w), R.n ? K(`${R.w}건`, `${R.w} win${R.w === 1 ? "" : "s"}`) : K("거래 없음", "no trades")], [K("손실률", "Loss rate"), rate(R.l), R.n ? K(`${R.l}건`, `${R.l} loss${R.l === 1 ? "" : "es"}`) : K("거래 없음", "no trades")]])}
+      ${R.n ? "" : `<p class="wr-p1 wb-e">${K("이번 주에는 로봇의 매수 조건이 나오지 않아 끝난 거래가 없어요. 신호가 없을 때 대부분의 로봇은 나스닥100(QQQ)을 들고 있어서 지수와 비슷하게 움직여요.", "No buy condition appeared this week, so there are no closed trades. Most robots hold the Nasdaq 100 (QQQ) while waiting, so they move with the index.")}</p>`}
+      ${R.cases.length || R.open.length ? `<ul class="wb-cl">${R.cases.concat(R.open.slice(0, 2)).map(t => robotCase(I, V, t, w)).join("")}</ul>` : ""}
+      ${R.miss.length ? `<p class="wr-t wb-ms"><b>${K(`사지 못한 주문 ${R.nm}건`, `${R.nm} orders not bought`)}</b> ${R.miss.map(m => `${nameT(m.k)} <small>${day(m.d)}${EN() ? "" : " · " + esc(m.why)}</small>`).join(", ")}</p>` : ""}
+      ${foldX(V, "rb", K("로봇별 수익률", "By robot"), K(`${day(R.start)}에 시작`, `since ${day(R.start)}`), () => `<table class="wr-pt t"><thead><tr><th>${K("로봇", "Robot")}</th><th>${K("수익률", "Return")}</th><th>${K("끝난 거래", "Closed")}</th></tr></thead><tbody>${R.robots.map(r => `<tr><th scope="row"><span>${esc(rob(r.n, r.no))}</span></th><td>${pct(r.r)}</td><td>${K(`${r.t}건`, r.t)}</td></tr>`).join("")}<tr><th scope="row">${K("나스닥100 보유", "Nasdaq 100 hold")}</th><td>${pct(R.qqq)}</td><td>—</td></tr></tbody></table><p class="wr-t">${K(`한 로봇에 1만 달러씩 넣은 모의 계좌예요. ${day(R.from)}~${day(R.to)} 종가 기준이고 비용을 뺀 값이에요. 과거 백테스트 결과는 섞지 않았어요.`, `Each robot runs a $10,000 paper account, ${day(R.from)}–${day(R.to)} closes, net of costs. No backtest results are mixed in.`)}</p>`)}`;
+  }
+  /* ── 모의주문 연구 사례(지난 가격으로 시험) ── */
+  const LK = { fill: ["체결", "Filled", "지정가까지 내려와 샀어요", "The price reached the limit and it was bought"], none: ["미체결", "Not filled", "지정가까지 내려오지 않아 사지 않았어요", "The price never reached the limit"], part: ["분할익절", "Split profit", "두 번에 나눠 이익을 챙겼어요", "Profit taken in two steps"], stop: ["손절", "Stopped", "손절가에 닿아 팔았어요", "Sold at the stop price"], miss: ["손절 미체결", "Stop missed", "손절가를 건너뛰고 내려가 제때 팔지 못했어요", "The price jumped past the stop, so the sale was late"] };
+  const EK = { buy: ["매수", "Buy"], t1: ["1차 익절", "Target 1"], t2: ["2차 익절", "Target 2"], stop: ["손절", "Stop"], late: ["늦은 손절", "Late stop"], miss: ["손절 미체결", "Stop missed"], dump: ["정리 매도", "Forced exit"], end: ["기간 끝 매도", "Time exit"] };
+  function labBox(I, V, root) {
+    const L = I.brief.lab; if (!L || !L.cases) return "";
+    const ks = Object.keys(LK).filter(k => L.cases[k]), on = ks.includes(V.open.lab) ? V.open.lab : ks[0], t = L.cases[on], w = Math.min(X.vw(root), 420) - 28; if (!t) return "";
+    const b = L.by, cnt = { fill: L.filled, none: b.none, part: b.part, stop: b.stop, miss: b.miss }, ev = (t.ev || []).filter(e => EK[e.k]), F = [], n = x => ev.filter(e => e.k === x);
+    ev.forEach(e => { const z = F[F.length - 1]; if (e.k === "miss" && z && z.k === "miss") { z.n++; z.to = e.d; } else F.push({ ...e, n: 1, to: e.d }); });
+    const sold = ev.filter(e => e.k !== "buy" && ok(e.px)), lines = [{ n: K("지정가", "Limit"), v: t.buy, c: "b" }].concat(on === "part" ? sold.slice(0, 2).map((e, i) => ({ n: K(`익절 ${i + 1}`, `Target ${i + 1}`), v: e.px, c: "s" })) : on === "none" ? [] : [{ n: K("손절가", "Stop"), v: t.trig, c: "o" }]);
+    return `<h4 class="wr-h4">${K("모의주문 연구 사례", "Paper-order study cases")}<em class="wr-b">${K("관찰용", "Watch only")}</em></h4><p class="wr-t">${K("지난 가격에 같은 규칙을 적용해 본 시험이에요. 실제 주문도, 로봇 기록도 아니에요.", "A test of one rule on past prices. Not real orders and not the robots’ record.")}</p>
+      ${seg(on, ks.map(k => [k, `${K(LK[k][0], LK[k][1])}<small>${K(`${num(cnt[k], 0)}건`, num(cnt[k], 0))}</small>`, "lab"]), "lab n" + ks.length)}
+      <div class="wb-case"><p class="h"><b>${nameT(t.t)}</b><span class="r">${ok(t.r) ? pct(t.r) : `<i>${K("거래 없음", "no trade")}</i>`}</span></p><p class="s">${K(LK[on][2], LK[on][3])}${t.open ? K(" · 아직 보유 중", " · still open") : ""}</p>
+      ${candle(t.bars, lines, ev.filter(e => ok(e.px)).map(e => ({ d: e.d, px: e.px, k: e.k === "buy" ? "b" : e.k[0] === "t" ? "s" : "o" })), w, 158, !t.kr)}
+      <ol class="wb-ev"><li><small>${day(t.s)}</small><span>${K("신호 · 지정가 주문", "Signal, limit order")}</span><b>${money(t.buy, t.t, t.s)}</b></li>${F.map(e => `<li><small>${day(e.d)}${e.n > 1 ? `~${day(e.to)}` : ""}</small><span>${K(EK[e.k][0], EK[e.k][1])}${e.n > 1 ? K(` ${e.n}일`, ` ${e.n} days`) : e.q && e.q !== t.q ? K(` ${num(e.q, 0)}주`, ` ${num(e.q, 0)} sh`) : ""}</span><b>${ok(e.px) ? money(e.px, t.t, e.d) : "—"}</b></li>`).join("")}${on === "none" ? `<li><small>${day(t.end)}</small><span>${K("체결 안 됨 · 주문 취소", "Not filled, cancelled")}</span><b>—</b></li>` : ""}</ol></div>
+      ${foldX(V, "lb", K("전체 결과와 규칙", "All results and the rule"), K(`${num(L.n, 0)}건 중 체결 ${num(L.filled, 0)}건`, `${num(L.filled, 0)} of ${num(L.n, 0)} filled`), () => `<dl class="wr-dl">${dd(K("기간", "Period"), `${ymd(L.from)} ~ ${ymd(L.asof)} <small>${K(`신호가 난 날 ${L.days}일`, `${L.days} signal days`)}</small>`)}${dd(K("이익으로 끝남", "Ended in profit"), `${K(`${L.win}건`, L.win)} <small>${K(`체결된 주문의 ${Math.round(L.win / L.filled * 100)}%`, `${Math.round(L.win / L.filled * 100)}% of filled`)}</small>`)}${dd(K("한 건 평균", "Average"), `${pct(L.avg, 2)} <small>${K("비용 뺀 값", "net of costs")}</small>`)}${dd(K("규칙", "Rule"), K(`신호 난 날 종가에서 하루 변동폭의 ${L.rule.below * 100}%만큼 아래에 지정가를 두고 ${L.rule.valid}거래일만 기다려요. 절반씩 두 번 익절하고 최대 ${L.rule.hold}거래일 들고 있어요.`, `A limit order ${L.rule.below * 100}% of a daily range below the signal close, valid ${L.rule.valid} session. Half sold at each of two targets, held at most ${L.rule.hold} sessions.`))}</dl><p class="wr-t">${K("이 규칙은 과거 검증에서 합격선을 넘지 못해 추천 가격으로 쓰지 않아요. 같은 날 신호가 몰리는 일이 많아 건수만큼 서로 다른 사례는 아니에요.", "The rule did not pass our past-data test, so it is not used as a recommended price. Many signals fall on the same days, so the cases are not independent.")}</p>`)}`;
+  }
+  /* ── 나의 모의주문 — 이 기기에서만 ── */
+  function mine() {
+    if (EN()) return ""; let L = []; try { L = (JSON.parse(localStorage.getItem("ss-paper")) || {}).o || []; } catch (e) { L = []; } L = L.filter(o => !o.hid);
+    return `<div class="wb-my" data-wbmine><span><b>나의 모의주문</b><small>${L.length ? `이 기기에 저장된 주문 ${L.length}건` : "아직 저장한 주문이 없어요"}</small></span>${L.length ? `<button type="button" data-wr="mine">결과 보기</button>` : ""}</div><p class="wr-t">나의 주문은 이 기기에서만 보여요. 리포트나 저장한 이미지에는 들어가지 않아요.</p>`;
+  }
+
+  /* ── 다음 주 — 일정과 앞서 움직이는 테마 ── */
+  function leadBox(I, V) {
+    const L = ["econ", "opt", "liq"].map(t => [t, topOf(I, t).slice(0, 3)]).filter(x => x[1].length); if (!L.length) return "";
+    return `<h4 class="wr-h4">${K("먼저 움직이는 테마", "Themes moving early")}<em class="wr-b">${K("관찰용", "Watch only")}</em></h4><dl class="wr-dl wb-ld">${L.map(([t, R]) => `<div><dt>${tn(t).replace(" 선행", "")}</dt><dd>${R.map(r => (r.reps || []).length ? `<button type="button" data-wr="ld:${t}|${esc(r.k)}" aria-expanded="${V.open.ld === t + "|" + r.k}">${dotK(r.k)}<span>${esc(nameOf(I, r.k))}</span></button>` : `<span>${dotK(r.k)}<span>${esc(nameOf(I, r.k))}</span></span>`).join("")}${(x => x ? X.chips(x.reps) : "")(R.find(r => V.open.ld === t + "|" + r.k))}</dd></div>`).join("")}</dl><p class="wr-hint">${K("테마를 누르면 관련 종목이 나와요", "Tap a theme to see its stocks")}</p>`;
+  }
+  function nextBox(I) {
+    const N = I.brief.next, B = I.brief; if (!N) return "";
+    const li = d => { const c = [d.us && d.us !== "open" ? K(d.us === "half" ? "미국 단축 거래" : "미국 휴장", d.us === "half" ? "US half day" : "US closed") : "", d.kr && d.kr !== "open" ? K("한국 휴장", "Korea closed") : ""].filter(Boolean); return `<li><span class="d">${d.w ? `<b>${wd(d.w)}</b>` : ""}<small>${day(d.d)}</small></span><span>${[evTxt(d.ev), erTxt(d.er), c.join(" · ")].filter(Boolean).join(" · ")}</span></li>`; };
+    return `<h4 class="wr-h4">${K("다음 주 일정", "Next week’s calendar")}<small>${day(N.a)}~${day(N.b)}</small></h4>${B.evok === false ? `<p class="wr-none">${K("일정 자료를 받지 못했어요.", "Calendar not available.")}</p>` : `${N.days.length ? `<ul class="wb-nx">${N.days.map(li).join("")}</ul>` : `<p class="wr-t">${K("큰 일정이 없어요.", "Nothing major.")}</p>`}${N.later.length ? `<p class="wr-t">${K("그 뒤", "Later")} · ${N.later.map(d => `${day(d.d)} ${evTxt(d.ev)}`).join(" · ")}</p>` : ""}<p class="wr-t">${K("시각은 한국시간이에요. 실적은 관심종목만 보여드려요.", "Times are KST. Earnings cover watchlist stocks only.")}</p>`}`;
+  }
+
+  /* ── 맨 위: 결론 한 문장 · 핵심 숫자 · AI 한 줄 ── */
+  function topRow(I, tab) {
+    const B = I.brief, W = B.week, last = [...B.days].reverse().find(d => ok(d.ndx)), s = I.signal || {}, lv = s.live || {}, r = topOf(I, "ai")[0], nm = L => L.map(k => `<span>${esc(nameOf(I, k))}</span>`).join(", ");
+    return `${kpi(IX.map(([k, a, b]) => [K(a, b), ok(wkP(W, k)) ? pct(wkP(W, k)) : "—", ""]).concat([[K("나스닥 심리", "NDX mood"), last && ok(W.d0.ndx) ? `${W.d0.ndx}→${last.ndx}` : last ? last.ndx : "—", ""]]))}
+      ${r && tab !== "next" ? `<button type="button" class="wb-ai" data-wr="tab:next"><span><small>${K("AI 1위", "AI No. 1")}</small><b>${dotK(r.k)}<span>${esc(nameOf(I, r.k))}</span></b></span><span><small>${K("정식 픽", "Official pick")}</small><b class="${s.sig ? "" : "no"}">${s.sig ? nm(s.picks || []) : K("관망", "None")}</b></span><span><small>${K("최근 실제 픽", "Latest live pick")}</small><b class="${lv.last ? "" : "no"}">${lv.last ? `${nm(lv.last.picks.slice(0, 1))} <small>${ymd(lv.last.asof)}</small>` : K("아직 없음", "None yet")}</b></span></button>` : ""}`;
+  }
+  const TB = [["day", "시장 일지", "Market diary"], ["bot", "로봇 기록", "Robots"], ["next", "다음 주", "Next week"]];
+  const span = B => `${md(B.days[0].d)}~${md(B.days[4].d)}`;
+  function body(I, V, root, P) {
+    css(); const B = I.brief, tab = TB.some(t => t[0] === V.tab) ? V.tab : "day";
+    if (tab === "day" && !full(I) && !cnn && cnnSt !== "err") cnnLoad(I, () => X.redraw(root));
+    const inner = tab === "day" ? `<div class="wb-g2"><div>${dayList(I, V)}</div><div>${graph(I, V, root)}</div></div><p class="wr-t wb-end">${K("뉴스와 지수는 같은 날 있었던 일을 나란히 적은 것이고, 뉴스 때문에 움직였다는 뜻이 아니에요.", "News and prices are listed side by side for the same day. It does not mean one caused the other.")}</p>${foldX(V, "src", K("자료 출처와 기준", "Sources"), "", srcBox)}`
+      : tab === "bot" ? `<div class="wb-g2"><div>${robotBox(I, V, root)}</div><div>${labBox(I, V, root)}</div></div>${mine()}`
+        : `${P.topBox(I, V)}<div class="wr-g"><div>${P.rankBox(I, V, root)}</div><div>${leadBox(I, V)}${nextBox(I)}</div></div><div class="wr-fs">${foldX(V, "sm", K("이번 주 요약", "This week in short"), K(`${(I.summary || []).length}가지`, `${(I.summary || []).length} points`), () => P.sumBox(I, V, true))}${(I.compare || []).length ? foldX(V, "cmp", K("핵심 테마 비교", "Key themes compared"), K("왜 뽑혔는지", "why they stand out"), () => P.cmpBox(I)) : ""}${P.folds(I, V)}</div>`;
+    return `<p class="wr-hd"><b>${esc(P.lab(I.label))}</b> · ${span(B)}</p><h3 class="wr-hl">${esc(K(B.week.say.k, B.week.say.e))}</h3>${P.wait}${topRow(I, tab)}
+      <div class="wr-seg wb-tab" role="group" aria-label="${K("브리핑 나눠 보기", "Briefing sections")}">${TB.map(([k, a, b]) => `<button type="button" data-wr="tab:${k}" aria-pressed="${k === tab}" class="${k === tab ? "on" : ""}">${K(a, b)}</button>`).join("")}</div>
+      <div class="wb-in" data-wbtab="${tab}">${inner}</div>${P.buttons}`;
+  }
+  function srcBox() {
+    return `<dl class="wr-dl">${dd(K("지수", "Indexes"), K("S&amp;P500은 SPY, 나스닥100은 QQQ, 코스피는 KODEX 200의 종가 등락률이에요.", "S&amp;P 500 = SPY, Nasdaq 100 = QQQ, KOSPI = KODEX 200, close to close."))}${dd(K("뉴스", "News"), K("GDELT가 센 전 세계 온라인 기사 수예요. 배수는 최근 평소 건수와 비교한 값이고 제목은 원문 그대로예요.", "Worldwide online stories counted by GDELT. The multiple compares with the recent norm. Headlines are the originals."))}${dd(K("심리 지수", "Mood gauges"), K("CNN 공포탐욕은 이 화면이 공개 자료에서 날짜별로 바로 읽어요. 나스닥 공포탐욕은 이 사이트가 저장한 그날 값이에요.", "CNN Fear & Greed is read by this page from a public file, by date. The Nasdaq mood is this site’s value saved that day."))}${dd(K("세계 긴장도", "World tension"), K("지정학 위험 지수(GPR)를 최근 10년과 비교한 위치예요. 처음 나온 값은 잠정치라 나중에 달라질 수 있어요.", "Where the geopolitical risk index (GPR) stands against the past 10 years. First values are provisional."))}${dd(K("옵션·유동성", "Options, liquidity"), K("그날 미국장이 끝난 뒤 저장한 값이에요. 유동성은 연준 자산에서 재무부 현금과 역레포를 뺀 값이에요.", "Saved after each US close. Liquidity = Fed assets minus Treasury cash and reverse repo."))}${dd(K("휴장·미갱신", "Closed vs pending"), K("휴장은 시장이 쉰 날, 미갱신은 자료가 아직 들어오지 않은 값이에요. 비어 있는 값은 채워 넣지 않아요.", "Closed = the market was shut. Pending = data not in yet. Missing values are never filled in."))}</dl>`;
+  }
+
+  /* ── 누름 ── */
+  function act(a, v, V, I, root) {
+    if (a === "tab") {                                                       /* 누른 칸이 화면에서 움직이지 않게 자리를 맞춘다 */
+      const at = () => { const e = document.querySelector(`${root === "dlg" ? "#wrDlg" : "#wrSec"} .wb-tab`); return e ? e.getBoundingClientRect().top : null; }, y0 = at(); V.tab = v; X.redraw(root);
+      X.late(() => { const y = at(); if (y0 != null && y != null && y !== y0) (root === "dlg" ? document.querySelector("#wrDlg .wr-bd") : window).scrollBy(0, y - y0); }); return true;
+    }
+    if (a === "ld") { V.open.ld = V.open.ld === v ? "" : v; X.redraw(root); return true; }
+    if (a === "day") { V.open.day = V.open.day === v ? "" : v; X.redraw(root); return true; }
+    if (a === "hd") { V.open.hd = +v; X.redraw(root); return true; }
+    if (a === "case") { V.open.cs = V.open.cs === v ? "" : v; X.redraw(root); return true; }
+    if (a === "lab") { V.open.lab = v; X.redraw(root); return true; }
+    if (a === "mine") { if (typeof poLoad === "function") poLoad().then(() => { if (root === "dlg") window.WR.close(); window.PAPER.list(); }).catch(() => { if (typeof toast === "function") toast("모의주문을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"); }); return true; }
+    return false;
+  }
+  /* ── 이미지에 넣을 줄 — 핵심 숫자 넷과 요일별 한 줄, 로봇 한 줄. 이 기기의 모의주문은 넣지 않는다 ── */
+  function lines(I) {
+    const B = I.brief, W = B.week, last = [...B.days].reverse().find(d => ok(d.ndx)), R = B.robot, p = (v, n) => ok(v) ? [sg(v, n) + "%", v] : ["—", 0], av = R && R.robots.length ? R.robots.reduce((a, r) => a + r.r, 0) / R.robots.length : null;
+    return { kp: IX.map(([k, a, b]) => [K(a, b), ...p(wkP(W, k))]).concat([[K("나스닥 심리", "NDX mood"), last && ok(W.d0.ndx) ? `${W.d0.ndx}→${last.ndx}` : "—", 0]]),
+      days: B.days.map(d => [`${wd(d.w)} ${day(d.d)}`, dead(d) ? K("한국·미국 휴장", "Markets closed") : wait(d, I) ? K("자료 미갱신", "Data pending") : IX.map(([k, a, b]) => `${K(a, b)} ${shut(d, k === "KOSPI" ? "kr" : "us") ? K("휴장", "closed") : d.px[k] ? sg(d.px[k][0]) + "%" : K("미갱신", "pending")}`).join("   ")]),
+      bot: R && R.from ? [K(`모의매매 로봇 ${R.robots.length}개 · ${md(R.from)}~${md(R.to)} 실제 기록`, `${R.robots.length} paper-trading robots · live record ${md(R.from)}–${md(R.to)}`), K(`끝난 거래 ${R.n}건 · 평균 ${ok(av) ? sg(av) + "%" : "—"} · 같은 기간 나스닥100 ${sg(R.qqq)}%`, `${R.n} closed trades · average ${ok(av) ? sg(av) + "%" : "—"} · Nasdaq 100 ${sg(R.qqq)}% over the same days`)] : null, hl: K(W.say.k, W.say.e), span: span(B) };
+  }
+
+  function css() {
+    if (document.getElementById("wbCss")) return;
+    const s = document.createElement("style"); s.id = "wbCss"; s.textContent = `
+.wr{--wu:#d92f3a;--wn:#2f6fd6;--c0:#257de0;--c1:#f47230;--c2:#00a383}html[data-theme="dark"] .wr{--wu:#ff8a8f;--wn:#82b4ff;--c0:#5aa2f0;--c1:#e87d42;--c2:#17b294}
+.wr .up{color:var(--wu)}.wr .dn{color:var(--wn)}.wr .z{color:var(--w2);font-weight:400}.wr [class^="wb-"] :is(b){font-weight:650}
+.wb-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,auto);gap:0;padding:12px 0;border-block:1px solid var(--wd);font-variant-numeric:tabular-nums}.wb-kp>div{min-width:0;padding:0 2px 0 10px;display:grid;grid-row:span 3;grid-template-rows:subgrid;align-content:start}.wb-kp>div+div{border-left:1px solid var(--wd)}.wb-kp>div:first-child{padding-left:0}.wb-kp small{display:block;min-width:0;font-size:12.5px;color:var(--w2);word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.045em}.wb-kp>div>b{display:block;font-size:17px;line-height:1.45;letter-spacing:-.035em;white-space:nowrap}
+.wb-ai{display:grid;grid-template-columns:1.25fr .8fr 1.1fr;gap:10px;width:100%;margin:0;padding:12px 18px 12px 0;border:0;border-bottom:1px solid var(--wd);background:none;text-align:left;cursor:pointer;position:relative}.wb-ai::after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--w3);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}.wb-ai>span{min-width:0}.wb-ai small{display:block;font-size:12.5px;color:var(--w2)}.wb-ai b{display:block;font-size:14.5px;line-height:1.45}.wb-ai b small{display:inline}.wb-ai b.no{color:var(--w2);font-weight:500}
+.wr :is(.wb-ai b,.wb-ld) i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--l);margin-right:5px;vertical-align:1px}html[data-theme="dark"] .wr :is(.wb-ai b,.wb-ld) i{background:var(--d)}
+.wb-tab{margin:16px 0 4px}.wb-in{min-height:200px}
+.wb-tl{list-style:none;margin:0;padding:8px 0 0;position:relative}.wb-tl>li{position:relative;padding-left:16px}.wb-tl>li::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--wd)}.wb-tl>li:first-child::before{top:24px}.wb-tl>li:last-child::before{bottom:auto;height:24px}.wb-tl>li::after{content:"";position:absolute;left:0;top:21px;width:7px;height:7px;border-radius:50%;background:var(--w3);box-shadow:0 0 0 3px var(--wb)}.wb-tl>li.on::after{background:var(--c0)}.wb-tl>li.no::after{background:var(--wb);border:1.5px solid var(--w3);width:4px;height:4px}
+.wb-tl .h{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;width:100%;padding:13px 24px 13px 0;border:0;background:none;text-align:left;position:relative;font-size:14.5px;line-height:1.5}.wb-tl button.h{cursor:pointer}.wb-tl button.h::after{content:"";position:absolute;right:5px;top:20px;width:7px;height:7px;border:solid var(--w3);border-width:0 1.75px 1.75px 0;transform:rotate(45deg)}.wb-tl>li.on button.h::after{transform:rotate(-135deg);top:24px}.wb-tl .d b{display:block;font-size:15px;line-height:1.35}.wb-tl .d small{font-size:12.5px;color:var(--w2);font-variant-numeric:tabular-nums}
+.wb-tl .t,.wb-tl .t>span{display:block;min-width:0}.wb-tl .no .t{display:flex;align-items:center;gap:8px;font-size:14px}.wb-tl .t>.wb-px{display:flex;flex-wrap:wrap;gap:1px 12px;font-size:13px;color:var(--w2);font-variant-numeric:tabular-nums}.wb-px b{font-size:13.5px}.wb-px i{font-style:normal;color:var(--w3)}.wb-px i.q{color:var(--w2)}.wb-tl .s{margin-top:2px}.wb-tl .n{margin-top:3px;font-size:13px;color:var(--w2)}.wb-tl .n b{color:var(--w1)}
+.wb-g{flex:none;font-style:normal;font-size:12px;font-weight:600;line-height:1.6;border-radius:6px;padding:1px 7px;background:var(--wd);color:var(--w2);white-space:nowrap}.wb-g.q{background:none;box-shadow:inset 0 0 0 1px var(--w3)}.wb-g.w{background:color-mix(in srgb,var(--wu) 13%,var(--wb));color:var(--wu)}.wb-g.l{background:color-mix(in srgb,var(--wn) 13%,var(--wb));color:var(--wn)}
+.wb-dd{padding:0 0 14px}.wb-m{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--wd);border-radius:12px;overflow:hidden;margin-bottom:6px}.wb-m>div{background:var(--ws);padding:9px 12px;min-width:0}.wb-m small{display:block;font-size:12.5px;color:var(--w2)}.wb-m b{display:block;font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums}.wb-m b small{display:inline;font-size:13px;font-weight:600}.wb-m b small.up{color:var(--wu)}.wb-m b small.dn{color:var(--wn)}.wb-m .s{font-size:12px}.wb-m .z{font-size:13.5px}
+.wb-dl{margin:0}.wb-dl>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:8px 0;font-size:14px;line-height:1.55;border-top:1px solid var(--wd)}.wb-dl>div:first-child{border-top:0}.wb-dl dt{color:var(--w2);font-size:13.5px}.wb-dl dd{margin:0;min-width:0}.wb-dl small{font-size:12.5px;color:var(--w2)}.wb-dl small.b{display:block;margin-top:3px}.wb-dl ul{list-style:none;margin:0;padding:0}.wb-dl li+li{margin-top:5px}.wb-dl a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--w3)}.wb-dl dd>a{display:block;margin:4px 0 0;padding:4px 0;font-size:13.5px;line-height:1.5}.wb-dl dd>a small{display:block}.wb-dl small.u{display:block}.wb-dl .nw{white-space:nowrap}
+.wb-c{background:var(--ws);border-radius:14px;padding:11px 12px 9px;min-width:0}.wb-c p{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:13px;color:var(--w2);font-variant-numeric:tabular-nums}.wb-cs p{justify-content:space-between;gap:0 6px;min-height:22px}.wb-cs p>span{white-space:nowrap;letter-spacing:-.04em}.wb-c b{color:var(--w1);font-size:14.5px}.wb-c b.up{color:var(--wu)}.wb-c b.dn{color:var(--wn)}.wb-c b small{font-size:12.5px;font-weight:500}.wb-c em{font-style:normal}.wb-c .k i{display:inline-block;width:9px;height:3px;border-radius:2px;margin-right:5px;vertical-align:4px}.wb-c .k.c0 i{background:var(--c0)}.wb-c .k.c1 i{background:var(--c1)}.wb-c .k.c2 i{background:var(--c2)}
+.wb-cs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.wb-pl{position:relative;margin-top:6px}.wb-p{display:block;width:100%;height:auto;overflow:visible}.wb-hit{position:absolute;top:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr)}.wb-hit button{border:0;background:none;padding:0;cursor:pointer;min-width:0}
+.wb-p polyline{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.wb-p .c0 :is(polyline,path){stroke:var(--c0)}.wb-p .c1 :is(polyline,path){stroke:var(--c1)}.wb-p .c2 :is(polyline,path){stroke:var(--c2)}.wb-p .c0 circle{fill:var(--c0)}.wb-p .c1 circle{fill:var(--c1)}.wb-p .c2 circle{fill:var(--c2)}.wb-p circle{stroke:var(--ws);stroke-width:2}.wb-p path{fill:none;opacity:.6}.wb-p text{font-size:12px;fill:var(--w2)}.wb-p text.on{fill:var(--w1);font-weight:650}.wb-p text.o{opacity:.55}.wb-p text.e{font-size:12.5px;fill:var(--w1)}.wb-p .z0{stroke:var(--w3);stroke-dasharray:3 4;opacity:.7}.wb-p .hr{stroke:var(--w3);opacity:.55}
+.wb-k{display:block;overflow:visible;max-width:100%;height:auto;margin:8px 0 6px}.wb-k .u line{stroke:var(--wu)}.wb-k .u rect{fill:var(--wu)}.wb-k .d line{stroke:var(--wn)}.wb-k .d rect{fill:var(--wn)}.wb-k .l{fill:none;stroke:var(--w3);stroke-width:1.2;stroke-dasharray:4 3}.wb-k .l.b{stroke:var(--wp)}.wb-k .l.s{stroke:var(--wu)}.wb-k .l.o{stroke:var(--wn)}.wb-k circle{stroke:var(--ws);stroke-width:2}.wb-k circle.b{fill:var(--wp)}.wb-k circle.s{fill:var(--wu)}.wb-k circle.o{fill:var(--wn)}.wb-k text{font-size:12px;fill:var(--w2)}.wb-k text.v{font-size:12.5px;font-weight:600;fill:var(--w1)}
+.wb-cl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.wb-case{background:var(--ws);border-radius:14px;padding:13px 14px;min-width:0}.wb-case .h{display:flex;align-items:center;gap:8px;font-size:15.5px}.wb-case .h>b{min-width:0}.wb-case .h small{font-size:12.5px;font-weight:400;color:var(--w2)}.wb-case .r{margin-left:auto;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}.wb-case .r i{font-style:normal;font-size:13px;color:var(--w2)}.wb-case .s{font-size:13.5px;color:var(--w2);margin-top:2px}
+.wb-cp{display:flex;gap:0;font-variant-numeric:tabular-nums;border-top:1px solid var(--wd);padding:9px 0 3px}.wb-cp span{flex:1;min-width:0}.wb-cp small{display:block;font-size:12.5px;color:var(--w2)}.wb-cp b{font-size:15px}.wb-more{display:block;width:100%;min-height:40px;border:0;background:none;padding:0 20px 0 0;text-align:left;font-size:13.5px;color:var(--w2);cursor:pointer;position:relative}.wb-more::after{content:"";position:absolute;right:4px;top:14px;width:7px;height:7px;border:solid var(--w3);border-width:0 1.75px 1.75px 0;transform:rotate(45deg)}.wb-more[aria-expanded=true]::after{transform:rotate(-135deg);top:18px}.wb-ms{margin:12px 0!important}.wr-t.wb-end{margin-bottom:14px}.wb-ms small{font-size:12.5px}
+.wb-ev{list-style:none;margin:0;padding:0;font-size:14px;font-variant-numeric:tabular-nums}.wb-ev li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--wd)}.wb-ev small{font-size:12.5px;color:var(--w2)}.wb-ev li>small{min-width:38px}.wb-ev b{text-align:right}.wb-ev b small{font-weight:400}
+.wr-seg.lab{margin:10px 0 8px}.wr-seg.lab{grid-auto-columns:auto}.wr-seg.lab button{font-size:13.5px;padding:0 3px;line-height:1.3;letter-spacing:-.05em;min-height:46px;white-space:nowrap}.wr-seg.lab small{display:block;font-size:12px;font-weight:400;color:var(--w2)}
+.wb-e{margin:12px 0 4px!important;font-size:14px}.wb-in .wr-h4 .wr-b{margin-left:7px;vertical-align:2px}
+.wb-my{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding:12px 14px;border:1px solid var(--wd);border-radius:14px}.wb-my b{display:block;font-size:14.5px}.wb-my small{font-size:13px;color:var(--w2)}.wb-my button{flex:none;min-height:40px;border:0;border-radius:10px;padding:0 14px;background:var(--ws);font-size:14px;font-weight:600;cursor:pointer}
+.wb-nx{list-style:none;margin:0;padding:0}.wb-nx li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:9px 0;font-size:14.5px;line-height:1.55;align-items:baseline}.wb-nx li+li{border-top:1px solid var(--wd)}.wb-nx small{font-size:12.5px;color:var(--w2)}.wb-nx .d b{margin-right:5px}.wb-ld dd{display:flex;flex-wrap:wrap;gap:0 14px}.wb-ld :is(dd>button,dd>span){display:inline-flex;align-items:center;min-height:36px;border:0;background:none;padding:0;font-size:14px;text-align:left}.wb-ld dd>button{cursor:pointer}.wb-ld dd>button>span{text-decoration:underline;text-decoration-color:var(--w3);text-underline-offset:4px;text-decoration-thickness:1px}.wb-ld dd>button[aria-expanded=true]{font-weight:650}.wr .wb-ld>div{padding:3px 0;align-items:start}.wb-ld dt{line-height:36px}.wb-ld .wr-tk{width:100%;margin:2px 0 8px}
+.wb-in .wr-top{margin-top:14px}
+@media (max-width:379px){.wb-kp>div{padding:0 1px 0 7px}.wb-kp>div>b{font-size:15.5px}.wb-kp small{font-size:12px}.wb-ai{gap:7px}.wb-ai b{font-size:13.5px}.wb-dl>div{grid-template-columns:74px minmax(0,1fr)}.wr-seg.lab button{font-size:12.5px}}
+@media (min-width:600px){.wb-kp>div>b{font-size:20px}.wb-kp small{font-size:13px}.wb-kp>div{padding:0 18px}.wb-g2 .wb-kp>div{padding:0 0 0 12px}.wb-g2 .wb-kp>div:first-child{padding-left:0}.wb-g2 .wb-kp>div>b{font-size:18px}.wb-g2 .wb-kp small{font-size:12.5px}.wb-m{grid-template-columns:repeat(4,minmax(0,1fr))}.wb-ai b{font-size:15.5px}}
+@media (min-width:860px){#wrSec .wb-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;align-items:start}#wrSec .wb-m{grid-template-columns:repeat(2,minmax(0,1fr))}#wrSec .wb-tab{width:min(100%,460px)}}`;
+    document.head.appendChild(s);
+  }
+  window.WB = { body, act, lines, cnnOf, detail, _cnnRead: cnnRead };
+})();

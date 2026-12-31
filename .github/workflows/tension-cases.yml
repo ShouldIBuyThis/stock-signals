@@ -1,0 +1,53 @@
+name: 세계 긴장도 과거 사례 (표시 전용)
+
+# 첫 화면과 옵션·경제의 세계 긴장도 ⓘ 팝업에만 쓰는 자료다. 매수·익절·순위 산식과 원장(signals.json·history/)에는 쓰지 않는다.
+# 사이트가 그날 보여 준 긴장도는 뒤에 붙이기만 하고 고치지 않는다. 사건 뒤 시장 흐름만 날마다 이어진다.
+# 화면이 main의 새 파일을 먼저 읽으므로 이 워크플로 뒤에 사이트를 다시 배포하지 않는다(tools/check-pages-routes.py NO_DEPLOY).
+# 옵션·경제 갱신이 끝난 뒤 한 번 돈다. 바뀐 것이 없거나 자료를 못 받으면 커밋하지 않고 이전 파일을 그대로 둔다.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["옵션·경제 일일 갱신"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tension-cases-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  tension:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 자료 만들기 (실패하면 이전 자료 유지)
+        run: |
+          pip install -q yfinance pandas numpy xlrd
+          python tools/tension-cases.py --selftest
+          cp backtest/tension_cases.json "$RUNNER_TEMP/tension_cases.json"
+          for i in 1 2 3; do python tools/tension-cases.py "$RUNNER_TEMP/tension_cases.json" > "$RUNNER_TEMP/log.txt" && { grep -v '^@@J' "$RUNNER_TEMP/log.txt"; exit 0; }; sleep $((i * 20)); done
+          echo "::warning::자료를 받지 못해 이전 파일을 그대로 둡니다"; exit 1
+      - name: 긴장도 사례 파일만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+            cp "$RUNNER_TEMP/tension_cases.json" backtest/tension_cases.json
+            git add backtest/tension_cases.json
+            if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+            git commit -q -m "auto: 세계 긴장도 과거 사례 [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::푸시 실패"; exit 1

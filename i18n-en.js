@@ -386,7 +386,7 @@
     '최근 구간 2024-01-02~2026-11-19: 5거래일 종가 상승 59% · 상대 강도 54% · 평균 +2.44% · 720건': 'Recent period {}{}{}~{}{}{}: {}-day close up {}% · relative strength {}% · avg {}% · {} cases',
     '📒 실전(2026-11-20~) 19일 · 5거래일 종가 상승 37% · 상대 강도 47% (70건) · 원장 이전 구간 33일 · 5거래일 종가 상승 52% · 상대 강도 65% (165건)': '📒 Live ({}{}{}~) {} days · {}-day close up {}% · relative strength {}% ({} cases) · pre-ledger period {} days · {}-day close up {}% · relative strength {}% ({} cases)',
     '상승확률 — 검증된 모델이 없어 표시하지 않아요(추세 순위만).': 'Rise probability — not shown because there is no verified model (trend ranking only).',
-    '📖 숫자 읽는 법 · 언제 사나 · 얼마나 맞았나 (펼치기)': '📖 How to read the numbers · when to buy · how accurate (expand)', '📖 두 방식 읽는 법 (펼치기)': '📖 How to read the two methods (expand)',
+    '📖 숫자 읽는 법 · 언제 사나 · 얼마나 맞았나 (펼치기)': '📖 How to read the numbers · when to buy · how accurate (expand)', '📖 두 방식 읽는 법 (펼치기)': '📖 How to read the two methods (expand)', '📖 상승 주도·반등 읽는 법 (펼치기)': '📖 How to read uptrend and rebound (expand)', '기술적 상승 주도': 'Uptrend leaders', '기술적 반등': 'Technical rebound',
     '숫자 읽는 법': 'How to read the numbers', '언제 사나 (스윙 관점)': 'When to buy (swing view)', '어떻게 고르나': 'How themes are picked', '얼마나 맞았나': 'How accurate',
     "— '한 달'은 그 테마 종목들이 최근 20거래일(약 한 달) 동안 평균 몇 % 움직였는지, '일주일'은 최근 5거래일이에요. '20일선 위 종목'은 테마 안에서 한 달 평균가보다 위에 있는 종목의 비율이고요. 즉": "— 'Month' is the average % move of the theme's stocks over the last {} trading days (about a month), and 'week' is the last {} trading days. '% above 20-day MA' is the share of the theme's stocks above their one-month average price. In short,",
     '한 달은 큰 흐름, 일주일은 지금 자리': 'the month is the big trend, the week is where it stands now',

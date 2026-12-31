@@ -277,7 +277,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
         go: [["peak", K("고점판독기 열기", "Open peak reader")]], nx: ["tech", "market"] });
     },
     help() {
-      const F = [["peak", "고점판독기", "Peak reader", "너무 오른 자리인지 지표로 확인해요", "Checks whether the price looks stretched"], ["rank", "전체 적중률 순위", "Hit-rate ranking", "신호가 잘 맞았던 종목을 줄 세워요", "Ranks stocks by past signal results"], ["cart", "장바구니", "Cart", "최대 5종목을 한 화면에서 점검해요", "Reviews up to five stocks together"], ["q:id", "장중 신호·VWAP", "Intraday signal·VWAP", "30·15·5분봉과 장중 신호를 봐요", "30/15/5-minute bars and signals"], ["tab:econ", "옵션·경제", "Options·Macro", "테마별 옵션·실물경제 순위를 비교해요", "Compares theme rankings"]];
+      const F = [["peak", "고점판독기", "Peak reader", "너무 오른 자리인지 지표로 확인해요", "Checks whether the price looks stretched"], ["rank", "전체 적중률 순위", "Hit-rate ranking", "신호가 잘 맞았던 종목을 줄 세워요", "Ranks stocks by past signal results"], ["cart", "장바구니", "Cart", "최대 5종목을 한 화면에서 점검해요", "Reviews up to five stocks together"], ["q:id", "장중 신호·VWAP", "Intraday signal·VWAP", "30·15·5분봉과 장중 신호를 봐요", "30/15/5-minute bars and signals"], ["tab:econ", "옵션·경제", "Options·Macro", "테마별 옵션·실물경제 순위를 비교해요", "Compares theme rankings"], ["week:arch", "주간 리포트", "Weekly Report", "매주 토요일 발행 · 과거 리포트 월별 모아보기", "Every Saturday · Past reports by month"]];
       return block({ n: [F.length + K("가지", ""), K("자주 놓치는 기능", "features often missed")], s: T("이름을 누르면 바로 열려요.", "Tap a name to open it."), v: `<ul class="ai-r">${F.map(q => `<li><div class="t"><button type="button" ${q[0].slice(0, 2) === "q:" ? `data-ai-q="${q[0].slice(2)}"` : `data-ai-go="${q[0]}"`} data-noi18n>${K(q[1], q[2])}</button></div><p data-noi18n>${K(q[3], q[4])}</p></li>`).join("")}</ul>`, nx: ["cross", "market"] });
     },
     /* ── 종합 답변: 장바구니 총평과 같은 판단(__brKit)을 그대로 보여 준다 ── */
@@ -346,7 +346,16 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     const a = push(t, a1 => (note ? `<p class="ai-no" data-noi18n>${note}</p>` : "") + heard(P1) + fn(a1)); a._q = t; a._P = P1; a._k = k;
     keep(P1, t, (a.querySelector(".ai-t") || a).textContent, P1.mode === "pick" ? D.cands(P1, 5).top.map(z => z.s.ticker) : null); return a;
   }
+  /* 주간 리포트 — 저장된 발행본만 weekly.js가 답한다. 종목 이름이 든 질문은 하던 대로 종목 답으로 간다 */
+  const WEEK0 = /주간\s*(리포트|레포트|보고)|\d\s*월\s*[1-5]\s*(주|째).*(리포트|레포트)|weekly report/i, WEEK = /리포트|레포트|순위.*(변화|추이|흐름|변동|그래프)|\d\s*월.*\d\s*월.*(비교|차이|변화)|rank\w*.*(trend|history|change)/i;
+  const isWeek = t => WEEK0.test(t) || (WEEK.test(t) && !/실적|적중|승률/.test(t) && !MINE.test(t) && !namesIn(t).length);
+  function week(t) {
+    AI.pick = null; AI.set = false; bar(); picker();
+    const a = push(t, () => `<p class="ai-wt" role="status" data-noi18n>${K("저장된 주간 리포트를 찾고 있어요", "Looking through the weekly reports")}</p>`), put1 = h => { if (!a.isConnected) return; a._fn = again(a, () => h); a._fn(); const m = a.previousElementSibling; if (m) logEl.scrollTop = m.offsetTop - logEl.offsetTop - 8; };
+    weeklyLoad().then(W => W.answer(t, a.clientWidth)).then(r => put1(block(r))).catch(e => { if (window.console) console.warn("week", e && e.message); put1(block({ s: T("주간 리포트를 불러오지 못했어요. 잠시 뒤 다시 물어보세요.", "Could not load the weekly report. Please try again shortly.") })); });
+  }
   function free(t) {
+    if (isWeek(t)) { week(t); return; }
     let k = (WORD.find(q => q[1].test(t)) || [])[0] || null; const P1 = D.plan(t, AI.ctx, st(stockNow())), s = P1.S[0] || null, mine = MINE.test(t); if (s && P1.from !== "head") AI.tk = s.ticker;
     if (k === "avg" || (k === "timing" && (mine || !s || !GM.on()))) { _advTk = s ? s.ticker : ""; legacy(() => (s ? chatPickSame(k) : chatPick(k))); return; }
     if (s && document.body.classList.contains("cu-on")) C.CU.tk === s.ticker || (AI.force = s.ticker);
@@ -495,6 +504,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     if (a === "card") { shut(); if (document.body.classList.contains("cu-on")) toggleCartPanel(false); AI.tk = v; gotoStock(v); }
     else if (a === "tab") { shut(); if (document.body.classList.contains("cu-on")) toggleCartPanel(false); const b = document.querySelector(`#tabs [data-tab="${v}"]`); if (b) b.click(); }
     else if (a === "cart") { if (v && !inCart(v)) return; shut(); toggleCartPanel(true); if (v) showCart(v); } else if (a === "peak") { shut(); openPeakReader(); } else if (a === "rank") openHitRankAll();
+    else if (a === "week") weeklyLoad().then(W => W.cmd(v)).catch(() => toast(K("주간 리포트를 불러오지 못했어요", "Could not load the weekly report")));
   }
   P.addEventListener("click", e => {
     const q = v => e.target.closest("[" + v + "]"); let b;

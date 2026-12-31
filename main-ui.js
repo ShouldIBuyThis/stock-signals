@@ -771,26 +771,27 @@
   }
 
   /* AI 종합 분석(v2) — 실제 운영(이번 주 · 마지막 선정)과 관찰 순위, 과거 백테스트를 줄로 나눠 적는다. 값은 요약 파일(econ_dash.json) 그대로이고 여기서 고르거나 계산하지 않는다 */
+  const bb = k => (window.BB ? ` data-bb="${k}" role="button" tabindex="0"` : "");   // 누르면 판정 이유 말풍선(hint-ui.js)
   function aiBox(ai) {
     const d = ai.ind || {}, b = ai.bt || {}, L = ai.live, q = L && L.last, rows = ai.rows || [], ps = rows.filter(r => r.pick), un = T("확인 전", "pending"), nw = h => `<span class="nw">${h}</span>`;
     const names = a => a.map((r, i) => nw(N(r.name) + (i < a.length - 1 ? "," : ""))).join(" "), pc = v => `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}" data-noi18n>${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%</span>`;
     const row = (k, ks, v, s) => `<div class="ar"><span class="k">${k}${ks ? `<i>${ks}</i>` : ""}</span><div><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div></div>`;
     /* 이번 주 픽 */
-    const now = row(T("이번 주 픽", "This week"), "", ai.abstain ? T("이번 주 관망", "No pick this week") : ps.length ? names(ps) : un, T(`${md(ai.asof)} 종가 기준`, `as of ${md(ai.asof)} close`));
+    const now = row(T("이번 주 픽", "This week"), "", ai.abstain ? `<span${bb("wait")}>${T("매수 타이밍 탐색 중", "Looking for an entry")}</span>` : ps.length ? names(ps) : un, T(`${md(ai.asof)} 종가 기준`, `as of ${md(ai.asof)} close`));
     /* 마지막으로 실제 고른 테마 — 관망 주에도 늘 보인다. 고른 적이 없으면 없다고 적는다 */
     const lastS = q && (q.n == null || q.ret == null ? T(`${md(q.signal)} 선정 · ${q.n == null ? "다음 거래일 종가부터 수익률 계산" : "수익률 확인 전"}`, `picked ${md(q.signal)} · ${q.n == null ? "return starts at the next close" : "return pending"}`)
       : T(`${md(q.signal)} 선정 · ${q.done ? `${q.h}거래일 종료` : `${q.n}거래일째`} · 누적 `, `picked ${md(q.signal)} · ${q.done ? `${q.h}d closed` : `day ${q.n}`} · total `) + pc(q.ret));
-    const last = row(T("최근 실제 선정", "Last actual pick"), "", !L ? un : q ? names(q.picks) : T("운영 이후 선정 이력 없음", "None since launch"), q ? lastS : L && L.weeks ? T(`${md(L.from)}부터 ${L.weeks}주 모두 관망`, `no pick in all ${L.weeks} weeks since ${md(L.from)}`) : "");
+    const last = row(T("최근 실제 선정", "Last actual pick"), "", !L ? un : q ? names(q.picks) : `<span${bb("live")}>${T("실전 신호 추적 중", "Tracking live signals")}</span>`, q ? lastS : L && L.weeks ? T(`${md(L.from)}부터 ${L.weeks}주 · 실제 신호 0회`, `0 live signals in ${L.weeks} weeks since ${md(L.from)}`) : "");
     /* 관찰 순위 — 지금 점수 상위 3개. 이번 주 정식으로 고른 테마는 위에 이미 있으므로 뺀다 */
-    const w3 = rows.slice(0, 3).filter(r => !r.pick), obs = w3.length ? row(T("관찰 순위", "Watch list"), T("정식 픽 아님", "not a pick"), w3.map(r => `<span class="nw o"><em data-noi18n>${r.rank}</em>${N(r.name)}</span>`).join(" ")) : "";
+    const w3 = rows.slice(0, 3).filter(r => !r.pick), obs = w3.length ? row(T("유망 테마", "Promising themes"), T("관찰 순위", "watch list"), w3.map(r => `<span class="nw o"><em data-noi18n>${r.rank}</em>${N(r.name)}</span>`).join(" ")) : "";
     /* 과거 백테스트 */
     const cell = (k, v) => `<div><span data-noi18n>${k}</span><b data-noi18n>${v}</b></div>`, past = d.win != null ? `<div class="ab"><p data-noi18n>${K("과거 백테스트", "Past backtest")}<i>${K("실제 운영 기록 아님", "not live results")}</i></p><div>${cell(K("픽 발생률", "Weeks with a pick"), b.freq != null ? b.freq + "%" : K("확인 전", "pending"))}${cell(K(`${d.h}거래일 상승 적중률`, `Up after ${d.h}d`), d.win + "%")}${cell(K("검증 표본", "Sample"), K(`${nf(d.n)}건`, nf(d.n)))}</div></div>` : "";
     /* 접어 둔 자세한 내용 */
     const li = (k, v) => `<li><b data-noi18n>${k}</b>${v}</li>`, pre = L && L.pre, dt = [], top = ai.rule && ai.rule.q != null ? Math.round((1 - ai.rule.q) * 100) : null;
     if (q && q.n != null) dt.push(li(K("선정 이후 수익률", "Return since pick"), q.picks.map(x => nw(N(x.name) + " " + (x.ret == null ? un : pc(x.ret)))).join(", ") + T(`<br>${md(q.entry)} 종가에 사서 ${md(q.asof)} 종가까지 · 비용 ${q.cost}% 뺀 값${q.bench != null ? " · 같은 기간 S&P500 " : ""}`, `<br>bought at ${md(q.entry)} close, through ${md(q.asof)} · after ${q.cost}% cost${q.bench != null ? " · S&P 500 " : ""}`) + (q.bench != null ? pc(q.bench) : "")));
-    if (L && L.weeks) dt.push(li(K("실제 운영", "Live record"), T(`${md(L.from)}부터 매주 기록 · ${L.weeks}주 중 관망 ${L.rest}주 · ${L.scored ? `결과가 나온 ${nf(L.scored)}건 중 ${L.win}% 상승` : "아직 결과가 나온 픽 없음"}`, `weekly since ${md(L.from)} · ${L.rest} of ${L.weeks} weeks without a pick · ${L.scored ? `${L.win}% of ${nf(L.scored)} closed picks rose` : "no closed picks yet"}`)));
+    if (L && L.weeks) dt.push(li(K("실제 운영", "Live record"), T(`${md(L.from)}부터 매주 기록 · ${L.weeks}주 중 실제 신호 ${L.weeks - L.rest}회 · ${L.scored ? `결과가 나온 ${nf(L.scored)}건 중 ${L.win}% 상승` : "아직 결과가 나온 픽 없음"}`, `weekly since ${md(L.from)} · ${L.weeks - L.rest} live signal(s) in ${L.weeks} weeks · ${L.scored ? `${L.win}% of ${nf(L.scored)} closed picks rose` : "no closed picks yet"}`)));
     if (d.win != null) dt.push(li(K("과거 백테스트", "Past backtest"), T(`${b.weeks ? `${b.from}년 이후 ${b.weeks}주 중 ${b.sig_weeks}주에만 골랐고, ` : ""}고른 ${nf(d.n)}건 중 ${d.win}%가 ${d.h}거래일 뒤 올랐어요.${d.base != null ? ` 같은 기간 아무 테마나 고르면 ${d.base}%예요.` : ""}`, `${b.weeks ? `Picked in ${b.sig_weeks} of ${b.weeks} weeks since ${b.from}. ` : ""}${d.win}% of ${nf(d.n)} picks were up after ${d.h} trading days${d.base != null ? ` (any theme: ${d.base}%)` : ""}.`)));
-    dt.push(li(K("관망하는 이유", "Why it sits out"), top == null ? un : T(`1위 점수가 최근 2년 중 상위 ${top}% 안에 들지 못하면 그 주는 고르지 않아요.`, `If the top score is not in the top ${top}% of the last two years, it picks nothing that week.`)));
+    dt.push(li(K("매수 조건", "Buy condition"), top == null ? un : T(`${ai.abstain ? "유망 테마는 찾았어요. 매수 조건이 충족되는 시점을 추적하고 있어요.<br>" : ""}1위 점수가 최근 2년 중 상위 ${top}% 안에 들지 못하면 그 주는 고르지 않아요.`, `${ai.abstain ? "Promising themes are found. We are tracking when the buy conditions are met.<br>" : ""}If the top score is not in the top ${top}% of the last two years, it picks nothing that week.`)));
     if (pre) dt.push(li(K(`${md(pre.asof)} 시험 계산`, `${md(pre.asof)} trial run`), names(pre.names.map(x => ({ name: x }))) + T(` — 합격선 ${pre.need}%에 못 미친 이전 모델(${pre.win}%)이라 실제 선정으로 세지 않아요.`, ` — from an earlier model that missed the ${pre.need}% bar (${pre.win}%), so it is not counted as an actual pick.`)));
     return `<div class="mu-ml mu-ai"><p class="at">${N(ai.title)}</p><div class="ag">${now}${last}${obs}${past}</div><details class="ad"><summary data-noi18n>${K("자세히", "Details")}<i class="mu-chev"></i></summary><ul>${dt.join("")}</ul></details></div>`;
   }
@@ -805,9 +806,9 @@
     const V = v => (v ? N(v) : un()), fl = /^([^(]+)\((.+)\)$/.exec((op.flow && op.flow.label) || ""), vm = /VIX\s*([\d.]+)/.exec(vol.label || ""), vl = / — (높은 편|낮은 편|보통)/.exec((M.say || []).join(" "));
     const VL = { "높은 편": ["높은 편", "high"], "낮은 편": ["낮은 편", "low"], "보통": ["보통", "normal"] }[vl && vl[1]];
     const lead = rg.ko && ec.label ? T("미국 증시는 ", "US stocks: ") + N(rg.ko) + T(", 실물경제는 ", " · real economy: ") + N(ec.label) + T("예요", "").replace("예요", jong(ec.label) ? "이에요" : "예요") : un();
-    const cells = `<div class="mu-m3"><div><span class="k" data-noi18n>${K("미국 증시", "US stocks")}</span><b>${V(rg.ko)}</b><small>${rg.detail ? N(rg.detail) : ""}</small></div>
-      <div><span class="k" data-noi18n>${K("옵션 수급", "Options flow")}</span><b>${fl ? N(fl[1]) : V(op.flow && op.flow.label)}</b><small>${fl ? N(fl[2]) : ""}</small></div>
-      <div><span class="k" data-noi18n>${K("주요 위험", "Key risk")}</span><b data-noi18n>${vm ? "VIX " + vm[1] : K("확인 전", "pending")}</b><small data-noi18n>${[VL ? K("변동성 " + VL[0], "volatility " + VL[1]) : "", has(geo.pctl10y) ? K(`지정학 상위 ${Math.max(1, Math.round(100 - geo.pctl10y))}%`, `geopolitics top ${Math.max(1, Math.round(100 - geo.pctl10y))}%`) : ""].filter(Boolean).join("<br>")}</small></div></div>`;
+    const cells = `<div class="mu-m3"><div${rg.ko ? bb("regime") : ""}><span class="k" data-noi18n>${K("미국 증시", "US stocks")}</span><b>${V(rg.ko)}</b><small>${rg.detail ? N(rg.detail) : ""}</small></div>
+      <div${op.flow ? bb("opt") : ""}><span class="k" data-noi18n>${K("옵션 수급", "Options flow")}</span><b>${fl ? N(fl[1]) : V(op.flow && op.flow.label)}</b><small>${fl ? N(fl[2]) : ""}</small></div>
+      <div${vm ? bb("risk") : ""}><span class="k" data-noi18n>${K("주요 위험", "Key risk")}</span><b data-noi18n>${vm ? "VIX " + vm[1] : K("확인 전", "pending")}</b><small data-noi18n>${[VL ? K("변동성 " + VL[0], "volatility " + VL[1]) : "", has(geo.pctl10y) ? K(`지정학 상위 ${Math.max(1, Math.round(100 - geo.pctl10y))}%`, `geopolitics top ${Math.max(1, Math.round(100 - geo.pctl10y))}%`) : ""].filter(Boolean).join("<br>")}</small></div></div>`;
     /* 주목할 테마 — 기존 순위에서 실제로 '선정'된 테마와 그 순위에 적힌 근거만. 선정이 없으면 이 줄을 만들지 않는다 */
     const pk = new Map(); core.forEach(c => { if (c.abstain) return; (c.rows || []).filter(r => r.pick).forEach(r => { let o = pk.get(r.key); if (!o) pk.set(r.key, (o = { r: r, n: 0, src: [] })); o.n++; o.src.push([c.title, r.rank]); }); });
     const ths = [...pk.values()].sort((a, b) => b.n - a.n || a.src[0][1] - b.src[0][1]), th = ths[0], paren = q => String(q).replace(/ — (.+)$/, " ($1)");
@@ -820,7 +821,7 @@
     const urls = ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/econ_dash.json", "backtest/econ_dash.json"];
     (function next(i) {
       if (i >= urls.length) { MU.ecoTry = "fail"; paintEco(); return; }
-      fetch(urls[i], { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!j || !j.market) throw 0; MU.eco = j; (window.afterPress || (f => f()))(paintEco); }).catch(() => next(i + 1));
+      fetch(urls[i], { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!j || !j.market) throw 0; MU.eco = j; window.__ED = window.__ED || j; (window.afterPress || (f => f()))(paintEco); }).catch(() => next(i + 1));
     })(0);
   }
   function paintEco() { const n = main.querySelector(".mu-mkt"); if (n) n.innerHTML = ecoHtml(); }
