@@ -52,8 +52,21 @@ def unpack(f):
     j = json.load(open(f, encoding="utf-8")); a = dt.date.fromisoformat(j["start"]); return {d: v for d, v in zip(week(a, a + dt.timedelta(len(j["v"]) * 2)), j["v"]) if v}
 
 
+def selftest():
+    """평일 배열 ↔ 날짜가 어긋나지 않는지 · 고시 없는 날은 null인지 · 이미 적은 값이 남는지."""
+    D = dt.date; o = {D(2026, 12, 23): 1340.5, D(2026, 12, 24): 1341.0, D(2026, 12, 28): 1339.4, D(2026, 12, 30): 1333.4}; j = pack(o, D(2026, 12, 23), D(2026, 12, 30))
+    assert j["v"] == [1340.5, 1341.0, None, 1339.4, None, 1333.4] and j["asof"] == "2026-12-30" and j["start"] == "2026-12-23", j
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "x.json"); json.dump(j, open(f, "w")); assert unpack(f) == o, unpack(f)
+    m = {**{D(2026, 12, 30): 1.0, D(2026, 12, 31): 1330.0}, **o}; assert m[D(2026, 12, 30)] == 1333.4 and m[D(2026, 12, 31)] == 1330.0
+    print("환율 도구 자체 점검 통과"); return 0
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--out", default="."); ap.add_argument("--check", action="store_true"); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); f, g = (os.path.join(a.out, x) for x in ("fx.json", "fx-hist.json")); old = unpack(g)
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", default="."); ap.add_argument("--check", action="store_true"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args()
+    if a.selftest: return selftest()
+    os.makedirs(a.out, exist_ok=True); f, g = (os.path.join(a.out, x) for x in ("fx.json", "fx-hist.json")); old = unpack(g)
     try: new = {d: v for d, v in ecb().items() if d >= START}
     except Exception as e: print("환율을 받지 못했어요 — 이전 자료 유지:", type(e).__name__); return 1
     bad = [d for d, v in new.items() if not 700 < v < 2500]

@@ -102,7 +102,7 @@ html[data-theme="dark"] .pk{--pk-b:#3f7fe0}
   function pkNum(s, c, d){
     const H = PK.h.get(s.ticker) || PK.h.set(s.ticker, histStocks(s) || []).get(s.ticker), i = H.findIndex(h => String(h.last_date) === String(d)), h = H[i], p = H[i - 1], O = (s.ohlc60 || []).filter(o => String(o[0]) <= String(d)), n = O.length, t = O[n - 1];
     if (!h || !t || String(t[0]) !== String(d)) return null;
-    const P = v => fmtPrice({ price: v, currency: s.currency }), f1 = v => Number(v).toFixed(1), pc = v => `${Math.round(v * 100)}%`, max = a => Math.max(...a), rg = t[2] - t[3];
+    const P = v => fmtPrice({ price: v, currency: s.currency }) + wonS(s, v), f1 = v => Number(v).toFixed(1), pc = v => `${Math.round(v * 100)}%`, max = a => Math.max(...a), rg = t[2] - t[3];
     const up = rg > 0 ? (t[2] - Math.max(t[1], t[4])) / rg : 0, lo = rg > 0 ? (Math.min(t[1], t[4]) - t[3]) / rg : 0, bd = rg > 0 ? Math.abs(t[4] - t[1]) / rg : 0, e = .006, hh = max(O.map(o => o[2])), vm = O.slice(-20).reduce((a, o) => a + o[5], 0) / 20, near = t[2] / hh >= .97 - 1e-9;
     switch (c){
       case "EXT": { const x = LEVERAGED[s.ticker] ? LEVERAGED[s.ticker].x || 1 : 1, v = (h.price / h.ma20 - 1) / Math.max(Math.abs(x), 1); return { v: K(`20일 평균보다 ${f1(v * 100)}% 위${x > 1 ? ` (1배로 환산)` : ""}`, `${f1(v * 100)}% above the 20-day average${x > 1 ? " (converted to 1x)" : ""}`), r: K("25% 이상", "25% or more"), ok: v >= .25 - .002 }; }

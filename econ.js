@@ -1347,7 +1347,7 @@
       const X = d.latest || {}, v = k => (X[k] || {}).v, h = ["5", "20", "60"].includes(S.eh) ? S.eh : "20", c = k => ((X[k] || {}).chg || {})[h], C = [["연준 총자산", c("walcl"), "늘면 시중 돈이 늘어요"], ["재무부 계좌(TGA)", -c("tga"), "쌓이면 시중 돈이 줄어요"], ["역레포(ON RRP)", -c("onrrp"), "맡기면 시중 돈이 줄어요"], ["순유동성", c("nl"), "위 세 가지를 더한 결과예요"]], mx = Math.max(1, ...C.map(r => Math.abs(r[1])));
       return `${epHead("순유동성은 이렇게 구성돼요", "연준 총자산에서 재무부 계좌와 역레포에 묶인 돈을 뺀 금액이에요.")}
         <div class="ep-st" role="img" aria-label="연준 총자산을 나눈 막대 · 순유동성 · 재무부 계좌(TGA) · 역레포(ON RRP)"><i style="flex:${v("nl")}"></i><i class="b" style="flex:${v("tga")}"></i><i class="c" style="flex:${v("onrrp")}"></i></div>
-        <dl class="ep-sl"><div><dt><i></i>순유동성</dt><dd class="num">${usd(v("nl"))}</dd></div><div><dt><i class="b"></i>재무부 계좌(TGA)</dt><dd class="num">${usd(v("tga"))}</dd></div><div><dt><i class="c"></i>역레포(ON RRP)</dt><dd class="num">${usd(v("onrrp"))}</dd></div></dl>
+        <dl class="ep-sl"><div><dt><i></i>순유동성</dt><dd class="num">${usd(v("nl"))}${typeof kwTag === "function" ? kwTag(wonB(v("nl"), (d.meta || {}).asof)) : ""}</dd></div><div><dt><i class="b"></i>재무부 계좌(TGA)</dt><dd class="num">${usd(v("tga"))}${typeof kwTag === "function" ? kwTag(wonB(v("tga"), (d.meta || {}).asof)) : ""}</dd></div><div><dt><i class="c"></i>역레포(ON RRP)</dt><dd class="num">${usd(v("onrrp"))}${typeof kwTag === "function" ? kwTag(wonB(v("onrrp"), (d.meta || {}).asof)) : ""}</dd></div></dl>
         ${epHead("무엇이 늘리고 줄였나요", "가운데보다 오른쪽이면 시중 돈을 늘렸고 왼쪽이면 줄였어요.", seg([["5", "5거래일"], ["20", "20거래일"], ["60", "60거래일"]].map(([k, n]) => btn("eh:" + k, n, h === k))))}
         <div class="ep-l">${C.map((r, i) => `<div class="ep-r${i === 3 ? " sum" : ""}"><span class="t"><b>${r[0]}</b><em class="num">${r[1] > 0 ? "+" : r[1] < 0 ? "−" : ""}${usd(Math.abs(r[1]))}</em></span>${epDiv(r[1], mx)}<small>${r[2]}</small></div>`).join("")}</div>
         ${epSrc(`연준 H.4.1, 재무부 일일 현금표, 뉴욕 연은. 기준 ${esc(md((d.meta || {}).asof))}`)}
@@ -1443,7 +1443,7 @@
     const m = D.market || {}, spy = (m.opt || {}).spy || {}, L = m.liq || {}, I = alt.indicators || {}, st = (alt.geo || {}).state || {}, cp = n => (st.chokepoints || []).find(c => c.name === n) || {}, g = st.gscpi || {}, q = (I.us_crude_stk || {}).norm5, ip = I.us_ip_total || {}, G = st.gpr || {}, vb = vixB(spy.vix_pctl), mo = s => `${+String(s || "").slice(5, 7)}월`;
     const card = (to, k, v, s) => v == null ? "" : `<button type="button" data-ec="ept:${to}"><span>${k}</span><b class="num">${v}</b><small>${s}</small></button>`;
     const hz = cp("Strait of Hormuz"), lz = cp("Luzon Strait"), crude = q ? [epP((q.v / q.avg - 1) * 100), `5년 평균 대비, ${esc(md(q.last))}`] : ok((I.us_crude_stk || {}).yoy) ? [epP(I.us_crude_stk.yoy), `작년 대비, ${mo(I.us_crude_stk.obs)}`] : [null];
-    return `${safe(() => oeSum(D, alt))}<div class="ep-o">${card("liq", "시장 변동성", ok(spy.vix) ? spy.vix.toFixed(2) : null, `VIX${vb < 0 ? "" : ", " + VIXW[vb][1]}, ${esc(md((m.opt || {}).session))}`)}${card("liq", "순유동성", ok(L.nl) ? usd(L.nl) : null, `20거래일 ${L.chg && ok(L.chg["20"]) ? (L.chg["20"] > 0 ? "+" : "−") + usd(Math.abs(L.chg["20"])) : "—"}`)}
+    return `${safe(() => oeSum(D, alt))}<div class="ep-o">${card("liq", "시장 변동성", ok(spy.vix) ? spy.vix.toFixed(2) : null, `VIX${vb < 0 ? "" : ", " + VIXW[vb][1]}, ${esc(md((m.opt || {}).session))}`)}${card("liq", "순유동성", ok(L.nl) ? usd(L.nl) + (typeof kwTag === "function" ? kwTag(wonB(L.nl, L.asof || D.asof)) : "") : null, `20거래일 ${L.chg && ok(L.chg["20"]) ? (L.chg["20"] > 0 ? "+" : "−") + usd(Math.abs(L.chg["20"])) : "—"}`)}
       ${card("ship", "호르무즈해협", ok(hz.yoy) ? epP(hz.yoy) : null, `통과 선박 작년 대비, ${esc(md(hz.last))}`)}${card("ship", "루손해협", ok(lz.yoy) ? epP(lz.yoy) : null, `통과 선박 작년 대비, ${esc(md(lz.last))}`)}
       ${card("ship", "공급망 압력", ok(g.v) ? epP(g.v, 2, "") : null, `GSCPI, 평균 0, ${mo(g.last)}`)}${card("fuel", "원유 재고", crude[0], crude[1])}
       ${card("ind", "미국 산업생산", ok(ip.yoy) ? epP(ip.yoy) : null, `작년 대비, ${mo(ip.obs)}`)}${card("geo", "지정학 위험", ok(G.ma7) ? epN(Math.round(G.ma7)) : null, `GPR 7일, 평균 100, ${esc(md(G.last))}`)}</div>${safe(() => xvPart("top", D))}`;
@@ -1634,6 +1634,7 @@
      초보자/전문가 보기는 장중 모니터링의 보기 방식과 같은 저장값(localStorage id_mode)을 쓴다. */
   const REGKO = { "1": "확대", "0": "중립", "-1": "축소" };
   const lqMode = mode;
+  const usdW = (b, d) => usd(b) + (ok(b) && typeof wonB === "function" ? wonB(b, d) : "");   // 원화 병기 — 자료 기준일 환율
   const usd = b => !ok(b) ? "—" : Math.abs(b) >= 1000 ? `${(b / 1000).toFixed(2)}조 달러` : `${Math.round(b * 10).toLocaleString("ko-KR")}억 달러`;
   const sUsd = b => !ok(b) ? NA("—") : `<span class="num ${b > 0 ? "up" : b < 0 ? "down" : ""}">${b > 0 ? "+" : b < 0 ? "−" : ""}${usd(Math.abs(b))}</span>`;
   const regTag = r => r === 1 ? `<span class="lq-rg x">확대</span>` : r === -1 ? `<span class="lq-rg c">축소</span>` : r === 0 ? `<span class="lq-rg n">중립</span>` : NA("—");
@@ -1707,7 +1708,7 @@
     const causes = ["walcl", "tga", "onrrp"].map(k => causeOf(k, (R.attr20 || {})[k])).filter(Boolean).sort((a, b) => Math.abs(b.a) - Math.abs(a.a));
     const head = `<div class="lq-hero ${r === 1 ? "x" : r === -1 ? "c" : "n"}">
       <div class="lq-h1">지금 미국 유동성: <b>${esc(word)}</b> ${regTag(r)}${R.since ? `<span class="ec-mut"> ${esc(md(R.since))}부터</span>` : ""}</div>
-      <div class="lq-h2">순유동성 <b class="num">${usd(nl.v)}</b> · 최근 20거래일 ${sUsd(ch["20"])} · 60거래일 ${sUsd(ch["60"])}</div>
+      <div class="lq-h2">순유동성 <b class="num">${usdW(nl.v, (d.meta || {}).asof)}</b> · 최근 20거래일 ${sUsd(ch["20"])} · 60거래일 ${sUsd(ch["60"])}</div>
       ${pro ? `<div class="ec-mut lq-h3">z20 ${fx(R.z20, 2)} · 지난 3년 중 ${fx(R.pct20, 0)}백분위 · d20 ${sn(R.d20, 1)}B · d60 ${sn(R.d60, 1)}B · 2009년 이후 국면 비율 확대 ${fx((R.share || {})["1"], 1, "%")} · 중립 ${fx((R.share || {})["0"], 1, "%")} · 축소 ${fx((R.share || {})["-1"], 1, "%")}</div>` : ""}
     </div>`;
     const why = causes.length ? `<div class="ec-h3">무엇 때문에? (최근 20거래일, 순유동성 변화에 보탠 몫)</div><ul class="ec-ul">${causes.map(c => `<li>${sUsd(c.a)} — ${esc(c.t)}</li>`).join("")}</ul>` : "";
@@ -1962,12 +1963,12 @@
   function dodCard(d) {
     const LT = d.latest || {}, dd = d.dod || {}, ya = d.yago || {}, x = LT.dod20 || {}, m = d.meta || {}, pend = pendTxt(d, ["flows"]);
     const yo = dd.yago_ok && ok(ya.dod20) && ok(x.v) && ya.dod20 ? ` · 1년 전 같은 때 ${fx(ya.dod20, 1)}B(${sg((x.v / ya.dod20 - 1) * 100, 1, "%")})` : dd.yago_ok ? "" : " · 1년 전 비교 안 함(그사이 재무부 분류 변경)";
-    return `<div class="ec-kv">최근 20영업일 국방부 현금 지출 <b class="num">${fx(x.v, 1)}B</b>(${esc(usd(x.v))}) · 20영업일 전 대비 ${sn((x.chg || {})["20"], 1)}B${yo}</div>
+    return `<div class="ec-kv">최근 20영업일 국방부 현금 지출 <b class="num">${fx(x.v, 1)}B</b>(${esc(usdW(x.v, m.asof).replace(" (", " · ").replace(/\)$/, ""))}) · 20영업일 전 대비 ${sn((x.chg || {})["20"], 1)}B${yo}</div>
       ${dodChart(d, 140)}
       <div class="ec-fresh">출처 미 재무부 Fiscal Data(Daily Treasury Statement · 제한 없이 재사용 가능한 공개 자료) · 관측일 ${esc(md((d.obs || {}).flows))} · 계산 기준 ${esc(m.asof || "—")} · 갱신 ${esc(m.generated_et || "—")}${pend.length ? `<br>${pend.join(" · ")}` : ""}</div>
       <ul class="ec-ul ec-mut"><li>급여·연금·의료·조달 대금처럼 실제로 나간 돈이에요. 군사 활동이나 전쟁 가능성을 예측하는 지표가 아니에요.</li><li>종합 점수·판정·테마 순위 어디에도 넣지 않아요.</li></ul>`;
   }
-  const lqSub = d => { const r = (d.regime || {}).now, nl = ((d.latest || {}).nl || {}); return `기준 ${esc(md((d.meta || {}).asof))} · 순유동성 ${esc(usd(nl.v))} · 국면 ${esc(REGKO[r] || "—")} · 재무부·연준·뉴욕 연은`; };
+  const lqSub = d => { const r = (d.regime || {}).now, nl = ((d.latest || {}).nl || {}); return `기준 ${esc(md((d.meta || {}).asof))} · 순유동성 ${esc(usdW(nl.v, (d.meta || {}).asof))} · 국면 ${esc(REGKO[r] || "—")} · 재무부·연준·뉴욕 연은`; };
 
   /* ── ⑧ 선행 테마 연구(표본 외 검증) — tools/lead-research.py · 사전등록 docs/2026-12-16-lead-research.md (2026-12-16 원호스트 허락 요청) ──
      사전등록 기준을 통과(채택)한 가족만 '예상 상승 확률'(검증 구간으로 보정)을 보여 준다. 나머지는 '검증 미통과 · 운영 순위 아님'으로

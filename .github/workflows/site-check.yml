@@ -50,6 +50,8 @@ on:
       - 'tools/test-rank-order.js'
       - 'tools/test-rank-ui.js'
       - 'tools/test-press.js'
+      - 'tools/test-won.js'
+      - 'tools/fx-daily.py'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-peak-ui.js'
@@ -159,6 +161,12 @@ jobs:
           BROWSER=webkit node tools/test-rank-ui.js
           node tools/test-press.js
           BROWSER=webkit node tools/test-press.js
+      - name: 원화 병기(가격 × 그 날짜 고시환율 · 한국 종목 제외 · 환율이 없거나 오래되면 미확인 · 가로 넘침 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/fx-daily.py --selftest
+          node tools/test-won.js
+          BROWSER=webkit node tools/test-won.js
       - name: 모의매매 로봇(도움말 · AI 비서 · 새 날짜 · 받기 실패 · 영어 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |

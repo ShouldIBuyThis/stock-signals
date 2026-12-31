@@ -1,0 +1,54 @@
+name: 원/달러 환율 (매일 · 표시 전용)
+
+# 화면의 원화 병기에만 쓰는 환율이다. 매수·익절·순위 산식과 원장(signals.json·history/)에는 쓰지 않는다.
+# 유럽중앙은행이 평일 하루 한 번(한국시간 밤 11시~자정 무렵) 고시한다. 새 날짜만 뒤에 붙이고, 이미 적은 날의 값은 고치지 않는다.
+# 화면이 main의 새 파일을 먼저 읽으므로 이 워크플로 뒤에 사이트를 다시 배포하지 않는다(tools/check-pages-routes.py NO_DEPLOY).
+# GitHub 예약이 늦을 때가 많아 미장 갱신이 끝난 뒤에도 한 번 확인한다. 바뀐 것이 없으면 커밋하지 않는다.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 15 * * 1-5'
+    - cron: '40 18 * * 1-5'
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fx-daily-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  fx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 환율 받기 (실패하면 이전 자료 유지)
+        id: get
+        run: |
+          mkdir -p "$RUNNER_TEMP/fx" && cp backtest/fx.json backtest/fx-hist.json "$RUNNER_TEMP/fx/"
+          python tools/fx-daily.py --selftest
+          for i in 1 2 3; do python tools/fx-daily.py --out "$RUNNER_TEMP/fx" --check && exit 0; sleep $((i * 20)); done
+          echo "::warning::환율을 받지 못해 이전 자료를 그대로 둡니다"; exit 1
+      - name: 환율 파일만 커밋
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+            cp "$RUNNER_TEMP/fx/fx.json" "$RUNNER_TEMP/fx/fx-hist.json" backtest/
+            git add backtest/fx.json backtest/fx-hist.json
+            if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+            git commit -q -m "auto: 원/달러 환율 [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::푸시 실패"; exit 1

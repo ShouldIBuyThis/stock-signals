@@ -211,7 +211,7 @@
     if (!M.half && ok(M.vr) && M.vr <= WX.thin) w.push(["적은 거래량", `평소의 ${M.vr.toFixed(1)}배`]);
     if (ok(M.vx) && ok(M.vx0) && (M.vx / M.vx0 - 1) * 100 >= WX.vix) w.push(["변동성지수", `하루 만에 +${((M.vx / M.vx0 - 1) * 100).toFixed(0)}%`]);
     const t = o && o.tickers && o.tickers.SPY, od = o && o.meta && String(o.meta.price_asof || "");
-    if (t && od === M.asof) { const b = [[t.call_wall, t.call_wall_gap, "위"], [t.put_wall, t.put_wall_gap, "아래"]].filter(x => ok(x[1]) && Math.abs(x[1]) <= WX.near)[0]; if (b) w.push(["옵션이 몰린 가격", `S&amp;P500 ETF ${b[0]}달러 · ${b[2]}로 ${Math.abs(b[1]).toFixed(1)}%`]); }
+    if (t && od === M.asof) { const b = [[t.call_wall, t.call_wall_gap, "위"], [t.put_wall, t.put_wall_gap, "아래"]].filter(x => ok(x[1]) && Math.abs(x[1]) <= WX.near)[0]; if (b) w.push(["옵션이 몰린 가격", `S&amp;P500 ETF ${b[0]}달러${wonTxt(b[0], od)} · ${b[2]}로 ${Math.abs(b[1]).toFixed(1)}%`]); }
     if (Q && Q.sh !== M.sh && (Q.sh === "surge" || Q.sh === "drop")) w.push(["나스닥", `5거래일 ${Q.r5 > 0 ? "+" : ""}${Q.r5.toFixed(1)}% ${WXN[Q.sh]}`]);
     const lim = new Date(Date.parse(M.asof) + 5 * 864e5).toISOString().slice(0, 10), ev = [...new Map((d.market_events || []).filter(e => e.date > M.asof && e.date <= lim && !/마녀|만기/.test(e.type)).map(e => [e.type, e])).values()];
     if (ev.length) w.push(["가까운 발표", ev.slice(0, 3).map(e => `${md(e.date)} ${esc(e.type)}`).join(" · ")]);
@@ -223,7 +223,7 @@
       ${e >= 0 ? `<line class="wx-ex" x1="${ex}" y1="6" x2="${ex}" y2="${H - 18}"/><text class="wx-tx" x="${ex}" y="${H - 4}" text-anchor="${ex > W - 40 ? "end" : "middle"}">만기일</text>` : ""}
       <path class="wx-ln" d="${path(a, X, Y)}"/><circle class="wx-dt" cx="${X(n - 1)}" cy="${Y(a[n - 1])}" r="4"/>
       ${e >= 0 && ex < 60 ? "" : `<text class="wx-tx" x="4" y="${H - 4}">${md(D[0])}</text>`}${e >= 0 && ex > W - 70 ? "" : `<text class="wx-tx" x="${W - 4}" y="${H - 4}" text-anchor="end">${md(D[n - 1])}</text>`}
-      ${a.map((v, i) => `<rect class="ox-hit" x="${X(i) - 6}" y="0" width="12" height="${H - 16}"><title>${md(D[i])} ${v.toFixed(2)}달러</title></rect>`).join("")}</svg>`;
+      ${a.map((v, i) => `<rect class="ox-hit" x="${X(i) - 6}" y="0" width="12" height="${H - 16}"><title>${md(D[i])} ${v.toFixed(2)}달러${wonTxt(v, D[i])}</title></rect>`).join("")}</svg>`;
   }
   const wxP = v => ok(v) ? `<b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${v.toFixed(1)}%</b>` : "자료 부족";
   /* 과거 사례 — 가장 최근 만기 앞뒤 네 날을 그날까지의 자료로 다시 계산한다. 60일 자료에서 밀려나면 저장해 둔 2026-12-18 만기 사례(실제 자료)를 쓴다 */
