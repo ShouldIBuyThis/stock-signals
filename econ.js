@@ -125,7 +125,7 @@
           const cm = k === "bn" || k === "nuc" ? "default" : "no-cache";   // 뉴스 배너 자료는 첫 화면이 이미 받아 둔 사본을 쓴다
           const r = await fetch(urls[i], ctl ? { cache: cm, signal: ctl.signal } : { cache: cm });
           if (!r.ok) continue;
-          const j = JSON.parse((await r.text()).replace(/네 ?마녀의 날( 특별 ?분석)?/g, "옵션만기일 직전 주가흐름")), d = PTS[k] ? noPts(j) : j;
+          const j = JSON.parse(SN(await r.text()).replace(/네 ?마녀의 날( 특별 ?분석)?/g, "옵션만기일 직전 주가흐름")), d = PTS[k] ? noPts(j) : j;
           if (SHAPE[k](d)) { got = d; gotAt = i; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
         } catch (e) { /* 다음 주소 */ } finally { if (tm) clearTimeout(tm); }
       }

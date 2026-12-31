@@ -17,6 +17,7 @@ on:
       - 'expert-view.js'
       - 'backtest/theme_rel*.json'
       - 'help-ui.js'
+      - 'sig-pyramid.js'
       - 'main-ui.js'
       - 'full-ui.js'
       - 'cart-ui.js'
@@ -42,6 +43,7 @@ on:
       - 'tools/test-site-mobile.js'
       - 'tools/test-main-ui.js'
       - 'tools/test-full-ui.js'
+      - 'tools/test-signal-names.js'
       - 'tools/test-kr-earnings.py'
       - 'tools/test-kr-earnings-ui.js'
       - 'tools/test-rank-order.js'
@@ -76,7 +78,7 @@ jobs:
     # ubuntu-latest가 26.04로 바뀐 뒤 playwright 1.48.2의 --with-deps 설치가 옛 패키지 이름(libicu74 등)을 못 찾아
     # 2026-12-04부터 '의존성' 단계에서 계속 실패했다 → 지원되는 24.04에 고정.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -122,6 +124,11 @@ jobs:
         run: |
           node tools/test-main-ui.js
           BROWSER=webkit node tools/test-main-ui.js
+      - name: 신호 이름과 피라미드(옛 이름 0 · 조건 숫자 = 판정 코드 · 통계 = 화면 자료 · 한 번에 하나만 펼침 · 다크 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/test-signal-names.js
+          BROWSER=webkit node tools/test-signal-names.js
       - name: 카드별 전체보기(목록·순서가 카드와 동일 · 실제 5거래일 봉 · 신호 없는 종목에 신호 안 만듦 · 닫으면 검색어·필터·스크롤 그대로)
         if: ${{ !cancelled() }}
         run: |

@@ -85,7 +85,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   };
   const Qs = {
     cross: ["오늘 겹친 신호의 의미는?", "What do today's overlapping signals mean?"],
-    why: ["이 종목은 왜 강한매수가 발생했나요?", "Why did this stock get a Strong Buy?", 1],
+    why: ["이 종목은 왜 매수신호가 발생했나요?", "Why did this stock get a Buy signal?", 1],
     econ: ["실물경제와 주가가 엇갈리는 테마는?", "Which themes diverge between the economy and price?"],
     flow: ["최근 테마 흐름은 어떻게 변화했나요?", "How has theme flow changed recently?"],
     plan: ["선택 종목의 진입선과 손절선 산정 근거는?", "What are the entry and stop lines based on?", 1],
@@ -207,13 +207,13 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     cross() {
       const A = allStocks().filter(s => !s._benchmark && !/\.HK$/.test(s.ticker)).map(s => [s, C.row(s)]).filter(q => q[1]), on = A.filter(q => ["ok", "sig"].includes(M.xState(q[1].S))), one = A.filter(q => ["today", "candle", "both"].includes(M.xState(q[1].S))), cl = A.filter(q => M.xState(q[1].S) === "clash");
       const li = q => { const t = M.xLab(q[1].S); return `<li><div class="t"><button type="button" data-ai-go="card:${E(q[0].ticker)}"><span>${E(q[0].name || q[0].ticker)}</span></button><span data-noi18n>${t[1]}</span></div><p data-noi18n>${t[2] || ""}</p></li>`; };
-      return block({ n: [on.length + K("종목", ""), K(`교차 충족 · ${A.length}종목 중`, `confirmed, of ${A.length} stocks`)], s: T("최근 3거래일 안에 켜진 매수 신호에, 오늘 뜬 오늘의 신호나 캔들 신호가 겹쳤다는 뜻이에요.", "A buy signal from the last 3 trading days is joined by today's signal or a candle signal."),
-        v: on.length ? `<ul class="ai-r">${on.slice(0, 5).map(li).join("")}</ul>` : "", d: `<ul class="ai-r"><li><div class="t"><b data-noi18n>${K("오늘 조건만 있고 최근 매수 신호는 없는 종목", "Today's condition only, no recent buy signal")}</b><span data-noi18n>${one.length}${K("종목", "")}</span></div></li><li><div class="t"><b data-noi18n>${K("상승·하락이 부딪친 종목", "Up and down conflict")}</b><span data-noi18n>${cl.length}${K("종목", "")}</span></div></li></ul><p class="ai-e" data-noi18n>${K("오늘의 신호와 캔들 신호가 같은 것이면 한 번만 세요.", "If today's signal and the candle signal are the same one, it counts once.")}</p>`,
+      return block({ n: [on.length + K("종목", ""), K(`교차 충족 · ${A.length}종목 중`, `confirmed, of ${A.length} stocks`)], s: T("최근 3거래일 안에 켜진 신호에, 오늘 뜬 오늘의 신호나 캔들 신호가 겹쳤다는 뜻이에요.", "A signal from the last 3 trading days is joined by today's signal or a candle signal."),
+        v: on.length ? `<ul class="ai-r">${on.slice(0, 5).map(li).join("")}</ul>` : "", d: `<ul class="ai-r"><li><div class="t"><b data-noi18n>${K("오늘 조건만 있고 최근 신호는 없는 종목", "Today's condition only, no recent signal")}</b><span data-noi18n>${one.length}${K("종목", "")}</span></div></li><li><div class="t"><b data-noi18n>${K("상승·하락이 부딪친 종목", "Up and down conflict")}</b><span data-noi18n>${cl.length}${K("종목", "")}</span></div></li></ul><p class="ai-e" data-noi18n>${K("오늘의 신호와 캔들 신호가 같은 것이면 한 번만 세요.", "If today's signal and the candle signal are the same one, it counts once.")}</p>`,
         f: K("교차 충족은 상승 확률이 아니에요. 겹친 조합의 적중률은 아직 따로 검증하지 않았어요.", "This is not a probability of rising. The combination's hit rate has not been validated."), go: [["tab:theme", K("시그널 브리핑 보기", "Open signal briefing")]], nx: ["why", "market"] });
     },
     why(s) {
       const x = C.row(s), g = s.sig || {}, is = !s.earnings_hold && g.grade >= 5, R = plain(String(g.line || "").replace(/^\[[^\]]*\]\s*/, "")).split(" · ").filter(Boolean), nb = !!(x && x.on && C.topKey(x));
-      return block({ s: s.earnings_hold ? T("실적 발표 영향으로 등급을 보류한 종목이에요.", "Its grade is on hold around earnings.") : is ? T(`${E(jo(nm(s), "은", "는"))} ${g.type === "반등" ? "내린 뒤 되돌아오는" : "오르는 흐름의"} 조건이 맞아 강한매수예요.`, `${E(nm(s))} meets the ${g.type === "반등" ? "rebound" : "uptrend"} conditions for a Strong Buy.`) : T(`지금은 강한매수가 아니에요. 현재 등급은 ‘${E((GRADES || {})[g.grade] || "확인 전")}’이에요.`, `It is not a Strong Buy now.`),
+      return block({ s: s.earnings_hold ? T("실적 발표 영향으로 등급을 보류한 종목이에요.", "Its grade is on hold around earnings.") : is ? T(`${E(jo(nm(s), "은", "는"))} ${g.type === "반등" ? "내린 뒤 되돌아오는" : "오르는 흐름의"} 조건이 맞아 매수신호예요.`, `${E(nm(s))} meets the ${g.type === "반등" ? "rebound" : "uptrend"} conditions for a Buy signal.`) : T(`지금은 매수신호가 아니에요. 현재 등급은 ‘${E((GRADES || {})[g.grade] || "확인 전")}’이에요.`, `It is not a Buy signal now.`),
         v: `<div class="mu cu"><div class="cu-s on" data-t="${E(s.ticker)}">${x ? M.tlHtml(x) : ""}<p class="cu-sg">${C.sigLine(s, x)}</p>${x ? C.xl(x) : ""}${C.quick(s, x)}</div></div>`, dt: K("판정 근거 자세히", "Why, in detail"),
         d: `${R.length ? `<ul class="ai-r">${R.map(t => `<li><span>${E(t)}</span></li>`).join("")}</ul>` : ""}${body(s, "sig")}`, f: asof(s), go: [goCard(s)], nx: nb ? ["rec", "lv"] : ["lv", "day"] });
     },
@@ -282,7 +282,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     /* ── 종합 답변: 장바구니 총평과 같은 판단(__brKit)을 그대로 보여 준다 ── */
     stock(s) {
       let b = null; try { b = B.brief(s); } catch (e) {} const V = C.lv(s);
-      if (!b) return block({ n: [V.f(s.price), pc(s.change_1d) || ""], s: T("시세 참고용이라 매수 신호와 총평은 만들지 않아요.", "Price reference only; no signals are made for it."), d: `<p data-noi18n>${lines(D.dossier(s))}</p>`, f: asof(s) });
+      if (!b) return block({ n: [V.f(s.price), pc(s.change_1d) || ""], s: T("시세 참고용이라 신호와 총평은 만들지 않아요.", "Price reference only; no signals are made for it."), d: `<p data-noi18n>${lines(D.dossier(s))}</p>`, f: asof(s) });
       return block({ s: tx(b.lead.join(" ")), v: gb(b.good, b.bad), dt: K("전체 분석 근거", "All the evidence"), d: basis(b), f: asof(s) + gone(b), go: [goCard(s)], nx: ["rec", "lv"] });
     },
     comp(P1) {
@@ -291,13 +291,13 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     },
     pick(P1) {
       const R = D.cands(P1, 5), c = z => z.hn ? K(`${z.rl} 뒤 5거래일 오른 비율 ${Math.round(z.hn.rate)}% (${z.hn.n}건)`, `Rose ${Math.round(z.hn.rate)}% of the time 5 days after ${z.rl} (${z.hn.n} cases)`) : K("과거 기록 없음", "No past record");
-      return block({ n: [R.go.length + K("종목", ""), K("먼저 볼 후보", "candidates to look at first")], s: R.top.length ? tx(K("최근 3거래일 안에 매수 신호가 켜졌고 위험 신호가 없는 종목이에요.", "Buy signal within the last 3 trading days and no risk signal.")) : tx(K("지금은 조건에 맞는 종목이 없어요.", "Nothing fits right now.")), v: `<ul class="ai-r">${R.top.map(z => `<li><div class="t"><button type="button" data-ai-go="card:${E(z.s.ticker)}" data-noi18n>${E(z.name)}</button><span data-noi18n>${L(z.key)}${z.offd ? K(" · 마지막 거래일에 꺼짐", " · off on the last day") : ""}</span></div><p data-noi18n>${E((z.good[0] || {}).t || z.lead[0])}</p>${z.bad[0] ? `<p data-noi18n>${K("주의", "Caution")} · ${E(z.bad[0].t)}</p>` : ""}<p data-noi18n>${E(c(z))}</p></li>`).join("")}</ul>`, f: K("신호 단계 → 교차 → 과거 비율 순서로 세웠어요. 매수 권유나 오를 확률이 아니에요.", "Ordered by signal level, cross, then past rate. Not advice or a probability."), nx: ["cross", "market"] });
+      return block({ n: [R.go.length + K("종목", ""), K("먼저 볼 후보", "candidates to look at first")], s: R.top.length ? tx(K("최근 3거래일 안에 신호가 켜졌고 위험 신호가 없는 종목이에요.", "Signal within the last 3 trading days and no risk signal.")) : tx(K("지금은 조건에 맞는 종목이 없어요.", "Nothing fits right now.")), v: `<ul class="ai-r">${R.top.map(z => `<li><div class="t"><button type="button" data-ai-go="card:${E(z.s.ticker)}" data-noi18n>${E(z.name)}</button><span data-noi18n>${L(z.key)}${z.offd ? K(" · 마지막 거래일에 꺼짐", " · off on the last day") : ""}</span></div><p data-noi18n>${E((z.good[0] || {}).t || z.lead[0])}</p>${z.bad[0] ? `<p data-noi18n>${K("주의", "Caution")} · ${E(z.bad[0].t)}</p>` : ""}<p data-noi18n>${E(c(z))}</p></li>`).join("")}</ul>`, f: K("신호 단계 → 교차 → 과거 비율 순서로 세웠어요. 매수 권유나 오를 확률이 아니에요.", "Ordered by signal level, cross, then past rate. Not advice or a probability."), nx: ["cross", "market"] });
     },
     scr(R, w) { return block({ s: tx(R.say || w || R.t), v: `<table class="ai-tb" data-noi18n>${R.l.map(z => `<tr><td>${E(nm(z.s))}</td><td>${E(z.v)}</td></tr>`).join("")}</table>`, f: K("관심종목 전체를 종가 기준으로 줄 세웠어요.", "Every stock on the list, by close."), go: R.l.slice(0, 3).map(z => goName(z.s)), nx: ["cross"] }); },
     old(s) { return block({ s: tx(K(`${jo(s.name, "은", "는")} 지금 관심종목이 아니에요. ${s.date} 마지막 기록이에요.`, `${s.name} is no longer on the list. This is the last record, ${s.date}.`)), v: `<p class="ai-pl" data-noi18n>${lines(D.oldDossier(s))}</p>` }); },
     th(P1) {
       const a = P1.th.map(c => { const X = B.themes(), q = X.kr.concat(X.us).find(z => z.name === c); return q ? `<li><div class="t"><b>${N(c)}</b><span data-noi18n>${B.sg(q.avg)} · ${K(`${q.n}개 중 ${q.r}위`, `#${q.r} of ${q.n}`)}</span></div></li>` : ""; }).join(""), on = D.every().filter(s => P1.th.includes(s.category)).map(s => [s, C.topKey(C.row(s) || { on: {} })]).filter(q => q[1]);
-      return block({ s: tx(on.length ? K(`이 테마에서 최근 3거래일 안에 매수 신호가 켜진 종목은 ${on.length}개예요.`, `${on.length} stock(s) in this theme had a buy signal in the last 3 trading days.`) : K("이 테마에는 최근 3거래일 안에 켜진 매수 신호가 없어요.", "No buy signal in this theme in the last 3 trading days.")), v: `<ul class="ai-r">${a}${on.map(q => `<li><div class="t"><button type="button" data-ai-go="card:${E(q[0].ticker)}" data-noi18n>${E(nm(q[0]))}</button><span data-noi18n>${L(q[1])}</span></div></li>`).join("")}</ul>`, f: K("테마 등락은 종목 등락의 하루 평균이에요.", "Theme moves are the average of its stocks."), nx: ["flow", "econ"] });
+      return block({ s: tx(on.length ? K(`이 테마에서 최근 3거래일 안에 신호가 켜진 종목은 ${on.length}개예요.`, `${on.length} stock(s) in this theme had a signal in the last 3 trading days.`) : K("이 테마에는 최근 3거래일 안에 켜진 신호가 없어요.", "No signal in this theme in the last 3 trading days.")), v: `<ul class="ai-r">${a}${on.map(q => `<li><div class="t"><button type="button" data-ai-go="card:${E(q[0].ticker)}" data-noi18n>${E(nm(q[0]))}</button><span data-noi18n>${L(q[1])}</span></div></li>`).join("")}</ul>`, f: K("테마 등락은 종목 등락의 하루 평균이에요.", "Theme moves are the average of its stocks."), nx: ["flow", "econ"] });
     },
     market() {
       /* 숫자는 기존 시장 기록(QQQ·20일선 위 비율·예정 이벤트)과 테마 흐름의 하루 평균(sectorStats) 그대로 */
@@ -321,7 +321,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const WORD = [
     ["avg", /평단|물타기|average price/i], ["timing", /언제.*(사|팔)|타이밍|timing/i], ["rec", /적중|승률|확률|얼마나 (올|맞)|hit|win rate|how often/i], ["plan", /진입|손절|익절|모의|투자금|entry|stop/i], ["lv", /지지|저항|support|resist/i],
     ["ern", /실적|매출|영업이익|eps|earning|revenue/i], ["id", /장중|분봉|vwap|intraday/i], ["day", /캔들|양봉|음봉|볼밴|볼린저|차트|candle|bollinger|chart/i], ["cross", /겹친|교차|overlap/i], ["econ", /엇갈|diverg/i],
-    ["flow", /테마.*(흐름|변화)|theme flow/i], ["peak", /과열|고점|overheat|peak/i], ["tech", /위험|주의|risk|caution/i], ["eco", /실물|옵션|경제|테마|macro|economy|option|theme/i], ["help", /기능|도움|feature|help/i], ["market", /시장|국면|추천|나스닥|market/i], ["why", /왜|이유|강한매수|다중|신호|어때|why|signal|strong/i]
+    ["flow", /테마.*(흐름|변화)|theme flow/i], ["peak", /과열|고점|overheat|peak/i], ["tech", /위험|주의|risk|caution/i], ["eco", /실물|옵션|경제|테마|macro|economy|option|theme/i], ["help", /기능|도움|feature|help/i], ["market", /시장|국면|추천|나스닥|market/i], ["why", /왜|이유|강한매수|다중|정밀|신호|어때|why|signal|strong/i]
   ];
   const namesIn = t => D.find(t).S, ctx = () => AI.ctx || (AI.ctx = { S: [], talk: [] });
   /* 직전 대화 기억 — 이 창 안에서만, 새 대화를 누르면 지운다. 내 투자 정보가 든 질문은 담지 않는다 */
@@ -395,9 +395,9 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     f.split("\n").forEach(l => { let m = l.match(/^\[(?:종목|뺀 종목)\] (.+?) \(([^)]+)\)/); if (m) { cur = m[1]; add(cur, l); return; } if (/^\[/.test(l)) cur = null; if ((m = l.match(/^([^|]+)\|([A-Z0-9.\-]+)\|/)) || (m = l.match(/^\d+\. (.+?)\(([A-Z0-9.\-]+)\) — /)) || (m = l.match(/^\d+위 (.+?)\(([A-Z0-9.\-]+)\) /))) add(m[1], l); else if (cur && l.startsWith("-") | l.startsWith("★")) add(cur, l); else all.push(l); });
     const ns = [...own.keys()].sort((a, b) => b.length - a.length); return { ns, own, all: all.join("\n") };
   }
-  const NO_ = /없|아니|않|\bno\b|\bnot\b|n't|without/i, LAB = [["황금신호", /황금\s?신호|golden signal/i], ["강한다중", /강한\s?다중|strong multi/i], ["다중신호", /다중\s?신호|(^|[^g]\s)multi signal/i]];
+  const NO_ = /없|아니|않|\bno\b|\bnot\b|n't|without/i, LAB = [["황금신호", /황금\s?신호|golden signal/i], ["기회신호", /기회\s?신호|opportunity signal/i], ["정밀신호", /정밀\s?신호|precision signal/i]];
   /* 소리 나는 대로 풀어 쓴 단위를 자료의 표기로 되돌린다(값은 그대로) */
-  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/에이치엠엠/g, "HMM").replace(/브이왑/g, "VWAP").replace(/브이아이엑스/g, "VIX").replace(/맥디(?=[은는이가의도]|\s|$)|엠에이씨디/g, "MACD").replace(/(\d%)\s*(?:의\s*)?확률로\s*(?=올랐|오른|상승했)/g, "$1가 ").replace(/(오늘의 신호 ['‘"]?)?(?:상승 )?(?:반등|추세) 강한\s?매수/g, (z, k) => (k ? z : `오늘의 신호 '${z}'`)).replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
+  const unit = v => String(v).replace(/플러스\s*(?=\d)/g, "+").replace(/마이너스\s*(?=\d)/g, "-").replace(/(\d)\s*(?:퍼센트|프로(?![가-힣]*(?:그램|젝)))/g, "$1%").replace(/알에스아이/g, "RSI").replace(/에이치엠엠/g, "HMM").replace(/브이왑/g, "VWAP").replace(/브이아이엑스/g, "VIX").replace(/맥디(?=[은는이가의도]|\s|$)|엠에이씨디/g, "MACD").replace(/(\d%)\s*(?:의\s*)?확률로\s*(?=올랐|오른|상승했)/g, "$1가 ").replace(/(오늘의 신호 ['‘"]?)?(?:상승 )?(?:반등|추세) 매수신호/g, (z, k) => (k ? z : `오늘의 신호 '${z}'`)).replace(/(^|[^\d.])-(0(?:\.0+)?%)/g, "$1$2");
   /* '확인한 뒤 접근하는 것이 좋아요' 같은 권유는 확인할 조건만 남긴다 */
   const cond = v => v.replace(/(?:을|를)?\s*확인한 (?:뒤|후)(?:에)?\s*(?:접근|진입|매수|투자)(?:하는|하시는)\s*(?:것|게|편)[이을]?\s*(?:좋아요|좋습니다|유리해요|안전해요)/g, z => (/^[을를]/.test(z) ? z[0] : "") + " 먼저 확인해 보세요");
   /* 사이트 말투(해요)로 맞춘다. 끝말만 바꾸고 숫자와 뜻은 그대로 둔다. 모르는 꼴은 손대지 않는다 */
@@ -409,9 +409,9 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const tidy = (r1, f) => Object.assign({}, r1, { lead: soft(cond(unit(r1.lead))), points: r1.points.map(z => Object.assign({}, z, { tone: mood(z, f), text: soft(cond(unit(z.text))) })), table: r1.table && { head: r1.table.head.map(unit), rows: r1.table.rows.map(q => q.map(unit)) } });
   const FLOW = /(자금|돈)[이은도을]?\s*[^.]{0,16}(흐르|흘러|몰리|몰려|쏠|집중|모이|모여|옮겨|들어오|들어가|유입|빠져)/;   /* 테마 등락은 자금 흐름이 아니다 */
   /* 한 종목의 등급을 나란히 말하면('다중신호와 강한매수가 켜졌') 대표 등급 하나만 남긴다. 하위 신호를 직접 물었을 때는 그대로 둔다 */
-  const TWO = /(황금신호|강한다중|다중신호)(?:\s*신호)?\s*(?:와|과|,|및)\s*(?:(?:강한다중|다중신호|강한매수)(?:\s*신호)?\s*(?:와|과|,|및)?\s*)+(?:이|가)\s*(?:(?:모두|동시에|함께|같이)\s*)?(?=켜|떴|떠|발생|나[와왔])/g, top1 = v => v.replace(TWO, (z, k) => (k === "강한다중" ? "강한다중이 " : k + "가 "));
+  const TWO = /(황금신호|기회신호|정밀신호)(?:\s*신호)?\s*(?:와|과|,|및)\s*(?:(?:기회신호|정밀신호|매수신호)(?:\s*신호)?\s*(?:와|과|,|및)?\s*)+(?:이|가)\s*(?:(?:모두|동시에|함께|같이)\s*)?(?=켜|떴|떠|발생|나[와왔])/g, top1 = v => v.replace(TWO, (z, k) => k + "가 ");
   /* 'R%(N건)'은 그 종목 기록의 같은 신호·같은 기간 값이어야 한다. 표 칸이 어긋나면 기록 값으로 바로잡고, 문장이면 버린다 */
-  const PAIR = /(\d+(?:\.\d+)?)%\s*\(\s*(\d+)\s*(?:건|cases?)\)/g, SIG = [["strict", /강한\s?다중|strong multi/gi], ["multi", /(?<!강한\s?)다중\s?신호|(?<!strong )multi signal/gi], ["strong", /강한\s?매수|strong buy/gi]];
+  const PAIR = /(\d+(?:\.\d+)?)%\s*\(\s*(\d+)\s*(?:건|cases?)\)/g, SIG = [["strict", /기회\s?신호|opportunity signal/gi], ["multi", /정밀\s?신호|precision signal/gi], ["strong", /매수신호|buy signal/gi]];
   const same = n => D.every().filter(z => nm(z) === n || z.name === n);   /* SK하이닉스처럼 미국·한국에 같은 이름이 있으면 둘 다 본다 */
   const recs = n => { const o = []; same(n).forEach(s => { const R = !s._benchmark && M.recOf(s); if (R) ["strong", "strict", "multi"].forEach(k => M.HZ.forEach(h => { const v = R[k] && (R[k][h] || R[k][String(h)]); if (v && v.n && has(v.rate)) o.push({ k, h, r: Math.round(v.rate), n: v.n }); })); }); return o; };
   const claim = v => { const w = v.replace(/최근\s*\d+\s*거래일/g, " "), h = [...w.matchAll(/(\d+)\s*(?:거래일|일(?!선|부터|봉)|-?\s?(?:trading )?days?\b|d\b)/gi)].pop(), g = SIG.map(q => [q[0], Math.max(-1, ...[...w.matchAll(q[1])].map(z => z.index))]).sort((a, b) => b[1] - a[1])[0]; return { h: h ? +h[1] : 0, k: g[1] >= 0 ? g[0] : "" }; };
@@ -430,12 +430,12 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     const solo = (f.match(/^\[종목\]/gm) || []).length === 1, who = v => { let w = v; const o = []; H.ns.forEach(n => { if (w.includes(n)) { o.push(n); w = w.split(n).join(" "); } }); return o; };
     const fine = v => {
       if (ADV.test(v) || (FLOW.test(v) && !NO_.test(v)) || (K(0, 1) && /[가-힣]/.test(v))) return false; const o = who(v), o1 = o.length ? o : solo ? [(f.match(/^\[종목\] (.+?) \(/m) || [])[1]] : []; if (!allOk(v, o, H, f) || !rsiOk(v, o1) || (o1.length === 1 && !pairOk(v, o1[0]))) return false; const w = v.replace(/(?:15|30)\s*건(?:보다|\s*미만|\s*이하)|(?:fewer|less) than (?:15|30)\b/gi, "").replace(/(\d+)\s*(종목|개|가지|곳|stocks?\b|names?\b|reasons?\b)/gi, (z, n) => (+n === o.length || cnt.has(+n) ? " " : z));
-      if (o.length) { const key = o.join(), src = o.map(n => H.own.get(n)).join("\n"); if (!memo.has(key)) memo.set(key, checker(src + "\n" + H.all + "\n" + t)); if (!memo.get(key)(w)) return false; if (!NO_.test(v) && LAB.some(q => q[1].test(v) && !src.includes(q[0]) && !src.includes({ 황금신호: "Golden", 강한다중: "Strong Multi", 다중신호: "Multi" }[q[0]]))) return false; return true; }
+      if (o.length) { const key = o.join(), src = o.map(n => H.own.get(n)).join("\n"); if (!memo.has(key)) memo.set(key, checker(src + "\n" + H.all + "\n" + t)); if (!memo.get(key)(w)) return false; if (!NO_.test(v) && LAB.some(q => q[1].test(v) && !src.includes(q[0]) && !src.includes({ 황금신호: "Golden", 기회신호: "Opportunity", 정밀신호: "Precision" }[q[0]]))) return false; return true; }
       return every(w);
     };
     const fine2 = v => !(K(0, 1) && /[가-힣]/.test(v)) && (who(v).length ? who(v).every(n => checker(H.own.get(n) + "\n" + H.all + "\n" + t + "\n" + recs(n).map(q => q.r + " " + q.n).join(" "))(v.replace(/^\s*\d+위/, ""))) : every(v));
     /* 문장마다 본다: 틀린 문장만 버리고 나머지는 살린다 */
-    const say = v => day4(String(v), f).replace(/([.!?。])\s+/g, "$1\u0001").split("\u0001").map(z => (!/강한\s*매수|하위/.test(t) && (who(z).length || (solo ? 1 : 2)) === 1 ? top1(z) : z)).filter(z => z.trim() && fine(z)).join(" "),  pts = r1.points.map(z => Object.assign({}, z, { text: say(z.text) })).filter(z => z.text), T1 = r1.table && r1.table.rows.filter(z => z.length === r1.table.head.length).map(z => { const n = who(z[0]); return n.length === 1 ? fixRow(r1.table.head, z, n[0]) : z; }).filter(z => fine2(z.join(" ")));
+    const say = v => day4(String(v), f).replace(/([.!?。])\s+/g, "$1\u0001").split("\u0001").map(z => (!/강한\s*매수|매수신호|하위/.test(t) && (who(z).length || (solo ? 1 : 2)) === 1 ? top1(z) : z)).filter(z => z.trim() && fine(z)).join(" "),  pts = r1.points.map(z => Object.assign({}, z, { text: say(z.text) })).filter(z => z.text), T1 = r1.table && r1.table.rows.filter(z => z.length === r1.table.head.length).map(z => { const n = who(z[0]); return n.length === 1 ? fixRow(r1.table.head, z, n[0]) : z; }).filter(z => fine2(z.join(" ")));
     let lead = say(r1.lead), lost = !lead; if (!lead && !pts.length) return null;
     /* 핵심 문장과 같은 말을 되풀이한 근거는 뺀다 */
     const sq = v => v.replace(/[\s.,·]/g, ""), L9 = sq(lead); if (lead) for (let i = pts.length - 1; i >= 0; i--) if (L9.includes(sq(pts[i].text))) pts.splice(i, 1);
@@ -448,7 +448,8 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     const back = w => { const m = a.previousElementSibling; if (!a.isConnected) return; const top = logEl.scrollTop, z = answer(P1, k, t, K(...(WHY[w] || WHY[""]))); if (m) m.remove(); a.remove(); logEl.scrollTop = Math.min(top, z.previousElementSibling.offsetTop); };
     return D.prep(P1).then(() => {
       const f = facts(t, k, P1), key = [K(0, 1), t.toLowerCase(), f].join("|"), hit = GM.memo.get(key);
-      return (hit ? Promise.resolve(hit) : send("", { q: t, facts: f, lang: K("ko", "en") }, 27000)).then(r1 => {
+      return (hit ? Promise.resolve(hit) : send("", { q: t, facts: f, lang: K("ko", "en") }, 27000)).then(r0 => {
+        let r1 = r0; try { if (typeof SN === "function") r1 = JSON.parse(SN(JSON.stringify(r0))); } catch (e) { r1 = r0; }   /* 답에 옛 신호 이름이 섞여 와도 새 이름으로 보인다 */
         if (r1.answerable === false && P1.mode !== "free") { back("miss"); return; } const v = vet(r1, f, t); if (!v) { back("num"); return; } GM.memo.set(key, r1); if (!a.isConnected) return;
         /* 핵심 문장이 대조에서 빠졌으면 사이트의 핵심 문장을 대신 쓴다 */
         if (v.lost) { let b = null; try { b = P1.S.length === 1 ? B.brief(P1.S[0]).lead.join(" ") : P1.S.length > 1 ? B.compare(P1.S).lead.join(" ") : null; } catch (e) {} if (b) v.lead = b; else if (P1.say) v.lead = P1.say.t; else { v.lead = v.points[0].text; v.points = v.points.slice(1); } }

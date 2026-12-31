@@ -58,7 +58,7 @@
     if (state.sort === "category") return { t: K("테마별 종목", "Stocks by theme"), g: byTheme(vis()).concat(holdG()) };
     const m = { signal: rk().total, overall: rk().overall, pull: rk().pull, trend: rk().pull, reversal: rk().rev, volume: rk().vol }[state.sort], L = sortedByState(vis());
     const vol = state.sort === "volume" ? s => (has(s.vol_ratio) ? r1(s.vol_ratio) + K("배", "x") : "") : grade;
-    if (state.sort === "signal") return { t: sortLabelNow(), raw: 1, g: signals(rows(L, m, grade), K("다중 신호 있음", "With a multi signal"), K("다중 신호 없음", "No multi signal")).concat(holdG()) };
+    if (state.sort === "signal") return { t: sortLabelNow(), raw: 1, g: signals(rows(L, m, grade), K("정밀신호 있음", "With a Precision signal"), K("정밀신호 없음", "No Precision signal")).concat(holdG()) };
     return { t: sortLabelNow(), raw: 1, g: [G("", rows(L, m, vol))].concat(holdG()) };
   }
   const VIEW = {
@@ -66,11 +66,11 @@
       const k = kit(), R = k.sigRows().filter(x => k.inM(x.s)), on = x => K(`${k.md(x.H.ds[x.on[x.S.buy].last])} 발생`, `fired ${k.md(x.H.ds[x.on[x.S.buy].last])}`);
       const g = ["gold", "strict", "multi", "strong"].map(b => G(k.L(b), (b === "gold" ? k.goldRows().filter(x => k.inM(x.s)) : R.filter(x => x.S.buy === b)).map(x => ({ s: x.s, r: null, v: on(x) })))).filter(x => x.rows.length);
       const rest = minus(vis().filter(s => k.inM(s)), R.map(x => x.s));
-      return { t: K("시그널 브리핑", "Signal briefing"), sub: K("최근 3거래일에 켜진 매수 신호별로 모았어요", "Grouped by the buy signals of the last 3 trading days"), g: g.concat(rest.length ? [G(K("켜진 매수 신호 없음", "No buy signal on"), rows(rest), { off: 1 })] : []) };
+      return { t: K("시그널 브리핑", "Signal briefing"), sub: K("최근 3거래일에 켜진 신호별로 모았어요", "Grouped by the signals of the last 3 trading days"), g: g.concat(rest.length ? [G(K("켜진 신호 없음", "No signal on"), rows(rest), { off: 1 })] : []) };
     },
     gold() { const g = VIEW.sig().g[0], k = kit(); return { t: k.L("gold"), g: [G("", k.goldRows().some(x => k.inM(x.s)) ? g.rows : [])] }; },
     rest() { const k = kit(), v = VIEW.sig(); return { t: K("종목별 보기", "By stock"), sub: v.sub, g: v.g.filter(x => !x.off && x.t !== k.L("gold")) }; },
-    multi() { return { t: K("다중 신호", "Multi signals"), g: signals(rows(signalRanked(visible()), rk().total, grade), K("신호 있음", "With a signal"), K("다중 신호 없음", "No multi signal")) }; },
+    multi() { return { t: K("정밀신호", "Precision signals"), g: signals(rows(signalRanked(visible()), rk().total, grade), K("신호 있음", "With a signal"), K("정밀신호 없음", "No Precision signal")) }; },
     rev() { return { t: K("반등 신호", "Rebound signals"), g: signals(rows(visibleStrategyRanked(visible(), "reversal"), rk().rev, grade), K("신호 있음", "With a signal"), K("반등 신호 없음", "No rebound signal")) }; },
     pull() { return { t: K("추세 신호", "Trend signals"), g: signals(rows(visibleStrategyRanked(visible(), "pull"), rk().pull, grade), K("신호 있음", "With a signal"), K("추세 신호 없음", "No trend signal")) }; },
     overall() { return { t: K("종합 신호", "Overall signals"), g: [G("", rows(visibleOverallOrdered(vis()), rk().overall, grade))] }; },

@@ -24,7 +24,7 @@
   const tailOk = r => !r || new RegExp(`^(${PART})?((${TAILW}).*)?$`).test(r), cutTail = w => { const m = w.match(new RegExp(`^(.{2,}?)(?:${PART})?(?:${TAILW}).*$`)); if (m) return m[1]; const p = w.match(new RegExp(`^(.{2,}?)(?:${PART})$`)); return p ? p[1] : w; };
   const COMMON = new Set("now on it all are be so an or a i do go can has any see you net run key well fast open low cost real play path arm app main big time how is me my by for at we to up out one two new old good best bid ask buy sell hold day am pm us eu ai pe eps ma cat ant snow hut lite ag mp pl v ko".split(" "));
   /* 이름처럼 보이지 않는 낱말은 오타 맞추기에서 뺀다 */
-  const STOP = /^(오늘|내일|어제|지금|요즘|최근|추천|종목|주식|시장|국장|미장|한국|미국|국내|해외|테마|업종|신호|매수|매도|강한|다중|황금|교차|캔들|장중|지지|저항|실적|적중|승률|과열|과매도|위험|주의|금리|환율|유가|달러|유동성|지정학|위성|옵션|경제|실물|산업|수익|순위|순환|반등|하락|상승|추세|돌파|이탈|거래량|볼린|볼밴|비교|차이|설명|분석|전망|상황|어때|어떤|어떻|무슨|무엇|언제|얼마|얼마나|어디|누구|그거|이거|저거|그럼|그러면|그리고|그래서|사이트|관심|전체|모든|가장|제일|많이|조금|좋은|나쁜|괜찮|알려|보여|정리|요약|해줘|해주|주세요|있어|없어|있는|없는|있나|없나|인가|일까|할까|살까|팔까|사도|팔아|들어|나와|나온|켜진|겹친|먼저|다음|둘중|하나|둘|셋|아이콘|그래도|데드캣|이노베이션|로보틱스|첫|두번|세번|종가|현재|가격|목표|손절|익절|기준|확인|이유|근거|의미|차트|지표|데이터|자료|투자|초보|단타|스윙|장기|단기|연준|물가|고용|발표|일정|이벤트|뉴스|공포|탐욕|변동성|나스닥|다우|지수|코인|비트코인|배당|김치|날씨|안녕|고마|도움|기능|사용|방법|메뉴|버튼|설정|언어|영어|한글|what|which|how|why|when|where|stock|stocks|signal|signals|today|market|theme|themes|compare|between|about|doing|right|should|could|would|there|these|those|show|tell|give|list|please|earnings|support|resistance|intraday|overbought|oversold|strong|golden|multi|risk|rate|rates|options|economy|watchlist|site|help|feature|features|explain|mean|does|good|best|look|looks)/;
+  const STOP = /^(오늘|내일|어제|지금|요즘|최근|추천|종목|주식|시장|국장|미장|한국|미국|국내|해외|테마|업종|신호|매수|매도|강한|다중|정밀|기회|황금|교차|캔들|장중|지지|저항|실적|적중|승률|과열|과매도|위험|주의|금리|환율|유가|달러|유동성|지정학|위성|옵션|경제|실물|산업|수익|순위|순환|반등|하락|상승|추세|돌파|이탈|거래량|볼린|볼밴|비교|차이|설명|분석|전망|상황|어때|어떤|어떻|무슨|무엇|언제|얼마|얼마나|어디|누구|그거|이거|저거|그럼|그러면|그리고|그래서|사이트|관심|전체|모든|가장|제일|많이|조금|좋은|나쁜|괜찮|알려|보여|정리|요약|해줘|해주|주세요|있어|없어|있는|없는|있나|없나|인가|일까|할까|살까|팔까|사도|팔아|들어|나와|나온|켜진|겹친|먼저|다음|둘중|하나|둘|셋|아이콘|그래도|데드캣|이노베이션|로보틱스|첫|두번|세번|종가|현재|가격|목표|손절|익절|기준|확인|이유|근거|의미|차트|지표|데이터|자료|투자|초보|단타|스윙|장기|단기|연준|물가|고용|발표|일정|이벤트|뉴스|공포|탐욕|변동성|나스닥|다우|지수|코인|비트코인|배당|김치|날씨|안녕|고마|도움|기능|사용|방법|메뉴|버튼|설정|언어|영어|한글|what|which|how|why|when|where|stock|stocks|signal|signals|today|market|theme|themes|compare|between|about|doing|right|should|could|would|there|these|those|show|tell|give|list|please|earnings|support|resistance|intraday|overbought|oversold|strong|golden|multi|risk|rate|rates|options|economy|watchlist|site|help|feature|features|explain|mean|does|good|best|look|looks)/;
 
   const SPELL = { lg: "엘지", sk: "에스케이", kb: "케이비", kt: "케이티", hd: "에이치디", ge: "지이" }, GROUP = /^(삼성|lg|엘지|sk|에스케이|한화|두산|현대|hd현대|hd|카카오|포스코|posco|네이버|kb|케이비|kt|케이티|cj|gs|롯데|신한|하나|우리|미래에셋|효성|농협|nh)/;
   let IX = null, IXn = 0;
@@ -119,7 +119,7 @@
   const rowOf = s => { try { return C.row(s); } catch (e) { return null; } };
   /* 한 종목의 모든 자료. ★ = 평소와 다른 점 · [기록] = 과거 검증 결과 · 그 밖은 관측값 */
   /* 대표 등급 하나만 보낸다. 함께 켜진 하위 신호는 그것을 물었을 때만 */
-  const LOW = /강한\s*매수|하위|함께\s*켜|같이\s*켜|다른\s*신호|(무슨|어떤|모든|전체)\s*신호|strong buy|lower signal|which signals|all signals/i, one1 = (a, q, qn) => qn && LOW.test(qn) ? q.t : q.k === "sig" ? q.t.replace(/ \((함께 켜진 하위 신호|lower signals also on): .*$/, "") : q.k === "gr" && a.key ? q.t.replace(/^[^·]*· /, "") : q.t;
+  const LOW = /강한\s*매수|매수신호|하위|함께\s*켜|같이\s*켜|다른\s*신호|(무슨|어떤|모든|전체)\s*신호|strong buy|\bbuy signal|lower signal|which signals|all signals/i, one1 = (a, q, qn) => qn && LOW.test(qn) ? q.t : q.k === "sig" ? q.t.replace(/ \((함께 켜진 하위 신호|lower signals also on): .*$/, "") : q.k === "gr" && a.key ? q.t.replace(/^[^·]*· /, "") : q.t;
   function dossier(s, qn) {
     const V = C.lv(s), o = [`[종목] ${nm(s)} (${s.ticker}) · ${s.last_date} 종가 기준${hidden(s) ? " · 화면 목록에서는 빼 둔 ETF" : ""}${s._benchmark ? " · 지수" : ""}`, `- 종가: ${V.f(s.price)}${ok(s.change_1d) ? ` (하루 ${sg(s.change_1d)})` : ""}`]; let a = null; try { a = B.brief(s); } catch (e) {}
     if (!a) { o.push(`- RSI ${num0(s.rsi)}, 볼린저밴드 위치 ${num0(s.bb_pos)}, 20일선 대비 ${pct(s.price, s.ma20)}, 60일선 대비 ${pct(s.price, s.ma60)}`, "- 이 종목은 신호·장중·테마 자료를 만들지 않는 시세 참고용이에요"); return o.join("\n"); }
@@ -180,7 +180,7 @@
     return l ? { t: K(l[1], l[2]), a: at(l[3]), b: at(l[4]) } : null;
   }
   function screen(P, n) {
-    const q = SCR.find(z => z[0].test(P.q)); if (!q) return null; const kr = /국장|한국|국내|코스피|코스닥|korea/i.test(P.q), us = /미장|미국|나스닥|\bus\b/i.test(P.q), ex = new Set((P.ex || []).map(s => s.ticker)), k = /강한\s*다중/.test(P.q) ? "strict" : /다중/.test(P.q) ? "multi" : "strong";
+    const q = SCR.find(z => z[0].test(P.q)); if (!q) return null; const kr = /국장|한국|국내|코스피|코스닥|korea/i.test(P.q), us = /미장|미국|나스닥|\bus\b/i.test(P.q), ex = new Set((P.ex || []).map(s => s.ticker)), k = /강한\s*다중|기회\s*신호|strong multi|opportunity signal/i.test(P.q) ? "strict" : /다중|정밀|multi signal|precision signal/i.test(P.q) ? "multi" : "strong";
     const l = allStocks().filter(s => !s._benchmark && !ex.has(s.ticker) && (kr === us || M.isKr(s) === kr) && (!P.th.length || P.th.includes(s.category))).map(s => [s, q[3](s, k)]).filter(z => ok(z[1])).sort((a, b) => (a[1] - b[1]) * q[4]).slice(0, n || 10);
     const w = q[1] === "실적 발표가 가까운 순" ? span(P.q) : null, hit = w ? l.filter(z => z[0].earnings.date >= w.a && z[0].earnings.date <= w.b) : null, dt = v => K(`${+v.slice(5, 7)}월 ${+v.slice(8)}일`, v), head = w ? `${w.t}(${dt(w.a)}${w.a === w.b ? "" : "~" + dt(w.b)})` : "";
     let say = !w ? "" : hit.length ? K(`${head} 실적 발표 예정: ${hit.map(z => `${nm(z[0])}(${z[0].ticker})`).join(", ")}`, `Earnings ${head}: ${hit.map(z => `${nm(z[0])} (${z[0].ticker})`).join(", ")}`) : K(`${head} 실적 발표가 예정된 관심종목은 없어요.${l.length ? ` 가장 가까운 종목은 ${nm(l[0][0])}(${dt(l[0][0].earnings.date)})${ye(nm(l[0][0]))}.` : ""}`, `No watchlist stock reports earnings ${head}.${l.length ? ` The nearest is ${nm(l[0][0])} (${dt(l[0][0].earnings.date)}).` : ""}`);
@@ -193,26 +193,26 @@
   }
   function candText(P) {
     const R = cands(P, 8), one = a => `${a.name}(${a.s.ticker}) — ${a.lead.join(" ")}${a.good.length ? ` 긍정: ${a.gTop.map(q => q.t).join(" / ")}.` : ""}${a.bad.length ? ` 주의: ${a.bTop.map(q => q.t).join(" / ")}.` : ""}${a.hn ? ` [기록] ${a.rl} 뒤 5거래일 오른 비율 ${Math.round(a.hn.rate)}%(${a.hn.n}${K("건", " cases")}).` : " [기록] 없음."}`;
-    return `[사이트 후보 — 최근 3거래일 안에 매수 신호가 켜졌고 위험 신호가 없는 ${R.go.length}종목. 신호 단계 → 교차 → 과거 비율 순서로 줄만 세움(점수 아님)]\n${R.top.map((a, i) => `${i + 1}. ${one(a)}`).join("\n") || "지금은 조건에 맞는 종목이 없음"}${R.hold.length ? `\n신호는 켜졌지만 위험 신호가 함께 있어 뒤로 미룬 종목: ${R.hold.slice(0, 8).map(a => `${a.name}(${a.s.ticker})`).join(", ")}` : ""}`;
+    return `[사이트 후보 — 최근 3거래일 안에 신호가 켜졌고 위험 신호가 없는 ${R.go.length}종목. 신호 단계 → 교차 → 과거 비율 순서로 줄만 세움(점수 아님)]\n${R.top.map((a, i) => `${i + 1}. ${one(a)}`).join("\n") || "지금은 조건에 맞는 종목이 없음"}${R.hold.length ? `\n신호는 켜졌지만 위험 신호가 함께 있어 뒤로 미룬 종목: ${R.hold.slice(0, 8).map(a => `${a.name}(${a.s.ticker})`).join(", ")}` : ""}`;
   }
-  const counts = () => { const w = {}; table().forEach(q => { const x = rowOf(q[0]), k = x && C.topKey(x); if (k) (w[k] = w[k] || []).push([q[0], x.on[k].last > 0 && x.on[k].now === false]); }); return `[최근 3거래일 안에 켜진 매수 신호 — 종목마다 대표 등급 하나로만 셈 · '꺼짐'은 마지막 거래일에 꺼진 것]\n${["gold", "strict", "multi", "strong"].map(k => `${L(k)} ${(w[k] || []).length}종목${w[k] ? ": " + w[k].map(([s, z]) => `${nm(s)}(${s.ticker}${z ? "·꺼짐" : ""})`).join(", ") : ""}`).join("\n")}`; };
+  const counts = () => { const w = {}; table().forEach(q => { const x = rowOf(q[0]), k = x && C.topKey(x); if (k) (w[k] = w[k] || []).push([q[0], x.on[k].last > 0 && x.on[k].now === false]); }); return `[최근 3거래일 안에 켜진 신호 — 종목마다 대표 등급 하나로만 셈 · '꺼짐'은 마지막 거래일에 꺼진 것]\n${["gold", "strict", "multi", "strong"].map(k => `${L(k)} ${(w[k] || []).length}종목${w[k] ? ": " + w[k].map(([s, z]) => `${nm(s)}(${s.ticker}${z ? "·꺼짐" : ""})`).join(", ") : ""}`).join("\n")}`; };
   const GLO = `[사이트 용어]
-- 강한매수: 상승 중 눌림목과 하락 뒤 반등을 따로 채점해 하나라도 가장 높은 5등급이면 켜짐
-- 다중신호: 강한매수 중 볼린저밴드 위치 68 이하이고 RSI 60 이하인 과열이 적은 자리
-- 강한다중: 나스닥 변동성지수 VXN 25 이상일 때, 많이 오르지 않은 강한매수. 평온한 시장에서는 안 나옴
+- 매수신호: 상승 중 눌림목과 하락 뒤 반등을 따로 채점해 하나라도 가장 높은 5등급이면 켜짐
+- 정밀신호: 매수신호 중 볼린저밴드 위치 68 이하이고 RSI 60 이하인 과열이 적은 자리
+- 기회신호: 나스닥 변동성지수 VXN 25 이상일 때, 많이 오르지 않은 매수신호. 평온한 시장에서는 안 나옴
 - 황금신호: 위 세 등급 중 하나와 그날 상승 신호가 겹친 것. 미장은 장중 5분봉 재돌파까지 확인해야 켜짐
-- 대표 표시 순서: 황금신호 > 강한다중 > 다중신호 > 강한매수. 한 종목에 하나만 표시
-- 교차 충족: 최근 3거래일 안에 켜진 매수 신호 + 마지막 거래일에 뜬 오늘의 신호 또는 캔들 신호가 하나라도 겹친 것. 상승 확률이 아님
+- 대표 표시 순서: 황금신호 > 기회신호 > 정밀신호 > 매수신호. 한 종목에 하나만 표시
+- 교차 충족: 최근 3거래일 안에 켜진 신호 + 마지막 거래일에 뜬 오늘의 신호 또는 캔들 신호가 하나라도 겹친 것. 상승 확률이 아님
 - 적중률·오른 비율: 과거에 신호가 뜬 뒤 정해진 거래일 뒤 오른 비율(±1% 보합 제외). 앞으로의 확률이 아님
 - 테마 경제 환경: 그 산업의 공식 통계를 최근 5년 평소와 견준 상태. 개선·평소 수준·악화·자료 부족 네 가지뿐이고 점수가 아님. 자료 부족은 모른다는 뜻이고 주가 예측이 아님
 - 메뉴: 시그널 브리핑, 테마 흐름, 전체순위, 옵션·경제, 장바구니(최대 5종목), 고점판독기, 도움말`;
   /* '○○이 무슨 뜻이야' — AI를 못 쓸 때 사이트가 바로 답하는 용어 풀이. 신호 뜻은 위 용어와 같다 */
   const TERM = [
-    [/교차\s*(?:충족|신호)?|겹친\s*신호|overlaps?(?:ping signals)?/i, "교차 충족은 최근 3거래일 안에 켜진 매수 신호와 마지막 거래일에 뜬 오늘의 신호·캔들 신호가 하나라도 겹쳤다는 뜻이에요. 상승 확률은 아니에요.", "An overlap means a buy signal from the last 3 trading days coincides with one of today's signals or a candle signal. It is not a probability of rising."],
-    [/황금\s*신호|golden signal/i, "황금신호는 강한매수·다중신호·강한다중 중 하나와 그날 상승 신호가 겹친 자리예요. 미장은 장중 5분봉 재돌파까지 확인해야 켜져요.", "A Golden signal is a Strong Buy, Multi or Strong Multi signal that coincides with a same-day rise signal. For US stocks a 5-minute intraday re-break is also required."],
-    [/강한\s*다중(?:\s*신호)?|strong multi(?: signal)?/i, "강한다중은 나스닥 변동성지수(VXN)가 25 이상으로 불안할 때, 많이 오르지 않은 강한매수에 켜져요. 평온한 시장에서는 나오지 않아요.", "Strong Multi is a Strong Buy on a stock that has not risen much while the Nasdaq volatility index (VXN) is 25 or higher. It does not appear in calm markets."],
-    [/다중\s*신호|multi signal/i, "다중신호는 강한매수 중에서 볼린저밴드 위치가 68 이하이고 RSI가 60 이하라 과열이 적은 자리예요.", "A Multi signal is a Strong Buy that is not overheated: Bollinger position 68 or below and RSI 60 or below."],
-    [/강한\s*매수(?:\s*신호)?|strong buy/i, "강한매수는 상승 중 눌림목과 하락 뒤 반등을 따로 채점해, 하나라도 가장 높은 5등급이면 켜져요.", "Strong Buy scores a pullback in an uptrend and a rebound after a drop separately, and turns on when either reaches the top grade of 5."],
+    [/교차\s*(?:충족|신호)?|겹친\s*신호|overlaps?(?:ping signals)?/i, "교차 충족은 최근 3거래일 안에 켜진 신호와 마지막 거래일에 뜬 오늘의 신호·캔들 신호가 하나라도 겹쳤다는 뜻이에요. 상승 확률은 아니에요.", "An overlap means a signal from the last 3 trading days coincides with one of today's signals or a candle signal. It is not a probability of rising."],
+    [/황금\s*신호|golden signal/i, "황금신호는 매수신호·정밀신호·기회신호 중 하나와 그날 상승 신호가 겹친 자리예요. 미장은 장중 5분봉 재돌파까지 확인해야 켜져요.", "A Golden signal is a Buy signal, Precision signal or Opportunity signal that coincides with a same-day rise signal. For US stocks a 5-minute intraday re-break is also required."],
+    [/기회\s*신호|강한\s*다중(?:\s*신호)?|opportunity signal|strong multi(?: signal)?/i, "기회신호는 나스닥 변동성지수(VXN)가 25 이상으로 불안할 때, 많이 오르지 않은 매수신호에 켜져요. 평온한 시장에서는 나오지 않아요.", "An Opportunity signal is a Buy signal on a stock that has not risen much while the Nasdaq volatility index (VXN) is 25 or higher. It does not appear in calm markets."],
+    [/정밀\s*신호|다중\s*신호|precision signal|multi signal/i, "정밀신호는 매수신호 중에서 볼린저밴드 위치가 68 이하이고 RSI가 60 이하라 과열이 적은 자리예요.", "A Precision signal is a Buy signal that is not overheated: Bollinger position 68 or below and RSI 60 or below."],
+    [/강한\s*매수(?:\s*신호)?|매수\s*신호|strong buy|buy signal/i, "매수신호는 상승 중 눌림목과 하락 뒤 반등을 따로 채점해, 하나라도 가장 높은 5등급이면 켜져요.", "A Buy signal scores a pullback in an uptrend and a rebound after a drop separately, and turns on when either reaches the top grade of 5."],
     [/적중률|승률|오른\s*비율|hit rate|win rate/i, "적중률은 과거에 신호가 켜진 뒤 정해진 거래일이 지났을 때 오른 비율이에요. ±1% 안으로 움직인 사례는 빼고, 앞으로의 확률은 아니에요.", "The hit rate is how often the price was higher a set number of trading days after past signals. Moves within ±1% are left out. It is not a forecast."],
     [/(?:테마\s*)?(?:별\s*)?(?:경제\s*환경|실물\s*경제)|economic backdrop|real economy/i, "경제 환경은 그 산업의 공식 통계(주문·생산·판매·고용·가격)를 최근 5년 평소와 견준 상태예요. 개선·평소 수준·악화·자료 부족 네 가지로만 보여 주고, 주가 예측이 아니에요.", "The economic backdrop compares an industry's official data (orders, output, sales, jobs, prices) with its usual 5-year range. It is shown only as improving, usual, worsening or not enough data, and it is not a price forecast."],
     [/rsi/i, "RSI는 최근 오른 힘과 내린 힘을 0~100으로 나타낸 값이에요. 이 사이트는 30 이하를 과매도, 70 이상을 과열로 봐요.", "RSI shows recent buying versus selling strength from 0 to 100. This site treats 30 or below as oversold and 70 or above as overbought."],
@@ -228,7 +228,7 @@
   function said(P) {
     const q = P.q, has2 = (...l) => v => l.every(n => v.includes(n));
     if (P.mode === "cmp" && /적중|승률|잘\s*맞|hit rate|win rate|accura/i.test(q)) {
-      const k = /강한\s*다중/.test(q) ? "strict" : /다중/.test(q) ? "multi" : "strong", H = M.HZ, hq = +((q.match(/(\d+)\s*(?:거래일|일|-?\s?day)/i) || [])[1] || 0), h = H.includes(hq) ? hq : 5, c = (s, d) => { const R = M.recOf(s), v = R && R[k] && (R[k][d] || R[k][String(d)]); return v && v.n && ok(v.rate) ? v : null; }, fm = v => (v ? K(`${Math.round(v.rate)}%(${v.n}건)`, `${Math.round(v.rate)}% (${v.n} cases)`) : K("기록 없음", "no record"));
+      const k = /강한\s*다중|기회\s*신호|strong multi|opportunity signal/i.test(q) ? "strict" : /다중|정밀|multi signal|precision signal/i.test(q) ? "multi" : "strong", H = M.HZ, hq = +((q.match(/(\d+)\s*(?:거래일|일|-?\s?day)/i) || [])[1] || 0), h = H.includes(hq) ? hq : 5, c = (s, d) => { const R = M.recOf(s), v = R && R[k] && (R[k][d] || R[k][String(d)]); return v && v.n && ok(v.rate) ? v : null; }, fm = v => (v ? K(`${Math.round(v.rate)}%(${v.n}건)`, `${Math.round(v.rate)}% (${v.n} cases)`) : K("기록 없음", "no record"));
       const l = P.S.filter(s => !s._benchmark).map(s => ({ s, v: c(s, h) })).sort((a, b) => (b.v ? b.v.rate : -1) - (a.v ? a.v.rate : -1)); if (l.length < 2 || !l[0].v) return null; const few = l.every(z => !z.v || z.v.n < 15), some = l.some(z => !z.v || z.v.n < 15);
       return { fix: 1, t: K(`과거 기록에서 ${L(k)} 뒤 ${h}거래일 오른 비율은 ${l.map(z => `${nm(z.s)} ${fm(z.v)}`).join(", ")}${l[l.length - 1].v ? "이에요" : ""}.${few ? " 모두 15건보다 적어 어느 쪽이 더 잘 맞는다고 보기는 어려워요." : some ? " 15건보다 적은 쪽은 믿기 어려워요." : ""}`, `Past rise rate ${h} trading days after ${L(k)}: ${l.map(z => `${nm(z.s)} ${fm(z.v)}`).join(", ")}.${few ? " Each has fewer than 15 cases, so this cannot settle which is better." : some ? " Rates from fewer than 15 cases are not reliable." : ""}`), table: { head: [K("종목", "Stock")].concat(H.slice(0, 3).map(d => K(`${L(k)} ${d}일 뒤`, `${d}d after ${L(k)}`))), rows: l.map(z => [nm(z.s)].concat(H.slice(0, 3).map(d => fm(c(z.s, d))))) } };
     }

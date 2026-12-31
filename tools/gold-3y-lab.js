@@ -35,7 +35,7 @@ page.runInPage(`this.__run = j => { const RAW = JSON.parse(j); state.data = norm
   byDate.forEach((uni, d) => { const ok = uni.filter(r => !r._blk); const mm = new Map(multiSignalRank(ok).map(x => [x.ticker, x]));
     uni.forEach(r => { const hs = r._hs, i = r._i, o1 = hs[i+1] && has(hs[i+1].open) ? hs[i+1].open : null;
       const f = n => (__EO ? o1 : r.price) && hs[i+n] && has(hs[i+n].price) ? (hs[i+n].price/(__EO ? o1 : r.price) - 1)*100 : null;   // 기본 = 신호일 종가 기준(사이트 승률표와 같음) · ENTRY=open이면 다음 날 시가
-      let tier = null, bull = false, bullP = false; if (!r._blk){ tier = sbDailyTier(r, mm); try { bull = sbItemsFor(r, {main:true}).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue')); } catch(e){}
+      let tier = null, bull = false, bullP = false; if (!r._blk){ tier = sbDailyTier(r, mm); tier = ({ '💡 기회신호': '💡 강한다중', '정밀신호': '다중신호', '매수신호': '강한매수' })[tier] || tier; /* 2026-12-31 화면 이름이 바뀌어 아래 비교(옛 이름)에 맞춘다 */ try { bull = sbItemsFor(r, {main:true}).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue')); } catch(e){}
         try { r.ext_pair = r._ep; bullP = sbItemsFor(r, {main:true}).some(x => !x.site && !x.noGold && (x.kind === 'green' || x.kind === 'blue')); } catch(e){} r.ext_pair = null; }
       const n1 = hs[i+1], o2 = hs[i+2] && has(hs[i+2].open) ? hs[i+2].open : null;
       const g = n => o2 && hs[i+1+n] && has(hs[i+1+n].price) ? (hs[i+1+n].price/o2 - 1)*100 : null;   // 다음 봉 확인 뒤 진입(이틀 뒤 시가) — 미래 참조 없음
