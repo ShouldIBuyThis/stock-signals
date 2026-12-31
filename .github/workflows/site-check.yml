@@ -15,11 +15,18 @@ on:
       - 'themeflow.js'
       - 'theme-env.js'
       - 'expert-view.js'
+      - 'hint-ui.js'
+      - 'weekly.js'
+      - 'weekly-brief.js'
+      - 'backtest/weekly/*.json'
       - 'backtest/theme_rel*.json'
       - 'help-ui.js'
       - 'sig-pyramid.js'
+      - 'tension-ui.js'
+      - 'backtest/tension_cases.json'
       - 'main-ui.js'
       - 'full-ui.js'
+      - 'paper-ui.js'
       - 'cart-ui.js'
       - 'peak-ui.js'
       - 'ai-ui.js'
@@ -31,6 +38,8 @@ on:
       - 'hv-*.js'
       - 'hv-*.mp3'
       - 'robot-*.js'
+      - 'alloc-ui.js'
+      - 'backtest/alloc_study.json'
       - 'robot-ui.css'
       - 'robot-img/**'
       - 'backtest/robot-*.json'
@@ -52,7 +61,15 @@ on:
       - 'tools/test-press.js'
       - 'tools/test-won.js'
       - 'tools/fx-daily.py'
+      - 'tools/tension-cases.py'
+      - 'tools/test-tension-ui.js'
       - 'tools/test-robot-ui.js'
+      - 'tools/test-weekly-ui.js'
+      - 'tools/test-weekly-report.py'
+      - 'tools/test-weekly-journal.py'
+      - 'tools/weekly-*.py'
+      - 'tools/weekly-cases.js'
+      - 'tools/test-alloc-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-peak-ui.js'
       - 'tools/test-opex-ui.js'
@@ -124,6 +141,8 @@ jobs:
           python tools/test_market_banner.py
           python tools/test_sp500_spread.py
           node tools/test-newsbanner.js
+          node tools/test-tension-ui.js
+          BROWSER=webkit node tools/test-tension-ui.js
       - name: 첫 화면 브리핑(교차 여부 · 신호 설명 · 마켓 브리핑 · 클래식 전환 · 영어)
         run: |
           node tools/test-main-ui.js
@@ -161,10 +180,13 @@ jobs:
           BROWSER=webkit node tools/test-rank-ui.js
           node tools/test-press.js
           BROWSER=webkit node tools/test-press.js
+          node tools/test-paper-ui.js
+          BROWSER=webkit node tools/test-paper-ui.js
       - name: 원화 병기(가격 × 그 날짜 고시환율 · 한국 종목 제외 · 환율이 없거나 오래되면 미확인 · 가로 넘침 · 영어)
         if: ${{ !cancelled() }}
         run: |
           python tools/fx-daily.py --selftest
+          python tools/tension-cases.py --selftest
           node tools/test-won.js
           BROWSER=webkit node tools/test-won.js
       - name: 모의매매 로봇(도움말 · AI 비서 · 새 날짜 · 받기 실패 · 영어 — 실제 구글은 부르지 않음)
@@ -172,6 +194,18 @@ jobs:
         run: |
           node tools/test-robot-ui.js
           BROWSER=webkit node tools/test-robot-ui.js
+          node tools/test-alloc-ui.js
+          BROWSER=webkit node tools/test-alloc-ui.js
+      - name: 주간 리포트(발행 조건 · 원본 보존 · 그래프 · 알림 3초 · 보관함 · 배지 말풍선 · 신호 빈도 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/test-weekly-report.py
+          python tools/test-weekly-journal.py
+          python tools/weekly-report.py check --repo .
+          export BROWSER; for BROWSER in chromium webkit; do echo "== $BROWSER"
+            for k in alert,text sec,top,ai,narrow ko,en brief bwide; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
+            cat "$RUNNER_TEMP"/wk-*.log; [ $f = 0 ]
+          done
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
         if: ${{ !cancelled() }}   # 앞 단계가 실패해도 끝까지 확인해 한 번에 고친다
         run: |

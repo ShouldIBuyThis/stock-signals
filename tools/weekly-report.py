@@ -398,6 +398,23 @@ def summary(I, H, pw, names, ko):
     return out
 
 
+def brief(repo, sat, asof, S, now):
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    sp = importlib.util.spec_from_file_location("weekly_journal", os.path.join(here, "weekly-journal.py"))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    B = m.build(repo, sat, asof, S, now.astimezone(dt.timezone.utc))
+    # 이번 주 마지막 거래일의 자료가 하나도 없으면 아직 덜 들어온 것 — 다음 예약 때 다시 만든다
+    last = next(d for d in B["days"] if d["d"] == asof)
+    # 토요일 08:30까지는 기다리고, 그 뒤에도 뉴스·옵션 자료가 없으면 '미갱신'으로 적고 제시간에 낸다. 지수 종가는 언제나 있어야 한다
+    late = now >= dt.datetime.combine(sat, dt.time(8, 30), KST)
+    if not last["px"].get("SPY") or (not late and (not last.get("news") or not last.get("opt"))):
+        raise NotReady(f"시장 일지 {asof} 자료가 아직 덜 들어옴 {sorted(last.get('at') or {})}")
+    B["lab"] = json.loads(subprocess.run(["node", os.path.join(here, "weekly-cases.js"), "--asof", asof, "--signals", os.path.abspath(os.path.join(repo, "signals.json"))], capture_output=True, text=True, check=True).stdout)
+    return B
+
+
 def build(repo, rawdir, now):
     sat = saturday(now)
     iid, asof = issue_id(sat), week_session(sat)
@@ -482,6 +499,8 @@ def build(repo, rawdir, now):
     p1 = prev_rank(pw, "ai", ai[0])
     I["head"] = {"t": f"{names[ai[0]]} 1위" + (" 유지" if p1 == 1 else "") + f" · 정식 신호 {'있음' if sig['sig'] else '없음'}",
                  "e": f"{E(names[ai[0]])} {'stays' if p1 == 1 else 'is'} No. 1 · {'official signal on' if sig['sig'] else 'no official signal'}"}
+    # 주간 브리핑 — 월~금 시장 일지 · 다음 주 일정 · 로봇의 이번 주(전진 기록만) · 모의주문 연구 사례(지난 가격으로 시험)
+    I["brief"] = brief(repo, sat, asof, S, now)
     dump(os.path.join(wdir(repo), iid + ".json"), I)
     res = J(repo, "backtest/weekly/results.json") or {"note": "발행 60거래일 뒤에 한 번만 적는 실제 결과. 발행본은 고치지 않는다.", "results": {}}
     for k, v in (raw.get("results") or {}).items():

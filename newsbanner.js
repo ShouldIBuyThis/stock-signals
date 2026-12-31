@@ -125,6 +125,18 @@ ${[0, 1, 2, 3, 4].map(i => `.g4-f${i}{color:var(--f${i}t)}`).join('')}.g4-g0,.g4
 @media (prefers-reduced-motion:reduce){.g4 *,.g4-st>span{transition:none!important}}`;
   document.head.append(st); return me;
 })();
+/* 세계 긴장도 옆 ⓘ(과거 사례 팝업) — 누를 때만 tension-ui.js와 자료를 받는다. 첫 화면 배너와 옵션·경제 탭이 같은 단추를 쓴다(보여 주기 전용) */
+window.__TN = (function () {
+  const en = window.__LANG === 'en'; let wait = null;
+  const st = document.createElement('style'); st.textContent = `.tnsn-i{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;padding:0;border:0;background:none;color:var(--muted);margin-left:3px;vertical-align:-4px;cursor:pointer}.tnsn-i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}.tnsn-i::before{content:"";position:absolute;inset:-11px -9px}.tnsn-i:focus-visible{outline:2px solid var(--muted);outline-offset:2px;border-radius:50%}`; document.head.append(st);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-tn]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    if (window.tensionOpen) return window.tensionOpen(b); if (wait) return;
+    const t = Date.parse(document.lastModified || ''), s = wait = document.createElement('script'); s.src = 'tension-ui.js' + (isFinite(t) ? '?v=' + Math.floor(t / 1000) : '');
+    s.onload = () => { wait = null; if (window.tensionOpen) window.tensionOpen(b); }; s.onerror = () => { wait = null; s.remove(); }; document.head.append(s);
+  }, true);
+  return (p, d) => `<button type="button" class="tnsn-i" data-tn="${typeof p === 'number' ? Math.round(p) : ''}" data-tnd="${/^\d{4}-\d\d-\d\d$/.test(d || '') ? d : ''}" aria-haspopup="dialog" aria-label="${en ? 'World tension: past cases' : '세계 긴장도 과거 사례 보기'}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.4v3.4M8 5v.1"/></svg></button>`;
+})();
 const box = document.getElementById('nb'); if (!box) return;
 const en = window.__LANG === 'en';
 const T = en ? { g: 'World tension', m: 'US market', top: 'top 3', x: '×', lv: ['Low', 'Normal', 'Caution', 'High', 'Very high'], none: 'No story is far above its usual coverage', cut: 'Cut: 30 stories, 20 outlets, 1.5× usual', sub: 'Story growth, not price', out: n => `${n} outlets`,
@@ -140,6 +152,7 @@ const CSS = `
 .nb-tabs button{position:relative;padding:8px 0 7px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
 .nb-tabs button::before{content:"";position:absolute;inset:-6px -7px -4px}
 .nb-tabs button[aria-selected=true]{color:var(--ink)}
+.nb-tabs [data-t=m]{order:2}.nb-tabs .tnsn-i{order:1;align-self:center;margin:1px 0 0 -9px;padding:0}.nb-tabs .tnsn-i::before{inset:-11px -5px}
 .nb-tabs button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
 .nb-as{font-size:11px;white-space:nowrap}
 .nb-body{display:grid;padding-top:7px}
@@ -195,7 +208,7 @@ function newsBanner(box, D) {
       <div class="nb-sub"><p></p>${N.length > 1 ? `<div class="nb-ctl"><span></span><button type="button" data-a="prev" aria-label="${T.prev}">${svg('prev')}</button><button type="button" data-a="stop" aria-label="${T.stop}">${svg('stop')}</button><button type="button" data-a="next" aria-label="${T.next}">${svg('next')}</button></div>` : ''}</div></div></div><div class="nb-stat">${stat}</div></div>`;
   };
   const S = D.spread, src = `<a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">${T.nd} GDELT</a>`;
-  box.innerHTML = `<div class="nb-top"><div class="nb-tabs" role="tablist"><button type="button" role="tab" data-t="g">🌐 ${T.g}</button><button type="button" role="tab" data-t="m">📈 ${T.m}</button></div><div class="nb-as">${md(D.news.date)} · ${T.top}</div></div><div class="nb-body">${
+  box.innerHTML = `<div class="nb-top"><div class="nb-tabs" role="tablist"><button type="button" role="tab" data-t="g">🌐 ${T.g}</button><button type="button" role="tab" data-t="m">📈 ${T.m}</button>${window.__TN(D.gpr.p, D.gpr.date)}</div><div class="nb-as">${md(D.news.date)} · ${T.top}</div></div><div class="nb-body">${
     pane('g', face, `${two ? FG.src(L) : ''}<span>${T.d20}</span>${D.px.rows.map(([n, v, d]) => `<span>${E(en ? T.px[n] || n : n)}${d && d !== D.px.date ? `(${md(d)})` : ''} <b>${sg(v)}</b></span>`).join('')}<span class="nb-at">${two ? '' : `<span class="nb-gd">${T.gd} ${md(D.gpr.date)} · </span>`}${T.pd} ${md(D.px.date)} · ${src}</span>`)}${
     pane('m', '', `<span>${T.su} <b>${S.sectors_up}/11</b></span><span>${T.up} <b>${Math.round(S.up)}%</b></span><span>${T.beat} <b>${Math.round(S.beat)}%</b></span><span>${T.best} <b>${E(S.best[en ? 2 : 0] || S.best[0])} ${sg(S.best[1])}</b></span><span class="nb-at">${T.pd} ${md(S.date)} · ${src}</span>`)}</div>`;
   const pos = { g: 0, m: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches; let tab = 'g', stopped = still, hold = false, seen = true, timer = 0;

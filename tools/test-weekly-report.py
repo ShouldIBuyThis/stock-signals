@@ -10,6 +10,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -17,6 +18,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("wr", os.path.join(ROOT, "tools", "weekly-report.py"))
 W = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(W)
+spec = importlib.util.spec_from_file_location("fx", os.path.join(ROOT, "tools", "weekly-fixture.py"))
+FX = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(FX)
 bad = 0
 
 
@@ -66,6 +70,16 @@ try:
         if f.startswith("wr-") or f in ("index.json", "ranks.json", "results.json"):
             os.remove(P("backtest", "weekly", f))
     asof = load(P("signals.json"))["market"]["last_date"]
+    # 시장 일지·로봇·연구 사례는 test-weekly-journal.py가 따로 시험한다. 여기서는 시험용 저장소에서 만든 것을 끼워 발행 절차만 본다
+    real_brief, memo = W.brief, {}
+
+    def fake_brief(_, sat, *a):
+        if sat not in memo:
+            memo[sat] = FX.make(os.path.join(tmp, f"git-{sat}"), sat)[0]
+        memo.setdefault("lab", json.loads(subprocess.run(["node", os.path.join(ROOT, "tools", "weekly-cases.js"), "--asof", asof], capture_output=True, text=True, check=True).stdout))
+        return json.loads(json.dumps(dict(memo[sat], lab=memo["lab"])))
+
+    W.brief = fake_brief
     W.week_session = lambda sat: asof                       # 저장소에 있는 자료의 날짜를 그 주 마지막 거래일로 본다
     base = {}
 
@@ -143,6 +157,16 @@ try:
     ok("미발행 — 연구 결과 파일이 없음", not r and not files(), why)
     put(raw)
 
+    # ── 마지막 거래일의 시장 일지가 덜 들어왔으면 기다린다 ──
+    sat = dt.date(2027, 1, 16)
+    S2 = FX.make(os.path.join(tmp, "late"), sat, skip=(dt.date(2027, 1, 15),))[2]
+    shutil.copy(P("signals.json"), os.path.join(tmp, "late", "signals.json"))
+    go = lambda t: quiet(real_brief, os.path.join(tmp, "late"), sat, "2027-01-15", S2, T(t))
+    r, why = go("2027-01-16T07:40")
+    ok("08:30 전에는 뉴스·옵션 자료를 기다림", not r and "덜 들어옴" in str(why), str(why)[:120])
+    r, B = go("2027-01-16T08:31")
+    ok("08:30부터는 없는 자료를 비워 둔 채 제시간에 냄", r and B["days"][-1]["px"]["SPY"] and not B["days"][-1].get("news") and B["lab"]["n"] > 0, "" if r else str(B)[:200])
+
     # ── 정상 발행 ──
     r, I = quiet(W.build, repo, rawdir, now)
     ok("정상 자료면 1건 발행", r and files() == ["wr-2027-01-02"], "" if r else I)
@@ -153,6 +177,7 @@ try:
     ok("AI 순위는 원자료 그대로", [k for k, _ in I["types"]["ai"]["order"]] == raw["ai"]["order"])
     ok("요약 14항목 · 한국어와 영어", len(I["summary"]) == 14 and all(x["t"] and x["e"] for x in I["summary"]))
     ok("신호 없음이면 고른 테마도 없음", I["signal"]["sig"] is False and I["signal"]["picks"] == [])
+    ok("시장 일지 · 다음 주 일정 · 로봇 전진 기록 · 연구 사례가 한 발행본에", set(I["brief"]) == {"days", "week", "next", "evok", "robot", "lab"} and isinstance(I["brief"]["evok"], bool) and len(I["brief"]["days"]) == 5)
     f1 = P("backtest", "weekly", "wr-2027-01-02.json")
     b1 = open(f1, "rb").read()
     idx = load(P("backtest/weekly/index.json"))["issues"]

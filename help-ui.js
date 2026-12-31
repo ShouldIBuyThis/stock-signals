@@ -198,7 +198,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       return `<p class="hx-t" style="margin-top:0!important"><b>${E(c.title)}</b> · 검증 구간 ${E(i.lab)}${i.ci ? ` · 95% 구간 ${f1(i.ci[0])}~${f1(i.ci[1])}%` : ""}${i.halves ? ` · 앞 절반 ${f1(i.halves[0])}% / 뒤 절반 ${f1(i.halves[1])}%` : ""}<br>${E(c.def || "")}</p>`; }).join("")}${tbl}`);
     if (!pass.length) return `<div class="hx-no"><b>지금은 검증을 통과한 모델이 없어요.</b> 통과 모델이 생기면 여기에 대표 성과가 나타나요.</div>${more}`;
     return pass.map(c => { const i = c.ind, d = i.win - i.base, L = [];
-      if (c.abstain) L.push(`<b>이번 주는 관망</b> — 고른 테마 없음`);
+      if (c.abstain) L.push(`<b>매수 타이밍 탐색 중</b> — 이번 주 실제 선정은 없어요`);
       return `<div class="hx-top">${hero({ win: f1(i.win), base: f1(i.base), d, lab: "이 모델", name: `${E(c.title)}<span class="hx-b ok">검증 통과</span>`, what: `고른 테마가 ${c.h}거래일 뒤 올라 있던 비율` })}
         <div>${meta([["검증 표본", i.n + "건", E(i.grade || grade(i.n))], ["예측 기간", c.h + "거래일", "약 " + Math.round(c.h / 21) + "개월"], ["검증 구간", E(i.lab), "기준일 " + E(c.asof), 1]])}${lim(L)}</div></div>`; }).join("") + more;
   }
@@ -376,7 +376,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   let hvP = null, hvOpen = true, rbOpen = false, pyOpen = false, pyP = null, pySel = null;
   /* 신호 4단계 한눈에 보기 — 펼칠 때만 sig-pyramid.js를 받는다(값은 이미 화면에 있는 것만 읽는다) */
   const pyMount = () => {
-    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=3"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=4"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxPyr"); if (el && window.sigPyramid) { window.sigPyramid(el, pySel); pySel = null; } }).catch(() => { const el = document.getElementById("hxPyr"); if (el) el.innerHTML = `<p class="hx-no">${window.__LANG === "en" ? "Could not load. Close and open this row again." : "불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요."}</p>`; });
   };
   /* 첫 화면의 신호 설명 창에서 넘어오는 길 — 도움말을 열고 이 줄을 펼친 뒤 그 신호 층을 고른다 */
@@ -410,6 +410,11 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     return `<button type="button" class="hx-go" data-hx-reco aria-haspopup="dialog" data-noi18n><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.2c.9 4.2 2.6 5.9 6.8 6.8-4.2.9-5.9 2.6-6.8 6.8-.9-4.2-2.6-5.9-6.8-6.8 4.2-.9 5.9-2.6 6.8-6.8Z"/><path d="M18.2 14.6c.4 2 1.2 2.8 3.2 3.2-2 .4-2.8 1.2-3.2 3.2-.4-2-1.2-2.8-3.2-3.2 2-.4 2.8-1.2 3.2-3.2ZM18 2.8c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></svg></i><span><b>${en ? "Recommended features" : "추천기능"}</b><small>${en ? "Worth trying first if you're new here" : "처음 왔다면 꼭 써볼 기능"}</small></span></button>`; };
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-reco]")) { const b = document.getElementById("recoGuideBtn"); if (b) b.click(); } });
 
+  /* 주간 리포트 — 목록 맨 끝. 새 리포트가 있든 없든 항상 보이고, 누르면 월별 보관함이 열린다 */
+  const weekRow = () => { const en = window.__LANG === "en";
+    return `<button type="button" class="hx-go" data-hx-week aria-haspopup="dialog" data-noi18n><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5c5 0 5-9 10-9h3"/><path d="M3.5 7.5c5 0 5 9 10 9h3"/><circle cx="19" cy="7.5" r="1.8"/><circle cx="19" cy="16.5" r="1.8"/></svg></i><span><b>${en ? "Weekly Report" : "주간 리포트"}</b><small>${en ? "Every Saturday · Past reports by month" : "매주 토요일 발행 · 과거 리포트 월별 모아보기"}</small></span></button>`; };
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-week]")) weeklyLoad().then(W => W.archive()).catch(() => { if (typeof toast === "function") toast(window.__LANG === "en" ? "Could not load the weekly report" : "주간 리포트를 불러오지 못했어요"); }); });
+
   window.hxHelp = function (origHtml) {
     const box = document.createElement("div"); box.innerHTML = origHtml;
     const kids = [...box.children];
@@ -420,7 +425,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const en = window.__LANG === "en", py = `<div class="hx-pyw" data-noi18n>${row("pyr", en ? "The 4 signals at a glance" : "신호 4단계 한눈에 보기", "", en ? "Tap a layer for its meaning and past record" : "층을 누르면 뜻과 과거 기록이 나와요", `<div id="hxPyr"></div>`, "hx-py", "", pyOpen)}</div>`;
     if (pyOpen) setTimeout(pyMount, 0);
     let rows = py + recoRow(), sHtml = "", sN = 0;
-    if (window.__robotUi) { rows += row("robot", "모의매매 로봇 (실험실)", "", "지금이니 기능을 이렇게 써서 모의로 사고팔아 봤어요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
+    if (window.__robotUi) { rows += row("robot", "모의매매봇 · 나의 모의주문", "", "자동 매매 기록과 내가 만든 모의주문 결과를 봐요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
       [[".gh-eyebrow", "gold"], [".gh-cases-h", "strong"]].forEach(([q, k]) => gold.querySelectorAll(q).forEach(e => { const n = e.firstChild; if (n && n.nodeType === 3 && /^\s*[🏆💪]/u.test(n.nodeValue)) { n.nodeValue = noEmo(n.nodeValue); e.insertAdjacentHTML("afterbegin", mini(k)); } }));
@@ -448,6 +453,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     /* 펼친 안쪽 첫 제목이 바깥 줄 이름과 똑같으면 한 번만 보인다(설명 단추가 붙은 제목은 그대로 둔다) */
     if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => { const h = k.querySelector("h3"), t = own(h) || "상세 설명"; if (h && !h.children.length) h.remove();
       const p = window.__LANG === "en" ? [noEmo(t)] : noEmo(t).split(" — "); return row("d", E(p[0]), "", E(p.slice(1).join(" — ")), `<div class="hx-inner hx-raw">${k.outerHTML}</div>`, "", icD(t)); }).join("");
+    rows += weekRow();
     return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><h2 class="hx-hl">데이터로 증명하는 지금이니</h2>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
   };
 })();

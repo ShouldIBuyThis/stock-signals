@@ -50,16 +50,36 @@
     }).catch(e => { if (window.console) console.error("robot-ui", e); host._on = false; const w = dress(host, "ld"); w.style.cssText = "padding:14px 0;color:#7d8896"; w.innerHTML = '기록을 불러오지 못했어요.<button type="button">다시 불러오기</button>'; w.querySelector("button").onclick = () => mount(host, o); });
   }
 
+  /* ── '모의매매봇 | 나의 모의주문' 탭: 로봇 화면은 그대로 두고 위에 한 줄만 더한다 ── */
+  function tabs(box, lab) {
+    const bar = document.createElement("div"), pan = document.createElement("div"); bar.className = "rb-t"; bar.setAttribute("role", "tablist"); pan.hidden = true;
+    bar.innerHTML = '<button type="button" role="tab" data-t="log" aria-selected="true">모의매매봇</button><button type="button" role="tab" data-t="po" aria-selected="false">나의 모의주문</button>';
+    const pick = k => { bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === k)); lab.hidden = k === "po"; pan.hidden = k !== "po"; alShow(); if (k === "po") poRun(() => window.PAPER.mount(pan)); };
+    bar.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) pick(b.dataset.t); }); box.append(bar, lab, pan); return { pick, bar };
+  }
+
   /* ── 도움말 ── */
-  let lab = null;
+  let lab = null, box = null;
   const headH = () => { const h = document.querySelector("header"); if (!h) return 0; const p = getComputedStyle(h).position; return p === "sticky" || p === "fixed" ? h.getBoundingClientRect().height : 0; };
   function help(el) {
-    if (el.firstChild) return; pageCss(); if (!lab) { lab = document.createElement("rb-box"); lab.className = "rb-lab"; } el.appendChild(lab); lab.style.setProperty("--rl-top", headH() + "px");
+    if (el.firstChild) return; pageCss(); if (!lab) { lab = document.createElement("rb-box"); lab.className = "rb-lab"; box = document.createElement("div"); tabs(box, lab); } el.appendChild(box); alloc(); lab.style.setProperty("--rl-top", headH() + "px");
     const now = L.find(v => v.host === lab); if (now) { into(now.S.view); return; }
     mount(lab, { view: into, top: () => window.scrollBy(0, lab.closest("details").getBoundingClientRect().top - headH() - 10) });
   }
+  /* 자금 배분 비교: 목록 아래 접힌 한 줄. 펼칠 때만 화면과 자료를 받는다 */
+  const ALLOC = "backtest/alloc_study.json"; let al = null;
+  function alloc() {
+    if (al) { lab.after(al); return; }
+    al = document.createElement("rb-box"); lab.after(al); al.style.display = "block"; const b = dress(al, "rl"); b.innerHTML = '<style>.al1{margin-top:12px}.al1 svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--sub);stroke-width:1.8}.al1 .hd[aria-expanded=true] svg{transform:rotate(180deg)}</style><section class="card al1"><button type="button" class="hd" aria-expanded="false"><span><b>자금 배분 비교</b><small>정액과 차등 · 과거 시험</small></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button></section><div hidden></div>'; paint(al);
+    const h = b.querySelector(".hd"), box = b.lastChild; let got = null;
+    h.onclick = () => { const o = h.getAttribute("aria-expanded") !== "true"; h.setAttribute("aria-expanded", o); box.hidden = !o; if (!o || got) return; box.innerHTML = '<p class="s" style="padding:14px 2px">불러오고 있어요.</p>';
+      got = Promise.all([js("alloc-ui.js", () => !!window.AllocUI), json(ALLOC)]).then(a => { box.innerHTML = ""; const d = document.createElement("div"); box.appendChild(d); AllocUI.mount(d, a[1], t => { const s = allStocks().find(x => x.ticker === t); return s ? s.name || t : t; }); }).catch(e => { if (window.console) console.error("alloc", e); got = null; h.setAttribute("aria-expanded", false); box.hidden = true; say("자금 배분 자료를 불러오지 못했어요."); }); };
+  }
+  /* 섀도 영역에 로봇 화면의 모양 규칙을 입힌다(로봇 기록보다 먼저 펼쳐도 모양이 같다) */
+  const paint = h => get("robot-ui.css" + V).then(r => r.text()).then(t => { const s = document.createElement("style"); s.textContent = t; h.shadowRoot.prepend(s); }).catch(() => 0);
   /* 로봇 하나를 볼 때는 도움말의 다른 줄을 잠깐 가린다(목록으로 돌아오면 그대로) */
-  const into = v => { const s = lab.closest(".hx-wrap"); if (s) s.classList.toggle("rb-in", v !== "list"); };
+  let onList = true; const alShow = () => { if (al) al.style.display = onList && !lab.hidden ? "block" : "none"; };
+  const into = v => { const s = lab.closest(".hx-wrap"); if (s) s.classList.toggle("rb-in", v !== "list"); onList = v === "list"; alShow(); };
 
   /* ── 사이트 안 이동 ── */
   const shut = () => { if (kit && kit.AI.open && narrow()) kit.close(); if (document.body.classList.contains("cu-on")) toggleCartPanel(false); };
@@ -106,7 +126,7 @@
 
   function pageCss() {
     if (document.getElementById("rbCss")) return; const s = document.createElement("style"); s.id = "rbCss";
-    s.textContent = `rb-box{display:block}.rb-in .hx-sh>:not([data-hx=robot]),.rb-in [data-hx=robot]>summary,.rb-in>:not(.hx-sh){display:none!important}.rb-in [data-hx=robot]{border:0}
+    s.textContent = `rb-box{display:block}rb-box[hidden]{display:none}.rb-t{display:flex;gap:2px;margin:2px 0 14px;padding:3px;border-radius:12px;background:var(--surface2)}.rb-t button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:14.5px;font-weight:600;letter-spacing:-.02em;cursor:pointer}.rb-t button[aria-selected=true]{background:var(--surface);color:var(--cx-ac);box-shadow:0 1px 3px rgba(20,40,80,.12)}html[data-theme=dark] .rb-t button[aria-selected=true]{background:var(--cx-soft)}.rb-in .rb-t{display:none}.rb-in .hx-sh>:not([data-hx=robot]),.rb-in [data-hx=robot]>summary,.rb-in>:not(.hx-sh){display:none!important}.rb-in [data-hx=robot]{border:0}
 .rb-m,.gd-c{--ac:#3565b0;--soft:#eef4fc;--ln:#dfe7f2;--mt:#566170}html[data-theme="dark"] :is(.rb-m,.gd-c){--ac:#a9d4ff;--soft:#22304a;--ln:#33435e;--mt:#b3bfd0}
 .ai-p .rb-m{flex:none;display:flex;align-items:center;gap:9px;margin:0 16px 10px;padding:6px 14px;min-height:52px;border:1px solid var(--ln);border-radius:15px;background:var(--soft);text-align:left;font-size:14px;width:calc(100% - 32px);line-height:1.4}.rb-m svg{width:20px;height:20px;color:var(--ac);flex:none}.rb-m b{font-weight:600;color:var(--ac);display:block}.rb-m span span{color:var(--mt);font-size:13.5px}.rb-m i{margin-left:auto;font-style:normal;color:var(--ac);font-weight:600;flex:none}
 .gd-c{flex:none;display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:4px 6px 4px 14px;min-height:44px;border-radius:13px;background:var(--soft);color:var(--ac);font-size:14px;font-weight:600}.gd-c[hidden]{display:none}.ai-p .gd-c button{margin-left:auto;border:0;background:none;min-height:40px;padding:0 10px;color:var(--mt);font-weight:400}
@@ -116,14 +136,14 @@
   if (kit && P) {
     const IC = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, btn = (c, d, h) => { const b = document.createElement("button"); b.type = "button"; b.className = c; b.dataset[d] = ""; b.innerHTML = h; return b; };
     pageCss();
-    row = btn("rb-m", "robots", IC('<rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 8V4.5M9.5 13v1.5M14.5 13v1.5M2.8 12.5v3M21.2 12.5v3"/><circle cx="12" cy="3.6" r="1"/>') + "<span><b>모의매매 로봇</b><span>사이트 기능으로 모의로 사고팔아 봐요</span></span><i>투자 일지</i>");
+    row = btn("rb-m", "robots", IC('<rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 8V4.5M9.5 13v1.5M14.5 13v1.5M2.8 12.5v3M21.2 12.5v3"/><circle cx="12" cy="3.6" r="1"/>') + "<span><b>모의매매봇</b><span>사이트 기능으로 모의로 사고팔아 봐요</span></span><i>투자 일지</i>");
     back = btn("rb-bk", "rbHome", IC('<path d="M15 5l-7 7 7 7"/>')); back.setAttribute("aria-label", "AI 비서로 돌아가기");
     chip = document.createElement("div"); chip.className = "gd-c"; chip.hidden = true; chip.innerHTML = '<span></span><button type="button" data-gx>그만하기</button>';
-    view = document.createElement("div"); view.className = "rb-v"; air = document.createElement("rb-box"); view.appendChild(air);
+    view = document.createElement("div"); view.className = "rb-v"; air = document.createElement("rb-box"); tabs(view, air);
     P.querySelector(".ai-h").after(row); P.querySelector(".ai-h").prepend(back); P.querySelector(".ai-l").after(view); P.querySelector(".ai-f").before(chip);
     P.addEventListener("click", e => {
       const q = s => e.target.closest(s);
-      if (q("[data-robots]")) { robots(true); view.scrollTop = 0; mount(air, { top: () => { view.scrollTop = 0; } }); }
+      if (q("[data-robots]")) { robots(true); view.scrollTop = 0; mount(air, { view: v => view.classList.toggle("rb-in", v !== "list"), top: () => { view.scrollTop = 0; } }); }
       else if (q("[data-rb-home]") || q("[data-ai-x]")) robots(false);
       else if (q("[data-gx]")) { if (ctx) { fol[ctx.id] = false; save("rb-follow", fol); } setCtx(null); L.forEach(v => { if (v.S.view === "bot") v.draw(); }); }
     });

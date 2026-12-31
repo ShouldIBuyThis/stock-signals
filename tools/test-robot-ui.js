@@ -58,7 +58,7 @@ const J = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest', f), 'utf8'
       const T0 = { answerable: true, lead: '오늘은 조건을 채운 종목이 없어 기다려요.', points: [{ text: '지금 바로 매수하세요.', tone: 'good' }, { text: '내일 98765달러까지 올라요.', tone: 'good' }] }, p = await open(w, { ai: T0 }), t = `AI ${w}px`;
       await p.evaluate(() => window.__aiKit.open()); await p.waitForTimeout(1500);
       const r0 = await p.evaluate(() => ({ row: (document.querySelector('.rb-m') || {}).innerText || '', q: document.querySelectorAll('.ai-l [data-ai-q],.ai-l button').length, log: document.querySelectorAll('.ai-l rb-box').length, big: performance.getEntriesByType('resource').some(e => /robot-log/.test(e.name)) }));
-      ok(`${t} 로봇 줄이 있고 기존 추천 질문은 그대로 · 큰 기록은 아직 안 받음`, /모의매매 로봇/.test(r0.row) && r0.q > 3 && !r0.log && !r0.big, r0.row.replace(/\n/g, ' | '));
+      ok(`${t} 로봇 줄이 있고 기존 추천 질문은 그대로 · 큰 기록은 아직 안 받음`, /모의매매봇/.test(r0.row) && r0.q > 3 && !r0.log && !r0.big, r0.row.replace(/\n/g, ' | '));
       const air = (f, a) => p.evaluate(([s, a]) => (0, eval)('(' + s + ')')(document.querySelector('.rb-v rb-box').shadowRoot, a), [f.toString(), a]);
       await p.evaluate(() => document.querySelector('[data-robots]').click()); await p.waitForFunction(() => { const h = document.querySelector('.rb-v rb-box'); return h.shadowRoot && h.shadowRoot.querySelector('.sec'); }, null, { timeout: 30000 });
       await air(r => { r.querySelectorAll('.sec').forEach(d => { d.open = true; }); r.querySelector('[data-bot=r5]').click(); r.querySelector('[data-follow]').click(); }); await p.waitForTimeout(500);

@@ -125,11 +125,11 @@
           const cm = k === "bn" || k === "nuc" ? "default" : "no-cache";   // 뉴스 배너 자료는 첫 화면이 이미 받아 둔 사본을 쓴다
           const r = await fetch(urls[i], ctl ? { cache: cm, signal: ctl.signal } : { cache: cm });
           if (!r.ok) continue;
-          const j = JSON.parse(SN(await r.text()).replace(/네 ?마녀의 날( 특별 ?분석)?/g, "옵션만기일 직전 주가흐름")), d = PTS[k] ? noPts(j) : j;
-          if (SHAPE[k](d)) { got = d; gotAt = i; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
+          const j = JSON.parse(SN(await r.text()).replace(/네 ?마녀의 날( 특별 ?분석)?/g, "옵션만기일 직전 주가흐름")), ee = k === "dash" && j.market ? Object.assign({}, j.market.econ) : null, d = PTS[k] ? noPts(j) : j;
+          if (SHAPE[k](d)) { got = d; gotAt = i; if (ee) window.__EE = ee; }      // 형식이 다르면(옛 파일·깨진 파일) 다음 주소
         } catch (e) { /* 다음 주소 */ } finally { if (tm) clearTimeout(tm); }
       }
-      if (got) { S.data[k] = got; S.st[k] = "ok"; }
+      if (got) { S.data[k] = got; S.st[k] = "ok"; if (k === "dash") window.__ED = got; }
       else { S.st[k] = "err"; ERRAT[k] = Date.now(); }
       late(rerender);
     })();
@@ -470,10 +470,20 @@
   /* 주의 관찰에 든 실제 이유 — 분류 규칙(주가 흐름 상위 1/4이면서 실물경제 순위값(econ_score) 40 이하 또는 옵션 변동성 위험 상위 20%)을 그 테마 값으로 되짚는다. 하락 예측이 아니다 */
   const hotWhy = rows => { const e = rows.filter(r => ok(r.econ_score) && r.econ_score <= 40).length;
     return "주가 흐름은 강한데 " + (!rows.length || (e && e < rows.length) ? "실물경제 지표가 약하거나 옵션 변동성이 커요" : e ? "실물경제 지표가 약해요" : "옵션 변동성이 커요"); };
+  /* 상태 배지 — 누르면 지금 그렇게 판정된 이유를 말풍선으로(hint-ui.js). 모양은 그대로다 */
+  const bb = (k, id) => (window.BB ? ` data-bb="${k}"${id ? ` data-bbk="${id}"` : ""} role="button" tabindex="0"` : "");
+  if (window.BB) {
+    const E_ = () => window.__LANG === "en", nm = r => esc(E_() && window.__i18n ? window.__i18n.tr(r.name) : r.name), KN = { tech: ["기술", "technical"], opt: ["옵션", "options"], econ: ["실물경제", "real economy"], liq: ["유동성", "liquidity"], ai: ["AI", "AI"] };
+    window.BB.reg.good = () => { const R = ((((S.data.dash || {}).heat || {}).us || {}).rows) || [], k = R.some(r => r.strong >= 3) ? 3 : 2, L = R.filter(r => r.strong >= k).slice(0, 2); if (!L.length) return null;
+      const w = r => Object.keys(KN).filter(q => r.cells[q] && r.cells[q].r && r.cells[q].c === "s").map(q => KN[q][E_() ? 1 : 0]).join("·");
+      return [E_() ? "Positive watch" : "긍정적 관찰", L.map(r => E_() ? `${nm(r)}: ${w(r)} in the top 25%.` : `${nm(r)} — ${w(r)} 순위가 상위 25%예요.`).join("<br>"), E_() ? `At least ${k} of 5 rankings in the top 25%. Not a buy signal` : `다섯 순위 중 ${k}개 이상이 상위 25%일 때예요 · 매수 신호가 아니에요`]; };
+    window.BB.reg.hot = () => { const L = cxRows(lite("cx"), "hot").slice(0, 2); if (!L.length) return null;
+      return [E_() ? "Caution watch" : "주의 관찰", L.map(r => { const e = ok(r.econ_score) && r.econ_score <= 40; return E_() ? `${nm(r)}: strong price trend, but ${e ? "weak real-economy data" : "large option volatility"}.` : `${nm(r)} — 주가 흐름은 강한데 ${e ? "실물경제 지표가 약해요" : "옵션 변동성이 커요"}.`; }).join("<br>"), E_() ? "Not a forecast of a fall" : "하락 예측이 아니에요"]; };
+  }
   function oeObs(D) {
     const R = (((D.heat || {}).us || {}).rows) || [], k = R.some(r => r.strong >= 3) ? 3 : 2, good = R.filter(r => r.strong >= k);
     const cx = lite("cx"), hot = cxRows(cx, "hot");
-    const box = (cls, h, rows, why) => `<div class="oe-ob ${cls}"><span class="h">${h}</span>${rows.length ? rows.slice(0, 2).map(r => `<b>${esc(r.name)}</b>`).join("") : `<b class="none">지금은 없어요</b>`}<small>${why}${rows.length > 2 ? ` · 외 ${rows.length - 2}개` : ""}</small></div>`;
+    const box = (cls, h, rows, why) => `<div class="oe-ob ${cls}"><span class="h"${rows.length ? bb(cls === "p" ? "good" : "hot") : ""}>${h}</span>${rows.length ? rows.slice(0, 2).map(r => `<b>${esc(r.name)}</b>`).join("") : `<b class="none">지금은 없어요</b>`}<small>${why}${rows.length > 2 ? ` · 외 ${rows.length - 2}개` : ""}</small></div>`;
     return `<div class="oe-obs">${box("p", "긍정적 관찰", good, `다섯 지표 중 ${k}개 이상이 상위 25%`)}${box("c", "주의 관찰", hot, hotWhy(hot))}</div>`;
   }
   function oeNewsTop(N) {
@@ -492,7 +502,7 @@
   }
   function oeBrief(D) {
     const m = D.market || {}, R = m.regime || {}, a = OE_E[(m.econ || {}).label], b = OE_R[R.level], hl = a != null && b != null ? OE_HL[a][b] : null;
-    return `<section class="oe-s oe-brief" aria-label="오늘의 시장 브리핑"><div class="oe-k"><span>오늘의 시장 브리핑</span><span class="oe-rg ${b === 1 ? "p" : b === -1 ? "c" : ""}">${T("mregime", R.ko || "—")}</span></div>
+    return `<section class="oe-s oe-brief" aria-label="오늘의 시장 브리핑"><div class="oe-k"><span>오늘의 시장 브리핑</span><span class="oe-rg ${b === 1 ? "p" : b === -1 ? "c" : ""}"${R.ko ? bb("regime") : ""}>${window.BB && R.ko ? esc(R.ko) : T("mregime", R.ko || "—")}</span></div>
       <h3 class="oe-hl">${hl ? `<span>${hl[0]}</span> <span>${hl[1]}</span>` : plain((m.say || [])[0] || "요약 자료를 기다리고 있어요.")}</h3><p class="oe-p">${oeSay(m)}</p>
       ${safe(() => oeObs(D))}${fold("oeNews", "뉴스 TOP3와 악재 선반영", "", () => oeNews(D))}</section>`;
   }
@@ -502,7 +512,7 @@
   function oeHealth(D) {
     const m = D.market || {}, L = m.liq || {}, O = m.opt || {}, E = m.econ || {}, G = m.geo || {}, R = m.regime || {}, spy = O.spy || {}, vp = spy.vix_pctl, gp = G.pctl10y, ch = L.chg || {}, pro = PRO();
     const n = (rx) => { const x = String(E.text || "").match(rx); return x ? +x[1] : null; }, up = n(/가속\s*(\d+)/), dn = n(/둔화\s*(\d+)/);
-    const cell = (k, v, bar, st, cls, note) => `<div class="oe-c"><span class="k">${k}</span><div class="v">${v}</div>${bar ? `<div class="oe-bw">${bar}</div>` : ""}<div class="s"><b class="${cls}">${st}</b>${note ? ` <span>${note}</span>` : ""}</div></div>`;
+    const cell = (k, v, bar, st, cls, note, w) => `<div class="oe-c"><span class="k">${k}</span><div class="v"${w && !st ? bb(w) : ""}>${v}</div>${bar ? `<div class="oe-bw">${bar}</div>` : ""}<div class="s"><b class="${cls}"${w && st ? bb(w) : ""}>${st}</b>${note ? ` <span>${note}</span>` : ""}</div></div>`;
     const lw = REGKO[String(L.now)] || "—", vb = vixB(vp);
     const ek = envK(), ec4 = ek ? envN(ek) : null;
     const split = ec4 ? envBar(ec4) : ok(up) && ok(dn) && up + dn ? `<div class="oe-sp" role="img" aria-label="가속 ${up}개, 둔화 ${dn}개"><i class="p" style="flex:${up}"></i><i class="c" style="flex:${dn}"></i></div>` : "";
@@ -517,11 +527,11 @@
       ${row("순유동성", `${esc(L.word || "—")}${L.since ? ` · ${esc(md(L.since))}부터` : ""}<br><span class="oe-chs">${["1", "5", "20", "60"].map(h => `<span>${h}일 ${sUsd(ch[h])}</span>`).join("")}</span>${drv ? `<br>주요 원인 ${drv}` : ""}<br><span class="ec-mut">기준 ${esc(md(L.asof))} · 연준 총자산 − 재무부 계좌 − 역레포 · 과거 변화(예측 아님)</span>`)}
       ${row("실물경제", `${plain(E.text || "")}<br>강세 ${esc((E.strong || []).join(", ") || "—")}<br>가속 ${esc((E.accel || []).join(", ") || "—")}<br><span class="ec-mut">갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요</span>`)}</dl>`;
     return `<section class="oe-s oe-health" aria-label="시장 건전성"><h3 class="oe-h">시장 건전성</h3>${window.__FG ? window.__FG.card(ok(gp) && G.last ? { p: Math.round(gp), date: G.last } : null) : ""}<div class="oe-g">
-      ${cell(`시장 변동성 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb === 2 ? "c" : "p"), vb < 0 ? "" : `${VIXW[vb][0]}${window.__LANG === "en" ? "" : ` <small>(${VIXW[vb][1]})</small>`}`, vb === 2 ? "c" : vb === 0 ? "p" : "", `${ok(vp) ? `최근 1년 중 ${Math.round(vp)}백분위` : ""}`)}
-      ${cell("세계 긴장도", ok(gp) ? `<span class="num">${Math.round(gp)}</span><small>/ 100</small>` : "—", oeBar(gp, gp >= 60 ? "c" : "p"), gprW(gp), gp >= 60 ? "c" : gp < 20 ? "p" : "", "10년 백분위")}
-      ${cell(T("liq", "순유동성"), `<span class="w">${lw}</span>`, "", esc(L.word || "—"), L.now === 1 ? "p" : L.now === -1 ? "c" : "", ok(ch["20"]) ? `20일 ${sUsd(ch["20"])}` : "")}
-      ${cell(T("econind", "실물경제"), `<span class="w">${plain(E.label || "—")}</span>`, split, ec4 ? ec4.map(x => `${x[0]} ${x[2].length}`).join(" · ") : ok(up) && ok(dn) ? `가속 ${up} · 둔화 ${dn}` : esc(E.text || ""), "", "")}</div>
-      <p class="oe-env"><span>시장 수급 환경</span> <b>${esc(R.ko || "—")}</b> · 옵션 ${plain((O.flow || {}).label || "—")}</p>
+      ${cell(`시장 변동성 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb === 2 ? "c" : "p"), vb < 0 ? "" : `${VIXW[vb][0]}${window.__LANG === "en" ? "" : ` <small>(${VIXW[vb][1]})</small>`}`, vb === 2 ? "c" : vb === 0 ? "p" : "", `${ok(vp) ? `최근 1년 중 ${Math.round(vp)}백분위` : ""}`, ok(vp) ? "vix" : "")}
+      ${cell(`세계 긴장도${window.__TN ? window.__TN(ok(gp) ? gp : null, G.last) : ""}`, ok(gp) ? `<span class="num">${Math.round(gp)}</span><small>/ 100</small>` : "—", oeBar(gp, gp >= 60 ? "c" : "p"), gprW(gp), gp >= 60 ? "c" : gp < 20 ? "p" : "", "10년 백분위", ok(gp) ? "gpr" : "")}
+      ${cell(T("liq", "순유동성"), `<span class="w">${lw}</span>`, "", esc(L.word || "—"), L.now === 1 ? "p" : L.now === -1 ? "c" : "", ok(ch["20"]) ? `20일 ${sUsd(ch["20"])}` : "", L.word ? "liq" : "")}
+      ${cell(T("econind", "실물경제"), `<span class="w"${E.label ? bb("econ") : ""}>${plain(E.label || "—")}</span>`, split, ec4 ? ec4.map(x => `${x[0]} ${x[2].length}`).join(" · ") : ok(up) && ok(dn) ? `가속 ${up} · 둔화 ${dn}` : esc(E.text || ""), "", "")}</div>
+      <p class="oe-env"><span>시장 수급 환경</span> <b${R.ko ? bb("regime") : ""}>${esc(R.ko || "—")}</b> · 옵션 <span class="oe-bbt"${(O.flow || {}).label ? bb("opt") : ""} data-noi18n>${(O.flow || {}).label ? window.__LANG === "en" && window.__i18n ? esc(window.__i18n.tr(O.flow.label)) : plain(O.flow.label) : "—"}</span></p>
       ${fold("oeMk", "수치 자세히", "", more)}</section>`;
   }
 
@@ -540,13 +550,14 @@
     const rows = c.rows || [], id = "dk-" + c.id, all = Math.min(rows.length, 10), n = S.more[id] ? all : Math.min(5, all);
     const obs = !!c.obs, w = obs ? (c.prev_w || "직전") : "지난주";
     const hz = ok(c.h) ? `앞으로 ${c.h}거래일(${hzKo(c.h)}) 기준` : "지금 상태 관찰(예측 기간 없음)";
-    const st = obs ? `<span class="oe-b">관찰 순위 · 예측력 미검증</span>` : c.adopted ? `<span class="oe-b ok">검증 통과</span>` : `<span class="oe-b">미채택 · 예측 확정 아님</span>`;
-    const ab = !obs && c.abstain ? `<span class="oe-ab" title="이 모형의 관망 규칙: 1위 점수가 문턱 아래면 그 주는 고르지 않는다">관망 — 이번 주 실제 픽 없음</span>` : !obs && c.picks ? `<span class="oe-ab on">이번 주 실제 픽 ${c.picks}개</span>` : "";
+    const st = obs ? `<span class="oe-b"${bb("ob")}>관찰 순위 · 예측력 미검증</span>` : c.adopted ? `<span class="oe-b ok"${bb("ok", c.id)}>검증 통과</span>` : `<span class="oe-b"${bb("no", c.id)}>미채택 · 예측 확정 아님</span>`;
+    const ab = !obs && c.abstain && c.adopted ? `<span class="oe-ab"${bb("wait")} data-noi18n>${window.__LANG === "en" ? "Looking for an entry" : "매수 타이밍 탐색 중"}</span>${c.id === "c3" && window.WR ? ` <button type="button" class="oe-fq" data-glp="freq" data-noi18n>${window.__LANG === "en" ? "Signal frequency" : "신호 빈도"}</button>` : ""}`
+      : !obs && c.abstain ? `<span class="oe-ab" title="이 모형의 관망 규칙: 1위 점수가 문턱 아래면 그 주는 고르지 않는다">관망 — 이번 주 실제 픽 없음</span>` : !obs && c.picks ? `<span class="oe-ab on">이번 주 실제 픽 ${c.picks}개</span>` : "";
     const s = c.ind || c.wf;
     const stat = !s ? "" : `<dl class="oe-v3"><div><dt>적중</dt><dd class="num">${pctS(s.win)}</dd></div><div><dt>${T("base", "기준선")}</dt><dd class="num">${pctS(s.base)}</dd></div><div><dt>표본</dt><dd class="num" title="표본 등급(방법론 §5-1): 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가">${s.n}<small>${esc(s.grade || "")}</small></dd></div></dl>`;
     const go = DKGO[c.id] ? `<button type="button" class="ec-link" data-ec="go:${DKGO[c.id][0]}">${esc(DKGO[c.id][1])} ›</button>` : "";
     const ths = rows.filter(r => r.th);                                                                // 테마별 성적도 검증 결과라 같이 접어 둔다(2026-12-24 사용자 요청)
-    const valid = () => `<div class="oe-val"><p><span class="ec-mut">${s ? esc(s.lab) : "자료 없음"} · 모형 전체 · 픽 기준</span></p>${stat}
+    const valid = () => `<div class="oe-val"><p><span class="ec-mut">${s ? esc(s.lab) : "자료 없음"} · 모형 전체 · 픽 기준</span></p>${stat}${c.id === "c3" && window.WR ? safe(() => window.WR.trust(c, () => late(rerender))) : ""}
         ${pro ? `<p>${dkStat(c.ind, pro)}<br>${dkStat(c.wf, pro)}${c.ref ? `<br>${dkStat(c.ref, pro)}` : ""}</p>` : ""}
         ${!c.adopted && (c.why_not || []).length ? `<p class="ec-mut">미채택 이유: ${(c.why_not || []).slice(0, pro ? 4 : 1).map(plain).join(" · ")}</p>` : ""}
         ${!c.adopted && !(c.why_not || []).length && !c.champion && c.src.indexOf("lead-intersect") === 0 ? `<p class="ec-mut">워크포워드는 넘었지만 독립 시험은 1등 조합만 해서 위 독립 숫자는 참고예요.</p>` : ""}
@@ -559,7 +570,7 @@
       : `<ol class="oe-l">${rows.slice(0, n).map(r => `<li><b class="r num">${r.rank}</b><div class="n"><span class="nm">${esc(r.name)}</span>${tlI(r)}${pick(r)}</div>${chg(r.prev, r.rank, w)}
           <div class="y">${(r.reps || []).length ? `<span class="tk">${reps(r.reps).replace(/^<span class="ec-rep">|<\/span>$/g, "")}</span>` : ""}${[why(r), pro && !obs ? (r.risk || []).map(x => "<i>위험</i> " + plain(x)).join("") : "", val(r)].filter(Boolean).map(x => `<span>${x}</span>`).join(" · ")}</div></li>`).join("")}</ol>`;
     return `<article class="oe-card${c.adopted ? " ok" : ""}" id="${esc(id)}"><div class="oe-ct"><h4>${tip(c.id, esc(c.title))}</h4>${st}</div>
-      <p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${ab ? ` · ${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
+      <p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${ab ? `${!obs && c.adopted && c.abstain ? "<br>" : " · "}${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
       ${list}${all > 5 ? `<button type="button" class="oe-more" data-ec="more:${esc(id)}">${S.more[id] ? "TOP5만 보기" : `TOP${all} 모두 보기`}</button>` : ""}
       ${obs ? (go ? `<p class="oe-use">${go}</p>` : "") : fold("dkv-" + c.id, "과거 검증 결과", "", valid)}</article>`;
   }
@@ -704,7 +715,7 @@
     const opt = lite("opt"), alt = lite("alt"), cx = lite("cx"), D = need("dash");   // 첫 화면 = 요약 두 개(수십 KB) — 큰 파일은 상세 칸을 펼칠 때
     if (!S.mk) S.mk = typeof state !== "undefined" && state && state.market === "kr" ? "kr" : "us";
     return `<section class="section ec oe" id="ecTab">${oeHead(D)}${!D ? (S.st.dash === "err" ? wait("dash") : `<div class="ec-note">시장 브리핑과 핵심 순위를 불러오는 중…</div>`)
-      : `${PRO() ? safe(() => oePro(D)) : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}`}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) + safe(() => oeModels()) : ""}${oeFoot(D)}</section>`;
+      : `${PRO() ? safe(() => oePro(D)) : `<div class="oe-top">${safe(() => oeBrief(D))}${safe(() => oeHealth(D))}</div>${safe(() => oeCore(D))}`}${safe(() => oeHeat(D))}`}${safe(() => oeDetail(D || {}, opt, alt, cx))}${D ? safe(() => oeCross(D)) + safe(() => oeView(D)) + (!PRO() && window.WR ? safe(() => window.WR.section()) : "") + safe(() => oeModels()) : ""}${oeFoot(D)}</section>`;
   }
   /* 테마별 선행·후행 연구 한눈에(2026-12-16 G) — theme-leadlag.json을 그대로 표로(새 계산 없음). 테마 이름 = 선행지표 특성 팝업.
      '일반 특성'(업종 분류 — 일반 지식)과 '검증 통계'(이 사이트 연구 통과)를 칸을 나눠 섞지 않는다. */
@@ -2767,7 +2778,7 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 @media(prefers-reduced-motion:no-preference){.ep-body.go .ep-b i+i{animation:ep-b .8s ease-out both}.ep-body.go .ep-d i{animation:ep-d .8s ease-out both}}
 @keyframes ep-b{from{width:var(--b)}}@keyframes ep-d{from{width:0}}
 .oe-k{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--oe-text-secondary)}
-.oe-rg{display:inline-flex;align-items:center;gap:6px;font-size:12px}.oe-rg .ec-term{text-decoration:none}
+.oe-fq::after{content:"";position:absolute;inset:-11px -6px}.oe-fq{position:relative;display:inline-block;margin:0 0 0 4px;padding:2px 9px;border:1px solid var(--oe-divider);border-radius:999px;background:none;color:var(--oe-text-secondary);font:inherit;font-size:12px;line-height:1.5;cursor:pointer;vertical-align:1px}.oe-fq:hover{border-color:currentColor}.oe-rg{display:inline-flex;align-items:center;gap:6px;font-size:12px}.oe-rg .ec-term{text-decoration:none}
 .oe-rg::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--oe-neutral)}.oe-rg.p::before{background:var(--oe-positive)}.oe-rg.c::before{background:var(--oe-caution)}
 .oe-brief{container-type:inline-size}.oe-hl span{display:inline-block}
 .oe-hl{font-size:clamp(22px,7.1cqi,26px);font-weight:700;line-height:1.35;margin:8px 0 10px;letter-spacing:-.03em}
