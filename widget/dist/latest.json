@@ -1,8 +1,8 @@
 {
- "code": 8,
- "name": "1.3.0",
- "file": "jigeumini-widget-1.3.0.apk",
- "size": 243140,
- "sha256": "9f5dc3676682517b4a23063eb710e7c22b8630bc1fd089f27456b0c2c21551d0",
- "note": "미국 종목에 원화 가격이 함께 나오고, 앱 안에서 업데이트할 수 있어요"
+ "code": 9,
+ "name": "1.3.1",
+ "file": "jigeumini-widget-1.3.1.apk",
+ "size": 239044,
+ "sha256": "018608c1ac357b0aba8c4cce7c7da50c85c6891be3b9d627c66b45f5c9c640ca",
+ "note": "신호 네 가지 색이 사이트와 같아졌어요"
 }
