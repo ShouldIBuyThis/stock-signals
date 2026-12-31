@@ -57,9 +57,14 @@ time.sleep(3)
 top = (re.findall(r'topResumedActivity=.*?(\S+/\S+)', sh('dumpsys activity activities')) or [''])[0]
 ok('처음 한 번은 허용 화면으로', 'settings' in top.lower(), top)
 shot('51-allow')
-sh(f'appops set {PK} REQUEST_INSTALL_PACKAGES allow')
-app()
-press()
+b = next((x for x in ui() if re.match('Allow from this source|이 출처|이 소스', x['t'])), None)   # 사람처럼 스위치를 켜고 뒤로 돌아온다
+ok('허용 스위치', bool(b))
+if b:
+    tap(b)
+time.sleep(1.5)
+sh('input keyevent KEYCODE_BACK')
+time.sleep(3)
+ok('허용하고 돌아오면 업데이트 단추가 그대로', press())
 ok('지문이 다른 파일은 설치 안 함', bool(wait(lambda: '원본과 달라요' in said(), 30)) and code() == v0, said())
 
 offer(FAKE, v0 + 1)
