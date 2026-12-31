@@ -52,6 +52,8 @@ elif [ -n "${FOCUS:-}" ]; then   # 신호 · 옵션·경제 · 실적 캘린더 
   timeout ${LIMIT:-1500} python3 widget/test/focus.py $R $R/$C $O --part=$FOCUS 2>&1; E=$?
 elif [ "${RENEW:-}" = 1 ]; then   # 앱 안 업데이트 단추: 다음 버전 시험판과 서명이 다른 시험판을 따로 만들어 끝까지 눌러 본다
   timeout ${LIMIT:-900} python3 widget/test/renew.py $R $R/$C $O $O/next.apk $O/fake.apk 2>&1; E=$?
+elif [ "${GALLERY:-}" = 1 ]; then   # 비교 시안용 화면: 대·중·소 × 라이트·다크 × 접은·펼친 화면
+  timeout ${LIMIT:-900} python3 widget/test/gallery.py $R $R/$C $O 2>&1; E=$?
 elif [ "${WHY:-}" = 1 ]; then   # 시스템이 다시 시작되는 까닭 가리기
   timeout ${LIMIT:-1500} python3 widget/test/why.py $R $R/$C $O 2>&1; E=$?
 else
