@@ -39,8 +39,11 @@ const T = JSON.parse(fs.readFileSync(path.join(ROOT, "backtest/paper-table.json"
   };
   const p = await open(390), ev = (f, a) => p.evaluate(f, a);
   ok("첫 화면에서는 모의주문 코드를 받지 않음", !p.req.some(u => /paper-(ui|table)/.test(u)));
-  await ev(() => gotoStock("JPM")); await p.waitForTimeout(700);
-  await ev(() => { const c = document.querySelector('.stock.cx[data-tk="JPM"]'); (c || document).querySelector(".po-a").scrollIntoView({ block: "center", behavior: "instant" }); }); await p.waitForFunction(() => { const y = scrollY, k = window.__y === y; window.__y = y; return k; }, null, { polling: 200 });
+  await ev(() => gotoStock("JPM"));
+  /* 카드로 가는 부드러운 이동이 완전히 끝난 뒤(1초 동안 그대로) 버튼을 화면 가운데에 두고 잰다 */
+  const still = () => p.waitForFunction(() => { const y = scrollY; window.__n = window.__y === y ? (window.__n || 0) + 1 : 0; window.__y = y; return window.__n >= 5; }, null, { polling: 200 });
+  await p.waitForFunction(() => scrollY > 500 && document.querySelector('.stock.cx[data-tk="JPM"] .po-a')); await still();
+  await ev(() => document.querySelector('.stock.cx[data-tk="JPM"] .po-a').scrollIntoView({ block: "center", behavior: "instant" })); await ev(() => { window.__n = 0; }); await still();
   r = await ev(() => { const c = document.querySelector('.stock.cx[data-tk="JPM"]') || document.querySelector(".stock.cx"), b = c.querySelector(".po-a"), z = b.getBoundingClientRect(), e = c.querySelector(".expand").getBoundingClientRect(), m = [...c.querySelector(".s-tools").children].length; return { w: z.width, h: z.height, in: z.bottom <= c.getBoundingClientRect().bottom + 1, t: b.textContent.trim(), hitH: [z.top - 5, z.bottom + 5].every(y => (document.elementFromPoint(z.left + z.width / 2, y) || {}).closest && document.elementFromPoint(z.left + z.width / 2, y).closest(".po-a") === b), row: Math.abs(z.top + z.height / 2 - e.top - e.height / 2) < 8, tools: c.querySelectorAll(".s-tools .po-a").length, n: document.querySelectorAll(".po-a").length }; });
   ok("종목 카드 '모의주문 해보기' — 아랫줄·한 줄·누르는 높이 44", r.t === "모의주문 해보기" && r.w >= 100 && r.h >= 30 && r.h <= 34 && r.hitH && r.in && r.row && r.tools === 0 && r.n > 0, JSON.stringify(r));
   await p.evaluate(() => { const c = document.querySelector('.stock.cx[data-tk="JPM"]'); (c || document).querySelector(".po-a").scrollIntoView({ block: "center" }); });
