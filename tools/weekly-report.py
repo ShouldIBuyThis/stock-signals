@@ -355,17 +355,17 @@ def summary(I, H, pw, names, ko):
         dn = [(ai.index(k) + 1 - i, k, ai.index(k) + 1, i) for i, k in enumerate(pw["r"]["ai"][:10], 1) if k in ai]
         dn = max((x for x in dn if x[0] > 0), key=lambda x: (x[0], -x[3]), default=None)
         add("rise", "가장 많이 오른 테마", "Biggest riser",
-            f"{bat(N(up[1]), '이', '가')} {prev_txt(pw, 'ai', up[3])}에서 {up[2]}위로 가장 많이 올랐어요." if up else f"{wk}보다 순위가 오른 테마가 없어요.",
-            f"{E(N(up[1]))} rose the most: {prev_txt(pw, 'ai', up[3], True)} to No. {up[2]}." if up else "No theme moved up.")
+            f"AI 종합 예측에서 {bat(N(up[1]), '이', '가')} {prev_txt(pw, 'ai', up[3])}에서 {up[2]}위로 가장 많이 올랐어요." if up else f"{wk}보다 순위가 오른 테마가 없어요.",
+            f"In the AI ranking, {E(N(up[1]))} rose the most: {prev_txt(pw, 'ai', up[3], True)} to No. {up[2]}." if up else "No theme moved up.")
         add("fall", "가장 많이 내린 테마", "Biggest faller",
-            f"{bat(N(dn[1]), '은', '는')} {dn[3]}위에서 {dn[2]}위로 가장 많이 내려갔어요." if dn else f"{wk}보다 순위가 내린 테마가 없어요.",
-            f"{E(N(dn[1]))} fell the most: No. {dn[3]} to No. {dn[2]}." if dn else "No theme moved down.")
+            f"AI 종합 예측에서 {bat(N(dn[1]), '은', '는')} {dn[3]}위에서 {dn[2]}위로 가장 많이 내려갔어요." if dn else f"{wk}보다 순위가 내린 테마가 없어요.",
+            f"In the AI ranking, {E(N(dn[1]))} fell the most: No. {dn[3]} to No. {dn[2]}." if dn else "No theme moved down.")
         new = [k for k in ai[:5] if (P("ai", k) or 99) > 5]
         off = [k for k in pw["r"]["ai"][:5] if k and k not in ai[:5]]
-        add("new", "새로 들어온 테마", "New in the top 5", f"{bat(', '.join(N(k) for k in new), '이', '가')} 상위 5개에 새로 들어왔어요." if new else "상위 5개에 새로 들어온 테마는 없어요.",
-            f"{', '.join(E(N(k)) for k in new)} entered the top 5." if new else "No new theme entered the top 5.")
-        add("off", "빠진 테마", "Left the top 5", f"{bat(', '.join(N(k) for k in off), '이', '가')} 상위 5개에서 빠졌어요." if off else "상위 5개에서 빠진 테마는 없어요.",
-            f"{', '.join(E(N(k)) for k in off)} left the top 5." if off else "No theme left the top 5.")
+        add("new", "새로 들어온 테마", "New in the top 5", f"{bat(', '.join(N(k) for k in new), '이', '가')} AI 종합 예측 상위 5개에 새로 들어왔어요." if new else "AI 종합 예측 상위 5개에 새로 들어온 테마는 없어요.",
+            f"{', '.join(E(N(k)) for k in new)} entered the AI top 5." if new else "No new theme entered the top 5.")
+        add("off", "빠진 테마", "Left the top 5", f"{bat(', '.join(N(k) for k in off), '이', '가')} AI 종합 예측 상위 5개에서 빠졌어요." if off else "AI 종합 예측 상위 5개에서 빠진 테마는 없어요.",
+            f"{', '.join(E(N(k)) for k in off)} left the AI top 5." if off else "No theme left the top 5.")
     # 12 복수 지표
     top = [r for r in I["cross"] if len(r["hit"]) >= 2]
     b3 = [r for r in top if len(r["hit"]) == len(top[0]["hit"])][:3] if top else []
@@ -439,6 +439,9 @@ def build(repo, rawdir, now):
     for t in ("ai", "liq"):
         if g(LQ, {"ai": "composite2", "liq": "liquidity"}[t], "rows", default=[{}])[0].get("key") != orders[t][0]:
             raise NotReady("화면용 순위와 원자료 1위가 다름")
+    # 순위를 매긴 점수 — 테마끼리 견주는 값이지 수익률·확률이 아니다
+    score = {"ai": raw["ai"].get("score") or {}, "liq": raw["liq"].get("score") or {}, "opt": {k: v.get("val") for k, v in strong.items()}, "econ": {k: v.get("score") for k, v in x5.items()},
+             "up": {x["n"]: x["v"] for x in g(tech, "last", "up") or []}, "reb": {x["n"]: x["v"] for x in g(tech, "last", "reb") or []}}
     detail = {t: {x["n"]: x for x in g(tech, "last", t) or []} for t in ("up", "reb")}
     T = {}
     for t in TYPES:
@@ -455,7 +458,8 @@ def build(repo, rawdir, now):
             else:
                 r["why"] = (lq[t].get(k, {}).get("why") or [])[:2]
             rows.append(r)
-        T[t] = {"name": nm, "desc": desc, "status": st, "src": src, "h": h, "n": len(orders[t]), "rows": rows, "order": [[k, prev_rank(pw, t, k)] for k in orders[t]]}
+        T[t] = {"name": nm, "desc": desc, "status": st, "src": src, "h": h, "n": len(orders[t]), "rows": rows, "order": [[k, prev_rank(pw, t, k)] for k in orders[t]],
+                "score": {k: score[t][k] for k in orders[t] if score[t].get(k) is not None}}
     fz = J(repo, "tools/ai-freeze.json") or {}
     F = [e for e in (J(repo, "backtest/liquidity-forward.json") or {}).get("entries") or [] if e.get("mkt") == "us" and e.get("fam") == "composite2"]
     sig = {"model": "AI 종합 분석(v2)", "version": fz.get("version"), "h": raw["ai"]["h"], "rule": fz.get("rest_rule"), "s1": raw["ai"].get("s1"), "thr": raw["ai"].get("thr"), "sig": bool(raw["ai"].get("sig")),

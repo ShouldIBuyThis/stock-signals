@@ -130,7 +130,8 @@ def main():
     for fam, t in (("composite2", "ai"), ("liquidity", "liq")):
         d = R_["display"][fam]
         w = int(np.where(sd == live)[0][0])
-        raw[t] = {"model": d["model"], "h": d["h"], "q": d["q"], "adopted": bool(d["adopted"]), "order": order_at(S[d["model"]][d["h"]][w], keys)}
+        raw[t] = {"model": d["model"], "h": d["h"], "q": d["q"], "adopted": bool(d["adopted"]), "order": order_at(S[d["model"]][d["h"]][w], keys),
+                  "score": {keys[j]: round(float(v), 5) for j, v in enumerate(S[d["model"]][d["h"]][w]) if np.isfinite(v)}}
     d = R_["display"]["composite2"]
     h, nm, q = d["h"], d["model"], d["q"]
     W = weeks_of(M, R_, S, store, nm, h, q)
