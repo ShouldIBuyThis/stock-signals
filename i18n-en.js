@@ -165,7 +165,7 @@
     '🌐 전체시장': '🌐 All markets', '🇺🇸 미국': '🇺🇸 US', '🇰🇷 한국': '🇰🇷 Korea', '🇭🇰 홍콩': '🇭🇰 Hong Kong',
     '🇺🇸 미국장': '🇺🇸 US market', '🇰🇷 한국장': '🇰🇷 Korea market', '미국장': 'US market', '한국장': 'Korea market',
     /* 위젯 제목·부제 */
-    '🔵 정밀신호': '🔵 Precision signal', '3~20일 스윙 관점': '3–20 day swing view', '🏆 종합 신호': '🏆 Overall signal',
+    '정밀신호': 'Precision signal', '3~20일 스윙 관점': '3–20 day swing view', '🏆 종합 신호': '🏆 Overall signal',
     '최종 등급 · 매수강도': 'Final grade · buy strength', '🔄 반등 신호': '🔄 Rebound signal', '저점매수 — 바닥권 전환': 'Buy the dip — turning at the bottom',
     '📈 추세 신호': '📈 Trend signal', '상승추세 중 좋은 눌림목': 'Healthy pullback in an uptrend', '⚡ 거래량 폭발': '⚡ Volume surge',
     '20일 평균 대비': 'vs 20-day average', '🕯 캔들·패턴 신호': '🕯 Candle & pattern signals', '3일~2주 관점': '3-day to 2-week view',
@@ -392,7 +392,7 @@
     '한 달은 큰 흐름, 일주일은 지금 자리': 'the month is the big trend, the week is where it stands now',
     "예요 — 한 달은 +인데 일주일이 −면 '오르던 테마가 잠깐 쉬는 중'이라 스윙 진입 자리로 보고, 둘 다 +면 이미 달리는 중이니 쫓아가지 말고 눌릴 때를 기다려요.": " — if the month is + but the week is −, it's 'a rising theme taking a short break', so treat it as a swing entry spot; if both are +, it's already running, so don't chase — wait for a pullback.",
     '— 이 예측은': '— This prediction measures', '를 잰 거라 1~2주 들고 가는 스윙에 맞아요. 테마 이름을 눌러 종목을 보고, 그중': ', so it suits swings held {}–{} weeks. Tap a theme name to see its stocks, and among them pick',
-    '오늘 카드 등급이 🟢 매수신호·매수관심인 종목': "only the stocks whose card grade today is 🟢 Buy signal · Buy Watch",
+    '오늘 카드 등급이 매수신호·매수관심인 종목': "only the stocks whose card grade today is Buy signal · Buy Watch",
     '만 고르세요. 테마가 1위여도 카드가 중립이면 아직 자리가 아니에요. 테마 순위 이탈만으로 매도 시점을 검증한 것은 아니에요.': '. Even if the theme is #1, a Neutral card means it is not the spot yet. Dropping out of the theme ranking has not been verified as a sell timing.',
     '— 네 가지 기준(요즘 잘 오르는 테마 · 최근 5일 많이 빠진 테마 · 최근 한 달 많이 빠진 테마 · 20일선 위 종목이 많은 테마)로 각각 상위 3개를 뽑고,': '— take the top {2} by each of four yardsticks (themes rising lately · themes that fell most in the last {0} days · themes that fell most in the last month · themes with many stocks above the 20-day MA), then',
     '여러 잣대에 동시에 걸린 테마': 'themes caught by several yardsticks at once', '를 위로 올려요. 정밀신호와 같은 방식이에요.': 'move to the top. Same approach as the Precision signal.',

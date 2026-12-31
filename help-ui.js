@@ -103,10 +103,10 @@ html[data-theme="dark"] .hx-sh{--oe-bg:var(--surface);--oe-surface:var(--surface
 .hx-r>summary>span{flex:1}
 .hx-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--ib);color:var(--ii)}.hx-ic svg{width:20px;height:20px;display:block}
 .hx-mi{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--ii)}.hx-mi svg{width:16px;height:16px;display:block}
-.hx-sh{--c-blue:#2a74e0;--c-gold:#8a6a24;--c-mint:#0f8a66;--c-vio:#6b4eea;--c-gray:#5a6572}
-html[data-theme="dark"] .hx-sh{--c-blue:#8ab8ff;--c-gold:#d8bd84;--c-mint:#5fd3ae;--c-vio:#b3a4ff;--c-gray:#b1bbca}
-.hx-blue{--ii:var(--c-blue);--ib:rgba(49,130,246,.11)}.hx-gold{--ii:var(--c-gold);--ib:rgba(201,164,84,.2)}.hx-mint{--ii:var(--c-mint);--ib:rgba(18,170,128,.13)}.hx-vio{--ii:var(--c-vio);--ib:rgba(124,92,255,.12)}.hx-gray{--ii:var(--c-gray);--ib:rgba(107,118,132,.13)}
-html[data-theme="dark"] .hx-ic{--ib:rgba(255,255,255,.09)}html[data-theme="dark"] .hx-blue{--ib:rgba(91,157,255,.18)}html[data-theme="dark"] .hx-gold{--ib:rgba(216,189,132,.17)}html[data-theme="dark"] .hx-mint{--ib:rgba(76,195,138,.17)}html[data-theme="dark"] .hx-vio{--ib:rgba(150,130,255,.2)}
+.hx-sh{--c-blue:#2a74e0;--c-gold:var(--st-gold);--c-mint:#0f8a66;--c-vio:#6b4eea;--c-gray:#5a6572}
+html[data-theme="dark"] .hx-sh{--c-blue:#8ab8ff;--c-mint:#5fd3ae;--c-vio:#b3a4ff;--c-gray:#b1bbca}
+.hx-blue{--ii:var(--c-blue);--ib:rgba(49,130,246,.11)}.hx-gold{--ii:var(--c-gold);--ib:rgba(235,192,43,.22)}.hx-ks{--ii:var(--st-opp)}.hx-km{--ii:var(--st-pre)}.hx-kb{--ii:var(--st-buy)}.hx-mint{--ii:var(--c-mint);--ib:rgba(18,170,128,.13)}.hx-vio{--ii:var(--c-vio);--ib:rgba(124,92,255,.12)}.hx-gray{--ii:var(--c-gray);--ib:rgba(107,118,132,.13)}
+html[data-theme="dark"] .hx-ic{--ib:rgba(255,255,255,.09)}html[data-theme="dark"] .hx-blue{--ib:rgba(91,157,255,.18)}html[data-theme="dark"] .hx-gold{--ib:rgba(235,192,43,.17)}html[data-theme="dark"] .hx-mint{--ib:rgba(76,195,138,.17)}html[data-theme="dark"] .hx-vio{--ib:rgba(150,130,255,.2)}
 .hx-r>summary b{font-size:15px}
 .hx-r>summary .sub{flex-basis:100%;line-height:1.5}.hx-r>summary .sub b{font-size:12px;font-weight:600;color:var(--oe-text-primary)}
 .hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin:18px 0 0;padding:12px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -310,16 +310,16 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     A: ["vio", '<path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/>'],
     B: ["blue", '<path d="M7 4v3M7 14v3M17 7v3M17 17v3"/><rect x="4.800" y="7" width="4.400" height="7" rx="1"/><rect x="14.800" y="10" width="4.400" height="7" rx="1"/>'],
     C: ["mint", '<path d="M3.500 18c3.500 0 4-6.500 7.500-6.500S15.500 14 20.500 6"/><path d="M3.500 21h17" opacity=".45"/>'],
-    pyr: ["vio", '<path d="M12 3.500 21 20H3z"/><path d="M9 9h6M6 14.500h12"/>'],
+    pyr: ["blue", '<path d="M12 3.500 21 20H3z"/><path d="M9 9h6M6 14.500h12"/>'],
     robot: ["blue", '<rect x="5" y="8" width="14" height="11" rx="3.500"/><path d="M12 8V4.500M9.500 13v1.500M14.500 13v1.500M2.800 12.500v3M21.200 12.500v3"/>'],
     hv: ["blue", '<rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M10.300 9.200v5.600l4.700-2.800z" fill="currentColor"/>'],
     way: ["gray", '<path d="M12 20v-6M12 14c0-4-6-3-6-8M12 14c0-4 6-3 6-8"/><path d="M3.700 8.200 6 5.500l2.300 2.700M15.700 8.200 18 5.500l2.300 2.700"/>'],
     sig: ["gray", '<rect x="7.500" y="3" width="9" height="18" rx="4.500"/><circle cx="12" cy="7.500" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="16.500" r="1.300"/>'],
     rule: ["gray", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
     book: ["gray", '<path d="M12 6.500C10 5 7 4.800 4 5.300v13c3-.500 6-.300 8 1.200 2-1.500 5-1.700 8-1.200v-13c-3-.500-6-.300-8 1.200z"/><path d="M12 6.500v13"/>'],
-    strong: ["mint", '<path d="M12 19V6M6.500 11.500 12 6l5.500 5.500"/>'],
-    strict: ["blue", '<path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>'],
-    multi: ["blue", '<path d="m12 6 8 4-8 4-8-4zM4 14l8 4 8-4"/>']
+    strong: ["kb", '<path d="M12 19V6M6.500 11.500 12 6l5.500 5.500"/>'],
+    strict: ["ks", '<path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>'],
+    multi: ["km", '<path d="m12 6 8 4-8 4-8-4zM4 14l8 4 8-4"/>']
   };
   const icon = k => `<i class="hx-ic hx-${IC[k][0]}" aria-hidden="true">${SV(IC[k][1])}</i>`, mini = k => `<i class="hx-mi hx-${IC[k][0]}" aria-hidden="true">${SV(IC[k][1])}</i>`;
   const icD = t => /전략/.test(t) ? "way" : /오늘의 신호/.test(t) ? "sig" : /매겨|기준/.test(t) ? "rule" : "book";
@@ -334,10 +334,11 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
      건수·상승 비율은 기존 집계값(_strict[3] · multi[3])을 그대로 읽는다 — 다중신호는 기존 표와 같이 강한+일반 합산. 새 산식 없음.
      '이 밖에' 한 줄 = 같은 원장 표본에서 위에 보여 준 것을 뺀 나머지의 +1% 초과·-1% 미만 건수(원장에 있는 기간만 · 과거 소급 자료와 섞지 않는다) */
   function caseCard(x, nm) {
+    const kd = nm === "기회신호" ? "opp" : "pre";
     const s = allStocks().find(k => k.ticker === x.ticker) || { ticker: x.ticker, name: x.ticker }, pct = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
-    let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, "●").replace('font-size="13">●', 'font-size="11" fill="#a16207">●'); } catch (e) { o = null; chart = ""; }
+    let o = null, chart = ""; try { o = goldOutcome(s, x.date); if (o && o.entry != null && o.i >= 0) chart = goldChartSvg(s, o, "●", kd).replace('font-size="13">●', `font-size="11" fill="var(--st-${kd})">●`); } catch (e) { o = null; chart = ""; }
     const name = (typeof GOLD_KR_LABEL !== "undefined" && GOLD_KR_LABEL[x.ticker]) || s.name || x.ticker;
-    return `<article class="gold-case"><div class="gc-head"><div><b>${E(name)}</b><span>${E(x.ticker)} · ${E(idMDsafe(x.date))} <bdi>${nm}</bdi></span></div><em class="gc-badge">실시간 기록</em></div>
+    return `<article class="gold-case" data-k="${kd}"><div class="gc-head"><div><b>${E(name)}</b><span>${E(x.ticker)} · ${E(idMDsafe(x.date))} <bdi>${nm}</bdi></span></div><em class="gc-badge">실시간 기록</em></div>
       ${chart ? `<div class="gold-chart">${chart}</div>` : ""}
       <div class="gc-stats"><div class="gc-stat"><b class="${x.ret >= 0 ? "up" : "down"}">${pct(x.ret)}</b><span>3거래일 후</span></div>${o && o.mfe != null ? `<div class="gc-stat"><b class="gold">${pct(o.mfe)}</b><span>${o.done5 ? "5일 안 최고" : "지금까지 최고"}</span></div>` : ""}</div>
       <p class="gc-line">신호일 종가 ${Number(x.buyPrice).toLocaleString()}에 샀다면 3거래일 뒤 ${pct(x.ret)}</p>
@@ -375,7 +376,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   let hvP = null, hvOpen = true, rbOpen = false, pyOpen = false, pyP = null, pySel = null;
   /* 신호 4단계 한눈에 보기 — 펼칠 때만 sig-pyramid.js를 받는다(값은 이미 화면에 있는 것만 읽는다) */
   const pyMount = () => {
-    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=1"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=2"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxPyr"); if (el && window.sigPyramid) { window.sigPyramid(el, pySel); pySel = null; } }).catch(() => { const el = document.getElementById("hxPyr"); if (el) el.innerHTML = `<p class="hx-no">${window.__LANG === "en" ? "Could not load. Close and open this row again." : "불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요."}</p>`; });
   };
   /* 첫 화면의 신호 설명 창에서 넘어오는 길 — 도움말을 열고 이 줄을 펼친 뒤 그 신호 층을 고른다 */
@@ -423,7 +424,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
       [[".gh-eyebrow", "gold"], [".gh-cases-h", "strong"]].forEach(([q, k]) => gold.querySelectorAll(q).forEach(e => { const n = e.firstChild; if (n && n.nodeType === 3 && /^\s*[🏆💪]/u.test(n.nodeValue)) { n.nodeValue = noEmo(n.nodeValue); e.insertAdjacentHTML("afterbegin", mini(k)); } }));
-      gold.querySelectorAll("svg text").forEach(t => { if (/^[🏆💪]$/u.test(t.textContent)) { t.textContent = "●"; t.setAttribute("font-size", "11"); t.setAttribute("fill", "#a16207"); } });
+      gold.querySelectorAll("svg text").forEach(t => { if (/^[🏆💪]$/u.test(t.textContent)) { t.textContent = "●"; t.setAttribute("font-size", "11"); t.setAttribute("fill", t.closest(".gold-case[data-k=buy]") ? "var(--st-buy)" : "var(--st-gold)"); } });
       /* 강한매수 반등 성공 사례 = 황금신호 블록 안의 [제목 줄 · 카드 묶음 · 설명] 세 덩어리. 글자가 아니라 구조로 찾아, 그대로 떼어 바로 다음 줄에 둔다 */
       const ch = [...gold.children]; let at = -1;
       for (let i = 0; i + 2 < ch.length; i++) if (ch[i].matches(".gh-cases-h") && ch[i + 1].matches(".gold-cases") && ch[i + 2].matches("p.gh-note")) at = i;
