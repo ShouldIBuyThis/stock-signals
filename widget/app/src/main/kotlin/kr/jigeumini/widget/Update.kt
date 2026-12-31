@@ -98,7 +98,7 @@ class UpdateJob : JobService() {
     Draw.all(c); jobFinished(run.p, false)
     if (id == Plan.SLOT) Plan.slot(c)
     if (why != null) Plan.retry(c) else if (id != Plan.RETRY) Plan.done(c)
-    if (why == null && !run.eco && Draw.eco(c)) Plan.now(c)   // 받는 사이에 꽉 찬 위젯을 붙였으면 옵션·경제까지 이어서 받는다
+    if (why == null && !run.eco && Draw.eco(c)) Plan.now(c)   // 받는 사이에 종합·옵션 위젯을 붙였으면 옵션·경제까지 이어서 받는다
   }
 
   /** 시스템이 중간에 멈추면(연결 끊김 등): 사용자가 누른 것이면 한 번은 이어서 받고, 그래도 안 되면 실패로 적고 나중에 다시 한다 */

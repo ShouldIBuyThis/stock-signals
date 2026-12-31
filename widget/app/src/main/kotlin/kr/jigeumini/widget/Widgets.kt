@@ -19,11 +19,11 @@ open class Base : AppWidgetProvider() {
   override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = Draw.one(c, m, id)
   override fun onDeleted(c: Context, ids: IntArray) { Store.drop(c, ids); if (Draw.none(c)) Plan.off(c) }
 }
-/** 다른 위젯에는 없는 자료(옵션·경제 요약, 실적 날짜)를 쓰는 위젯: 처음 붙였을 때 아직 없으면 바로 받는다 */
+/** 다른 위젯에는 없는 자료(옵션·경제 요약, 실적 날짜)를 쓰는 위젯: 처음 붙였을 때 아직 없으면 바로 받는다. 방금 실패한 채라면 1분은 쉰다(그 뒤에 성공했으면 쉬지 않는다) */
 abstract class More(private val has: (Snap) -> Boolean) : Base() {
   override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
     super.onUpdate(c, m, ids); val st = Store.state(c)
-    if (st.snap != null && !has(st.snap) && !st.busy && System.currentTimeMillis() - st.failAt > 60_000L) Plan.now(c)
+    if (st.snap != null && !has(st.snap) && !st.busy && (st.okAt >= st.failAt || System.currentTimeMillis() - st.failAt > 60_000L)) Plan.now(c)
   }
 }
 /** 종합 전체 */

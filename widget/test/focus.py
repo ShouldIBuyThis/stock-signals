@@ -246,6 +246,8 @@ if '2' in PART:
     wait(lambda: find('아마존', ui()), 30)
     us = flat('보류·확정·미확인')
     T = texts(us)
+    wide = lambda s: max([x['b'][2] - x['b'][0] for x in us if x['id'] == 'et' and x['t'] == s] or [0])
+    ok('긴 이름 옆의 상태 글자가 끝까지 보임', wide('확정일') and wide('시간 미확인') >= wide('확정일') / 3 * 5, [wide('확정일'), wide('시간 미확인')])   # 한글 세 글자 너비로 다섯 글자가 들어가는지
     ok('보류 · 확정일 · 시간 미확인 표시', all(w in T for w in ('보류', '확정일', '시간 미확인', '장 종료 후')), T[-300:])
     shot('45-mix')
     fake(base, lambda z: z['cal'].update(ok=False, l=[]))
@@ -308,8 +310,14 @@ if '2' in PART:
 
 c = sh('logcat -d -b crash | tail -30').strip()
 ok('앱 멈춤 없음', 'jigeumini' not in c, c[-900:] if 'jigeumini' in c else '')
-e = sh('logcat -d | grep -E "AppWidgetHostView|RemoteViews" | grep -iE "error|exception|fail|fillin" | tail -6').strip()
-ok('위젯 그리기 오류 없음', not e, e[-600:])
+# 'AppWidgetManager' 줄은 위젯을 만든 앱 쪽이 남긴다 → 어느 앱인지 번호(uid)로 가려 우리 것만 본다. 바탕화면이 남기는 줄은 모두 본다
+me = re.findall(r'uid:(\d+)', sh(f'pm list packages -U {PK}'))[:1]
+rows = [x.split() for x in sh('logcat -d -v uid | grep -E "AppWidgetHostView|RemoteViews" | grep -iE "error|exception|fail|fillin" | tail -20').strip().split('\n') if x.strip()]
+uid = lambda u: str(10000 + int(u.split('_a')[1])) if '_a' in u else u
+e = [' '.join(x) for x in rows if not ('AppWidgetManager:' in x and me and uid(x[2]) != me[0])]
+rest = sorted({uid(x[2]) for x in rows if 'AppWidgetManager:' in x and me and uid(x[2]) != me[0]})
+print('UID', me, '다른 앱', rest, [sh(f'pm list packages --uid {u}').strip() for u in rest], flush=True)
+ok('위젯 그리기 오류 없음', bool(me) and not e, '\n'.join(e)[-600:])
 print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad), f'{time.time() - t0:.0f}초')
 srv.kill()
 sys.exit(1 if bad else 0)

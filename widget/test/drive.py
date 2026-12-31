@@ -93,6 +93,21 @@ def find(s, us=None, k=0, exact=False):
     return m[k] if len(m) > k else None
 
 
+def button(name, label, n=6):
+    """앱의 위젯 목록에서 그 위젯 이름 아래 단추. 화면 아래에 있으면 사람처럼 밀어서 찾는다(아래쪽 손짓 막대에 걸친 것은 더 민다)"""
+    w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
+    dp = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
+    for _ in range(n):
+        us = ui()
+        t = next((x['b'] for x in us if x['t'] == name), None)
+        b = sorted((x for x in us if t and x['t'] == label and x['b'][1] >= t[3]), key=lambda x: x['b'][1])[:1]
+        if b and b[0]['b'][1] - t[3] < 90 * dp and b[0]['b'][3] < h - 40 * dp:
+            return b[0]
+        sh(f'input swipe {w // 2} {h * 7 // 10} {w // 2} {h * 4 // 10} 600')
+        time.sleep(1)
+    return None
+
+
 def again(us):
     """새로고침 단추. 안드로이드 17은 처음에 화면 맨 위에 안내 말풍선을 띄워 첫 위젯의 단추를 가리므로 그 아래 것을 고른다"""
     return next((x for x in us or [] if '새로고침' in x['t'] + x['d'] and x['b'][1] > 330), None) or find('새로고침', us)
@@ -425,7 +440,7 @@ def pin(k, label):
     time.sleep(2)
     if k == 0:
         shot('09-app')
-    n = wait(lambda: find(label, ui(), k), 30)
+    n = button(('대형 4×4' if label == '큰 숫자' else '중형 4×2' if k == 0 else '소형 2×2') if label != '리스트형' else '중형 4×2', label)
     if not n:
         return ok('붙이기 단추', False, label)
     tap(n)

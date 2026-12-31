@@ -24,7 +24,7 @@ shot('20-app-live')
 def pin(k, label):
     sh(f'am start -W -n {PK}/.MainActivity')
     time.sleep(2)
-    n = find(label, ui(), k)
+    n = button('대형 4×4' if label == '큰 숫자' else '중형 4×2' if k == 0 else '소형 2×2', label)
     if not n:
         return ok('붙이기 단추', False, label)
     tap(n)

@@ -114,7 +114,7 @@ internal fun Look.calendar() {
   t(R.id.hd_nm, "실적 캘린더", 14f); val cal = s.cal; val today = LocalDate.now(Clock.KST); val from = today.minusDays((today.dayOfWeek.value % 7).toLong())   // 일요일부터
   val warn = if (staleHigh > 0) staleHigh + 6 else 0f; val head = 15 + lh(14f) + 8 + lh(10.5f)
   val weeks = if (spread) ((h - 16 - 31 - warn - head) / 38).toInt().coerceIn(1, 6) else ((h - 16 - 31 - warn - head - 6 - 128) / 34).toInt().coerceIn(1, 5)
-  val high = if (spread) ((h - 16 - 31 - warn - head - 4) / weeks).coerceIn(30f, 64f) else 34f
+  val high = if (spread) ((h - 16 - 31 - warn - head - 4) / weeks).coerceIn(30f, 90f) else 34f
   val end = from.plusDays(weeks * 7L - 1); val all = cal?.list.orEmpty(); val sel = Store.day(c, id)?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }?.takeIf { it in from..end }
   t(R.id.cl_m, "${from.md()} ~ ${end.md()}", 14f)
   r.removeAllViews(R.id.grid)
@@ -135,7 +135,7 @@ internal fun Look.calendar() {
   x.forEach { e -> val v = row(R.layout.r_ev); val first = e.day != last; last = e.day
     t(R.id.ed, if (first) "${e.day.md()} ${e.day.wd()}" else "", 12f, if (e.day == today) R.color.blue else R.color.sub, v); v.setViewLayoutWidth(R.id.ed, dw, DP); v.setInt(R.id.eb, "setBackgroundResource", if (e.kr) R.drawable.dot_kr else R.drawable.dot_us)
     val tag = when { e.kr -> if (e.sure) "확정일" else "예상일"; e.time == "BMO" -> "장 시작 전"; e.time == "AMC" -> "장 종료 후"; else -> "시간 미확인" }; val hold = if (e.hold) "보류" else ""
-    val left = room - dw - 13 - len(tag, 11.5f) - 6 - (if (e.hold) len(hold, 11.5f) + 6 else 0f); val z = fit(e.name, 13.5f, left, 10.5f); val code = if (!e.kr && left - len(e.name, z) - 5 > len(e.t, 10.5f) + 1) e.t else ""
+    val left = room - dw - 13 - 5 - len(tag, 11.5f) - 6 - (if (e.hold) len(hold, 11.5f) + 6 else 0f); val z = fit(e.name, 13.5f, left, 10.5f); val code = if (!e.kr && left - len(e.name, z) > len(e.t, 10.5f) + 1) e.t else ""
     t(R.id.en, e.name, z, 0, v); v.setViewLayoutWidth(R.id.en, minOf(len(e.name, z) + 1, left), DP); t(R.id.ec, code, 10.5f, 0, v); t(R.id.eh, hold, 11.5f, 0, v); v.setViewVisibility(R.id.eh, if (e.hold) View.VISIBLE else View.GONE); t(R.id.et, tag, 11.5f, 0, v); v.setOnClickFillInIntent(R.id.ev, jump("stock", e.t)); o += v }
   if (x.isNotEmpty()) o += note(listOfNotNull(if (x.any { !it.kr }) "미국은 현지 날짜예요. ‘장 종료 후’는 한국시간 다음 날 새벽이에요." else null, if (x.any { it.kr && !it.sure }) "한국 ‘예상일’은 야후가 추정한 날짜라 바뀔 수 있어요." else null, if (sel == null) "날짜가 나온 종목만 보여요." else null).joinToString("\n"))
   fill(R.id.list, o); tap(R.id.hd_nm, "cal"); tap(R.id.cl_t, "cal"); stale(true, R.id.grid, R.id.list)
