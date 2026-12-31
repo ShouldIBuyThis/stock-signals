@@ -1,0 +1,6 @@
+backtest/fx-hist.json
+backtest/fx.json
+backtest/paper-table.json
+paper-ui.js
+tools/paper-cases.json
+tools/test-paper-ui.js

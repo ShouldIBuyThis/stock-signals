@@ -1,0 +1,14 @@
+.github/workflows/weekly-report.yml
+backtest/weekly/ai-signals.json
+backtest/weekly/fixes.json
+backtest/weekly/index.json
+backtest/weekly/ranks.json
+backtest/weekly/results.json
+backtest/weekly/seed.json
+hint-ui.js
+tools/test-weekly-report.py
+tools/test-weekly-ui.js
+tools/weekly-official.py
+tools/weekly-report.py
+tools/weekly-tech.js
+weekly.js
