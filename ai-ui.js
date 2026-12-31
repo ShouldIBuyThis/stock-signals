@@ -52,7 +52,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
 .ai-a .ai-t{margin:0 0 12px;font-size:15.5px;font-weight:600;line-height:1.5;word-break:keep-all}.ai-a .ai-e{margin:10px 0 0;color:var(--ai-t3);font-size:12.5px;line-height:1.55}
 .ai-a .mu{background:none;border-radius:0;padding:0;margin:0;color:var(--ai-t1)}.ai-a .cu-s{border:0;padding:0;margin:0;display:block!important}.ai-a .cu-kv b{white-space:normal;overflow-wrap:anywhere}.ai-a .cu-b,.ai-a .cu-i{padding:0;border:0;background:none}
 .ai-d{margin:10px 0 0;border-top:1px solid var(--ai-dv)}.ai-d summary{list-style:none;cursor:pointer;padding:12px 0;font-size:14px;color:var(--ai-t2);display:flex;justify-content:space-between;min-height:24px}.ai-d summary::-webkit-details-marker{display:none}.ai-d summary::after{content:"";width:7px;height:7px;border:solid var(--ai-t3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:6px 4px 0}.ai-d[open] summary::after{transform:rotate(-135deg);margin-top:10px}
-.ai-ch{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}.ai-ch button.go{color:var(--ai-bl);font-weight:600}
+.ai-ch{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}.ai-ch button.go{color:var(--ai-bl);font-weight:600}.ai-ct{margin:12px 0 0;font-size:14px;color:var(--ai-t1);word-break:keep-all}.ai-ct+.ai-ch{margin-top:8px}
 .ai-r{list-style:none;margin:0;padding:0}.ai-r li{padding:11px 0;border-top:1px solid var(--ai-dv)}.ai-r li:first-child{border-top:0;padding-top:4px}.ai-r .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ai-r .t b{font-weight:600}.ai-r .t button{background:none;border:0;padding:0;font-weight:600;text-align:left}.ai-r .t span{color:var(--ai-t2);font-size:13.5px;text-align:right}.ai-r p{margin:2px 0 0;color:var(--ai-t2);font-size:13.5px;word-break:keep-all}
 .ai-tr{position:relative;height:22px;margin:6px 0 0}.ai-tr::before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--ai-dv)}.ai-tr u{position:absolute;top:10px;height:2px;background:var(--ai-t3)}.ai-tr i{position:absolute;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ai-t3);box-shadow:0 0 0 2px var(--ai-bg)}.ai-tr i.e{background:var(--ai-bl)}
 .ai-lg{display:flex;gap:14px;flex-wrap:wrap;color:var(--ai-t2);font-size:13px;margin:0 0 4px}.ai-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ai-t3);margin-right:5px}.ai-lg i.e{background:var(--ai-bl)}
@@ -184,7 +184,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   /* ── 답 하나 = 핵심 숫자 · 한 줄 요약 · 그래프 · 접힌 근거 · 기준일 · 이동 ── */
   function block(o) {
     if (AI.bare) return `<div class="ai-a">${o.n ? `<p class="ai-n"><b data-noi18n>${o.n[0]}</b><span data-noi18n>${o.n[1] || ""}</span></p>` : ""}${o.v ? "" : `<p class="ai-t">${o.s}</p>`}${o.v || ""}${o.d ? `<details class="ai-d"><summary data-noi18n>${o.dt || K("근거 자세히", "Details")}</summary><div>${o.d}</div></details>` : ""}</div>`;
-    return `<div class="ai-a">${o.n ? `<p class="ai-n"><b data-noi18n>${o.n[0]}</b><span data-noi18n>${o.n[1] || ""}</span></p>` : ""}<p class="ai-t">${o.s}</p>${o.v || ""}${o.d ? `<details class="ai-d"><summary data-noi18n>${o.dt || K("근거 자세히", "Details")}</summary><div>${o.d}</div></details>` : ""}${o.f ? `<p class="ai-e" data-noi18n>${o.f}</p>` : ""}<div class="ai-ch">${(o.go || []).map(g => `<button type="button" class="go" data-ai-go="${g[0]}" data-noi18n>${g[1]}</button>`).join("")}${(o.nx || []).map(k => qBtn(k)).join("")}</div></div>`;
+    return `<div class="ai-a">${o.n ? `<p class="ai-n"><b data-noi18n>${o.n[0]}</b><span data-noi18n>${o.n[1] || ""}</span></p>` : ""}<p class="ai-t">${o.s}</p>${o.v || ""}${o.d ? `<details class="ai-d"><summary data-noi18n>${o.dt || K("근거 자세히", "Details")}</summary><div>${o.d}</div></details>` : ""}${o.f ? `<p class="ai-e" data-noi18n>${o.f}</p>` : ""}${o.ct ? `<p class="ai-ct" data-noi18n>${K("사기 전에 장바구니 모의점검부터 해보세요.", "Before you buy, run a cart check first.")}</p>` : ""}<div class="ai-ch">${(o.go || []).map(g => `<button type="button" class="go" data-ai-go="${g[0]}" data-noi18n>${g[1]}</button>`).join("")}${(o.nx || []).map(k => qBtn(k)).join("")}</div></div>`;
   }
   function push(q, fn) {
     if (!logEl.querySelector(".ai-m")) logEl.innerHTML = "";
@@ -194,7 +194,8 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const again = (a, fn) => () => { let h; try { h = fn(); } catch (e) { if (window.console) console.error("ai-ui", e); h = block({ s: T("이 내용은 지금 표시하지 못했어요.", "This could not be shown right now.") }); } const op = [].map.call(a.querySelectorAll("details"), d => d.open); a.innerHTML = h; [].forEach.call(a.querySelectorAll("details"), (d, i) => { if (op[i]) d.open = true; }); C.draw(a); };
   /* 장바구니 메뉴 내용을 그대로 담는 틀 — 그래프 함수가 이 구조를 읽는다 */
   const body = (s, k, h) => `<div class="mu cu"><div class="cu-s on" data-t="${E(s.ticker)}"><div class="cu-i on" data-k="${k}"><div class="cu-b">${h == null ? C.BD[k](s, C.row(s)) : h}</div></div></div></div>`;
-  const asof = s => K(`${md(s.last_date)} 종가 기준`, `As of ${md(s.last_date)} close`), goCard = s => ["card:" + s.ticker, K("전체순위 카드 보기", "Open its ranking card")];
+  const asof = s => K(`${md(s.last_date)} 종가 기준`, `As of ${md(s.last_date)} close`), goCard = s => ["card:" + s.ticker, K("전체순위 카드 보기", "Open its ranking card")],
+    goCart = s => ["cart:" + s.ticker, K("장바구니 모의점검", "Run a cart check")];   /* 한 종목 답에 붙는 추천: 누르면 그 종목을 담고 장바구니에서 펼쳐 준다. ct:1 = 권하는 한 줄도 함께(종목을 처음 찾은 답) */
   const need = k => () => block({ s: T("어느 종목이 궁금하세요?", "Which stock?"), v: `<div class="ai-w">${tickerSearchMatches("").slice(0, 6).map(s => `<button type="button" data-ai-tk="${E(s.ticker)}" data-q="${k}"><span>${E(s.name || s.ticker)}</span></button>`).join("")}<button type="button" data-ai-pick="s" data-q="${k}" data-noi18n>${K("직접 찾기", "Search")}</button></div>` });
 
   const D = window.__aiData, B = window.__brKit, tx = v => `<span data-noi18n>${E(v)}</span>`, lines = v => E(String(v).split("\n").slice(1).join("\n")).replace(/\n/g, "<br>"), goName = s => ["card:" + s.ticker, E(nm(s)) + K(" 카드 보기", " card")];
@@ -215,35 +216,35 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
       const x = C.row(s), g = s.sig || {}, is = !s.earnings_hold && g.grade >= 5, R = plain(String(g.line || "").replace(/^\[[^\]]*\]\s*/, "")).split(" · ").filter(Boolean), nb = !!(x && x.on && C.topKey(x));
       return block({ s: s.earnings_hold ? T("실적 발표 영향으로 등급을 보류한 종목이에요.", "Its grade is on hold around earnings.") : is ? T(`${E(jo(nm(s), "은", "는"))} ${g.type === "반등" ? "내린 뒤 되돌아오는" : "오르는 흐름의"} 조건이 맞아 매수신호예요.`, `${E(nm(s))} meets the ${g.type === "반등" ? "rebound" : "uptrend"} conditions for a Buy signal.`) : T(`지금은 매수신호가 아니에요. 현재 등급은 ‘${E((GRADES || {})[g.grade] || "확인 전")}’이에요.`, `It is not a Buy signal now.`),
         v: `<div class="mu cu"><div class="cu-s on" data-t="${E(s.ticker)}">${x ? M.tlHtml(x) : ""}<p class="cu-sg">${C.sigLine(s, x)}</p>${x ? C.xl(x) : ""}${C.quick(s, x)}</div></div>`, dt: K("판정 근거 자세히", "Why, in detail"),
-        d: `${R.length ? `<ul class="ai-r">${R.map(t => `<li><span>${E(t)}</span></li>`).join("")}</ul>` : ""}${body(s, "sig")}`, f: asof(s), go: [goCard(s)], nx: nb ? ["rec", "lv"] : ["lv", "day"] });
+        d: `${R.length ? `<ul class="ai-r">${R.map(t => `<li><span>${E(t)}</span></li>`).join("")}</ul>` : ""}${body(s, "sig")}`, f: asof(s), go: [goCart(s), goCard(s)], nx: nb ? ["rec", "lv"] : ["lv", "day"] });
     },
     rec(s) {
       const R = M.recOf(s), x = C.row(s), ks = ["strong", "strict", "multi"].filter(k => R && R[k] && R[k].signals), k = C.recKey(x) && ks.includes(C.recKey(x)) ? C.recKey(x) : ks[0];
       if (!k) return block({ s: T("이 종목은 아직 신호 기록이 없어요.", "No signal record for this stock yet."), f: K("전체 종목의 적중률은 이 종목의 성적이 아니라서 대신 쓰지 않아요.", "All-stock hit rates are not shown in its place."), nx: ["why", "lv"] });
       const r = R[k], h = r[5] || r["5"], ok = h && h.n && has(h.rate);
       return block({ n: ok ? [`${Math.round(h.rate)}%`, K(`5거래일 뒤 오른 비율 · ${h.n}건`, `rose after 5 days · ${h.n} cases`)] : null, s: T(`${E(nm(s))} — ${L(k)} 뒤 기록이에요.${ok && h.n < 30 ? ` ${h.n < 15 ? "사례가 적어 믿기 어려워요." : "사례가 적어 참고만 하세요."}` : ""}`, `${E(nm(s))} after ${L(k)}.${ok && h.n < 30 ? " Few cases, so treat it as a reference." : ""}`),
-        v: body(s, "rec", `<div class="cu-g" data-g="rec" data-k="${k}"></div>`), d: body(s, "rec"), f: K("과거 기록이고 앞으로의 확률이 아니에요. ", "Past record, not a forecast. ") + asof(s), go: [goCard(s)], nx: ["why", "lv"] });
+        v: body(s, "rec", `<div class="cu-g" data-g="rec" data-k="${k}"></div>`), d: body(s, "rec"), f: K("과거 기록이고 앞으로의 확률이 아니에요. ", "Past record, not a forecast. ") + asof(s), go: [goCart(s), goCard(s)], nx: ["why", "lv"] });
     },
     lv(s) {
       const V = C.lv(s), gp = v => (v == null ? "–" : `${V.f(v)} (${V.gap(v) >= 0 ? "+" : ""}${V.gap(v)}%)`);
-      return block({ n: [V.f(s.price), K("현재가", "price")], s: T(`지지 ${gp(V.sup1)} · 저항 ${V.res1 == null ? "없음(20일 고점 위)" : gp(V.res1)}`, `Support ${gp(V.sup1)} · resistance ${V.res1 == null ? "none (above 20-day high)" : gp(V.res1)}`), v: body(s, "lv", `<div class="cu-g tall" data-g="lv"></div>`), d: body(s, "lv"), f: K("지지·저항은 최근 20·60거래일의 저점과 고점이에요. ", "Lows and highs of the last 20/60 trading days. ") + asof(s), go: [goCard(s)], nx: ["plan", "rec"] });
+      return block({ n: [V.f(s.price), K("현재가", "price")], s: T(`지지 ${gp(V.sup1)} · 저항 ${V.res1 == null ? "없음(20일 고점 위)" : gp(V.res1)}`, `Support ${gp(V.sup1)} · resistance ${V.res1 == null ? "none (above 20-day high)" : gp(V.res1)}`), v: body(s, "lv", `<div class="cu-g tall" data-g="lv"></div>`), d: body(s, "lv"), f: K("지지·저항은 최근 20·60거래일의 저점과 고점이에요. ", "Lows and highs of the last 20/60 trading days. ") + asof(s), go: [goCart(s), goCard(s)], nx: ["plan", "rec"] });
     },
     plan(s) {
       const V = C.lv(s);
       return block({ s: T("추천 진입가·손절가는 만들지 않아요. 최근 저점과 고점을 기준으로 직접 넣은 가격만 계산해요.", "No recommended entry or stop is produced. It calculates only the prices you enter, using recent lows and highs as reference."),
-        v: body(s, "plan", C.BD.plan(s, C.row(s)).replace(/^\s*<p class="cu-p"[^>]*>.*?<\/p>/, "")), dt: K("기준이 되는 가격", "Reference prices"), d: body(s, "lv", `<table class="cu-t" data-noi18n>${[[K("저항 · 20일 고점", "Resistance · 20d high"), V.res1], [K("현재가", "Price"), s.price], [K("20일선", "20-day average"), V.ma20], [K("지지 · 20일 저점", "Support · 20d low"), V.sup1], [K("지지 · 60일 저점", "Support · 60d low"), V.sup2]].filter(q => q[1] != null).map(q => `<tr><th>${q[0]}</th><td>${V.f(q[1])}</td></tr>`).join("")}</table>`), f: asof(s), go: [["cart", K("장바구니 열기", "Open cart")]], nx: ["lv", "rec"] });
+        v: body(s, "plan", C.BD.plan(s, C.row(s)).replace(/^\s*<p class="cu-p"[^>]*>.*?<\/p>/, "")), dt: K("기준이 되는 가격", "Reference prices"), d: body(s, "lv", `<table class="cu-t" data-noi18n>${[[K("저항 · 20일 고점", "Resistance · 20d high"), V.res1], [K("현재가", "Price"), s.price], [K("20일선", "20-day average"), V.ma20], [K("지지 · 20일 저점", "Support · 20d low"), V.sup1], [K("지지 · 60일 저점", "Support · 60d low"), V.sup2]].filter(q => q[1] != null).map(q => `<tr><th>${q[0]}</th><td>${V.f(q[1])}</td></tr>`).join("")}</table>`), f: asof(s), go: [goCart(s)], nx: ["lv", "rec"] });
     },
     ern(s) {
       const c = [5, 20].map(n => { const D = (s.ohlc60 || []).filter(r => r && has(r[4])); return D.length > n ? (D[D.length - 1][4] / D[D.length - 1 - n][4] - 1) * 100 : null; }), f = v => (v == null ? "–" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%");
-      return block({ n: [f(c[1]), K("최근 20거래일 주가", "price, last 20 days")], s: T("매출·영업이익·EPS는 확인되지 않아서 일치하는지 판단할 수 없어요.", "Revenue, operating profit and EPS are not available here, so agreement cannot be judged."), v: body(s, "ern", C.BD.ern(s).replace(/<p class="mu-line" data-noi18n>[^<]*<\/p>\s*$/, "")), f: K(`최근 5거래일 ${f(c[0])} · 종가끼리 비교 · `, `Last 5 days ${f(c[0])} · close to close · `) + asof(s), go: [goCard(s)], nx: ["why", "lv"] });
+      return block({ n: [f(c[1]), K("최근 20거래일 주가", "price, last 20 days")], s: T("매출·영업이익·EPS는 확인되지 않아서 일치하는지 판단할 수 없어요.", "Revenue, operating profit and EPS are not available here, so agreement cannot be judged."), v: body(s, "ern", C.BD.ern(s).replace(/<p class="mu-line" data-noi18n>[^<]*<\/p>\s*$/, "")), f: K(`최근 5거래일 ${f(c[0])} · 종가끼리 비교 · `, `Last 5 days ${f(c[0])} · close to close · `) + asof(s), go: [goCart(s), goCard(s)], nx: ["why", "lv"] });
     },
-    day(s) { const q = C.shape(s); return block({ s: q ? `<span>${C.shTx(q)}</span>` : T("캔들 모양을 읽을 자료가 부족해요.", "Not enough data to read the candle."), v: body(s, "day", C.BD.day(s, C.row(s)).replace(/<p class="cu-p"><b>.*?<\/b> /, '<p class="cu-p">')), f: asof(s), go: [goCard(s)], nx: ["lv", "tech"] }); },
+    day(s) { const q = C.shape(s); return block({ s: q ? `<span>${C.shTx(q)}</span>` : T("캔들 모양을 읽을 자료가 부족해요.", "Not enough data to read the candle."), v: body(s, "day", C.BD.day(s, C.row(s)).replace(/<p class="cu-p"><b>.*?<\/b> /, '<p class="cu-p">')), f: asof(s), go: [goCart(s), goCard(s)], nx: ["lv", "tech"] }); },
     id(s, a) {
       const I = M.intraday(s); if (!I && !C.CU.idErr.get(s.ticker)) { const p = C.idLoad(s); if (p && p.then) p.then(() => { if (a.isConnected) a._fn(); }); return block({ s: T("장중 자료를 불러오는 중이에요.", "Loading intraday data…") }); }
       if (!I && C.CU.idErr.get(s.ticker) === "…") return block({ s: T("장중 자료를 불러오는 중이에요.", "Loading intraday data…") });
-      const g = I && I.sig; return block({ n: g ? [(+g.hit).toFixed(1) + "%", K("마지막 장중 신호의 검증 적중률", "validated hit rate of the last signal")] : null, s: !I ? T("장중 자료를 받지 못했어요.", "Could not load intraday data.") : g ? T("적중률 55% 이상인 장중 신호가 있어요.", "An intraday signal with a 55%+ hit rate is on.") : T("적중률 55% 이상인 장중 신호는 없어요.", "No intraday signal at 55%+."), v: body(s, "id"), go: [goCard(s)], nx: ["lv", "why"] });
+      const g = I && I.sig; return block({ n: g ? [(+g.hit).toFixed(1) + "%", K("마지막 장중 신호의 검증 적중률", "validated hit rate of the last signal")] : null, s: !I ? T("장중 자료를 받지 못했어요.", "Could not load intraday data.") : g ? T("적중률 55% 이상인 장중 신호가 있어요.", "An intraday signal with a 55%+ hit rate is on.") : T("적중률 55% 이상인 장중 신호는 없어요.", "No intraday signal at 55%+."), v: body(s, "id"), go: [goCart(s), goCard(s)], nx: ["lv", "why"] });
     },
-    tech(s) { const r = C.risks(s, C.row(s)); return block({ n: [r.length + K("개", ""), K("켜진 주의 표시", "cautions on")], s: r.length ? `<span>${r.slice(0, 2).map(q => q[1]).join(" · ")}</span>` : T("지금 켜진 위험 신호는 없어요.", "No risk signal is on."), d: body(s, "tech"), f: asof(s), go: [goCard(s)], nx: ["day", "lv"] }); },
+    tech(s) { const r = C.risks(s, C.row(s)); return block({ n: [r.length + K("개", ""), K("켜진 주의 표시", "cautions on")], s: r.length ? `<span>${r.slice(0, 2).map(q => q[1]).join(" · ")}</span>` : T("지금 켜진 위험 신호는 없어요.", "No risk signal is on."), d: body(s, "tech"), f: asof(s), go: [goCart(s), goCard(s)], nx: ["day", "lv"] }); },
     eco(s, a) { a.dataset.w = "eco"; const l = C.CU.eco && C.CU.cross ? C.links(s)[0] : null, h = l && (((C.CU.eco.heat[l.mk] || {}).rows) || []).find(r => r.key === l.key), c = h && h.cells, rk = v => (v && v.r ? K(`${v.r}위/${v.n}`, `#${v.r}/${v.n}`) : K("자료 없음", "no data")), V = window.__envKit, ev = V && V.get() ? V.pick(s, C.CU.cross ? C.links(s) : []) : null;
       return block({ n: ev ? [V.word(ev.st), K("테마 경제 환경", "economic backdrop")] : null, s: h ? `${N(l.name)} ${T(`— 순위: 주가 흐름 ${rk(c.tech)} · 옵션 ${rk(c.opt)} · 실물경제 ${rk(c.econ)}`, `— ranks: price trend ${rk(c.tech)} · options ${rk(c.opt)} · economy ${rk(c.econ)}`)}` : `<span>${E(s.category || "–")}</span>`, v: body(s, "eco"), f: asof(s), nx: ["econ", "why"] }); },
     econ(a) {
@@ -283,7 +284,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     stock(s) {
       let b = null; try { b = B.brief(s); } catch (e) {} const V = C.lv(s);
       if (!b) return block({ n: [V.f(s.price), pc(s.change_1d) || ""], s: T("시세 참고용이라 신호와 총평은 만들지 않아요.", "Price reference only; no signals are made for it."), d: `<p data-noi18n>${lines(D.dossier(s))}</p>`, f: asof(s) });
-      return block({ s: tx(b.lead.join(" ")), v: gb(b.good, b.bad), dt: K("전체 분석 근거", "All the evidence"), d: basis(b), f: asof(s) + gone(b), go: [goCard(s)], nx: ["rec", "lv"] });
+      return block({ s: tx(b.lead.join(" ")), v: gb(b.good, b.bad), dt: K("전체 분석 근거", "All the evidence"), d: basis(b), f: asof(s) + gone(b), ct: 1, go: [goCart(s), goCard(s)], nx: ["rec", "lv"] });
     },
     comp(P1) {
       const A = P1.S.filter(s => !/\.HK$/.test(s.ticker) && !s._benchmark), b = A.length > 1 ? B.compare(A) : null; if (!b) return P1.S.map(s => ANS.stock(s)).join("") + P1.old.map(ANS.old).join("");
@@ -468,7 +469,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
     const G = r.points.filter(z => z.tone === "good").slice(0, 3), D1 = r.points.filter(z => z.tone === "bad" || z.tone === "care").slice(0, 3), I1 = r.points.filter(z => !W[z.tone]).slice(0, 3); let ev = ""; if (s1) try { ev = `<details class="ai-d"><summary data-noi18n>${K("전체 분석 근거", "All the evidence")}</summary><div>${basis(B.brief(s1))}</div></details>`; } catch (e) {}
     const byName = v => (D.every().find(z => z.name === v || z.ticker === v || nm(z) === v) || {}).ticker, L1 = P1.S.length ? P1.S.map(z => z.ticker) : [...new Set((r.table ? r.table.rows : []).map(q => byName(q[0])).concat(r.tickers))];
     return heard(P1) + block({ s: tx(r.lead), v: `${r.points.length ? `<ul class="ai-u">${G.concat(D1, I1).map(z => `<li class="${W[z.tone] ? z.tone : ""}">${tx(z.text)}${W[z.tone] ? `<small data-noi18n>${W[z.tone]}</small>` : ""}</li>`).join("")}</ul>` : ""}${r.table ? `<table class="ai-tb${r.table.head.length > 3 ? " w" : ""}" data-noi18n><tr>${r.table.head.map(z => `<th>${E(z)}</th>`).join("")}</tr>${r.table.rows.map(q => `<tr>${q.map(z => `<td>${E(z)}</td>`).join("")}</tr>`).join("")}</table>` : ""}${few ? `<p class="ai-few" data-noi18n>${K("사례가 15건보다 적은 비율은 믿기 어려워요. 오르내림이 ±1% 안이었던 사례는 비율에서 뺐어요.", "Rates from fewer than 15 cases are not reliable. Cases that moved within ±1% are left out of the rate.")}</p>` : ""}${P1.note ? `<p class="ai-few" data-noi18n>${E(P1.note)}</p>` : ""}${show.map(part).join("")}${ev}`,
-      f: K(`Gemini가 사이트 자료를 정리한 설명이에요. 숫자는 사이트 자료와 대조했어요.${ds ? ` ${ds} 종가 기준.` : ""}`, `Written by Gemini from this site's data; numbers were checked against it.${ds ? ` As of ${ds} close.` : ""}`), go: L1.map(st).filter(Boolean).slice(0, 5).map(goName), nx: (k && ANS[k] && Qs[k] ? [k] : ASK[AI.menu].slice(0, 1)).filter(z => !show.includes(z) && (!Qs[z][2] || s1)) });
+      f: K(`Gemini가 사이트 자료를 정리한 설명이에요. 숫자는 사이트 자료와 대조했어요.${ds ? ` ${ds} 종가 기준.` : ""}`, `Written by Gemini from this site's data; numbers were checked against it.${ds ? ` As of ${ds} close.` : ""}`), ct: s1, go: (s1 ? [goCart(s1)] : []).concat(L1.map(st).filter(Boolean).slice(0, 5).map(goName)), nx: (k && ANS[k] && Qs[k] ? [k] : ASK[AI.menu].slice(0, 1)).filter(z => !show.includes(z) && (!Qs[z][2] || s1)) });
   }
 
   /* ── 기존 비서 기능(평단 평가·매매 시점·키워드 질문)은 함수 그대로 쓰고 그리는 자리만 이 화면으로 바꾼다 ── */
@@ -486,11 +487,14 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   window.advisorGo = t => { go0(t); if (!wide.matches) close(); };
 
   /* ── 이동 ── */
+  /* 장바구니에 담기 — 단추를 눌렀을 때만. 가득 찼으면 사이트의 기존 안내창을 그대로 연다 */
+  function inCart(t) { if (state.cart.includes(t)) return true; if (state.cart.length >= CART_MAX) { openCartFullModal(); return false; } state.cart = state.cart.concat(t); save(); render(); toast(K("🛒 장바구니에 담았어요", "🛒 Added to your cart")); return true; }
+  function showCart(t) { const f = on => document.querySelector(`.cu-s${on ? ".on" : ":not(.on)"} [data-cu-t="${CSS.escape(t)}"]`), b = f(false); if (b) b.click(); const o = f(true), z = o && o.closest(".cu-s"), h = document.querySelector("header"), r = h && h.getBoundingClientRect(); if (z) window.scrollBy(0, z.getBoundingClientRect().top - (r && r.bottom > 0 && /sticky|fixed/.test(getComputedStyle(h).position) ? r.bottom : 0) - 12); }
   function go(k) {
     const i = k.indexOf(":"), a = i < 0 ? k : k.slice(0, i), v = i < 0 ? "" : k.slice(i + 1), shut = () => { if (!wide.matches) close(); };
     if (a === "card") { shut(); if (document.body.classList.contains("cu-on")) toggleCartPanel(false); AI.tk = v; gotoStock(v); }
     else if (a === "tab") { shut(); if (document.body.classList.contains("cu-on")) toggleCartPanel(false); const b = document.querySelector(`#tabs [data-tab="${v}"]`); if (b) b.click(); }
-    else if (a === "cart") { shut(); toggleCartPanel(true); } else if (a === "peak") { shut(); openPeakReader(); } else if (a === "rank") openHitRankAll();
+    else if (a === "cart") { if (v && !inCart(v)) return; shut(); toggleCartPanel(true); if (v) showCart(v); } else if (a === "peak") { shut(); openPeakReader(); } else if (a === "rank") openHitRankAll();
   }
   P.addEventListener("click", e => {
     const q = v => e.target.closest("[" + v + "]"); let b;

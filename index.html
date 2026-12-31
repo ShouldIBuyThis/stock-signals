@@ -9,9 +9,9 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=18"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=19"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=10" defer></script><script src="cart-ui.js?v=8" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=11" defer></script><script src="robot-ui.js?v=2" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=11" defer></script><script src="cart-ui.js?v=8" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=2" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -123,8 +123,6 @@ html[data-theme="dark"] .section-h .pill{color:#dbe3f5}   /* 다크에서 --navy
 .strip details summary{cursor:pointer;color:var(--navy);font-weight:600;list-style:none}
 .strip details summary::-webkit-details-marker{display:none}
 .strip details[open] summary{margin-bottom:6px}
-.principle{font-size:11.5px;color:var(--muted);margin:10px 0 4px}
-.principle b{color:var(--ink)}
 
 /* 시장 배지 */
 .marketbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 10px}
@@ -628,8 +626,6 @@ footer b{color:var(--muted)}
     }
 
 /* ── 추가 스타일 ── */
-.principle .plink{color:var(--navy);font-weight:700;border-bottom:1px dotted var(--navy);cursor:pointer;padding-bottom:1px}
-html[data-theme="dark"] .principle .plink{color:#a9c6ff;border-bottom-color:#a9c6ff}
 .tag.clickable{text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1.5px;
   border-bottom-style:dotted;border-bottom-color:currentColor}
 .mchip.inline{font-size:10px;padding:2px 8px;margin-left:4px;vertical-align:middle}
@@ -1487,9 +1483,9 @@ html[data-theme="dark"] .strategy-info{color:var(--muted)}
 <style id="cxStyle">
 /* ══ 전체순위 크리스탈 화이트(2026-12-27 사용자 확정) — .cx 안에서만 적용. 다른 탭·도움말 영상의 옛 카드 모양은 건드리지 않는다. ══ */
 html[data-cx="1"]:not([data-theme="dark"]){--bg:#fff}
-/* 위쪽 세 줄(종가 기준 안내 · 장중 모니터링 · 신호를 봤다면)은 테마랭킹 첫 화면에서만 보인다 — 전체순위·도움말·옵션·경제에서는 자리와 여백까지 접는다(2026-12-27 사용자 지시).
+/* 위쪽 두 줄(종가 기준 안내 · 장중 모니터링)은 테마랭킹 첫 화면에서만 보인다 — 전체순위·도움말·옵션·경제에서는 자리와 여백까지 접는다(2026-12-27 사용자 지시).
    켜 둔 장중 모니터링은 끄지 않는다 — 조회와 결과는 그대로 두고 자리만 접는다. 폭은 남겨야 조회 중 화면을 옮겨도 차트 크기가 맞는다(display:none 금지). */
-html[data-sub="1"] body>div.wrap>:is(.strip,.idbar,.principle){display:none}   /* 순위 안의 .strip(숨긴 종목 복원 등)은 건드리지 않는다 */
+html[data-sub="1"] body>div.wrap>:is(.strip,.idbar){display:none}   /* 순위 안의 .strip(숨긴 종목 복원 등)은 건드리지 않는다 */
 html[data-cx="1"] #main{padding-top:14px}
 @media (max-width:599px){html[data-sub="1"] .hx-wrap>.hx-sh:first-child{margin-top:0}}   /* 도움말 — 좁은 화면에서는 메뉴 바로 아래에 붙인다(옵션·경제와 같게) */
 html[data-sub="1"] .id-panel{visibility:hidden;height:0;overflow:hidden;margin-block:0;padding-block:0;border-block-width:0}
@@ -1780,7 +1776,6 @@ html[data-theme="dark"] .cx-tl{color:#fff}
     <div class="id-msg" id="idMsg" role="status"></div>
     <div id="idOut"></div>
   </section>
-  <div class="principle">💡 신호를 봤다면 → <b>①</b> <span class="plink" id="matLink" role="button" tabindex="0">장바구니 점검</span> → <b>② 정찰병</b> → <b>③ 분할 매수/매도</b></div>
 </div>
 
 <main class="wrap" id="main"></main>
@@ -11115,8 +11110,6 @@ holdPanel.addEventListener("click", e=>{
   const b = e.target.closest("[data-goto]");
   if (b){ e.stopPropagation(); toggleHoldPanel(false); gotoStock(b.dataset.goto); }
 });
-document.getElementById("matLink").onclick = openMaterialModal;
-document.getElementById("matLink").onkeydown = e => { if(e.key==="Enter"||e.key===" ") openMaterialModal(); };
 
 /* ══════════ 검색 ══════════ */
 const qEl = document.getElementById("q"), qRes = document.getElementById("qres");
