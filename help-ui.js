@@ -376,7 +376,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   let hvP = null, hvOpen = true, rbOpen = false, pyOpen = false, pyP = null, pySel = null;
   /* 신호 4단계 한눈에 보기 — 펼칠 때만 sig-pyramid.js를 받는다(값은 이미 화면에 있는 것만 읽는다) */
   const pyMount = () => {
-    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=2"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=3"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxPyr"); if (el && window.sigPyramid) { window.sigPyramid(el, pySel); pySel = null; } }).catch(() => { const el = document.getElementById("hxPyr"); if (el) el.innerHTML = `<p class="hx-no">${window.__LANG === "en" ? "Could not load. Close and open this row again." : "불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요."}</p>`; });
   };
   /* 첫 화면의 신호 설명 창에서 넘어오는 길 — 도움말을 열고 이 줄을 펼친 뒤 그 신호 층을 고른다 */
