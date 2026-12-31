@@ -16,6 +16,7 @@ private fun LocalDate.md() = "$monthValue.$dayOfMonth"
 private fun LocalDate.wd() = WD[dayOfWeek.value - 1]
 /** 펼친 화면만큼 넓은지 */
 private val Look.spread get() = w >= 560
+internal val Look.wide get() = w >= 560 && h >= 590
 
 /** 위젯 안에서 밀어 볼 수 있는 목록. 줄을 누르면 template이 줄마다 적힌 곳으로 간다. */
 private fun Look.fill(id: Int, x: List<RemoteViews>) {
@@ -61,9 +62,9 @@ internal fun Look.economy() {
   val sub = 3 + tall(listOfNotNull(e.day?.let { "$it 미국 마감" }, e.sub).joinToString(" · "), 11.5f, room, 2, 1.08f)
   val top = 17 + 24 + 5 + tall(h1, zh, hw, 2, 1.06f)
   // 게이지: 접은 화면은 두 칸씩 두 줄, 펼친 화면은 네 칸 한 줄
-  val g = e.gauges.take(4); val across = if (spread) 4 else 2; val lines = (g.size + across - 1) / across; val base = 13 + lh(11.5f) + lh(23f) + 9
+  val g = e.gauges.take(4); val across = if (spread) 4 else 2; val lines = (g.size + across - 1) / across; var base = 13 + lh(11.5f) + lh(23f) + 9
   // 관찰·지표
-  val two = if (spread) (w - 22) / 2 - 16 else w - 32; val half = (two - 7) / 2 - 18; var nameH = 0f; var whyH = 0f
+  val two = if (spread && !wide) (w - 22) / 2 - 16 else w - 32; val half = (two - 7) / 2 - 18; var nameH = 0f; var whyH = 0f
   fun ob(k: Int, n: Int, y: Int, name: String, x: Watch?) { val a = x?.names.orEmpty().take(2); val l = if (a.isEmpty()) "지금은 없어요" else a.joinToString("\n"); val q = if (a.isEmpty()) 12f else fit(a.maxBy { it.length }, 13f, half)
     t(k, name, 11.5f); t(n, l, q, if (a.isEmpty()) R.color.sub else R.color.ink); t(y, x?.why, 10.5f); nameH = maxOf(nameH, tall(l, q, half, 2, 1.06f)); whyH = maxOf(whyH, tall(x?.why, 10.5f, half, 2)) }
   ob(R.id.opt, R.id.opn, R.id.opw, "긍정적 관찰", e.good); ob(R.id.oct, R.id.ocn, R.id.ocw, "주의 관찰", e.bad)
@@ -71,21 +72,26 @@ internal fun Look.economy() {
   // 뉴스: 세계·미국 증시에서 평소보다 늘어난 것. 막대는 보여 주는 것 가운데 가장 큰 배수를 끝으로 한 길이
   val nr = maxOf(e.world.size + e.us.size, 1); val few = maxOf(minOf(e.world.size, 1) + minOf(e.us.size, 1), 1); fun nh(n: Int) = 17 + lh(12f) + n * 22f
   val warn = if (staleHigh > 0) staleHigh + 6 else 0f; val all = h - 16 - warn - top
-  var gap: Float; val on = HashSet<Int>(); var news: Int
+  var gap: Float; val on = HashSet<Int>(); var news: Int; var fl = 22f; var nl = 22f
   if (spread) { gap = all - sub - 6 - base - 6; on += R.id.ec_p
     val left = { x: Set<Int> -> obs + (if (R.id.opw in x) why else 0f) + (if (R.id.fx in x) fh else 0f) }
     listOf(R.id.opw, R.id.fx).forEach { if (left(on + it) <= gap) on += it }; if (left(on) <= gap) on += R.id.obs; news = if (nh(nr) <= gap) nr else if (nh(few) <= gap) few else 0
-    gap -= maxOf(if (R.id.obs in on) left(on) else 0f, if (news > 0) nh(news) else 0f)
-  } else { gap = all - lines * (base + 6); news = 0
+    if (wide) { // 세로로 긴 펼친 화면: 관찰 아래에 뉴스를 한 폭으로 놓고, 남는 자리는 줄 간격으로 고르게 나눈다
+      news = (nr downTo 1).firstOrNull { left(on) + 6 + nh(it) <= gap } ?: 0; gap -= left(on) + 6 + nh(news); val each = (gap * 0.62f / (fx.size + news)).coerceIn(0f, 16f); fl += each; nl += each; gap -= each * (fx.size + news); r.setViewLayoutHeight(R.id.obs, left(on) + each * fx.size + gap * 0.2f, DP); gap *= 0.6f
+    } else { gap -= maxOf(if (R.id.obs in on) left(on) else 0f, if (news > 0) nh(news) else 0f)
+      // 두 칸의 높이를 맞춘다: 짧은 쪽은 줄 간격을 넓힌다
+      val more = (gap - 34).coerceAtLeast(0f); val tallest = maxOf(if (R.id.obs in on) left(on) else 0f, if (news > 0) nh(news) else 0f) + more
+      if (R.id.fx in on && fx.isNotEmpty()) fl += ((tallest - left(on)) / fx.size).coerceIn(0f, 12f); if (news > 0) nl += ((tallest - nh(news)) / news).coerceIn(0f, 14f) }
+  } else { if (all - lines * (base + 6) < nh(few) + 6) base -= 6; gap = all - lines * (base + 6); news = 0
     fun put(k: Int, x: Float) { if (gap >= x) { gap -= x; on += k } }
-    if (gap >= nh(few) + 6) { news = few; gap -= nh(few) + 6 }; put(R.id.ec_p, sub); if (news > 0) while (news < nr && gap >= 22) { news++; gap -= 22 }
+    (few downTo 1).firstOrNull { gap >= nh(it) + 6 }?.let { news = it; gap -= nh(it) + 6 }; put(R.id.ec_p, sub); if (news > 0) while (news < nr && gap >= 22) { news++; gap -= 22 }
     put(R.id.obs, obs + 6); if (R.id.obs in on) { put(R.id.opw, why); put(R.id.fx, fh) } }
   // 남는 자리는 게이지 칸을 키우고, 그래도 남으면 뉴스 줄 간격으로
-  val grow = (gap / lines).coerceIn(0f, if (spread) 34f else 20f); gap -= grow * lines; val nl = 22 + if (news > 0 && !spread) (gap / news).coerceIn(0f, 10f) else 0f
+  val grow = (gap / lines).coerceIn(0f, if (spread) 34f else 20f); gap -= grow * lines; if (news > 0 && !spread) nl += (gap / news).coerceIn(0f, 10f)
   gauges(R.id.g1, g.take(across), across, base + grow, e.day); gauges(R.id.g2, g.drop(across), across, base + grow, e.day); show(R.id.g2, g.size > across)
   listOf(R.id.ec_p, R.id.obs, R.id.fx).forEach { show(it, it in on) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw in on) }; show(R.id.nw, news > 0 || spread)
-  r.removeAllViews(R.id.fx); fx.forEach { (n, v, w) -> val x = row(R.layout.r_fx); t(R.id.fk, n, 12f, 0, x); t(R.id.fv, v, 12.5f, 0, x); t(R.id.fw, if (v.any(Char::isDigit)) w else null, 12f, 0, x); if (w == null || !v.any(Char::isDigit)) x.setViewVisibility(R.id.fw, View.GONE); r.addView(R.id.fx, x) }
-  bulk(e, news, nl, if (spread) (w - 22) / 2 - 26 else w - 42)
+  r.removeAllViews(R.id.fx); fx.forEach { (n, v, w) -> val x = row(R.layout.r_fx); x.setViewLayoutHeight(R.id.fr, fl, DP); t(R.id.fk, n, 12f, 0, x); t(R.id.fv, v, 12.5f, 0, x); t(R.id.fw, if (v.any(Char::isDigit)) w else null, 12f, 0, x); if (w == null || !v.any(Char::isDigit)) x.setViewVisibility(R.id.fw, View.GONE); r.addView(R.id.fx, x) }
+  bulk(e, news, nl, if (spread && !wide) (w - 22) / 2 - 26 else w - 42)
 }
 private fun Look.gauges(id: Int, x: List<Gauge>, n: Int, high: Float, day: String?) {
   r.removeAllViews(id); if (x.isEmpty()) return; r.setViewLayoutHeight(id, high, DP); val cell = (w - 16 - 6 * (n - 1)) / n - 26
@@ -99,7 +105,7 @@ private fun Look.gauges(id: Int, x: List<Gauge>, n: Int, high: Float, day: Strin
     v.setViewLayoutWidth(R.id.gf, cell * (g.v ?: 0).coerceIn(0, 100) / 100, DP); v.setOnClickPendingIntent(R.id.gc, go("econ")); r.addView(id, v) }
 }
 private fun Look.bulk(e: Eco, n: Int, line: Float, room: Float) {
-  r.removeAllViews(R.id.nw_r); t(R.id.nw_t, "평소보다 늘어난 뉴스", 12f); t(R.id.nw_d, if (e.newsDay == null) "" else "${Clock.md(e.newsDay)} · 평소 대비 보도량", 10.5f)
+  r.removeAllViews(R.id.nw_r); if (n <= 0) return; t(R.id.nw_t, "평소보다 늘어난 뉴스", 12f); t(R.id.nw_d, if (e.newsDay == null) "" else "${Clock.md(e.newsDay)} · 평소 대비 보도량", 10.5f)
   val none = { x: String -> val v = row(R.layout.r_note); t(R.id.nt, x, 12f, R.color.sub, v); r.addView(R.id.nw_r, v) }
   if (e.newsDay == null) return none("뉴스 보도량을 아직 받지 못했어요"); if (e.world.isEmpty() && e.us.isEmpty()) return none("크게 늘어난 뉴스가 없어요")
   // 자리가 모자라면 세계·미국 증시를 하나씩 번갈아 남긴다

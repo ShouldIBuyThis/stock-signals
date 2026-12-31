@@ -308,8 +308,8 @@ if '2' in PART:
         ok('바탕화면에서도 날짜를 누르면 그날만', bool(wait(lambda: find('전체 보기', ui()), 15)))
         shot('47-home-day')
 
-c = sh('logcat -d -b crash | tail -30').strip()
-ok('앱 멈춤 없음', 'jigeumini' not in c, c[-900:] if 'jigeumini' in c else '')
+c = sh('logcat -d -b crash | head -40').strip()
+ok('앱 멈춤 없음', 'jigeumini' not in c, c[:900] if 'jigeumini' in c else '')
 # 'AppWidgetManager' 줄은 위젯을 만든 앱 쪽이 남긴다 → 어느 앱인지 번호(uid)로 가려 우리 것만 본다. 바탕화면이 남기는 줄은 모두 본다
 me = re.findall(r'uid:(\d+)', sh(f'pm list packages -U {PK}'))[:1]
 rows = [x.split() for x in sh('logcat -d -v uid | grep -E "AppWidgetHostView|RemoteViews" | grep -iE "error|exception|fail|fillin" | tail -20').strip().split('\n') if x.strip()]

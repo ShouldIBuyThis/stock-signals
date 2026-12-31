@@ -93,7 +93,7 @@ internal class Look(val c: Context, val st: St, val w: Float, val h: Float, val 
   /** 한 가지에 집중하는 위젯 셋(Focus.kt) */
   private fun one(): RemoteViews? {
     val open = w >= 560
-    val (l, f) = when (kind) { W1::class.java -> R.layout.w_sig to { signals() }; W3::class.java -> (if (open) R.layout.w_eco2 else R.layout.w_eco) to { economy() }; W5::class.java -> (if (open) R.layout.w_cal2 else R.layout.w_cal) to { calendar() }; else -> return null }
+    val (l, f) = when (kind) { W1::class.java -> R.layout.w_sig to { signals() }; W3::class.java -> (if (wide) R.layout.w_eco3 else if (open) R.layout.w_eco2 else R.layout.w_eco) to { economy() }; W5::class.java -> (if (open) R.layout.w_cal2 else R.layout.w_cal) to { calendar() }; else -> return null }
     r = RemoteViews(c.packageName, l); r.setOnClickPendingIntent(android.R.id.background, go(if (kind == W1::class.java) "signals" else if (kind == W3::class.java) "econ" else "cal")); head(kind == W1::class.java, true); f(); return r
   }
 
