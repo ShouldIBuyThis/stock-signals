@@ -45,6 +45,11 @@ def vintage(day, back=40):
         time.sleep(.1)
     return None, None
 
+def closed(s, now=None):
+    """마감되지 않은 오늘 봉은 뺀다(뉴욕 17:30 뒤에만 오늘 봉을 쓴다 — 금·유가 선물이 17시에 마감)."""
+    n = pd.Timestamp(now) if now else pd.Timestamp.now(tz="America/New_York").tz_localize(None)
+    return s[s.index < (n.normalize() + pd.Timedelta(days=1) if n >= n.normalize() + pd.Timedelta(hours=17, minutes=30) else n.normalize())]
+
 def react(s, day):
     """사건 전 마지막 종가를 0으로 둔 뒤 흐름(%). 사건 날짜 '전날'까지의 마지막 종가가 기준."""
     s = s.dropna(); i = int(s.index.searchsorted(pd.Timestamp(day))) - 1
@@ -93,13 +98,15 @@ def pack(J, sp, px, out):
     for x in J["events"] + J["quiet"]:
         for m in x["m"].values():
             if m: m["path"] = [round(v, 1) for v in m["path"]]
+    J = json.loads(json.dumps(J, ensure_ascii=False))
+    if old and all(J[k] == old.get(k) for k in J if k != "made"): J["made"] = old["made"]       # 달라진 것이 없으면 파일도 그대로(빈 커밋 방지)
     return J
 
 def main(out):
     import yfinance as yf
     cur = read(http(B + "gpr_files/data_gpr_daily_recent.xls")); q = gauges(cur); print("자료", cur.index[0].date(), cur.index[-1].date(), "게이지", q.index[0].date(), len(q))
     px = {k: yf.download(t, start="1994-01-01", auto_adjust=False, progress=False)["Close"].squeeze().dropna() for k, t in PX.items()}
-    for s in px.values(): s.index = pd.DatetimeIndex(s.index).tz_localize(None)
+    for k in px: px[k].index = pd.DatetimeIndex(px[k].index).tz_localize(None); px[k] = closed(px[k])
     print("시세", {k: (str(s.index[0].date()), str(s.index[-1].date()), len(s)) for k, s in px.items()})
     ev = []
     for day, k, n in EV:
@@ -127,7 +134,8 @@ def selftest():
     h = g.copy(); h[h.index > d] = 9999; assert gauge(h, d) == a and gauges(h)[d] == q[d]                          # 미래 자료를 바꿔도 같은 값
     s = pd.Series(np.arange(100.0, 100.0 + len(pd.bdate_range("2002-01-01", "2003-12-31"))), index=pd.bdate_range("2002-01-01", "2003-12-31"))
     r = react(s, "2003-01-04"); assert r["base"] == "2003-01-03" and r["r"][0] == round(100 / float(s["2003-01-03"]), 2) and r["path"][r["o"]] == 0 and r["dd"] == 0; assert react(s, "2003-12-31")["r"][1] is None
-    e = [x for x in episodes(q, s) if x["d"].startswith("2003")]; assert e and pd.Timestamp(e[0]["known"]).weekday() == 0 and e[0]["known"] > e[0]["d"]; print("자체 시험 통과")
+    e = [x for x in episodes(q, s) if x["d"].startswith("2003")]; assert e and pd.Timestamp(e[0]["known"]).weekday() == 0 and e[0]["known"] > e[0]["d"]
+    t = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-12-30", "2026-12-31"])); assert len(closed(t, "2026-12-31 07:20")) == 1 and len(closed(t, "2026-12-31 17:31")) == 2 and len(closed(t, "2027-01-01 02:00")) == 2; print("자체 시험 통과")
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
