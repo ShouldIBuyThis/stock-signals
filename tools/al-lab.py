@@ -141,7 +141,7 @@ def sim(E, ev, amt, cap, m, nsec, main=NM):
 
 
 def curve(R, months):
-    """달 마지막 날 자산 ÷ 시드."""
+    """달 마지막 날 자산 ÷ 시드. 마지막 칸은 모든 매매가 끝난 뒤다."""
     ym = R["U"] // 100; k = np.searchsorted(ym, months, side="right") - 1; return np.where(k[:, None] >= 0, R["eq"][np.maximum(k, 0)] / SEED, 1.)
 
 
@@ -157,7 +157,7 @@ def job(a):
     u, per, m = a; E, N, A, flat, uni, shuf = (_G[k] for k in ("E", "N", "A", "flat", "uni", "shuf")); d0, d1 = PER[per]; pickd = np.zeros(len(N["names"]), bool); pickd[uni[u]] = True; ev = order(E, np.flatnonzero(pickd[E["tid"]] & (E["day"] >= d0) & (E["day"] <= d1))); B = A[m][ev].T; n = len(ev)
     rg = np.random.default_rng([_G["seed"], u, list(PER).index(per), m]); rows = [np.full((1, n), 500.), B, np.repeat(flat[m][:, None], n, 1)]
     for q in range(5): rows.append(np.stack([B[q][rg.permutation(n)] for _ in range(shuf)]) if shuf else np.zeros((0, n)))
-    amt = np.concatenate(rows); cap = np.zeros(len(amt), bool); cap[[2, 3]] = True; cap[NM + shuf:NM + 3 * shuf] = True; R = sim(E, ev, amt, cap, m, N["nsec"]); mo = np.array([y * 100 + k for y in range(d0 // 10000, d1 // 10000 + 1) for k in range(1, 13)]); o = {k: np.asarray(R[k])[:NM].tolist() for k in ("ret", "mdd", "cash", "n", "win", "pf", "rr", "worst", "avg")}
+    amt = np.concatenate(rows); cap = np.zeros(len(amt), bool); cap[[2, 3]] = True; cap[NM + shuf:NM + 3 * shuf] = True; R = sim(E, ev, amt, cap, m, N["nsec"]); mo = np.array([y * 100 + k for y in range(d0 // 10000, d1 // 10000 + 1) for k in range(1, 13)] + [(d1 // 10000 + 1) * 100 + 1]); o = {k: np.asarray(R[k])[:NM].tolist() for k in ("ret", "mdd", "cash", "n", "win", "pf", "rr", "worst", "avg")}
     o["mix"] = [[mixed(R, 1 + q, k) for q in range(5)] for k in (0, None)]; o["sr"], o["sm"] = R["ret"][NM:].reshape(5, shuf), R["mdd"][NM:].reshape(5, shuf); o["cv"] = curve(R, mo); o["ev"] = n; return a, o
 
 
@@ -182,7 +182,7 @@ def study(E, N, nu=40, shuf=200, procs=4, seed=20261231):
     for m in range(2):
         for p in PER:
             o = [L[(u, p, m)] for u in range(nu)]; R["sum"][f"{MET[m]}|{p}"] = {k: [round(md([x[k][q] for x in o]), 4) for q in range(NM)] for k in ("ret", "mdd", "cash", "n", "win", "pf", "rr", "avg")} | {"worst": [round(min(x["worst"][q] for x in o), 1) for q in range(NM)], "ev": md([x["ev"] for x in o]), "lo": [round(float(np.percentile([x["ret"][q] for x in o], 10)), 4) for q in range(NM)], "hi": [round(float(np.percentile([x["ret"][q] for x in o], 90)), 4) for q in range(NM)], "beat500": [round(float(np.mean([x["ret"][q] > x["ret"][0] for x in o])), 3) for q in range(NM)]}
-            R["curve"][f"{MET[m]}|{p}"] = np.round(np.mean([x["cv"][:, :6] for x in o], 0), 4).T.tolist()
+            R["curve"][f"{MET[m]}|{p}"] = np.round(np.median([x["cv"][:, :6] for x in o], 0), 4).T.tolist()
     pw = {p: perwon(E, A, np.flatnonzero(pool & (E["day"] >= a) & (E["day"] <= b))) for p, (a, b) in PER.items()}; pw["전체"] = perwon(E, A, np.flatnonzero(pool & (E["day"] >= PER["고르기"][0])))
     for m in range(2):
         for q in range(5):
