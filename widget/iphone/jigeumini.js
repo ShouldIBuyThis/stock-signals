@@ -163,7 +163,7 @@ function economy(w, st, W, H, f) {
   const left = H - 23 - 21 - 35 - 86, ob = left >= 17 + 3 * 20 + 40, n = Math.max(1, Math.min(6, Math.floor((left - 17 - (ob ? 40 : 0)) / 20))), x = news(E, n);
   const r = row(w, 17, W, "econ"); text(r, "평소보다 늘어난 뉴스", 11.5, "ink", 7); r.addSpacer(); if (E.nw) text(r, md(E.nw.d) + " · 평소 대비 보도량", 10, "faint");
   if (!x || !x.length) text(row(w, 20, W), x ? "크게 늘어난 뉴스가 없어요" : "뉴스 보도량을 아직 받지 못했어요", 11.5, "sub");
-  else { const top = Math.max(...x.map(q => q[1][1])); x.forEach(q => { const r = row(w, 20, W, "econ"), k = row(r, 20, 48); text(k, q[0], 10.5, "sub", 5); k.addSpacer(); const m = row(r, 20, W - 48 - 100); text(m, q[1][0], 11.5, "ink", 6); m.addSpacer(); r.addSpacer(6); meter(r, 58, 5, q[1][1] / top, "mb"); r.addSpacer(); text(r, q[1][1].toFixed(1) + "배", 11, "ink", 6); }); }
+  else { const top = Math.max(...x.map(q => q[1][1])); x.forEach(q => { const r = row(w, 20, W, "econ"), k = row(r, 20, 48); text(k, q[0], 10.5, "sub", 5); k.addSpacer(); const m = row(r, 20, W - 48 - 100); text(m, q[1][0], 11.5, "ink", 6); m.addSpacer(); r.addSpacer(6); meter(r, 58, 5, q[1][1] / top, "ib"); r.addSpacer(); text(r, q[1][1].toFixed(1) + "배", 11, "ink", 6); }); }
   if (ob) { w.addSpacer(); [["긍정적 관찰", E.up, "pos"], ["주의 관찰", E.dn, "cau"]].forEach(o => { const r = row(w, 18, W, "econ"), k = row(r, 18, 66); text(k, o[0], 11, o[2], 7); k.addSpacer(); text(r, o[1] && o[1].n && o[1].n.length ? o[1].n.slice(0, 2).join(" · ") : "지금은 없어요", 11.5, "ink", 5); r.addSpacer(); }); return true; }
 }
 
