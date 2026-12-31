@@ -43,14 +43,16 @@ def blank(tag, ids, most=46):
     ok(tag + ' · 빈 자리', max(o.values()) <= most, o)
 
 
-def scroll(pick, n=14):
-    """목록을 끝까지 밀며 pick이 고른 글자를 차례로 모은다"""
-    seen, same = [], 0
+def scroll(pick, n=24):
+    """목록을 끝까지 밀며 pick이 고른 글자를 차례로 모은다. 고른 글자가 없는 줄만 이어져도 목록이 움직이는 동안은 계속 민다"""
+    seen, same, rows = [], 0, set()
     for _ in range(n):
         us = mine()
         a = [x for x in pick(us) if x not in seen]
         seen += a
-        same = 0 if a else same + 1
+        now = {(x['id'], x['t']) for x in us if x['t']}
+        same = 0 if now - rows else same + 1
+        rows |= now
         g = next((x['b'] for x in us if x['id'] == 'list'), None)
         if same >= 2 or not g:
             break
