@@ -37,6 +37,16 @@ def check(tag, S, lines=True):
     return us
 
 
+def blocks(tag, us):
+    """꽉 찬 위젯에서 자리가 모자라 빠진 칸"""
+    have = ' | '.join(x['t'].replace('\n', ' ') for x in us)
+    th = [S['th'][k][0] for k in ('us', 'kr') if S['th'].get(k)]
+    want = {'헤드라인': [E['h'][0]], '관찰': E['up']['n'][:2] + E['dn']['n'][:2], '게이지': [g['s'] for g in E['g']], '뉴스': [E['nw']['g'][0][0]], '주도 테마': [y for x in th for y in x], 'AI': [(S['ai']['picks'] or S['ai']['top'])[0]], '로봇': ['나스닥100']}
+    soft = {'설명 한 줄': [E['p'][:14]], '관찰 이유': [E['up']['w'][:8]], '맨 아래 지표': ['ec_f']}
+    print('BLOCKS', tag, '· 줄인 것', [k for k, v in soft.items() if not all(y in have or any(x['id'] == y for x in us) for y in v)] + (['테마·AI·로봇 한 줄씩'] if any(x['id'] == 'mini' for x in us) else []), flush=True)
+    return [k for k, v in want.items() if not all(y in have for y in v)]
+
+
 # ── 1. 작은 위젯만 있을 때는 옵션·경제를 받지 않는다 → 꽉 찬 위젯을 붙이면 스스로 받는다
 fold(True)
 s0 = nlog()
@@ -48,12 +58,14 @@ if not p:
     sys.exit(1)
 S = json.loads(p['snap'])
 print('NET 작은 위젯만', net(s0), 'eco' in S)
-ok('작은 위젯만 있으면 옵션·경제는 안 받음', not S.get('eco') and not any('market_banner' in x for x in open(LOG).read().splitlines()))
+ok('작은 위젯만 있으면 옵션·경제는 안 받음', not S.get('eco') and net(s0)[2] == 4, net(s0))
 time.sleep(1.5)
-check('중형·소형', S)
+check('중형·소형', S, False)
 shot('31-small')
 s1 = nlog()
 board('9,380,690,0')
+us = ui()
+ok('옵션·경제를 기다리는 동안에도 나머지는 그림', bool(find('신호 ', us)) and any(x['id'] == 'nm' for x in us), sorted({x['t'][:20] for x in us})[:6])
 shot('30-full-wait')
 p = wait(lambda: (lambda x: x if '"eco"' in x.get('snap', '') and json.loads(x['snap']).get('eco') else None)(prefs()), 120)
 ok('꽉 찬 위젯을 붙이면 옵션·경제까지 받음', bool(p), p and f"요청 {net(s1)} · 계산 {json.loads(p['snap'])['ms'] / 1000:.1f}초")
@@ -74,10 +86,12 @@ ok('옵션·경제: 헤드라인·국면', E['h'][0] in have and E['rg'] in have
 ok('옵션·경제: 긍정·주의 관찰', all(x in have for x in E['up']['n'][:2] + E['dn']['n'][:2]))
 ok('옵션·경제: 게이지 네 개', all(g['n'] in have and str(g['v']) in have and g['s'] in have for g in E['g']))
 ok('뉴스', '평소보다 늘어난 뉴스' in have and E['nw']['g'][0][0] in have)
-ok('AI·로봇·주도 테마', all(x in have for x in ('AI ', '나스닥100', '미국 주도', '한국 주도')))
-for i, b in enumerate(['9,380,610,0', '9,336,640,0', '9,360,480,0', '9,380,400,0', '9,300,560,0']):
+ok('AI·로봇·주도 테마', not blocks('접은 화면 큰 칸', us))
+for i, b in enumerate(['9,380,610,0', '9,336,640,0', '9,360,480,0', '9,380,400,0', '9,300,560,0', '9,350,590,0', '9,380,760,0']):
     board(b)
-    check(b, S)
+    gone = blocks(b, check(b, S))
+    if int(b.split(',')[2]) >= 590:
+        ok(b + ' · 빠진 칸 없음', not gone, gone)
     shot(f'32-full-{i + 1}')
 s2, a = nlog(), prefs()
 board('9,380,690,0')
@@ -102,9 +116,11 @@ for i, b in enumerate(['4,380,190,0', '4,380,190,1', '2,185,185,0', '2,175,185,1
 
 # ── 3. 펼친 화면
 ok('펼친 화면으로 바뀜', fold(False))
-for i, b in enumerate(['9,730,600,0', '9,730,480,0', '9,380,620,0;4,350,185,0;2,165,185,0;2,165,185,1']):
+for i, b in enumerate(['9,650,600,0', '9,650,480,0', '9,380,620,0;4,350,185,0;2,165,185,0;2,165,185,1']):
     board(b)
-    check(b, S, i < 2)
+    us = check(b, S, i < 2)
+    if i < 2:
+        ok(b + ' · 빠진 칸 없음', not blocks(b, us), blocks(b, us))
     shot(f'35-open-{i + 1}')
 fold(True)
 
@@ -184,7 +200,7 @@ go('small-names', lambda u: next((x for x in u if x['id'] == 'n'), None), ['시�
 sh(f'am start -W -n {PK}/kr.jigeumini.widget.MainActivity')
 time.sleep(2)
 shot('39-app')
-tap(wait(lambda: find('바탕화면에 붙이기', ui()), 20))
+tap(wait(lambda: find('꽉 찬 위젯 붙이기', ui()), 20))
 b = wait(lambda: next((x for x in ui() if x['t'].lower() in ('add to home screen', 'add automatically', 'add')), None), 15)
 ok('꽉 찬 위젯 붙이기', bool(b))
 if b:

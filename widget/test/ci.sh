@@ -4,6 +4,7 @@
 set -u
 R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API;${KIND:-google_apis};x86_64"; B=$ANDROID_HOME/cmdline-tools/latest/bin
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+python3 widget/test/ids.py || exit 1
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
 pip install -q pillow
 (yes | $B/sdkmanager --install "$IMG" emulator platform-tools > $O/sdk.log 2>&1; echo "image $?") &

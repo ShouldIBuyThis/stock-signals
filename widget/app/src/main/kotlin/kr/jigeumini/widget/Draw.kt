@@ -127,14 +127,14 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   }
   private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, if (st.held != null) open else again) }
 
-  private fun stocks(layout: Int, high: Float, wide: Float = w - 36, only: Int? = null) {
+  private fun stocks(layout: Int, high: Float, wide: Float = w - 36, only: Int? = null, each: Float = 0f) {
     val slim = wide < 296; val narrow = wide < 309
     r.removeAllViews(R.id.rows); val k = only ?: (high / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9)
     show(R.id.rows, s.stocks.isNotEmpty()); show(R.id.none, s.stocks.isEmpty())
     if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 신호가 없어요", 13f)
     val bar = layout == R.layout.r_stock; val zp = if (narrow) 12.5f else 13.5f; val zc = if (narrow) 12f else 13f; val chg = if (slim) 54f else 61f
     s.stocks.take(k).forEach { x -> val v = row(layout); val kind = if (bar) x.grade.brief else x.grade.full
-      if (bar) v.setInt(R.id.mk, "setBackgroundResource", x.grade.bar)
+      if (bar) v.setInt(R.id.dot, "setBackgroundResource", x.grade.bar); if (each > 0) v.setViewLayoutHeight(R.id.r, each, TypedValue.COMPLEX_UNIT_DIP)
       val room = wide - 9 - chg - len(x.price, zp) - if (bar) 19 + len(kind, 10.5f) else 50f
       t(R.id.nm, x.name, fit(x.name, if (narrow) 13f else 14f, room, 11f), 0, v); t(R.id.kd, kind, if (bar) 10.5f else 11f, x.grade.ink, v)
       t(R.id.pr, x.price, zp, 0, v); t(R.id.ch, pct(x.chg), zc, dir(x.chg), v); v.setViewLayoutWidth(R.id.ch, chg, TypedValue.COMPLEX_UNIT_DIP)
@@ -235,28 +235,49 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
 
   // ── 꽉 찬 위젯: 신호 종목 + 옵션·경제 초보자 요약 + 뉴스 + 주도 테마 + AI·로봇
   private fun full() {
-    val duo = w >= 560; val col = if (duo) (w - 25) / 2 else w - 18; val room = col - 26; val z = 12.5f; val e = s.eco
+    val duo = w >= 560; val col = if (duo) (w - 22) / 2 else w - 16; val room = col - 26; val z = 12.5f; val e = s.eco
     t(R.id.big, if (s.all > 0) "신호 ${s.all}종목" else "켜진 신호 없음", 17f); t(R.id.side, regime, 12.5f); show(R.id.bar, bars(room) > 0)
-    val hero = 66 + lh(17f)
-    // 칸마다 드는 높이를 재고, 모자라면 덜 중요한 것부터 뺀다 — 신호 종목과 옵션·경제의 핵심은 항상 남는다
-    val eco = economy(e, room); val news = news(e, room); val ai = compact(col)
-    val low = LinkedHashMap<Int, Float>().apply { put(R.id.ai_f, ai[1]); put(R.id.ec_f, eco[3]); put(R.id.low, themeHigh + 7); put(R.id.two, ai[0]); put(R.id.opw, eco[2]); put(R.id.nw, news); put(R.id.ec_p, eco[1]) }
+    val hero = 61 + lh(17f); fun mini(n: Int) = 16 + n * (lh(12f) + 4)
+    // 칸마다 드는 높이를 재고, 모자라면 덜 중요한 것부터 줄인다: 덧붙인 설명 → 테마 칸을 한 줄로 → AI·로봇도 한 줄씩 → 이유·설명 → 그래도 모자랄 때만 뺀다
+    val eco = economy(e, room); val news = news(e, room); val ai = compact(col); val gone = HashSet<Int>()
+    val size = mapOf(R.id.ai_f to ai[1], R.id.ec_f to eco[3], R.id.low to themeHigh + 6, R.id.two to ai[0], R.id.opw to eco[2], R.id.ec_p to eco[1], R.id.nw to news)
+    val order = listOf(R.id.ai_f to ai[1], R.id.ec_f to eco[3], R.id.low to themeHigh + 6 - mini(1), R.id.two to ai[0] + mini(1) - mini(3), R.id.opw to eco[2], R.id.ec_p to eco[1], R.id.mini to mini(3), R.id.nw to news)
+    fun cut(high: Float, want: Float, mine: (Int) -> Boolean): Float { var a = high - size.filterKeys(mine).values.sum()
+      for ((k, g) in order) if (mine(k)) { if (a >= want) break; a += g; gone += k }
+      // 큰 칸이 빠지고 자리가 남으면 짧은 설명은 되살린다
+      for (k in listOf(R.id.ec_p, R.id.opw, R.id.ec_f, R.id.ai_f)) if (k in gone && mine(k) && a - size[k]!! >= want && (k != R.id.ai_f || R.id.two !in gone)) { gone -= k; a -= size[k]!! }
+      return a }
     val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p)
-    fun cut(high: Float, want: Float, mine: (Int) -> Boolean): Float { var a = high - low.filterKeys(mine).values.sum(); for (k in low.keys.toList().filter(mine)) { if (a >= want) break; a += low.remove(k)!! }; return a }
-    val want = need(s.stocks, room, z).coerceIn(2 * step(z), 6 * step(z) + 8); val sig = h - 18 - hero - 19 - (if (staleHigh > 0) staleHigh + 7 else 0f)
-    val left = if (duo) { cut(h - 18 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 7, want) { true }
-    listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, (low[it] ?: 0f) > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw in low) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f in low) }
+    val want = need(s.stocks, room, z).coerceIn(2 * step(z), 6 * step(z) + 8); val sig = h - 16 - hero - 16 - (if (staleHigh > 0) staleHigh + 6 else 0f)
+    val left = if (duo) { cut(h - 16 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
+    listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
+    val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)
     if (!nothing()) { val n = s.stocks.size
-      val k = (min(n, 12) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0
-      show(R.id.rows, k > 0); show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
-    if (R.id.low in low) themes((col - 7) / 2)
+      val k = (min(n, 12) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
+      show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
+    if (R.id.low !in gone) themes((col - 7) / 2)
     tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); tap(R.id.sig, "signals"); tap(R.id.eco, "econ"); tap(R.id.nw, "econ"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot")
-    stale(true, R.id.sum, R.id.bar, R.id.sig, R.id.eco, R.id.nw, R.id.low, R.id.two)
+    stale(true, R.id.sum, R.id.bar, R.id.sig, R.id.eco, R.id.nw, R.id.low, R.id.two, R.id.mini)
+  }
+  /** 자리가 모자랄 때: 주도 테마(와 AI·로봇)를 한 줄씩. 로봇 수익률은 실제 운영 값만 적는다 */
+  private fun lines(room: Float, all: Boolean) {
+    fun one(to: String, k: String, n: String, a: String, i: String = "", nm: String = "", ch: String = "") { val v = row(R.layout.r_mini); val on = nm.isNotEmpty()
+      val z = fit(k + n + a + i + nm + ch, 12f, room - 10 - if (on) 18 else 0, 9.5f)
+      t(R.id.k, k, z, 0, v); t(R.id.n, n, z, 0, v); t(R.id.a, a, z, dir(a), v); t(R.id.i, i, z, 0, v); t(R.id.nm, nm, z, 0, v); t(R.id.ch, ch, z, dir(ch), v)
+      listOf(R.id.a to a.isNotEmpty(), R.id.i to on, R.id.nm to on, R.id.ch to on).forEach { (d, y) -> v.setViewVisibility(d, if (y) View.VISIBLE else View.GONE) }
+      v.setOnClickPendingIntent(R.id.r, go(to)); r.addView(R.id.mini, v) }
+    val u = s.themeUs.firstOrNull(); val q = s.themeKr.firstOrNull(); val un = u?.name ?: "자료 없음"; val qn = q?.name ?: "자료 없음"; val up = u?.pct ?: ""; val qp = q?.pct ?: ""
+    val far = len("미국 주도$un${up}한국 주도$qn$qp", 12f) <= room - 29; one("theme", if (far) "미국 주도" else "미국", un, up, if (far) "한국 주도" else "한국", qn, qp)
+    if (!all) return
+    val a = s.ai; val rest = a == null || a.rest || a.picks.isEmpty(); val top = (if (rest) a?.top else a.picks).orEmpty().take(3).toMutableList(); val tag = when { a == null -> "AI"; a.old -> "AI 이전 자료"; rest -> "AI 관망"; else -> "AI 이번 주 픽" }
+    while (top.size > 1 && len(tag + top.joinToString(" · "), 11f) > room - 11) top.removeAt(top.lastIndex)
+    one("ai", tag, if (top.isEmpty()) "자료 없음" else top.joinToString(" · "), "")
+    val b = s.rb; val x = b?.list?.firstOrNull(); if (b == null || x == null) one("robot", "로봇", "자료 없음", "") else one("robot", if (b.old) "로봇 이전 자료" else "로봇 운영", x.name, pct(x.live), "", "나스닥100", pct(b.qLive))
   }
   /** 돌려주는 값 = [꼭 필요한 높이, 덧붙인 한 줄 설명, 관찰 이유, 맨 아래 지표 줄] */
   private fun economy(e: Eco?, room: Float): FloatArray {
     show(R.id.ec_b, e != null); show(R.id.ec_x, e == null); t(R.id.ec_t, if (e?.day != null) "옵션·경제 · ${e.day} 미국 마감" else "옵션·경제", 11.5f)
-    if (e == null) { t(R.id.ec_rg, "", 11.5f); t(R.id.ec_x, if (st.busy) "옵션·경제 요약을 받는 중이에요" else "옵션·경제 요약을 아직 받지 못했어요", 12.5f); return floatArrayOf(18 + lh(11.5f) + lh(12.5f), 0f, 0f, 0f) }
+    if (e == null) { t(R.id.ec_rg, "", 11.5f); t(R.id.ec_x, if (st.busy) "옵션·경제 요약을 받는 중이에요" else "옵션·경제 요약을 아직 받지 못했어요", 12.5f); return floatArrayOf(16 + lh(11.5f) + lh(12.5f), 0f, 0f, 0f) }
     t(R.id.ec_rg, if (e.old) "이전 자료" else e.phase ?: "", 11.5f, if (e.old || e.tone == "c") R.color.cau else if (e.tone == "p") R.color.pos else R.color.blue)
     val one = e.head.joinToString(" "); val z = fit(one, 15f, room, 13.5f); val h1 = if (len(one, z) <= room - 1 || e.head.size < 2) one else e.head.joinToString("\n"); val zh = if ('\n' in h1) fit(e.head.maxBy { it.length }, 15f, room) else z; t(R.id.ec_h, h1, zh)
     t(R.id.ec_p, e.sub, 11.5f)
@@ -266,12 +287,12 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     ob(R.id.opt, R.id.opn, R.id.opw, "긍정적 관찰", e.good); ob(R.id.oct, R.id.ocn, R.id.ocw, "주의 관찰", e.bad)
     r.removeAllViews(R.id.ec_g); val g = e.gauges.take(4); val cell = room / g.size.coerceAtLeast(1) - 9
     g.forEach { x -> val v = row(R.layout.r_gauge); val warm = x.kind in setOf("f0", "f1", "g2", "g3", "g4"); val good = x.kind in setOf("f3", "f4"); val old = x.kind == "l"
-      t(R.id.k, x.name, 11f, 0, v); val d = if (x.day == null || x.day == e.day || !old && len(x.name, 11f) + len(x.day, 10f) + 3 > cell) "" else x.day; t(R.id.d, d, 10f, 0, v)
+      t(R.id.k, x.name, 11f, 0, v); v.setViewLayoutHeight(R.id.k, lh(11f), TypedValue.COMPLEX_UNIT_DIP); val d = if (x.day == null || x.day == e.day || !old && len(x.name, 11f) + len(x.day, 10f) + 3 > cell) "" else x.day; t(R.id.d, d, 10f, 0, v)
       t(R.id.v, x.v?.toString() ?: "–", 16f, if (old) R.color.sub else R.color.ink, v); val bar = cell - len(x.v?.toString() ?: "–", 16f) - 6
       v.setViewLayoutWidth(R.id.f, (bar * (x.v ?: 0).coerceIn(0, 100) / 100).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP); v.setInt(R.id.f, "setBackgroundResource", if (old) R.drawable.bar_none else if (warm) R.drawable.bar_cau else if (good) R.drawable.bar_pos else R.drawable.bar_multi)
       t(R.id.u, x.word ?: "확인 필요", fit(x.word ?: "확인 필요", 10.5f, cell, 9f), if (old) R.color.sub else if (warm) R.color.cau else if (good) R.color.pos else R.color.sub, v); r.addView(R.id.ec_g, v) }
     val f = e.facts.filter { it.first != "세계 긴장도" }.map { (n, v, w) -> n.removePrefix("시장 변동성 ") + " " + v + if (v.any(Char::isDigit) && w != null) " $w" else "" }.toMutableList(); while (f.size > 1 && len(f.joinToString(" · "), 11.5f) > room) f.removeAt(f.lastIndex); t(R.id.ec_f, f.joinToString(" · "), 11.5f)
-    return floatArrayOf(18 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + lh(16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
+    return floatArrayOf(16 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + lh(16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
   }
   private fun news(e: Eco?, room: Float): Float {
     r.removeAllViews(R.id.nw_r); if (e?.newsDay == null) return 0f
@@ -280,7 +301,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
       val v = row(R.layout.r_news); t(R.id.k, where, 11.5f, 0, v); v.setViewLayoutWidth(R.id.k, k, TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, a.joinToString(" · "), fit(a.joinToString(" · "), 12f, room - k), 0, v); r.addView(R.id.nw_r, v) }
     line("세계", e.world); line("미국 증시", e.us); val n = (if (e.world.isEmpty()) 0 else 1) + if (e.us.isEmpty()) 0 else 1
     if (n == 0) { val v = row(R.layout.r_news); t(R.id.k, "", 11.5f, 0, v); v.setViewLayoutWidth(R.id.k, 0f, TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, "크게 늘어난 뉴스가 없어요", 12f, 0, v); r.addView(R.id.nw_r, v) }
-    return 24 + lh(11.5f) + maxOf(n, 1) * (lh(12f) + 4)
+    return 21 + lh(11.5f) + maxOf(n, 1) * (lh(12f) + 4)
   }
   /** AI·로봇 두 칸(짧게). 돌려주는 값 = [높이, 맨 아래 설명 줄] */
   private fun compact(col: Float): FloatArray {
@@ -292,7 +313,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     fun line(n: String, x: Double?, y: Double?, soft: Boolean) { val v = row(R.layout.r_robot); t(R.id.n, n, fit(n, z, part * 1.3f - 90), if (soft) R.color.sub else 0, v); t(R.id.a, pct(x), 12f, dir(x), v); t(R.id.b, pct(y, 0), 12f, dir(y), v); r.addView(R.id.rb_r, v) }
     few.forEach { line(it.name, it.live, it.back, false) }; if (b != null) line("나스닥100", b.qLive, b.qBack, true)
     val p = a?.let { lastPick(it, false) } ?: ""; t(R.id.ai_f, p, 10.5f); t(R.id.rb_f, if (b == null) "" else "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", 10.5f)
-    return floatArrayOf(24 + lh(11.5f) + 3 * (lh(z) + 4), 2 + maxOf(tall(p, 10.5f, part, 2), lh(10.5f)))
+    return floatArrayOf(21 + lh(11.5f) + 3 * (lh(z) + 4), 2 + maxOf(tall(p, 10.5f, part, 2), lh(10.5f)))
   }
 
   // ── 리스트형 · 1안

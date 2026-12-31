@@ -19,7 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 private val NAME = mapOf(W9::class.java to "꽉 찬 화면 4×6", W8::class.java to "대형 4×4", W4::class.java to "중형 4×2", W2::class.java to "소형 2×2")
-private fun base(k: Class<*>) = when (k) { W9::class.java -> "바탕화면에 붙이기"; W8::class.java -> "큰 숫자"; else -> "조각 타일" }
+private fun base(k: Class<*>) = when (k) { W9::class.java -> "꽉 찬 위젯 붙이기"; W8::class.java -> "큰 숫자"; else -> "조각 타일" }
 /** 모양이 하나뿐인 위젯 */
 private fun one(k: Class<*>) = k == W9::class.java
 
