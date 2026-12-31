@@ -6,3 +6,5 @@ local.properties
 *.jks
 *.p12
 *.keystore
+# 앱 안 업데이트가 받는 서명된 설치 파일(키는 없다)
+!dist/*.apk
