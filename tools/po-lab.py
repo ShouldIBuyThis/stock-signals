@@ -68,6 +68,7 @@ def build(T):
         v = {"g": np.full(len(i), g), "grade": q, "tid": np.full(len(i), len(names) - 1), "watch": np.full(len(i), bool(z["watch"])), "day": z["day"][i], "atr": atr[i] / C0, "tick": tk[i] / C0, "sup20": sup[i] / C0, "res20": r20[i] / C0, "res60": r60[i] / C0, "hb": f["hb15"][i], "cb": cb[e], "cs": cs[e], "lim": lim[i] / C0[:, None], "tv": z["tv"][j]}
         v.update({a: (z[b].astype(float)[j] / C0[:, None]).astype(np.float32) for a, b in zip("ohlc", "OHLC")})
         for a in R: R[a].append(v[a])
+    if not names: d = [z["day"] for z in T["S"].values() if len(z["day"])]; print("해당 신호 없음 — 종목", len(T["S"]), "기간", (int(min(x[0] for x in d)), int(max(x[-1] for x in d))) if d else None)
     if not names: return {"names": [], **{k: np.zeros(0) for k in R}}
     E = {k: np.concatenate(v) for k, v in R.items()}
     for k in SCALAR: E[k] = E[k].astype(np.int32 if k in ("g", "grade", "tid", "day") else bool if k == "watch" else np.float32)
@@ -76,6 +77,7 @@ def build(T):
 
 def merge(L):
     """표 합치기. 같은 종목이 두 표에 있으면 신호가 더 많은 쪽만 쓴다."""
+    L = [E for E in L if E["names"]]                 # 신호가 하나도 없는 묶음은 건너뛴다
     n = [np.bincount(E["tid"][E["grade"] > 0], minlength=len(E["names"])) for E in L]; best = {}
     for a, E in enumerate(L):
         for b, t in enumerate(E["names"]):
@@ -292,7 +294,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     if a.run:
         L = [rd(f) for f in a.run]; E = merge(L) if len(L) > 1 else L[0]; rows = positions(E); V = verdict(rows); R = {"rows": rows, "verdict": V, "after": after(E, V)}; show(R); json.dump(R, open(os.path.join(a.out, "po.json"), "w"), ensure_ascii=False, default=float); print(f"{time.time() - t0:.0f}초"); return
-    L = [rd(f) for f in a.merge] if a.merge else [build(rd(f)) for f in a.tab]; E = merge(L) if len(L) > 1 else L[0]; f = os.path.join(a.out, "po.pkl"); pickle.dump(E, open(f, "wb"), protocol=4)
+    L = [rd(f) for f in a.merge] if a.merge else [build(rd(f)) for f in a.tab]; print("묶음별 종목", [len(E["names"]) for E in L]); E = merge(L) if len(L) > 1 else L[0]; f = os.path.join(a.out, "po.pkl"); pickle.dump(E, open(f, "wb"), protocol=4)
     c = {f"{GRP[g]}·{GRADE.get(q, '표본')}": int(((E["g"] == g) & (E["grade"] == q)).sum()) for g in range(4) for q in (4, 3, 2, 1, 0)}; print("종목", len(E["names"]), c, f"{os.path.getsize(f) / 1048576:.0f}MB {time.time() - t0:.0f}초")
 
 
