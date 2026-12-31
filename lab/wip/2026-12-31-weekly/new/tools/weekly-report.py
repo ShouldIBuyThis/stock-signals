@@ -463,7 +463,10 @@ def build(repo, rawdir, now):
     fz = J(repo, "tools/ai-freeze.json") or {}
     F = [e for e in (J(repo, "backtest/liquidity-forward.json") or {}).get("entries") or [] if e.get("mkt") == "us" and e.get("fam") == "composite2"]
     sig = {"model": "AI 종합 분석(v2)", "version": fz.get("version"), "h": raw["ai"]["h"], "rule": fz.get("rest_rule"), "s1": raw["ai"].get("s1"), "thr": raw["ai"].get("thr"), "sig": bool(raw["ai"].get("sig")),
-           "picks": raw["ai"].get("picks") or [], "live": {"from": min((e["signal"] for e in F), default=None), "weeks": len({e["signal"] for e in F}), "n": sum(1 for e in F if e.get("picks"))}}
+           "picks": raw["ai"].get("picks") or [], "live": {"from": min((e["signal"] for e in F), default=None), "weeks": len({e["signal"] for e in F}), "n": sum(1 for e in F if e.get("picks")),
+                                                               "last": next(({"asof": e["signal"], "picks": e["picks"]} for e in sorted(F, key=lambda e: e["signal"], reverse=True) if e.get("picks")), None)}}
+    # 실제 운영 전의 마지막 신호 — 과거 검증(백테스트)에서 나온 것이라 실제 픽과 나눠 적는다
+    sig["test_last"] = next((w[0] for w in reversed((J(rawdir, "ai-signals.json") or {}).get("weeks") or []) if w[1] and not (sig["live"]["from"] and w[0] >= sig["live"]["from"])), None)
     cx = cells(H["rows"], raw)
     pub = max(now.astimezone(KST), dt.datetime.combine(sat, dt.time(9, 0), KST))
     px = {s["ticker"]: s.get("price") for s in S["stocks"]}
@@ -484,6 +487,8 @@ def build(repo, rawdir, now):
     for k, v in (raw.get("results") or {}).items():
         res["results"].setdefault(k, v)
     dump(os.path.join(wdir(repo), "results.json"), res)
+    # 진행 상황(확정 아님) — 발행본과 results.json은 건드리지 않고 매주 새로 적는다
+    dump(os.path.join(wdir(repo), "track.json"), {"note": "저장된 주차별 순위의 지금까지 성과(진행 중 · 확정 아님). 60거래일이 지난 발행본의 확정 결과는 results.json.", "asof": asof, "weeks": raw.get("track") or {}})
     sigs = J(rawdir, "ai-signals.json")
     if sigs:
         dump(os.path.join(wdir(repo), "ai-signals.json"), sigs)

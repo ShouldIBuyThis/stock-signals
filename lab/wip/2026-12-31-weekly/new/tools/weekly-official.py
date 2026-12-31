@@ -111,6 +111,39 @@ def outcomes(repo, c):
     return out
 
 
+def track(repo, c):
+    """저장된 주차별 순위의 '지금까지' 성과. 확정 결과가 아니라 진행 상황이라 발행본·results.json과 나눠 track.json에만 적고 매주 새로 계산한다.
+    규칙은 확정 채점과 같다: 기준일 다음 거래일 종가에 산 것으로 보고, 비용을 뺀 테마 수익과 SPY 대비 초과. 60거래일이 되면 그날 종가에서 멈춘다."""
+    d = os.path.join(repo, "backtest", "weekly")
+    try:
+        W = json.load(open(os.path.join(d, "ranks.json"), encoding="utf-8")).get("weeks") or []
+        F = json.load(open(os.path.join(repo, "backtest", "liquidity-forward.json"), encoding="utf-8")).get("entries") or []
+    except (OSError, ValueError):
+        return {}
+    if not c:
+        return {}
+    pick = {e["signal"]: e.get("picks") or [] for e in F if e.get("mkt") == "us" and e.get("fam") == "composite2"}
+    cal, P, B, cost = c["cal"], c["P"], c["B"].reindex(c["cal"]).ffill(), LR.COST["us"]
+    out = {}
+    for w in W:
+        after = cal[cal > pd.Timestamp(w["asof"])]
+        T = {t: [k for k in (w["r"].get(t) or [])[:5]] for t in ("ai", "econ", "liq", "opt")}
+        if len(after) < 2 or not any(T.values()):
+            continue
+        n = min(60, len(after) - 1)
+        d0, d1 = after[0], after[n]
+        rb = float(B[d1] / B[d0] - 1)
+
+        def one(k):
+            if not k or k not in P or not np.isfinite(P[k].get(d0, np.nan)) or not np.isfinite(P[k].get(d1, np.nan)):
+                return None
+            r = float(P[k][d1] / P[k][d0] - 1)
+            return {"key": k, "ret": rnd((r - cost) * 100, 2), "exc": rnd((r - rb - cost) * 100, 2)}
+        out[w["id"]] = {"asof": w["asof"], "entry": str(d0.date()), "last": str(d1.date()), "n": n, "h": 60, "bench": rnd(rb * 100, 2), "cost_pct": cost * 100,
+                        "sig": bool(pick.get(w["asof"])), "logged": w["asof"] in pick, "picks": [x for x in map(one, pick.get(w["asof"]) or []) if x], "types": {t: [one(k) for k in ks] for t, ks in T.items() if ks}}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=".")
@@ -139,6 +172,7 @@ def main():
     if cur:
         raw["ai"].update(s1=cur["s1"], thr=cur["thr"], sig=cur["sig"], picks=cur["top"] if cur["sig"] else [])
     raw["results"] = outcomes(repo, CTX.get("us"))
+    raw["track"] = track(repo, CTX.get("us"))
     json.dump(LR.ED.clean(raw), open(P("weekly-raw.json"), "w"), ensure_ascii=False)
     # 과거 기록(백테스트) — 신호 빈도와 구분별 성과
     test0 = np.datetime64(LR.TEST_START)
