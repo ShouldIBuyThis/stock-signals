@@ -74,9 +74,10 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   /** 칸을 넘으면 넘지 않을 만큼 글자를 줄인다 */
   private fun fit(x: CharSequence?, z: Float, room: Float, min: Float = 10.5f): Float { val a = len(x, z); return if (a <= room - 1) z else (z * (room - 1) / a).coerceIn(min, z) }
 
+  private var duo = R.layout.w_full2   // 펼친 화면 배치(full()이 빈 자리가 가장 적은 것으로 바꾼다)
   fun make(): RemoteViews {
     val most = full && w >= 240 && h >= 380; val big = !most && w >= 240 && h >= 300; val wide = w >= 225
-    r = RemoteViews(c.packageName, when { st.snap == null -> R.layout.w_load; most -> if (w >= 560) R.layout.w_full2 else R.layout.w_full; big -> if (list) R.layout.w_list else if (slim) R.layout.w_big2 else R.layout.w_big; wide -> if (list) R.layout.w_list4 else R.layout.w_tile4; else -> if (list) R.layout.w_list2 else R.layout.w_tile2 })
+    r = RemoteViews(c.packageName, when { st.snap == null -> R.layout.w_load; most -> if (w >= 560) duo else R.layout.w_full; big -> if (list) R.layout.w_list else if (slim) R.layout.w_big2 else R.layout.w_big; wide -> if (list) R.layout.w_list4 else R.layout.w_tile4; else -> if (list) R.layout.w_list2 else R.layout.w_tile2 })
     r.setOnClickPendingIntent(android.R.id.background, go("home"))
     head((most || big && !list) && st.snap != null, wide)
     when { st.snap == null -> load(); most -> full(); big -> if (list) listBig() else bigNumber(); wide -> if (list) listWide() else tileWide(); else -> if (list) listSmall() else tileSmall() }
@@ -235,7 +236,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
 
   // ── 꽉 찬 위젯: 신호 종목 + 옵션·경제 초보자 요약 + 뉴스 + 주도 테마 + AI·로봇
   private fun full() {
-    val duo = w >= 560; val col = if (duo) (w - 22) / 2 else w - 16; val room = col - 26; val z = 12.5f; val e = s.eco
+    val open = w >= 560; val col = if (open) (w - 22) / 2 else w - 16; val room = col - 26; val z = 12.5f; val e = s.eco
     t(R.id.big, if (s.all > 0) "신호 ${s.all}종목" else "켜진 신호 없음", 17f); t(R.id.side, regime, 12.5f); show(R.id.bar, bars(room) > 0)
     val hero = 61 + lh(17f); fun mini(n: Int) = 16 + n * (lh(12f) + 4)
     // 칸마다 드는 높이를 재고, 모자라면 덜 중요한 것부터 줄인다: 덧붙인 설명 → 테마 칸을 한 줄로 → AI·로봇도 한 줄씩 → 이유·설명 → 그래도 모자랄 때만 뺀다
@@ -247,14 +248,19 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
       // 큰 칸이 빠지고 자리가 남으면 짧은 설명은 되살린다
       for (k in listOf(R.id.ec_p, R.id.opw, R.id.ec_f, R.id.ai_f)) if (k in gone && mine(k) && a - size[k]!! >= want && (k != R.id.ai_f || R.id.two !in gone)) { gone -= k; a -= size[k]!! }
       return a }
-    val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p)
     val want = need(s.stocks, room, z).coerceIn(2 * step(z), 6 * step(z) + 8); val sig = h - 16 - hero - 16 - (if (staleHigh > 0) staleHigh + 6 else 0f)
-    val left = if (duo) { cut(h - 16 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
+    // 펼친 화면: 주도 테마와 AI·로봇을 어느 쪽에 두어야 양쪽 빈 자리가 가장 적은지 재서 고른다
+    val th = size[R.id.low]!!; val tw = ai[0] + ai[1]; val free = h - 16 - eco.sum() - news
+    if (open) { val best = listOf(R.layout.w_full2 to 0f, R.layout.w_full3 to th, R.layout.w_full4 to tw, R.layout.w_full5 to th + tw).filter { it.second <= maxOf(0f, free) }
+        .minBy { maxOf(free - it.second, sig - (th + tw - it.second) - min(s.stocks.size, 18) * 30f) }.first
+      if (best != duo) { duo = best; make(); return } }
+    val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p) + (if (duo == R.layout.w_full3 || duo == R.layout.w_full5) setOf(R.id.low) else setOf()) + (if (duo == R.layout.w_full4 || duo == R.layout.w_full5) setOf(R.id.two, R.id.ai_f) else setOf())
+    val left = if (open) { cut(h - 16 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
     listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
     val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)
-    if (c.packageName.endsWith(".check")) android.util.Log.i("JGFIT", "${w.toInt()}x${h.toInt()} sig=${left.toInt()} hero=${hero.toInt()} eco=${(eco[0] + right.filter { it in size && it != R.id.nw && it !in gone }.sumOf { size[it]!!.toDouble() }).toInt()} nw=${news.toInt()} want=${want.toInt()}")   // 시험판에서만: 잰 높이와 실제 높이 대조
+    if (c.packageName.endsWith(".check")) android.util.Log.i("JGFIT", "${w.toInt()}x${h.toInt()} sig=${left.toInt()} hero=${hero.toInt()} eco=${(eco[0] + listOf(R.id.ec_f, R.id.opw, R.id.ec_p).filter { it !in gone }.sumOf { size[it]!!.toDouble() }).toInt()} nw=${news.toInt()} two=${tw.toInt()} low=${th.toInt()} want=${want.toInt()} duo=${listOf(R.layout.w_full2, R.layout.w_full3, R.layout.w_full4, R.layout.w_full5).indexOf(duo) + 2}")   // 시험판에서만: 잰 높이와 실제 높이 대조
     if (!nothing()) { val n = s.stocks.size
-      val k = (min(n, 12) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
+      val k = (min(n, 18) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
       show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
     if (R.id.low !in gone) themes((col - 7) / 2)
     tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); tap(R.id.sig, "signals"); tap(R.id.eco, "econ"); tap(R.id.nw, "econ"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot")

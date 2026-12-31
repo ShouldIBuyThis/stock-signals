@@ -53,6 +53,18 @@ def slack(tag):
     ok(tag + ' · 신호 칸에 한 줄 넘게 빈 자리 없음', free is not None and -2 <= free <= 26, free)
 
 
+def hole(tag):
+    """펼친 화면에서 신호 칸·옵션·경제 칸에 주도 테마 한 칸(약 60dp)만큼 빈 자리가 남지 않는지"""
+    us = cards()
+    o = {}
+    for k in ('sig', 'eco'):
+        g = next((x['b'] for x in us if x['id'] == k), None)
+        inn = [x['b'] for x in us if g and (x['t'] or x['id'] == 'r') and x['b'][0] >= g[0] and x['b'][2] <= g[2] and x['b'][1] >= g[1] and x['b'][3] <= g[3]]
+        o[k] = round((g[3] - g[1] - (max(b[3] for b in inn) - min(b[1] for b in inn))) / DP) if inn else 999
+    print('HOLE', tag, o, '|', (re.findall(r'JGFIT\s*: (.*)', sh('logcat -d -s JGFIT:I | tail -3')) or ['?'])[-1], flush=True)
+    ok(tag + ' · 펼친 화면 빈 자리', max(o.values()) <= 60, o)
+
+
 def blocks(tag, us):
     """꽉 찬 위젯에서 자리가 모자라 빠진 칸"""
     have = ' | '.join(x['t'].replace('\n', ' ') for x in us)
@@ -149,6 +161,7 @@ for i, b in enumerate(['9,650,600,0', '9,650,480,0', '9,380,620,0;4,350,185,0;2,
     us = check(b, S, i < 2)
     if i < 2:
         ok(b + ' · 빠진 칸 없음', not blocks(b, us), blocks(b, us))
+        hole(b)
     shot(f'35-open-{i + 1}')
 fold(True)
 
