@@ -160,8 +160,6 @@
     '📡 전체종목 장중 모니터링(실험실)': '📡 Intraday monitor for all stocks (lab)', '전체종목 장중 모니터링(실험실)': 'Intraday monitor for all stocks (lab)',
     '전체종목 장중 모니터링(실험실) 닫기': 'Close intraday monitor (lab)', '버튼 조회': 'On demand',
     '버튼을 누르면 관심종목 전체의 장중 흐름을 한 번에 살펴봐요': 'Press the button to scan the intraday flow of the whole watchlist at once',
-    '💡 신호를 봤다면 →': '💡 Saw a signal? →', '① 장바구니 점검': '① Cart check', '② 정찰병': '② Scout buy', '③ 분할 매수/매도': '③ Split buy/sell',
-    '장바구니 점검': 'Cart check',
     '핵심 시그널 TOP 5': 'Top 5 key signals', '⭐ 보유종목': '⭐ Holdings', '⭐ 보유만': '⭐ Holdings only', '⭐ 보유만 보기': '⭐ Show holdings only',
     '미국 12/17 · 한국 12/18 종가 기준': 'Close: US {}/{} · Korea {}/{}', '🗓 옵션만기일 예정': '🗓 Options expiry ahead',
     '🌐 전체시장': '🌐 All markets', '🇺🇸 미국': '🇺🇸 US', '🇰🇷 한국': '🇰🇷 Korea', '🇭🇰 홍콩': '🇭🇰 Hong Kong',
