@@ -60,34 +60,40 @@ def press(tag, want, sec=60, n=None):
 
 OLD = '--old' in sys.argv      # 고치기 전 앱: 결과를 기록만 한다
 save = lambda on: (sh('dumpsys battery unplug; dumpsys battery set level 23; cmd power set-mode 1') if on else sh('cmd power set-mode 0; dumpsys battery reset'), time.sleep(12))
-press('평소', True)
+HELD = '--held' in sys.argv    # 막혔을 때의 안내 문구만 본다
+if not HELD:
+  press('평소', True)
 # 절전모드가 아니어도, 앱이 뒤에 오래 있으면 안드로이드가 그 앱의 인터넷을 막는다
-home()
-sh(f'am make-uid-idle {PK}')
-time.sleep(75)
-press('앱이 뒤에 오래 있은 뒤', None if OLD else True)
-save(True)
-print('SAVER', sh('dumpsys power | grep -m2 -iE "mIsPowerSaveMode|low_power|batterySaver"').strip()[:200], sh('settings get global low_power').strip())
-press('절전모드', None if OLD else True)
-sh(f'cmd deviceidle whitelist +{PK}')
-time.sleep(6)
-press('절전모드 + 배터리 제한 없음', True)
-sh(f'cmd deviceidle whitelist -{PK}')
-time.sleep(6)
-# 앱을 열어서 받기
-sh(f'am start -W -n {PK}/{APP}.MainActivity')
-time.sleep(3)
-a = prefs()
-tap(next((x for x in ui() if x['id'] == 'go_now'), None))
-r = wait(lambda: prefs().get('ok', 0) > a.get('ok', 0), 60, 1)
-ok('절전모드 + 앱을 열어서 받기', bool(r), '' if r else prefs().get('why'))
-shot('s-app')
+if not HELD:
+  home()
+  sh(f'am make-uid-idle {PK}')
+  time.sleep(75)
+  press('앱이 뒤에 오래 있은 뒤', None if OLD else True)
+  save(True)
+  print('SAVER', sh('dumpsys power | grep -m2 -iE "mIsPowerSaveMode|low_power|batterySaver"').strip()[:200], sh('settings get global low_power').strip())
+  press('절전모드', None if OLD else True)
+  sh(f'cmd deviceidle whitelist +{PK}')
+  time.sleep(6)
+  press('절전모드 + 배터리 제한 없음', True)
+  sh(f'cmd deviceidle whitelist -{PK}')
+  time.sleep(6)
+  # 앱을 열어서 받기
+  sh(f'am start -W -n {PK}/{APP}.MainActivity')
+  time.sleep(3)
+  a = prefs()
+  tap(next((x for x in ui() if x['id'] == 'go_now'), None))
+  r = wait(lambda: prefs().get('ok', 0) > a.get('ok', 0), 60, 1)
+  ok('절전모드 + 앱을 열어서 받기', bool(r), '' if r else prefs().get('why'))
+  shot('s-app')
+if HELD:
+  save(True)
 if not OLD:
-    sh('input keyevent KEYCODE_HOME')
-    sh(f'cmd appops set {PK} RUN_ANY_IN_BACKGROUND ignore')
-    time.sleep(12)
-    press('절전모드 + 앱 배터리 제한됨', True)
-    sh(f'cmd appops set {PK} RUN_ANY_IN_BACKGROUND allow')
+    if not HELD:
+        sh('input keyevent KEYCODE_HOME')
+        sh(f'cmd appops set {PK} RUN_ANY_IN_BACKGROUND ignore')
+        time.sleep(12)
+        press('절전모드 + 앱 배터리 제한됨', True)
+        sh(f'cmd appops set {PK} RUN_ANY_IN_BACKGROUND allow')
     # 그래도 막혔을 때의 안내: '급한 작업'까지 거절된 상태를 저장값으로 만들어 문구와 누르기를 본다
     sh('input keyevent KEYCODE_HOME')
     time.sleep(3)
@@ -107,9 +113,15 @@ if not OLD:
     print('PUT', sh(f'chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml; echo $?').strip())
     sh(f'am start -W -n {PK}/{APP}.MainActivity')
     time.sleep(3)
-    us = ui()
-    low = max(x['b'][3] for x in us if x['b']) * .93      # 맨 아래 제스처 줄에 걸린 단추는 누르지 않는다
-    tap([x for x in us if '리스트형' in x['t'] and x['b'][3] < low][-1])   # 붙인 위젯을 다시 그린다
+    for _ in range(8):      # '붙인 위젯 모양'은 앱 화면 맨 아래에 있다
+        us = ui()
+        n = next((x for x in us if x['t'].startswith('✓') and '리스트형' in x['t']), None)
+        if n and n['b'][3] < max(x['b'][3] for x in us if x['b']) * .93:      # 맨 아래 제스처 줄에 걸린 단추는 누르지 않는다
+            break
+        sh('input swipe 500 1700 500 700 500')
+        time.sleep(1.5)
+    ok('붙인 위젯 모양 단추', bool(n))
+    tap(n)   # 붙인 위젯을 다시 그린다
     time.sleep(2)
     home()
     n = find('앱에서 받기', ui())
@@ -124,6 +136,10 @@ if not OLD:
         ok('받은 뒤 안내 사라짐', not find('앱에서 받기', ui()) and not find('갱신 실패', ui()))
         shot('s-after')
 save(False)
+if HELD:
+    srv.kill()
+    print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad))
+    sys.exit(1 if bad else 0)
 sh('svc wifi disable; svc data disable')
 time.sleep(8)
 press('인터넷 끊김', False, 40)
