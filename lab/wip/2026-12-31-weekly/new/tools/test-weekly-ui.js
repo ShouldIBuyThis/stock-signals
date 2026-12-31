@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|sec|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|sec|top|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -78,6 +78,32 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok('Esc로 닫힘', await p.evaluate(() => !document.getElementById('wrDlg') && !document.documentElement.classList.contains('wr-lock')));
     }
     await done(p, t);
+  }
+  /* 2-1. 맨 위 요약 카드 · 검증/관찰 구분 · 기간 단추 · 1위와 정식 픽 · 실제 성과 추적 · 테마 → 종목 카드 */
+  if (on('top')) {
+    const rd = n => JSON.parse(fs.readFileSync(path.join(FX, n))), TK = rd('track.json').weeks, RS = rd('results.json').results, SG = rd('ai-signals.json'), G = FI.signal, f3 = v => v.toFixed(3), sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', nm = k => FI.names[k] || k;
+    const p = await open({ ls: SEEN }); await econ(p); await p.waitForSelector('#wrSec .wr-top', { timeout: 30000 }); await p.waitForTimeout(400);
+    const tx = q => p.evaluate(q => (document.querySelector(q) || { innerText: '' }).innerText.replace(/\s+/g, ' '), q), a = await tx('#wrSec .wr-top');
+    ok('요약 카드 — AI 1위 = 저장된 순위 1위', a.includes('AI 종합 예측 1위 ' + nm(FI.types.ai.order[0][0])), a.slice(0, 60));
+    ok('요약 카드 — 정식 픽·기준 충족 여부 = 저장된 신호 판정', G.sig ? /충족/.test(a) && !/미충족/.test(a) && G.picks.every(k => a.includes(nm(k))) : /관망/.test(a) && /미충족/.test(a));
+    ok('요약 카드 — 1위 점수와 기준 = 저장값', a.includes(f3(G.s1)) && a.includes(f3(G.thr)), f3(G.s1) + '/' + f3(G.thr));
+    ok('요약 카드 — 실제 픽과 과거 검증 신호를 따로 · 날짜 표시', /최근 실제 픽/.test(a) && (G.live.last ? a.includes(G.live.last.asof.replace(/-/g, '.')) : /아직 없음/.test(a)) && (!G.test_last || a.includes(G.test_last.replace(/-/g, '.')) && /실제 픽이 아니에요/.test(a)));
+    ok('요약 카드가 그래프보다 위', await p.evaluate(() => document.querySelector('#wrSec .wr-top').getBoundingClientRect().bottom <= document.querySelector('#wrSec .wr-seg.ty').getBoundingClientRect().top));
+    const gr = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wr-gl')].map(x => [x.innerText.replace(/\s+/g, ' '), [...x.nextElementSibling.querySelectorAll('[data-wr]')].map(b => b.dataset.wr.split(':')[1])]));
+    ok('검증 통과 = AI 하나 · 관찰용 = 나머지 다섯', gr.length === 2 && /^검증 통과/.test(gr[0][0]) && gr[0][1].join() === 'ai' && /^관찰용/.test(gr[1][0]) && gr[1][1].length === 5 && FI.types.ai.status === '검증 통과' && gr[1][1].every(k => (FI.types[k] || {}).status !== '검증 통과'), JSON.stringify(gr.map(x => x[1])));
+    const wk = [...RK.weeks.filter(w => w.id < ID && ((w.r || {}).ai || []).length).map(w => w.id), ID].length, pb = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wr-seg.sm button')].map(b => [b.innerText, b.disabled]));
+    ok('기간 단추 — 지난주·4·8·12주, 기록이 모자라면 눌리지 않음', pb.map(x => x[0]).join() === '지난주 대비,4주,8주,12주' && pb.every(([, d], i) => d === (wk < [2, 3, 6, 9][i])), wk + '주치 ' + JSON.stringify(pb.map(x => !x[1])));
+    if (pb[1] && !pb[1][1]) { await p.click('#wrSec .wr-seg.sm button:nth-child(2)'); await p.waitForTimeout(150); ok('4주를 누르면 저장된 주만 그림', await p.evaluate(() => document.querySelector('#wrSec .wr-seg.sm button:nth-child(2)').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#wrSec .wr-bump .lb').length >= 5)); }
+    await p.click('#wrSec [data-wrf="rule"]>summary'); await p.waitForFunction(() => document.querySelectorAll('#wrSec [data-wrf="rule"] table tr').length > 3, null, { timeout: 8000 }); const ru = await tx('#wrSec [data-wrf="rule"]'), N = SG.perf.signal_nonoverlap;
+    ok('1위와 정식 픽 차이 — 규칙·점수 차이·과거 성적 두 줄·겹치지 않게 센 표본', /상위 30%/.test(ru) && (G.sig || ru.includes(f3(G.thr - G.s1))) && ru.includes(SG.perf.signal.n + '건') && ru.includes(SG.perf.top1.n + '건') && ru.includes(N.n + '건') && /확률이나 예상 수익률이 아니에요/.test(ru) && /새로운 검증은 아니에요/.test(ru));
+    await p.click('#wrSec [data-wrf="perf"]>summary'); await p.waitForTimeout(200); const pt = await p.evaluate(() => [...document.querySelectorAll('#wrSec [data-wrf="perf"] .wr-pt:last-of-type tbody tr')].map(r => r.innerText.replace(/\s+/g, ' '))), ids = RK.weeks.map(w => w.id).filter(i => TK[i] || RS[i]).reverse();
+    ok('실제 성과 — 리포트마다 1위·정식 픽·S&P500, 저장값 그대로', pt.length === ids.length && ids.every((i, n) => { const d = RS[i] || TK[i], c = !!RS[i] || d.n >= d.h; return pt[n].includes(sg(d.types.ai[0].ret)) && pt[n].includes(sg(d.bench)) && (c ? /60거래일 결과/ : /\d+\/60거래일째/).test(pt[n]) && (d.sig ? pt[n].includes(sg(d.picks.reduce((x, y) => x + y.ret, 0) / d.picks.length)) : /쉬어감/.test(pt[n])); }), pt.join(' | '));
+    /* 글씨 크기 — 휴대폰 본문 12px 이상(배지·그래프 눈금 11px) */
+    const sm = await p.evaluate(() => [...document.querySelectorAll('#wrSec *')].filter(n => n.offsetHeight && !n.closest('svg') && !n.closest('.wr-b') && [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(n).fontSize) < 12).map(n => n.className + ':' + n.textContent.trim().slice(0, 12))); ok('휴대폰 글씨 12px 이상', !sm.length, sm.slice(0, 6).join(' | '));
+    ok('요약 카드·성과 가로 넘침 없음', await wide(p));
+    const go = await p.evaluate(() => { const b = document.querySelector('#wrSec .wr-tk button'); return b && b.dataset.wr.slice(3); }); await p.click('#wrSec .wr-tk button'); await p.waitForFunction(t => state.tab === 'all' && document.querySelector(`#main .stock[data-tk="${t}"]`), go, { timeout: 15000 });
+    let y0 = null; for (let i = 0; i < 20; i++) { await p.waitForTimeout(400); const y = await p.evaluate(() => scrollY); if (y === y0) break; y0 = y; }
+    ok('관련 종목을 누르면 그 종목 카드로', await p.evaluate(t => { const r = document.querySelector(`#main .stock[data-tk="${t}"]`).getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }, go), go); await done(p, '요약 카드');
   }
   if (on('sec')) { let p = await open({ mode: 'none', ls: SEEN }); await econ(p); await p.waitForSelector('#wrSec .wr-none'); await p.waitForTimeout(500); ok('발행본이 없으면 다음 발행 날짜만 안내(가짜 순위 없음)', await p.evaluate(() => /첫 리포트는 .+에 나와요/.test(document.getElementById('wrSec').innerText) && !document.querySelector('#wrSec .wr-bump'))); await done(p, '발행본 없음');
     p = await open({ mode: 'part', ls: SEEN }); await econ(p); await p.waitForSelector('#wrSec [data-wr="retry"]', { timeout: 20000 }); ok('수신 실패는 실패라고 적고 다시 불러오기 제공', await p.evaluate(() => /불러오지 못했어요/.test(document.getElementById('wrSec').innerText))); p.mode = 'fx'; await p.click('#wrSec [data-wr="retry"]'); await p.waitForSelector('#wrSec .wr-bump', { timeout: 20000 }); ok('다시 불러오기로 복구', true); await done(p, '수신 실패'); }

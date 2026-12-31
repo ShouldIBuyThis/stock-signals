@@ -100,13 +100,17 @@ def outcomes(repo, c):
         d0, d1 = after[0], after[60]
         rb, cost = float(B[d1] / B[d0] - 1), LR.COST["us"]
         o = {"entry": str(d0.date()), "exit": str(d1.date()), "bench": rnd(rb * 100, 2), "cost_pct": cost * 100, "types": {}}
-        for t in ("ai", "econ", "liq", "opt"):
+        def grade(ks):
             rr = []
-            for k in [x[0] for x in ((I.get("types") or {}).get(t) or {}).get("order") or []][:5]:
+            for k in ks:
                 if k in P and np.isfinite(P[k].get(d0, np.nan)) and np.isfinite(P[k].get(d1, np.nan)):
                     r = float(P[k][d1] / P[k][d0] - 1)
                     rr.append({"key": k, "ret": rnd((r - cost) * 100, 2), "exc": rnd((r - rb - cost) * 100, 2)})
-            o["types"][t] = rr
+            return rr
+        for t in ("ai", "econ", "liq", "opt"):
+            o["types"][t] = grade([x[0] for x in ((I.get("types") or {}).get(t) or {}).get("order") or []][:5])
+        S = I.get("signal") or {}
+        o["sig"], o["picks"] = bool(S.get("sig")), grade(S.get("picks") or [])
         out[fn[:-5]] = o
     return out
 

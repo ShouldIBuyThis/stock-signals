@@ -98,8 +98,13 @@ try:
 
     if "--fixture" in sys.argv:
         o = raw["ai"]["order"]
+        shutil.copy(P("backtest", "weekly", "ai-signals.json"), rawdir)
+        G = lambda ks, a: [{"key": k, "ret": round(a - i * 1.3, 2), "exc": round(a - i * 1.3 - .8, 2)} for i, k in enumerate(ks)]   # 시험용 숫자
+        one = lambda n, a, **k: dict({"asof": "x", "entry": "2026-12-21", "last": "2027-01-15", "n": n, "h": 60, "bench": .8, "cost_pct": .15, "sig": False, "logged": True, "picks": [], "types": {"ai": G(o[:5], a), "liq": G(raw["liq"]["order"][:5], a - 1)}}, **k)
+        TRK = {"wr-2026-12-19": one(18, 3.4), "wr-2026-12-26": one(14, -2.1), "wr-2027-01-02": one(9, 1.2), "wr-2027-01-09": one(4, .6, sig=True, picks=G(o[:3], .6))}
+        res = {"wr-2027-01-02": {"entry": "2027-01-04", "exit": "2027-03-31", "bench": 2.5, "cost_pct": .15, "types": {"ai": G(o[:5], 7.7)}, "sig": False, "picks": []}}
         for t, od in (("2027-01-02T08:30", o), ("2027-01-09T08:30", o[:1] + o[2:6] + o[1:2] + o[6:]), ("2027-01-16T08:30", o[:1] + o[5:8] + o[1:5] + o[8:])):
-            put(dict(raw, ai=dict(raw["ai"], order=od)))
+            put(dict(raw, ai=dict(raw["ai"], order=od), track=TRK, results=res if t > "2027-01-10" else {}))
             r, why = quiet(W.build, repo, rawdir, T(t))
             if not r:
                 sys.exit(f"시험 발행본을 못 만듦: {why}")
@@ -171,6 +176,12 @@ try:
     quiet(W.build, repo, rawdir, T("2027-01-16T08:30"))
     ok("이미 적은 결과는 바뀌지 않음", load(P("backtest/weekly/results.json"))["results"]["wr-2027-01-02"]["bench"] == 1.0 and len(files()) == 3)
     ok("앞 발행본 파일도 그대로", open(f1, "rb").read() == b1)
+    put(dict(raw, track={"wr-2027-01-02": {"n": 9}}))
+    I4 = quiet(W.build, repo, rawdir, T("2027-01-23T08:30"))[1]
+    tk = load(P("backtest/weekly/track.json"))
+    ok("진행 성과는 track.json에만 적고 확정 결과·발행본은 그대로", tk["weeks"] == {"wr-2027-01-02": {"n": 9}} and "확정 아님" in tk["note"] and load(P("backtest/weekly/results.json"))["results"]["wr-2027-01-02"]["bench"] == 1.0 and open(f1, "rb").read() == b1)
+    ok("실제 픽과 과거 검증 신호를 나눠 적음", I4["signal"]["live"]["last"] is None and "test_last" in I4["signal"])
+    ok("관련 종목은 교차표 자료 그대로", bool(I4["reps"]) and all(I4["reps"][x["key"]] == x["reps"] for x in load(P("backtest/econ_dash.json"))["heat"]["us"]["rows"] if x["reps"]))
 
     # ── 원본 변경·삭제 감지 ──
     def chk():

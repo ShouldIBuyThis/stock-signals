@@ -473,7 +473,7 @@ def build(repo, rawdir, now):
     used = sorted({x for t in TYPES for r in T[t]["rows"] for x in r["reps"]})
     I = {"v": 1, "id": iid, "label": label(sat), "publish_at": pub.isoformat(timespec="minutes"), "made_at": now.astimezone(KST).isoformat(timespec="minutes"), "asof": asof,
          "week": [(sat - dt.timedelta(days=5)).isoformat(), asof], "prev": {"id": pw["id"], "label": pw["label"], "asof": pw["asof"], "src": pw["src"], "cut": pw.get("cut") or {}} if pw else None,
-         "market": market_of(repo, D, S, pw["asof"] if pw else None), "types": T, "signal": sig, "cross": cx, "names": names,
+         "market": market_of(repo, D, S, pw["asof"] if pw else None), "types": T, "signal": sig, "cross": cx, "names": names, "reps": {k: v for k, v in reps.items() if v},
          "base": {"date": asof, "bench": {"SPY": px.get("SPY"), "QQQ": S["market"]["price"]}, "px": {x: px[x] for x in used if px.get(x) is not None},
                   "rule": "평가는 기준일 다음 거래일 종가에서 60거래일 뒤 종가까지, 거래비용을 뺀 테마 수익률과 SPY 대비 초과수익률로 한다. 60거래일이 지난 뒤 results.json에 한 번만 적는다."}}
     I["compare"] = compare(T, cx, x5, x9, names, prev_issue, pw)
