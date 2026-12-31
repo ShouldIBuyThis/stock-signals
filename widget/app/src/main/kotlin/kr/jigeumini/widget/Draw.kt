@@ -288,10 +288,11 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     ob(R.id.opt, R.id.opn, R.id.opw, "긍정적 관찰", e.good); ob(R.id.oct, R.id.ocn, R.id.ocw, "주의 관찰", e.bad)
     r.removeAllViews(R.id.ec_g); val g = e.gauges.take(4); val cell = room / g.size.coerceAtLeast(1) - 9
     g.forEach { x -> val v = row(R.layout.r_gauge); val warm = x.kind in setOf("f0", "f1", "g2", "g3", "g4"); val good = x.kind in setOf("f3", "f4"); val old = x.kind == "l"
-      t(R.id.k, x.name, 11f, 0, v); v.setViewLayoutHeight(R.id.k, lh(11f), TypedValue.COMPLEX_UNIT_DIP); val d = if (x.day == null || x.day == e.day || !old && len(x.name, 11f) + len(x.day, 10f) + 3 > cell) "" else x.day; t(R.id.d, d, 10f, 0, v)
+      t(R.id.k, x.name, 11f, 0, v); v.setViewLayoutHeight(R.id.k, lh(11f), TypedValue.COMPLEX_UNIT_DIP); val tight = len(x.name, 11f) + len(x.day.orEmpty(), 10f) + 5 > cell; val d = if (x.day == null || x.day == e.day || tight) "" else x.day; t(R.id.d, d, 10f, 0, v)
       t(R.id.v, x.v?.toString() ?: "–", 16f, if (old) R.color.sub else R.color.ink, v); val bar = cell - len(x.v?.toString() ?: "–", 16f) - 6
       v.setViewLayoutWidth(R.id.f, (bar * (x.v ?: 0).coerceIn(0, 100) / 100).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP); v.setInt(R.id.f, "setBackgroundResource", if (old) R.drawable.bar_none else if (warm) R.drawable.bar_cau else if (good) R.drawable.bar_pos else R.drawable.bar_multi)
-      t(R.id.u, x.word ?: "확인 필요", fit(x.word ?: "확인 필요", 10.5f, cell, 9f), if (old) R.color.sub else if (warm) R.color.cau else if (good) R.color.pos else R.color.sub, v); r.addView(R.id.ec_g, v) }
+      val word = (x.word ?: "확인 필요") + if (old && tight && x.day != null) " " + x.day else ""   // 오래된 값은 날짜를 꼭 적는다 — 이름 옆이 좁으면 아래 줄에
+      t(R.id.u, word, fit(word, 10.5f, cell, 9f), if (old) R.color.sub else if (warm) R.color.cau else if (good) R.color.pos else R.color.sub, v); r.addView(R.id.ec_g, v) }
     val f = e.facts.filter { it.first != "세계 긴장도" }.map { (n, v, w) -> n.removePrefix("시장 변동성 ") + " " + v + if (v.any(Char::isDigit) && w != null) " $w" else "" }.toMutableList(); while (f.size > 1 && len(f.joinToString(" · "), 11.5f) > room) f.removeAt(f.lastIndex); t(R.id.ec_f, f.joinToString(" · "), 11.5f)
     return floatArrayOf(16 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + tall("0", 16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
   }

@@ -37,13 +37,20 @@ def check(tag, S, lines=True):
     return us
 
 
-def slack(tag, us):
+def cards():
+    """누를 수 있는 칸(카드)과 줄의 위치 — check()는 글자만 돌려주므로 따로 읽는다"""
+    return [x for x in ui() if x['p'] == PK and x['b'][2] > x['b'][0] and x['b'][3] > x['b'][1]]
+
+
+def slack(tag):
     """신호 칸에 한 줄 넘게 빈 자리가 남지 않는지 — 남으면 높이를 실제보다 크게 재고 있다는 뜻"""
-    at = {x['id']: x['b'] for x in us if x['id'] in ('sig', 'rows', 'rest', 'eco', 'nw', 'hero', 'mini', 'low', 'two')}
-    high = lambda k: round((at[k][3] - at[k][1]) / DP) if k in at else 0
-    free = high('sig') - 10 - high('rows') - high('rest')
-    print('FIT', tag, '빈 자리', free, {k: high(k) for k in at}, '|', (re.findall(r'JGFIT\s*: (.*)', sh('logcat -d -s JGFIT:I | tail -3')) or ['?'])[-1], flush=True)
-    ok(tag + ' · 신호 칸에 한 줄 넘게 빈 자리 없음', 'sig' in at and -2 <= free <= 26, free)
+    us = cards()
+    g = next((x['b'] for x in us if x['id'] == 'sig'), None)
+    inn = [x['b'] for x in us if g and x['id'] in ('r', 'k', 'n', 'nm') and x['b'][1] >= g[1] and x['b'][3] <= g[3]]
+    free = round((g[3] - g[1] - (max(b[3] for b in inn) - min(b[1] for b in inn))) / DP - 10) if inn else None
+    log = (re.findall(r'JGFIT\s*: (.*)', sh('logcat -d -s JGFIT:I | tail -3')) or ['?'])[-1]
+    print('FIT', tag, '빈 자리', free, '|', log, '' if inn else sorted({x['id'] for x in us}), flush=True)
+    ok(tag + ' · 신호 칸에 한 줄 넘게 빈 자리 없음', free is not None and -2 <= free <= 26, free)
 
 
 def blocks(tag, us):
@@ -52,7 +59,7 @@ def blocks(tag, us):
     th = [S['th'][k][0] for k in ('us', 'kr') if S['th'].get(k)]
     want = {'헤드라인': [E['h'][0]], '관찰': E['up']['n'][:2] + E['dn']['n'][:2], '게이지': [g['s'] for g in E['g']], '뉴스': [E['nw']['g'][0][0]], '주도 테마': [y for x in th for y in x], 'AI': [(S['ai']['picks'] or S['ai']['top'])[0]], '로봇': ['나스닥100']}
     soft = {'설명 한 줄': [E['p'][:14]], '관찰 이유': [E['up']['w'][:8]], '맨 아래 지표': ['ec_f']}
-    print('BLOCKS', tag, '· 줄인 것', [k for k, v in soft.items() if not all(y in have or any(x['id'] == y for x in us) for y in v)] + (['테마·AI·로봇 한 줄씩'] if any(x['id'] == 'mini' for x in us) else []), flush=True)
+    print('BLOCKS', tag, '· 줄인 것', [k for k, v in soft.items() if not all(y in have or any(x['id'] == y for x in us) for y in v)] + (['테마·AI·로봇 한 줄씩'] if '미국 주도' in have and '미국 주도 테마' not in have else []), flush=True)
     return [k for k, v in want.items() if not all(y in have for y in v)]
 
 
@@ -90,7 +97,7 @@ time.sleep(2)
 # ── 2. 크기별
 us = check('접은 화면 큰 칸', S)
 shot('30-full')
-slack('접은 화면 큰 칸', us)
+slack('접은 화면 큰 칸')
 have = ' | '.join(x['t'].replace('\n', ' ') for x in us)
 ok('옵션·경제: 헤드라인·국면', E['h'][0] in have and E['rg'] in have)
 ok('옵션·경제: 긍정·주의 관찰', all(x in have for x in E['up']['n'][:2] + E['dn']['n'][:2]))
@@ -100,7 +107,7 @@ ok('AI·로봇·주도 테마', not blocks('접은 화면 큰 칸', us))
 for i, b in enumerate(['9,380,610,0', '9,336,640,0', '9,360,480,0', '9,380,400,0', '9,300,560,0', '9,350,590,0', '9,380,760,0']):
     board(b)
     us = check(b, S)
-    slack(b, us)
+    slack(b)
     gone = blocks(b, us)
     if int(b.split(',')[2]) >= 590:
         ok(b + ' · 빠진 칸 없음', not gone, gone)
@@ -116,8 +123,12 @@ board('9,380,690,0')
 us = check('꽉 찬 위젯 다크', S)
 shot('33-full-dark')
 im = grab().convert('L')
-lit = {k: round(sum(im.crop(x['b']).histogram()[128:]) / max(1, (x['b'][2] - x['b'][0]) * (x['b'][3] - x['b'][1])), 2) for k in ('sig', 'eco', 'nw', 'mini', 'low', 'two') for x in us if x['id'] == k}
-ok('꽉 찬 위젯 다크 · 모든 칸이 어두운 바탕', len(lit) >= 4 and max(lit.values()) < .3, lit)   # 밝은 점의 비율. 글자만 밝아야 한다
+lit = {}
+for x in cards():
+    if x['id'] in ('sig', 'eco', 'nw', 'tu', 'tk', 'ai', 'rb', 'r'):
+        h = im.crop(x['b']).histogram()
+        lit[f"{x['id']}@{round(x['b'][1] / DP)}"] = round(sum(h[128:]) / max(1, sum(h)), 2)
+ok('꽉 찬 위젯 다크 · 모든 칸이 어두운 바탕', {'sig', 'eco', 'nw'} <= {k.split('@')[0] for k in lit} and max(lit.values()) < .3, lit)   # 밝은 점의 비율. 글자만 밝아야 한다
 board('4,380,190,0;4,380,190,1;2,185,185,0;2,175,185,1')
 check('중형·소형 다크', S, False)
 shot('33-small-dark')
