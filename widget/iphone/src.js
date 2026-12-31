@@ -19,7 +19,7 @@ function save(s) { fm.writeString(FILE, JSON.stringify(s)); return s; }
 const header = (r, k) => { const h = (r.response && r.response.headers) || {}; for (const x in h) if (x.toLowerCase() === k) return h[x]; return ""; };
 /** 파일이 바뀌었는지 표시만 물어본다. 사이트 두 파일은 꼭 확인돼야 한다 */
 async function ask() {
-  const x = await Promise.all([SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json", RAW + "backtest/market_banner.json"].map(async (u, i) => {
+  const x = await Promise.all([SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json", RAW + "backtest/market_banner.json", RAW + "backtest/fx.json"].map(async (u, i) => {
     try { const r = new Request(u); r.method = "HEAD"; r.timeoutInterval = 10; await r.load(); if (r.response.statusCode !== 200) throw new Error("HTTP " + r.response.statusCode); return header(r, "etag").replace(/^W\//, "") || header(r, "last-modified"); }
     catch (e) { if (i < 2) throw new Error("사이트에 연결하지 못함"); return "?"; }
   }));
@@ -126,20 +126,27 @@ function signals(w, st, W, H, f) {
   head(w, st, all ? "신호 " + all + "종목" : "켜진 신호 없음", W, r => G.forEach(g => { if (n[g[0]]) { text(r, g[1] + " " + n[g[0]], 11, g[0], 6); r.addSpacer(6); } }));
   if (!all) { w.addSpacer(8); text(w, "지금 켜진 신호가 없어요", 13, "sub"); return; }
   const half = (W - 16) / 2, order = G.flatMap(g => S.st.filter(s => s.k === g[0]).map(s => ({ s, g })));
-  const cell = (r, x, cw, price) => { const c = row(r, 20, cw, "stock", x.s.t); chip(c, 3, 12, x.g[3]); c.addSpacer(6); text(c, price ? x.s.n : nick(S, x.s.n, cw - 60, 12.5), 12.5, "ink", 6); c.addSpacer(); if (price) { text(c, x.s.p, 11.5, "sub", 5); c.addSpacer(8); } const q = row(c, 20, 50); q.addSpacer(); text(q, pct(x.s.c), 12, dir(x.s.c), 6); };
+  const cell = (r, x, cw, price) => { const c = row(r, 20, cw, "stock", x.s.t); chip(c, 3, 12, x.g[3]); c.addSpacer(6); text(c, price && !x.s.w ? x.s.n : nick(S, x.s.n, price ? cw - 129 - len(x.s.p, 11.5) : cw - 60, 12.5), 12.5, "ink", 6); c.addSpacer(); if (price) { text(c, x.s.p, 11.5, "sub", 5); if (x.s.w) { const k = row(c, 20, 60); k.addSpacer(); text(k, x.s.w, 10.5, "faint", 5); } c.addSpacer(8); } const q = row(c, 20, 50); q.addSpacer(); text(q, pct(x.s.c), 12, dir(x.s.c), 6); };
   const more = (r, k, cw, n) => { const c = row(r, 20, cw, "signals"); text(c, "외 " + n + "종목", 11.5, k, 6); c.addSpacer(); };
   if (f === "medium") {
     const rows = Math.max(1, Math.floor((H - 23) / 21)), fit = rows * 2, show = order.length > fit ? fit - 1 : order.length;
     for (let i = 0; i < rows; i++) { const r = row(w, 21, W); [i, i + rows].forEach((k, j) => { if (j) r.addSpacer(16); if (k < show) cell(r, order[k], half); else if (k === show && order.length > show) more(r, "sub", half, order.length - show); else row(r, 20, half).addSpacer(); }); }
     return;
   }
-  // 대형: 등급별로 묶어서. 자리가 되면 한 줄에 하나(가격까지), 모자라면 두 칸, 그래도 모자라면 낮은 등급부터 '외 N'
+  /** 두 칸으로 나눌 때: 이름 아래에 가격과 원화를 작게 */
+  const pair = (r, x, cw, h) => { const c = row(r, h, cw, "stock", x.s.t), d = cw - 9; chip(c, 3, h - 7, x.g[3]); c.addSpacer(6); const v = col(c, d, h); v.addSpacer(); const a = row(v, 15, d); text(a, nick(S, x.s.n, d - 50, 12), 12, "ink", 6); a.addSpacer(); text(a, pct(x.s.c), 11.5, dir(x.s.c), 6); text(row(v, 12, d), x.s.p + (x.s.w ? " · " + x.s.w : ""), 9.5, "sub", 5); v.addSpacer(); };
+  // 대형: 등급별로 묶어서. 자리가 되면 한 줄에 하나(가격까지), 모자라면 두 칸(이름 아래 가격), 더 모자라면 이름만, 그래도 모자라면 낮은 등급부터 '외 N'
   const g = G.map(x => ({ g: x, a: order.filter(o => o.g === x), m: 0 })).filter(x => x.a.length), room = H - 23 - 15 - g.length * 21, one = W < 270 || order.length * 21 <= room, per = one ? 1 : 2, rows = Math.floor(room / 21);
+  const n2 = g.reduce((a, x) => a + Math.ceil(x.a.length / 2), 0), h2 = Math.min(35, Math.floor((H - 38 - g.length * 18) / n2)), two = !one && W >= 300 && h2 >= 28;
+  // 제목 줄까지는 못 넣을 때: 중형처럼 제목 없이 색 막대로만 나누고(위 머리줄이 색 풀이) 가격·원화를 지킨다
+  const n3 = Math.ceil(order.length / 2), h3 = Math.min(35, Math.floor((H - 38) / n3)), flat = !one && !two && W >= 300 && h3 >= 28;
+  if (flat) for (let i = 0; i < n3; i++) { const r = row(w, h3, W); pair(r, order[i], half, h3); r.addSpacer(16); if (order[i + n3]) pair(r, order[i + n3], half, h3); else row(r, h3, half).addSpacer(); }
+  if (two) g.forEach(x => { const t = row(w, 18, W, "signals"); text(t, x.g[2], 11.5, x.g[0], 7); t.addSpacer(5); text(t, x.a.length, 11.5, "sub", 6); t.addSpacer(); for (let i = 0; i < x.a.length; i += 2) { const r = row(w, h2, W); pair(r, x.a[i], half, h2); r.addSpacer(16); if (x.a[i + 1]) pair(r, x.a[i + 1], half, h2); else row(r, h2, half).addSpacer(); } });
   let free = rows - g.length; g.forEach(x => { const need = Math.ceil(x.a.length / per); x.m = Math.min(need, 1 + Math.max(0, free)); free -= x.m - 1; });
-  g.forEach(x => { const t = row(w, 21, W, "signals"); text(t, x.g[2], 11.5, x.g[0], 7); t.addSpacer(5); text(t, x.a.length, 11.5, "sub", 6); t.addSpacer();
+  if (!two && !flat) g.forEach(x => { const t = row(w, 21, W, "signals"); text(t, x.g[2], 11.5, x.g[0], 7); t.addSpacer(5); text(t, x.a.length, 11.5, "sub", 6); t.addSpacer();
     const fit = x.m * per, show = x.a.length > fit ? fit - 1 : x.a.length;
     for (let i = 0; i < x.m; i++) { const r = row(w, 21, W); for (let j = 0; j < per; j++) { const k = i * per + j; if (j) r.addSpacer(16); if (k < show) cell(r, x.a[k], one ? W : half, one); else if (k === show && x.a.length > show) more(r, x.g[0], half, x.a.length - show); else row(r, 20, half).addSpacer(); } } });
-  w.addSpacer(); const b = S.base || {}; text(row(w, 13, W), "가격은 종가" + (b.us ? " · 미국 " + b.us : "") + (b.kr ? " · 한국 " + b.kr : ""), 10, "faint"); return true;
+  w.addSpacer(); const b = S.base || {}; text(row(w, 13, W), "가격은 종가" + (b.us ? " · 미국 " + b.us : "") + (b.kr ? " · 한국 " + b.kr : "") + ((one || two || flat) && S.fx ? " · 환율 " + (S.fx.d ? S.fx.d.slice(5).replace("-", ".") : "미확인") : ""), 10, "faint"); return true;
 }
 
 // ── 옵션·경제 집중
