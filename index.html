@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=20"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=13" defer></script><script src="cart-ui.js?v=9" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=14" defer></script><script src="cart-ui.js?v=10" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -5716,7 +5716,7 @@ async function loadBoardData(){
   /* 2026-11-18 주봉·월봉 연구 후보(일부익절 #1·#4 · 고점판독기 #2) — 매일 커밋되는 플래그라 GitHub 원본을 먼저 읽는다(사이트 사본은 배포 때만 바뀜) */
   mtfLoad().then(ok => { if (ok && state.data) renderSoon(); }).catch(() => {});
   /* 황금 × 국면별 고적중 조합(표시 전용 · 미장·국장) */
-  loadJsonFromRepo("gold-theme-apply.json").then(g => { if (g && Array.isArray(g.apply)) { GOLD_TH = g; try { sbGoldPaint(); } catch(e){} } }).catch(() => {});
+  loadJsonFromRepo("gold-theme-apply.json").then(g => { if (g && Array.isArray(g.apply)) { GOLD_TH = g; try { afterPress(sbGoldPaint); } catch(e){} } }).catch(() => {});
   /* 고점판독기 검증 통과 조합(peak-highlights.json)은 2026-12-16부터 첫 접속에서 받지 않는다(원호스트 허락 요청 — #3 온디맨드).
      장바구니 점검을 열 때 없으면 그때 받고, 못 받으면 '확인하지 못함'을 알린다(openCartReview). */
 }
@@ -9540,7 +9540,7 @@ function econModuleLoad(){
   Promise.all([g, add("opex.js" + v), add("econ.js" + v)])
     .then(() => { ECON_MOD = typeof econTabHtml === "function" ? "ok" : "err"; })
     .catch(() => { ECON_MOD = "err"; })
-    .then(() => { if (state.tab === "econ") render(); });
+    .then(() => afterPress(() => { if (state.tab === "econ") render(); }));
 }
 /* 용어 풀이 팝업(gloss.js, 2026-12-16 E-1) — 옵션·경제 탭 밖에서는 밑줄 친 말을 처음 누를 때만 불러온다(첫 화면 비용 0).
    불러온 뒤에는 gloss.js가 같은 클릭을 직접 받는다. */
@@ -9594,9 +9594,23 @@ function detailsSnap(root){
   });
   return out;
 }
+/* 누르는 도중에는 다시 그리지 않는다(2026-12-31) — 손가락·마우스를 누른 뒤 떼기 전에 화면을 다시 그리면
+   눌린 단추가 새것으로 바뀌어 그 누름이 사라졌다. 늦게 온 자료로 그리는 일만 afterPress()에 맡겨, 떼고 click이 처리된 뒤에 그린다.
+   밀어서 넘기면(pointercancel) 곧바로, 떼는 신호를 놓쳐도 4초 뒤에는 그린다. 사용자가 눌러서 그리는 render()는 그대로다. */
+let PRESS_ON = false, PRESS_T = 0;
+const PRESS_Q = [];
+function pressEnd(){
+  clearTimeout(PRESS_T); PRESS_ON = false;
+  PRESS_Q.splice(0).forEach(f => { try { f(); } catch(e){ if (typeof console !== "undefined") console.error(e); } });
+}
+function afterPress(f){ if (!PRESS_ON) f(); else if (!PRESS_Q.includes(f)) PRESS_Q.push(f); }
+[["pointerdown", 4000], ["pointerup", 350], ["pointercancel", 0], ["click", 0]].forEach(([k, ms]) => window.addEventListener(k, () => {
+  if (k === "pointerdown") PRESS_ON = true; else if (!PRESS_ON) return;
+  clearTimeout(PRESS_T); PRESS_T = setTimeout(pressEnd, ms);
+}, { capture: true, passive: true }));
 function renderSoon(){
   if (RENDER_SOON_T) return;
-  RENDER_SOON_T = setTimeout(() => {
+  RENDER_SOON_T = setTimeout(() => afterPress(() => {
     RENDER_SOON_T = 0;
     if (!state.data) return;
     const roots = [document.getElementById("main"), (typeof holdPanel !== "undefined" ? holdPanel : null)].filter(Boolean);
@@ -9606,7 +9620,7 @@ function renderSoon(){
     if (state.tab !== tab) return;
     roots.forEach((r, i) => { const m = before[i]; if (!m.size) return;
       detailsSnap(r).forEach(([k, d]) => { if (m.has(k) && d.open !== m.get(k)) d.open = m.get(k); }); });
-  }, 150);
+  }), 150);
 }
 function render(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===state.tab));
@@ -9666,7 +9680,7 @@ function helpModuleLoad(){
   const el = document.createElement("script");
   el.src = "help-ui.js" + v; el.async = true;
   el.onload = () => { HELP_MOD = typeof window.hxHelp === "function" ? "ok" : "err"; HELP_WAIT = false;
-    if (HELP_MOD === "ok" && state.tab === "help"){ try { render(); } catch(e){} } show(); };
+    afterPress(() => { if (HELP_MOD === "ok" && state.tab === "help"){ try { render(); } catch(e){} } show(); }); };
   el.onerror = () => { el.remove(); HELP_MOD = HELP_TRY < 2 ? "" : "err"; show(); };   // 한 번은 다음에 탭을 다시 그릴 때 더 받아 본다
   document.head.appendChild(el);
 }

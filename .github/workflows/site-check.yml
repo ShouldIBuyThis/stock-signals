@@ -49,6 +49,7 @@ on:
       - 'tools/test-event-ui.js'
       - 'tools/test-rank-order.js'
       - 'tools/test-rank-ui.js'
+      - 'tools/test-press.js'
       - 'tools/test-robot-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-peak-ui.js'
@@ -156,6 +157,8 @@ jobs:
         run: |
           node tools/test-rank-ui.js
           BROWSER=webkit node tools/test-rank-ui.js
+          node tools/test-press.js
+          BROWSER=webkit node tools/test-press.js
       - name: 모의매매 로봇(도움말 · AI 비서 · 새 날짜 · 받기 실패 · 영어 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |

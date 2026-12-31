@@ -357,7 +357,7 @@
   function ecoLoad() {
     if (window.__envKit) window.__envKit.load(); if (CU.ecoTry) return; CU.ecoTry = 1;
     const get = n => [LV + "backtest/" + n, "backtest/" + n].reduce((q, u) => q.catch(() => fetch(u, { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); })), Promise.reject());
-    Promise.all([M.MU.eco ? Promise.resolve(M.MU.eco) : get("econ_dash.json"), get("cross_analysis.json")]).then(a => { const z = v => (window.__envKit ? window.__envKit.cleanAll(v) : v); CU.eco = z(a[0]); CU.cross = z(a[1]); }).catch(() => { CU.ecoTry = "fail"; }).then(() => { repaintBody("eco"); repaintEnd(); document.dispatchEvent(new Event("cu-eco")); });
+    Promise.all([M.MU.eco ? Promise.resolve(M.MU.eco) : get("econ_dash.json"), get("cross_analysis.json")]).then(a => { const z = v => (window.__envKit ? window.__envKit.cleanAll(v) : v); CU.eco = z(a[0]); CU.cross = z(a[1]); }).catch(() => { CU.ecoTry = "fail"; }).then(() => (window.afterPress || (f => f()))(() => { repaintBody("eco"); repaintEnd(); document.dispatchEvent(new Event("cu-eco")); }));
   }
   document.addEventListener("te-env", () => { repaintBody("eco"); repaintEnd(); document.dispatchEvent(new Event("cu-eco")); });
   /* 테마 경제 환경: 개선·평소 수준·악화·자료 부족과 평소와 달라진 원인만. 관측 표시라 순위·신호에는 쓰지 않는다 */
@@ -390,7 +390,7 @@
       <p class="mu-line" data-noi18n>${K("기준일 ", "As of ")}${md(as.cross || CU.cross.asof)}${as.live ? K(` · 유동성·AI ${md(as.live)}`, ` · liquidity & AI ${md(as.live)}`) : ""}</p></div>`;
   }
   /* ── 장중: 이 메뉴를 연 종목 하나만 기존 조회 함수로 받는다 ── */
-  function idLoad(s) { if (CU.idErr.get(s.ticker) === "…") return; CU.idErr.delete(s.ticker); CU.idErr.set(s.ticker, "…"); return idFetch(s.ticker).then(() => { CU.idErr.delete(s.ticker); }, e => { CU.idErr.set(s.ticker, (e && e.message) || K("오류", "error")); }).then(() => { if (CU.tk === s.ticker) repaintBody("id"); refresh(s); repaintEnd(); }); }
+  function idLoad(s) { if (CU.idErr.get(s.ticker) === "…") return; CU.idErr.delete(s.ticker); CU.idErr.set(s.ticker, "…"); return idFetch(s.ticker).then(() => { CU.idErr.delete(s.ticker); }, e => { CU.idErr.set(s.ticker, (e && e.message) || K("오류", "error")); }).then(() => (window.afterPress || (f => f()))(() => { if (CU.tk === s.ticker) repaintBody("id"); refresh(s); repaintEnd(); })); }
   const idAll = () => { mine().filter(s => !s._benchmark && !M.intraday(s)).forEach(s => idLoad(s)); repaintEnd(); };
 
   /* ── 모의 계산: 직접 입력한 값만 ── */
