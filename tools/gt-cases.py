@@ -1,5 +1,5 @@
-"""세계 긴장도 과거 사례 — docs/2026-12-31-tension-cases-prereg.md 그대로. 산식은 tools/econ-daily.py의 게이지와 같다(30일 평균의 10년 백분위).
-   실행: python3 tools/gt-cases.py [나갈 JSON]   (야후·제공처 접속이 되는 CI에서) · 자체 시험: --selftest"""
+"""세계 긴장도 과거 사례(표시 전용 · 원장 아님). 사건 목록과 고르는 기준은 결과를 보기 전에 정했다. 산식은 tools/econ-daily.py의 게이지와 같다(30일 평균의 10년 백분위).
+   실행: python3 tools/tension-cases.py [나갈 JSON]   (야후·제공처 접속이 되는 CI에서) · 자체 시험: --selftest"""
 import sys, io, json, time, datetime as D, urllib.request, urllib.error
 import numpy as np, pandas as pd
 B = "https://www.matteoiacoviello.com/"; UA = {"User-Agent": "Mozilla/5.0 (research script)"}
@@ -102,15 +102,18 @@ def pack(J, sp, px, out):
     if old and all(J[k] == old.get(k) for k in J if k != "made"): J["made"] = old["made"]       # 달라진 것이 없으면 파일도 그대로(빈 커밋 방지)
     return J
 
+def today(): return str((D.datetime.now(D.timezone.utc) + D.timedelta(hours=9)).date())      # 사이트 저장일과 같은 한국 날짜
+
 def main(out):
-    import yfinance as yf
+    import os, yfinance as yf
+    first = not (out and os.path.exists(out))      # 옛 공개본은 처음 만들 때만 찾는다(다음부터는 저장해 둔 값을 이어 간다)
     cur = read(http(B + "gpr_files/data_gpr_daily_recent.xls")); q = gauges(cur); print("자료", cur.index[0].date(), cur.index[-1].date(), "게이지", q.index[0].date(), len(q))
     px = {k: yf.download(t, start="1994-01-01", auto_adjust=False, progress=False)["Close"].squeeze().dropna() for k, t in PX.items()}
     for k in px: px[k].index = pd.DatetimeIndex(px[k].index).tz_localize(None); px[k] = closed(px[k])
     print("시세", {k: (str(s.index[0].date()), str(s.index[-1].date()), len(s)) for k, s in px.items()})
     ev = []
     for day, k, n in EV:
-        pre = str(D.date.fromisoformat(day) - D.timedelta(days=1)); vd, vs = vintage(day) if day >= "2018" else (None, None)
+        pre = str(D.date.fromisoformat(day) - D.timedelta(days=1)); vd, vs = vintage(day) if first and day >= "2018" else (None, None)
         x = {"day": day, "k": k, "n": n, "re": gauge(cur, pre), "vin": ({"pub": vd, **gauge(vs)} if vs is not None else None)}
         if x["vin"]: x["re_same"] = gauge(cur, x["vin"]["d"])
         g = q[(q.index >= pd.Timestamp(day) - pd.Timedelta(days=60)) & (q.index <= pd.Timestamp(day) + pd.Timedelta(days=60))]; x["g"] = [[int((d - pd.Timestamp(day)).days), int(v)] for d, v in g.iloc[::3].items()]
@@ -119,7 +122,8 @@ def main(out):
     for e in ep:
         e["ev"] = [x["k"] for x in ev if 0 <= (pd.Timestamp(x["day"]) - pd.Timestamp(e["d"])).days <= 30]
         e["quiet"] = bool(e["r60"] is not None and e["r60"] > 0 and e["dd60"] >= -5)
-    J = {"made": str(D.date.today()), "last": str(cur.index[-1].date()), "from": str(q.index[0].date()), "events": ev, "ep": ep, "rate": rate(ep), "base": rate(mon), "now": gauge(cur), "_q": q,
+    assert len(ep) >= 25 and all(x["m"]["sp"] and x["re"] for x in ev), "자료가 모자라요 — 이전 파일을 그대로 둔다"
+    J = {"made": today(), "last": str(cur.index[-1].date()), "from": str(q.index[0].date()), "events": ev, "ep": ep, "rate": rate(ep), "base": rate(mon), "now": gauge(cur), "_q": q,
          "site": [{"saved": "2026-12-15", "d": "2026-12-14", "p": 71, "ma30": 131.8}, {"saved": "2026-12-22", "d": "2026-12-21", "p": 84, "ma30": 148.0}, {"saved": "2026-12-29", "d": "2026-12-28", "p": 68, "ma30": 128.7}]}
     J = pack(J, sp, px, out); s = json.dumps(J, ensure_ascii=False, separators=(",", ":"))
     if out: open(out, "w", encoding="utf-8").write(s)
