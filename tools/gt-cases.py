@@ -74,6 +74,27 @@ def rate(rows):
     a = [x for x in rows if x["r20"] is not None]; c = [x for x in rows if x["r60"] is not None]; pc = lambda n, m: round(100 * n / m, 1) if m else None
     return {"n20": len(a), "up20": pc(sum(x["r20"] > 0 for x in a), len(a)), "n60": len(c), "up60": pc(sum(x["r60"] > 0 for x in c), len(c)), "fall5": pc(sum(x["dd60"] < -5 for x in c), len(c)), "med60": round(float(np.median([x["r60"] for x in c])), 2) if c else None}
 
+def pack(J, sp, px, out):
+    """화면용으로 줄인다. 제공처는 옛 공개본을 오래 두지 않으므로 한 번 확인한 '당시 값'은 지우지 않고 이어 간다."""
+    import os
+    old = json.load(open(out, encoding="utf-8")) if out and os.path.exists(out) else {}
+    keep = {x["k"]: x.get("vin") for x in old.get("events", [])}
+    for x in J["events"]: x["vin"] = keep.get(x["k"]) or x["vin"]
+    seen = {(a["d"], a["p"]) for a in old.get("site", [])}; site = list(old.get("site", J["site"])); b = "backtest/market_banner.json"
+    if old and os.path.exists(b):                                      # 사이트가 실제로 보여 준 값을 날짜와 함께 덧붙인다(고치지 않는다)
+        g = (json.load(open(b, encoding="utf-8")) or {}).get("gpr") or {}
+        if g.get("date") and (g["date"], g["p"]) not in seen: site.append({"saved": J["made"], "d": g["date"], "p": g["p"]})
+    J["site"] = site; quiet = [e for e in J["ep"] if e["quiet"]][::-1][:4]; J["quiet"] = []
+    for e in quiet:                                                    # 최근 것부터 네 개 — 성적 순서가 아니다
+        i = int(sp.index.searchsorted(pd.Timestamp(e["known"]))); d = str((sp.index[i] + pd.Timedelta(days=1)).date())
+        q = [[int((a - pd.Timestamp(e["d"])).days), int(v)] for a, v in J["_q"][(J["_q"].index >= pd.Timestamp(e["d"]) - pd.Timedelta(days=60)) & (J["_q"].index <= pd.Timestamp(e["d"]) + pd.Timedelta(days=60))].iloc[::3].items()]
+        J["quiet"].append({"day": e["d"], "known": e["known"], "p": e["p"], "g": q, "m": {a: react(s, d) for a, s in px.items()}})
+    J.pop("_q"); J["ep"] = [[e["d"], int(e["p"]), e["r20"], e["r60"], e["dd60"], e["ev"], int(e["quiet"])] for e in J["ep"]]
+    for x in J["events"] + J["quiet"]:
+        for m in x["m"].values():
+            if m: m["path"] = [round(v, 1) for v in m["path"]]
+    return J
+
 def main(out):
     import yfinance as yf
     cur = read(http(B + "gpr_files/data_gpr_daily_recent.xls")); q = gauges(cur); print("자료", cur.index[0].date(), cur.index[-1].date(), "게이지", q.index[0].date(), len(q))
@@ -91,13 +112,13 @@ def main(out):
     for e in ep:
         e["ev"] = [x["k"] for x in ev if 0 <= (pd.Timestamp(x["day"]) - pd.Timestamp(e["d"])).days <= 30]
         e["quiet"] = bool(e["r60"] is not None and e["r60"] > 0 and e["dd60"] >= -5)
-    J = {"made": str(D.date.today()), "last": str(cur.index[-1].date()), "from": str(q.index[0].date()), "events": ev, "ep": ep, "rate": rate(ep), "base": rate(mon), "now": gauge(cur),
-         "site": [{"saved": "2026-12-22", "d": "2026-12-21", "p": 84, "ma30": 148.0}, {"saved": "2026-12-24", "d": "2026-12-21", "p": 84, "ma30": 148.0}, {"saved": "2026-12-29", "d": "2026-12-28", "p": 68, "ma30": 128.7}]}
-    s = json.dumps(J, ensure_ascii=False, separators=(",", ":"))
+    J = {"made": str(D.date.today()), "last": str(cur.index[-1].date()), "from": str(q.index[0].date()), "events": ev, "ep": ep, "rate": rate(ep), "base": rate(mon), "now": gauge(cur), "_q": q,
+         "site": [{"saved": "2026-12-15", "d": "2026-12-14", "p": 71, "ma30": 131.8}, {"saved": "2026-12-22", "d": "2026-12-21", "p": 84, "ma30": 148.0}, {"saved": "2026-12-29", "d": "2026-12-28", "p": 68, "ma30": 128.7}]}
+    J = pack(J, sp, px, out); s = json.dumps(J, ensure_ascii=False, separators=(",", ":"))
     if out: open(out, "w", encoding="utf-8").write(s)
     for x in ev: print(x["day"], x["n"], "| 당시", x["vin"], "| 다시", x["re"], "| 같은 날까지", x.get("re_same"), "|", {a: (v and (v["r"], v["dd"])) for a, v in x["m"].items()})
     print("높았던 때", len(ep), J["rate"], "아무 월요일", J["base"], "조용", sum(e["quiet"] for e in ep), "사건 겹침", [(e["d"], e["ev"]) for e in ep if e["ev"]])
-    for e in ep: print(e)
+    print("조용했던 최근 네 번", [(x["day"], {a: v and v["r"] for a, v in x["m"].items()}) for x in J["quiet"]])
     print("@@J" + s)
 
 def selftest():
