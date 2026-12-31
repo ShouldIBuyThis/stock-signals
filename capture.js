@@ -26,7 +26,8 @@ const tickOf = (t, p) => !isKRt(t) ? 0.01 : p < 2000 ? 1 : p < 5000 ? 5 : p < 20
 const rTick = (t, p) => { const k = tickOf(t, p); return Math.round(p / k) * k; };
 const med = a => { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-const px$ = (t, p) => p == null || !isFinite(p) ? "—" : isKRt(t) ? idPx(t, p) + "원" : "$" + idPx(t, p);   // 카드 글 속 가격(표 안 숫자는 단위 없이)
+let WD = null;   // 캡처 거래일 — 원화는 그날 고시환율(모르면 가장 최근)
+const px$ = (t, p) => p == null || !isFinite(p) ? "—" : isKRt(t) ? idPx(t, p) + "원" : "$" + idPxW(t, p, WD);   // 카드 글 속 가격(표 안 숫자는 단위 없이)
 const clock = () => (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
 
 /* ── 1. 픽셀 읽기(기기 안) ── */
@@ -658,6 +659,7 @@ function run(o, R, t0){
   if (R.fail) return { ok: false, msg: `${R.fail} (판독 ${Math.round((R.msDecode || 0) + (R.ms || 0))}ms)` };
   const t = o.t, d = o.c && o.c.d, kr = isKRt(t), nowReal = o.nowReal || Date.now() / 1000, off = d ? d.gmtoffset || 0 : (kr ? 32400 : -18000);
   const A0 = d ? idMtf(d, nowReal) : null, Y = A0 ? A0.tf[5].filter(r => r.done) : [], X = R.bars, why = [];
+  WD = Y.length ? Y[Y.length - 1].day : null;
   let F = null, F2 = null, tier = "C", snap = null;
   const OC = R.ocr || null, AX = OC && OC.axis && OC.axis.ok ? OC.axis : null, lbAll = X.filter(Boolean).slice(-1)[0], lbY = lbAll ? (lbAll.up ? lbAll.yt : lbAll.yb) : null;
   if (!d) why.push("지연 시세를 받지 못했어요");
@@ -701,7 +703,7 @@ function run(o, R, t0){
       }
       if (tier === "C") F = null;   // 못 믿을 맞춤은 가격 표시에 쓰지 않는다
       if (tier === "A"){
-        const lastY = Y[Y.length - 1], capEnd = lastY.ts + 300 * (X.length - 1 + F.s - (Y.length - 1));
+        const lastY = Y[Y.length - 1], capEnd = lastY.ts + 300 * (X.length - 1 + F.s - (Y.length - 1)); WD = idLocal(capEnd, off).day;
         if (idLocal(capEnd, off).day !== lastY.day && capEnd > lastY.ts){ tier = "B"; why.push(`오늘 지연 시세가 아직 없어 캡처 봉의 시각을 맞출 수 없어요${kr ? "(국장은 09:20쯤부터)" : ""}`); }
       }
     }

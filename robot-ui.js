@@ -22,7 +22,7 @@
   /* 사이트의 지금 값. 읽지 못하면 null — 값을 지어내지 않는다 */
   function live(d) { try { const M = window.__muKit; if (!M.MU.rec) M.xState(allStocks().find(s => !s._benchmark)); return RobotGuide.collect(d); } catch (e) { if (window.console) console.error("robot-ui", e); return null; } }
   function all() {
-    return allP || (allP = Promise.all([guide().then(() => Promise.all([js("robot-cross.js", () => typeof RobotCross !== "undefined"), js("robot-log.js", () => typeof RobotLog !== "undefined")])), get("robot-ui.css" + V).then(r => r.text()), json(LOG), json(GUIDE), json(CROSS), dash()]).then(a => {
+    return allP || (allP = Promise.all([guide().then(() => Promise.all([js("robot-cross.js", () => typeof RobotCross !== "undefined"), js("robot-log.js", () => typeof RobotLog !== "undefined")])), get("robot-ui.css" + V).then(r => r.text()), json(LOG), json(GUIDE), json(CROSS), dash(), typeof loadFxHist === "function" ? Promise.all([fxP, loadFxHist()]).catch(() => 0) : 0]).then(a => {
       CSS = a[1]; Q = { D: a[2], G: a[3], C: a[4] }; RobotGuide.until(Q.D.asof); X = live(a[5]); Q.old = !X; if (!X) X = Q.G.X; return Q;
     }).catch(e => { allP = null; throw e; }));
   }

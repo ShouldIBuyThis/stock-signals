@@ -194,7 +194,7 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
   const again = (a, fn) => () => { let h; try { h = fn(); } catch (e) { if (window.console) console.error("ai-ui", e); h = block({ s: T("이 내용은 지금 표시하지 못했어요.", "This could not be shown right now.") }); } const op = [].map.call(a.querySelectorAll("details"), d => d.open); a.innerHTML = h; [].forEach.call(a.querySelectorAll("details"), (d, i) => { if (op[i]) d.open = true; }); C.draw(a); };
   /* 장바구니 메뉴 내용을 그대로 담는 틀 — 그래프 함수가 이 구조를 읽는다 */
   const body = (s, k, h) => `<div class="mu cu"><div class="cu-s on" data-t="${E(s.ticker)}"><div class="cu-i on" data-k="${k}"><div class="cu-b">${h == null ? C.BD[k](s, C.row(s)) : h}</div></div></div></div>`;
-  const asof = s => K(`${md(s.last_date)} 종가 기준`, `As of ${md(s.last_date)} close`), goCard = s => ["card:" + s.ticker, K("전체순위 카드 보기", "Open its ranking card")],
+  const asof = s => K(`${md(s.last_date)} 종가 기준`, `As of ${md(s.last_date)} close`) + (isUsd(s) && fxNote(s.last_date, 1) ? " · " + fxNote(s.last_date, 1) : ""), goCard = s => ["card:" + s.ticker, K("전체순위 카드 보기", "Open its ranking card")],
     goCart = s => ["cart:" + s.ticker, K("장바구니 모의점검", "Run a cart check")];   /* 한 종목 답에 붙는 추천: 누르면 그 종목을 담고 장바구니에서 펼쳐 준다. ct:1 = 권하는 한 줄도 함께(종목을 처음 찾은 답) */
   const need = k => () => block({ s: T("어느 종목이 궁금하세요?", "Which stock?"), v: `<div class="ai-w">${tickerSearchMatches("").slice(0, 6).map(s => `<button type="button" data-ai-tk="${E(s.ticker)}" data-q="${k}"><span>${E(s.name || s.ticker)}</span></button>`).join("")}<button type="button" data-ai-pick="s" data-q="${k}" data-noi18n>${K("직접 찾기", "Search")}</button></div>` });
 

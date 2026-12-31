@@ -87,7 +87,7 @@
     ".mu-sh{display:flex;align-items:flex-start;gap:12px}.mu-sh .nm{flex:1;min-width:0;border:0;background:none;padding:0;margin:0;font:inherit;text-align:left;color:inherit;cursor:pointer}.mu-sh .nm .mu-chev.go{transform:rotate(-45deg);width:6px;height:6px;margin:1px 0 0 1px;flex:none}",
     ".mu-sh .nm b{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:650;line-height:1.4;letter-spacing:-.03em;min-width:0}.mu-sh .nm b>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-sh .nm b .mu-sp{color:var(--mu-gold)}",
     ".mu-sh small{display:block;font-size:12.5px;line-height:1.5;color:var(--mu-t3)}",
-    ".mu-sh .pr{flex:none;text-align:right}.mu-sh .pr b{display:block;font-size:16px;font-weight:600;line-height:1.6}.mu-sh .pr .up{color:var(--up,#e5484d)}.mu-sh .pr .down{color:var(--down,#3b82f6)}",
+    ".mu-sh .pr{flex:none;text-align:right}.mu-sh .pr b{display:block;font-size:16px;font-weight:600;line-height:1.6}.mu-sh .pr .kw{font-size:12px;margin:0}.mu-sh .pr .up{color:var(--up,#e5484d)}.mu-sh .pr .down{color:var(--down,#3b82f6)}",
     ".mu-tl{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;margin:16px 0 0;padding:0}",
     ".mu-tl li{position:relative;padding:17px 6px 0 0;min-width:0}",
     ".mu-tl li::before{content:\"\";position:absolute;left:9px;right:0;top:4px;height:1.5px;background:var(--mu-dv)}.mu-tl li:last-child::before{right:calc(100% - 9px)}",
@@ -341,7 +341,7 @@
       return { day: A.lastDay, open: !!A.open, rows: D5, tf: tfm, last: last, gap: last && last.vw > 0 ? (last.c / last.vw - 1) * 100 : null, sig: sig, px: bar ? bar.c : null, scanned: !!day, pend: !!(day && day.pend), A: { T: A.T, P: A.P, E: A.E } };
     } catch (e) { return null; }
   }
-  const px = (s, v) => { try { return idPx(s.ticker, v); } catch (e) { return String(v); } };
+  const px = (s, v) => { try { return idPxW(s.ticker, v); } catch (e) { return String(v); } };
   /* 마지막 거래일 장중 흐름 네 칸 — 장중 화면(idMtf)이 이미 낸 판정을 짧은 말로 옮기기만 한다. 판정이 없으면 '미확인'.
      VWAP = 마지막 확정 5분봉 종가와 VWAP, 재돌파 = 그날 VWAP 아래에서 위로 다시 넘은 마지막 시각(장중 화면의 'VWAP 교차'와 같은 정의)
      30분 = T.dir · 15분 = P.broken/held/breakout/pull · 5분 = E(재돌파 조건 충족 봉), 실패 = 그 봉의 저가(기존 무효화 기준) 아래로 마감. 장중에는 "마감" 대신 "지금"으로 적는다. [칸, 짧은 말, 자세히, 색, 표 안의 값] */
@@ -566,7 +566,7 @@
   }
   function stockHtml(x) {
     const s = x.s, H = x.H, S = x.S, I = intraday(s), open = MU.det.has(s.ticker), gIdx = H.gold.slice(0, 3).indexOf("on"), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length);
-    let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
+    let price = ""; try { price = `<b>${fmtPrice(s)}</b>${wonH(s, s.price)}<small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
     return `<article class="mu-stk" data-t="${E(s.ticker)}" data-k="${S.buy || ""}">
       <div class="mu-sh"><button type="button" class="nm" data-rankgoto="${E(s.ticker)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || s.ticker)}</span>${gIdx >= 0 ? SPK(15) : ""}${CV(" go")}</b><small data-noi18n>${E(s.ticker)}</small></button><div class="pr" data-noi18n>${price}</div></div>
       ${tlHtml(x)}${xBrief(x, S)}${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}
@@ -605,7 +605,7 @@
     return `<div class="gh">${SPK(20)}<b data-noi18n>${K(`황금신호 ${G.length}종목`, `${G.length} golden signal${G.length === 1 ? "" : "s"}`)}</b><span data-noi18n>${ds.join(" · ")}</span>${fvB("gold")}</div>
       <div class="gl">${G.map(x => {
         const s = x.s, S = x.S, t = s.ticker, c = x.on.gold.last === 0 ? cd.get(t) : null, open = MU.gs === t, I = intraday(s), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length), k = c ? tierKey(c.tier) : ["strict", "multi", "strong"].find(q => x.on[q]), R = xRows(S);
-        let price = ""; try { price = `<b>${fmtPrice(s)}</b><small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
+        let price = ""; try { price = `<b>${fmtPrice(s)}</b>${wonH(s, s.price)}<small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
         /* 기본: 이름·티커·현재가·등락률·교차 여부와 핵심 근거(+위험 신호). 나머지는 화살표를 눌렀을 때 전부 */
         return `<article class="mu-gs g2" data-t="${E(t)}"><div class="gn"><button type="button" class="nm" data-rankgoto="${E(t)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || t)}</span>${CV(" go")}</b><small data-noi18n>${E(t)}${x.on.gold.last > 0 ? K(` · ${md(dt(x))} 발생`, ` · fired ${md(dt(x))}`) : ""}</small></button><div class="pr" data-noi18n>${price}</div></div>
         <button type="button" class="gx mu-x" data-mu-gs="${E(t)}" aria-expanded="${open}" title="${E(K("오늘의 신호·과거 성적·일봉 펼치기", "Show today's signal, past results and daily chart"))}">${xLine(S, true)}</button>
