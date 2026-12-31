@@ -1,10 +1,10 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: chart-line;
-/* 지금이니? 아이폰 위젯 1.0.1 — 무료 앱 Scriptable에서 돌아간다.
+/* 지금이니? 아이폰 위젯 1.0.2 — 무료 앱 Scriptable에서 돌아간다.
    사이트를 읽기만 한다. 신호를 여기서 다시 계산하지 않고, 사이트 코드가 계산한 값을 그대로 옮긴다. 보내는 것은 없다.
    위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) */
-const VERSION = "1.0.1", HOUR = 36e5;
+const VERSION = "1.0.2", HOUR = 36e5;
 const SITE = "https://shouldibuythis.github.io/stock-signals/", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/";
 const SMALL = RAW + "backtest/widget.json";   // 이 작은 파일이 있으면 이것만 받는다. 없으면 사이트를 숨은 창에서 연다
 const UPDATE = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/claude/bear-market-winrate-analysis-2ysjph/widget/iphone/jigeumini.js";
@@ -73,7 +73,7 @@ function next(now) {
 
 // ── 색과 글자
 const PAL = { bg: ["#FFFFFF", "#161E2B"], well: ["#F3F6FB", "#222C3C"], ink: ["#191F28", "#F4F7FB"], sub: ["#6B7684", "#A3ADBE"], faint: ["#8A94A3", "#8793A7"], line: ["#E9EDF3", "#2C3749"], blue: ["#2F74E6", "#7FB2FF"],
-  gold: ["#8A6A00", "#EBC02B"], strict: ["#3576C7", "#7EB0EE"], multi: ["#13815D", "#46BD94"], strong: ["#567A1C", "#92BD47"], gb: ["#EBC02B", "#EBC02B"], sb: ["#3576C7", "#3576C7"], mb: ["#13815D", "#13815D"], rb: ["#92BD47", "#92BD47"], ib: ["#5B9BF0", "#6F9EE8"],
+  gold: ["#8A6A00", "#EBC02B"], strict: ["#3576C7", "#7EB0EE"], multi: ["#13815D", "#46BD94"], strong: ["#2C8003", "#69B83D"], gb: ["#EBC02B", "#EBC02B"], sb: ["#3576C7", "#3576C7"], mb: ["#13815D", "#13815D"], rb: ["#69B83D", "#69B83D"], ib: ["#5B9BF0", "#6F9EE8"],
   up: ["#E5484D", "#FF7A7A"], dn: ["#2F6FED", "#7FAAFF"], cau: ["#C9502F", "#F59A82"], pos: ["#1B7F55", "#5CCB98"], track: ["#E4E9F1", "#35425A"], cb: ["#E5825F", "#F08A74"], nb: ["#A9B4C4", "#6C7A90"], pb: ["#4FB388", "#4CC38A"], white: ["#FFFFFF", "#0F1622"] };
 const C = k => Color.dynamic(new Color(PAL[k][0]), new Color(PAL[k][1]));
 const FONT = { 4: "regularSystemFont", 5: "mediumSystemFont", 6: "semiboldSystemFont", 7: "boldSystemFont" };
