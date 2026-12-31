@@ -28,7 +28,7 @@ class HostActivity : Activity() {
     i.getStringExtra("set").orEmpty().split(";").filter { it.isNotBlank() }.forEach { s ->
       val (k, w, h, l) = s.split(",").map { it.trim().toInt() }
       if (x + w > full && x > 8) { x = 8; y += line + 10; line = 0 }
-      val id = host.allocateAppWidgetId(); val c = ComponentName(this, when (k) { 9 -> W9::class.java; 8 -> W8::class.java; 4 -> W4::class.java; else -> W2::class.java })
+      val id = host.allocateAppWidgetId(); val c = ComponentName(this, when (k) { 9 -> W9::class.java; 1 -> W1::class.java; 3 -> W3::class.java; 5 -> W5::class.java; 8 -> W8::class.java; 4 -> W4::class.java; else -> W2::class.java })
       Store.list(this, id, l == 1)
       val o = Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w); putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h); if (i.getBooleanExtra("sizes", true)) putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(w.toFloat(), h.toFloat()))) }
       if (!m.bindAppWidgetIdIfAllowed(id, c, o)) { Log.e("JGHOST", "bind refused"); return@forEach }

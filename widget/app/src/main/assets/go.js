@@ -25,6 +25,11 @@
     if (go === "stock") { gotoStock(tk, "overall"); return to(['.stock[data-tk="' + CSS.escape(tk) + '"]'], false, true); }
     if (go === "robot") { tab("help"); return to(['details[data-hx="robot"]'], true); }
     if (go === "econ") { tab("econ"); return to([".oe-brief", "#ecTab"]); }
+    if (go === "cal") {   /* 전체순위 → '실적' 정렬 = 실적 캘린더 */
+      tab("all"); var m = 0;
+      (function f() { var b = $('.cx-sorts [data-sort="hold"]'); if (b) { if (!b.classList.contains("on")) b.click(); } else if (m++ < 25) setTimeout(f, 200); })();
+      return to([".cx-cal"]);
+    }
     tab("theme");
     if (go === "signals") to([".mu-sig"]); else if (go === "brief") to([".mu-mkt"]); else if (go === "ai") to([".mu-ai", ".mu-mkt"]); else if (go === "theme") to([".tfx"]); else scrollTo(0, 0);
   })();

@@ -1,6 +1,6 @@
 #!/bin/bash
 # 빌드 → 접히는 가상 기기 켜기 → drive.py 시험 → 화면과 서명 전 APK를 로그로 내보내기 (lab-quick에서 실행)
-#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   SAVER=1 = 절전모드 시험   ·   TAPS=1 = 받는 도중에 또 누르기   ·   FULL=1 = 꽉 찬 위젯·작은 위젯의 종목 이름   ·   ONLY_BUILD=1 = 빌드만
+#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   SAVER=1 = 절전모드 시험   ·   TAPS=1 = 받는 도중에 또 누르기   ·   FULL=1 = 종합 전체·작은 위젯의 종목 이름   ·   FOCUS=1|2 = 신호 · 옵션·경제 · 실적 위젯   ·   ONLY_BUILD=1 = 빌드만
 set -u
 R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API;${KIND:-google_apis};x86_64"; B=$ANDROID_HOME/cmdline-tools/latest/bin
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -41,6 +41,8 @@ elif [ "${TAPS:-}" = 1 ]; then   # 받는 도중에 또 누르기 · 화면을 �
   timeout ${LIMIT:-1500} python3 widget/test/taps.py $R $R/$C $O "$@" 2>&1; E=$?
 elif [ "${FULL:-}" = 1 ]; then   # 꽉 찬 위젯과 작은 위젯의 등급별 종목 이름
   timeout ${LIMIT:-1500} python3 widget/test/full.py $R $R/$C $O "$@" 2>&1; E=$?
+elif [ -n "${FOCUS:-}" ]; then   # 신호 · 옵션·경제 · 실적 캘린더 위젯 (FOCUS=1 또는 2 — 반씩 나눠 돌린다)
+  timeout ${LIMIT:-1500} python3 widget/test/focus.py $R $R/$C $O --part=$FOCUS 2>&1; E=$?
 elif [ "${WHY:-}" = 1 ]; then   # 시스템이 다시 시작되는 까닭 가리기
   timeout ${LIMIT:-1500} python3 widget/test/why.py $R $R/$C $O 2>&1; E=$?
 else

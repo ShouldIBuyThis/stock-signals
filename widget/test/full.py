@@ -248,7 +248,7 @@ go('small-names', lambda u: next((x for x in u if x['id'] == 'n'), None), ['시�
 sh(f'am start -W -n {PK}/kr.jigeumini.widget.MainActivity')
 time.sleep(2)
 shot('39-app')
-tap(wait(lambda: find('꽉 찬 위젯 붙이기', ui()), 20))
+tap(wait(lambda: find('붙이기', ui(), 0, True), 20))
 b = wait(lambda: next((x for x in ui() if x['t'].lower() in ('add to home screen', 'add automatically', 'add')), None), 15)
 shot('39-pin')
 ok('꽉 찬 위젯 붙이기', bool(b), sh('logcat -d -t 600 | grep -iE "AddItem|pinItem|PinRequest|WidgetsModel" | tail -6')[-700:] if not b else '')

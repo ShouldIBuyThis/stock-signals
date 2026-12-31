@@ -9,7 +9,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 object Clock {
-  private val KST = ZoneId.of("Asia/Seoul"); private val IN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"); private val HM = DateTimeFormatter.ofPattern("HH:mm")
+  val KST: ZoneId = ZoneId.of("Asia/Seoul"); private val IN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"); private val HM = DateTimeFormatter.ofPattern("HH:mm")
 
   /** "2026-12-30 07:16 KST" → 밀리초 */
   fun gen(s: String) = runCatching { LocalDateTime.parse(s.take(16), IN).atZone(KST).toInstant().toEpochMilli() }.getOrNull()

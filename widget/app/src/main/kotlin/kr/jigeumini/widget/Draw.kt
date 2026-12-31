@@ -27,55 +27,61 @@ import kotlin.math.min
 /** 위젯 그리기. 크기에 맞는 모양을 고르고 저장된 값을 그대로 채운다.
  *  색은 이름으로만 넘겨 라이트·다크가 바뀌면 화면이 알아서 바꾼다(다시 받지 않음). */
 object Draw {
-  val KINDS = listOf(W9::class.java, W8::class.java, W4::class.java, W2::class.java)
+  val KINDS = listOf(W9::class.java, W1::class.java, W3::class.java, W5::class.java, W8::class.java, W4::class.java, W2::class.java)
+  /** 크기를 아직 모를 때와 미리 보기에 쓰는 크기 */
+  private fun size(k: Class<*>) = when (k) { W9::class.java -> SizeF(350f, 640f); W1::class.java -> SizeF(350f, 420f); W3::class.java, W5::class.java -> SizeF(350f, 520f); W8::class.java -> SizeF(350f, 420f); W4::class.java -> SizeF(350f, 200f); else -> SizeF(170f, 200f) }
   private fun ids(c: Context, k: Class<*>) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, k))!!
   fun placed(c: Context): List<Pair<Class<*>, Int>> = KINDS.flatMap { k -> ids(c, k).map { k to it } }
   fun none(c: Context) = KINDS.all { ids(c, it).isEmpty() }
-  /** 옵션·경제 요약까지 받아야 하는지 — 꽉 찬 위젯을 붙였을 때만 */
-  fun eco(c: Context) = ids(c, W9::class.java).isNotEmpty()
+  /** 옵션·경제 요약까지 받아야 하는지 — 종합 전체나 옵션·경제 위젯을 붙였을 때만 */
+  fun eco(c: Context) = ids(c, W9::class.java).isNotEmpty() || ids(c, W3::class.java).isNotEmpty()
 
   fun all(c: Context) { val m = AppWidgetManager.getInstance(c); val st = Store.state(c); placed(c).forEach { one(c, m, it.second, st) }; preview(c, m, st) }
   fun one(c: Context, m: AppWidgetManager, id: Int, st: St = Store.state(c)) {
-    val k = m.getAppWidgetInfo(id)?.provider?.className; val s = sizes(m.getAppWidgetOptions(id), k); val list = Store.list(c, id)
-    val v = s.associateWith { Look(c, st, it.width, it.height, list, k == W9::class.java.name).make() }
+    val n = m.getAppWidgetInfo(id)?.provider?.className; val k = KINDS.firstOrNull { it.name == n } ?: return; val s = sizes(m.getAppWidgetOptions(id), k); val list = Store.list(c, id)
+    val v = s.associateWith { Look(c, st, it.width, it.height, list, k, id).make() }
     m.updateAppWidget(id, if (v.size == 1) v.values.first() else RemoteViews(v))
   }
 
   /** 바탕화면이 알려 준 실제 크기(접은 화면·펼친 화면·가로)마다 따로 그린다 */
-  @Suppress("DEPRECATION") private fun sizes(o: Bundle, kind: String?): List<SizeF> {
+  @Suppress("DEPRECATION") private fun sizes(o: Bundle, kind: Class<*>): List<SizeF> {
     val a = o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().filter { it.width > 0 && it.height > 0 }
     if (a.isNotEmpty()) return a.distinct().take(8)
     val g = { k: String -> o.getInt(k).toFloat() }
     val b = listOf(SizeF(g(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), g(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)), SizeF(g(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH), g(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))).filter { it.width > 0 && it.height > 0 }
     if (b.isNotEmpty()) return b.distinct()
-    return listOf(when (kind) { W9::class.java.name -> SizeF(350f, 640f); W8::class.java.name -> SizeF(340f, 400f); W4::class.java.name -> SizeF(340f, 190f); else -> SizeF(165f, 190f) })
+    return listOf(size(kind))
   }
 
   /** 위젯 고르는 화면의 미리 보기도 실제 자료로(안드로이드 15 이상, 하루 한 번) */
   private fun preview(c: Context, m: AppWidgetManager, st: St) {
     if (Build.VERSION.SDK_INT < 35 || st.snap == null || st.old) return
-    val p = Store.sp(c); if (p.getString("pv", "") == st.snap.gen.take(10)) return
-    runCatching { listOf(SizeF(350f, 640f), SizeF(350f, 420f), SizeF(350f, 200f), SizeF(170f, 200f)).forEachIndexed { i, s -> if (i > 0 || st.snap.eco != null) m.setWidgetPreview(ComponentName(c, KINDS[i]), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false, i == 0).make()) }; p.edit().putString("pv", st.snap.gen.take(10)).apply() }
+    val p = Store.sp(c)
+    val v = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode.toString() + st.snap.gen.take(10) + (st.snap.eco != null)
+    if (p.getString("pv", "") == v) return
+    runCatching { KINDS.forEach { k -> val s = size(k); if (st.snap.eco != null || k != W9::class.java && k != W3::class.java) m.setWidgetPreview(ComponentName(c, k), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false, k).make()) }; p.edit().putString("pv", v).apply() }
   }
 }
 
-private class Look(val c: Context, val st: St, val w: Float, val h: Float, val list: Boolean, val full: Boolean = false) {
+internal class Look(val c: Context, val st: St, val w: Float, val h: Float, val list: Boolean, val kind: Class<*>, val id: Int = 0) {
+  private val full = kind == W9::class.java
   private val f = c.resources.configuration.fontScale.coerceIn(.95f, 1.12f)   // 글자 크기 설정을 따르되 칸을 넘지 않을 만큼만
-  private lateinit var r: RemoteViews
-  private val s get() = st.snap!!
+  lateinit var r: RemoteViews
+  val s get() = st.snap!!
   private val slim = w < 332   // 대형 두 칸(AI·로봇)을 나란히 놓으면 이름이 잘리는 폭
   private val pen = TextPaint().apply { typeface = Typeface.create(Typeface.DEFAULT, 600, false) }
   /** 글자 폭(dp) — 휴대전화에 설정된 글꼴 그대로 잰다 */
-  private fun len(x: CharSequence?, z: Float): Float { pen.textSize = z * f * 10; return pen.measureText(x?.toString() ?: "") / 10 }
+  fun len(x: CharSequence?, z: Float): Float { pen.textSize = z * f * 10; return pen.measureText(x?.toString() ?: "") / 10 }
   /** 글이 차지하는 높이(dp). 한글 글꼴은 전화기마다 줄 높이가 달라 그 전화기의 글꼴로 잰다 */
-  private fun tall(x: String?, z: Float, room: Float = 9999f, max: Int = 1, gap: Float = 1f): Float { if (x.isNullOrEmpty()) return 0f; pen.textSize = z * f * 10
+  fun tall(x: String?, z: Float, room: Float = 9999f, max: Int = 1, gap: Float = 1f): Float { if (x.isNullOrEmpty()) return 0f; pen.textSize = z * f * 10
     return StaticLayout.Builder.obtain(x, 0, x.length, pen, (room * 10).toInt().coerceAtLeast(10)).setIncludePad(false).setUseLineSpacingFromFallbacks(true).setLineSpacing(0f, gap).setMaxLines(max).build().let { it.getLineBottom(min(it.lineCount, max) - 1) / 10f } }
-  private fun lh(z: Float) = tall("가A1", z)
+  fun lh(z: Float) = tall("가A1", z)
   /** 칸을 넘으면 넘지 않을 만큼 글자를 줄인다 */
-  private fun fit(x: CharSequence?, z: Float, room: Float, min: Float = 10.5f): Float { val a = len(x, z); return if (a <= room - 1) z else (z * (room - 1) / a).coerceIn(min, z) }
+  fun fit(x: CharSequence?, z: Float, room: Float, min: Float = 10.5f): Float { val a = len(x, z); return if (a <= room - 1) z else (z * (room - 1) / a).coerceIn(min, z) }
 
   private var duo = R.layout.w_full2   // 펼친 화면 배치(full()이 빈 자리가 가장 적은 것으로 바꾼다)
   fun make(): RemoteViews {
+    if (st.snap != null) one()?.let { return it }
     val most = full && w >= 240 && h >= 380; val big = !most && w >= 240 && h >= 300; val wide = w >= 225
     r = RemoteViews(c.packageName, when { st.snap == null -> R.layout.w_load; most -> if (w >= 560) duo else R.layout.w_full; big -> if (list) R.layout.w_list else if (slim) R.layout.w_big2 else R.layout.w_big; wide -> if (list) R.layout.w_list4 else R.layout.w_tile4; else -> if (list) R.layout.w_list2 else R.layout.w_tile2 })
     r.setOnClickPendingIntent(android.R.id.background, go("home"))
@@ -84,20 +90,27 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     return r
   }
 
+  /** 한 가지에 집중하는 위젯 셋(Focus.kt) */
+  private fun one(): RemoteViews? {
+    val open = w >= 560
+    val (l, f) = when (kind) { W1::class.java -> R.layout.w_sig to { signals() }; W3::class.java -> (if (open) R.layout.w_eco2 else R.layout.w_eco) to { economy() }; W5::class.java -> (if (open) R.layout.w_cal2 else R.layout.w_cal) to { calendar() }; else -> return null }
+    r = RemoteViews(c.packageName, l); r.setOnClickPendingIntent(android.R.id.background, go(if (kind == W1::class.java) "signals" else if (kind == W3::class.java) "econ" else "cal")); head(kind == W1::class.java, true); f(); return r
+  }
+
   // ── 공통
-  private fun t(id: Int, x: CharSequence?, size: Float = 0f, ink: Int = 0, on: RemoteViews = r) { on.setTextViewText(id, x ?: "–"); if (size > 0) on.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * f); if (ink != 0) on.setColor(id, "setTextColor", ink) }
-  private fun show(id: Int, on: Boolean, off: Int = View.GONE) = r.setViewVisibility(id, if (on) View.VISIBLE else off)
-  private fun row(l: Int) = RemoteViews(c.packageName, l)
-  private fun go(to: String, ticker: String? = null): PendingIntent {
+  fun t(id: Int, x: CharSequence?, size: Float = 0f, ink: Int = 0, on: RemoteViews = r) { on.setTextViewText(id, x ?: "–"); if (size > 0) on.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * f); if (ink != 0) on.setColor(id, "setTextColor", ink) }
+  fun show(id: Int, on: Boolean, off: Int = View.GONE) = r.setViewVisibility(id, if (on) View.VISIBLE else off)
+  fun row(l: Int) = RemoteViews(c.packageName, l)
+  fun go(to: String, ticker: String? = null): PendingIntent {
     val u = Uri.Builder().scheme("jg").authority("go").appendPath(to).apply { if (ticker != null) appendQueryParameter("t", ticker) }.build()
     return PendingIntent.getActivity(c, 0, Intent(Intent.ACTION_VIEW, u, c, SiteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
-  private fun tap(id: Int, to: String) = r.setOnClickPendingIntent(id, go(to))
+  fun tap(id: Int, to: String) = r.setOnClickPendingIntent(id, go(to))
   private val again get() = PendingIntent.getBroadcast(c, 0, Intent(c, Tap::class.java).setAction("r"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   /** 절전모드로 막혔을 때: 앱을 열면 막히지 않으므로 앱에서 받는다 */
   private val open get() = PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).setAction("get").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-  private fun pct(v: Double?, d: Int = 2) = when { v == null -> "–"; abs(v) < .5 * Math.pow(10.0, -d.toDouble()) -> String.format(Locale.US, "%.${d}f%%", 0.0); else -> (if (v > 0) "+" else "−") + String.format(Locale.US, "%,.${d}f%%", abs(v)) }
-  private fun dir(v: Double?) = when { v == null || pct(v).startsWith("0") -> R.color.sub; v > 0 -> R.color.up; else -> R.color.dn }
+  fun pct(v: Double?, d: Int = 2) = when { v == null -> "–"; abs(v) < .5 * Math.pow(10.0, -d.toDouble()) -> String.format(Locale.US, "%.${d}f%%", 0.0); else -> (if (v > 0) "+" else "−") + String.format(Locale.US, "%,.${d}f%%", abs(v)) }
+  fun dir(v: Double?) = when { v == null || pct(v).startsWith("0") -> R.color.sub; v > 0 -> R.color.up; else -> R.color.dn }
   private fun dir(p: String) = when (p.firstOrNull()) { '+' -> R.color.up; '−', '-' -> R.color.dn; else -> R.color.sub }
 
   private fun head(hero: Boolean, wide: Boolean) {
@@ -119,7 +132,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   /** 값 흐리게. 바탕화면은 전에 그린 것 위에 덧그리므로, 정상으로 돌아올 때도 꼭 다시 적는다. */
   private fun fade(vararg v: Int) = v.forEach { r.setFloat(it, "setAlpha", if (st.old) .58f else 1f) }
   /** 이전 자료일 때: 값은 흐리게, 아래에 다시 받기 줄 */
-  private fun stale(room: Boolean, vararg dim: Int) {
+  fun stale(room: Boolean, vararg dim: Int) {
     val on = st.old && !st.busy
     fade(*dim)
     show(R.id.stale, on && room); if (!on) return
@@ -144,7 +157,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private fun grades(room: Float): String { val g = Grade.entries.filter { s.count(it) > 0 }.map { "${it.brief} ${s.count(it)}" }; val a = g.joinToString(" · ")
     return if (g.size < 3 || len(a, 12f) <= room) a else g.chunked(2).joinToString("\n") { it.joinToString(" · ") } }
   /** 신호 종류별 비율 막대. 돌려주는 값 = 신호 수 */
-  private fun bars(room: Float): Int { val on = Grade.entries.filter { s.count(it) > 0 }; val all = room - 3 * on.size; val sum = on.sumOf { s.count(it) }
+  fun bars(room: Float): Int { val on = Grade.entries.filter { s.count(it) > 0 }; val all = room - 3 * on.size; val sum = on.sumOf { s.count(it) }
     Grade.entries.forEach { g -> show(g.seg, g in on); if (g in on) r.setViewLayoutWidth(g.seg, (all * s.count(g) / sum).coerceAtLeast(4f), TypedValue.COMPLEX_UNIT_DIP) }; return sum }
 
   // ── 등급별 이름 줄: 황금 → 기회 → 정밀 → 매수
@@ -166,7 +179,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
       val v = row(R.layout.r_names); t(R.id.k, k.brief, z - 1, k.ink, v); v.setViewLayoutWidth(R.id.k, tag(z), TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, text, z, 0, v); r.addView(id, v) }
   }
   private fun nothing(): Boolean { val e = s.stocks.isEmpty(); show(R.id.rows, !e); show(R.id.none, e); if (e) t(R.id.none, "지금 켜진 신호가 없어요", 12.5f); return e }
-  private val regime get() = "미국 ${s.us ?: "–"} · 한국 ${s.kr ?: "–"}"
+  val regime get() = "미국 ${s.us ?: "–"} · 한국 ${s.kr ?: "–"}"
   /** 주도 테마 한 줄(미국 | 한국) */
   private fun themeLine(id: Int, room: Float) {
     r.removeAllViews(id); val v = row(R.layout.r_duo); val half = room / 2 - 8
@@ -220,7 +233,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     t(l, if (split) "$where 주도" else "$where 주도 테마", 11.5f); show(up, split); show(p, !split); t(up, v, z - 1, dir(v)); t(p, v, z, dir(v)); t(m, n, if (split) fit(n, z, room) else z) }
   private fun themes(half: Float) { theme(R.id.lu, R.id.qu, R.id.mu, R.id.pu, "미국", s.themeUs, half - 24); theme(R.id.lk, R.id.qk, R.id.mk, R.id.pk, "한국", s.themeKr, half - 24); tap(R.id.tu, "theme"); tap(R.id.tk, "theme") }
   private val themeHigh get() = 18 + lh(11.5f) + lh(13.5f)
-  private val staleHigh get() = if (st.old && !st.busy) 14 + lh(11.5f) else 0f
+  val staleHigh get() = if (st.old && !st.busy) 14 + lh(11.5f) else 0f
   private fun tileWide() {
     val z = if (h < 165) 12f else 12.5f; val room = w - 44; val warn = h >= 180 && staleHigh > 0; val all = h - 18 - 26 - 7 - 12 - (if (warn) staleHigh + 7 else 0f)
     val want = need(s.stocks, room, z); val tiles = want <= all - themeHigh - 7; val line = !tiles && h >= 130
@@ -257,7 +270,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p) + (if (duo == R.layout.w_full3 || duo == R.layout.w_full5) setOf(R.id.low) else setOf()) + (if (duo == R.layout.w_full4 || duo == R.layout.w_full5) setOf(R.id.two, R.id.ai_f) else setOf())
     val left = if (open) { val a = cut(h - 16 - eco[0], 0f) { it in right }
       // 그래도 남는 자리는 옵션·경제 칸 안의 간격으로 고르게 나눈다
-      if (e != null) (a / 4).coerceIn(0f, 14f).let { g -> listOf(R.id.obs to 7f, R.id.ec_g to 8f, R.id.ec_f to 6f).forEach { (k, m) -> r.setViewLayoutMargin(k, RemoteViews.MARGIN_TOP, m + g, TypedValue.COMPLEX_UNIT_DIP) } }
+      if (e != null) (a / 4).coerceIn(0f, 26f).let { g -> listOf(R.id.obs to 7f, R.id.ec_g to 8f, R.id.ec_f to 6f).forEach { (k, m) -> r.setViewLayoutMargin(k, RemoteViews.MARGIN_TOP, m + g, TypedValue.COMPLEX_UNIT_DIP) } }
       cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
     listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
     val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)

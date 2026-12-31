@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_box" android:clipToOutline="true" android:paddingLeft="8dp" android:paddingTop="8dp" android:paddingRight="8dp" android:paddingBottom="8dp">
+<LinearLayout android:id="@+id/hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_hero2" android:paddingLeft="14dp" android:paddingRight="12dp" android:paddingTop="9dp" android:paddingBottom="11dp">
+<LinearLayout android:id="@+id/hd" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView style="@style/T.X" android:id="@+id/hd_nm" android:textColor="@color/h_ink" android:text="지금이니?"/>
+<TextView style="@style/T.F" android:id="@+id/hd_tm" android:gravity="end" android:paddingStart="6dp" android:paddingEnd="7dp" android:layout_width="0dp" android:layout_weight="1" android:textColor="@color/h_time"/>
+<FrameLayout android:id="@+id/hd_rf" android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/rd_hero" android:contentDescription="새로고침">
+<ImageView android:id="@+id/hd_ic" android:layout_width="13dp" android:layout_height="13dp" android:layout_gravity="center" android:src="@drawable/ic_re_w" android:contentDescription="@null"/>
+<ProgressBar android:id="@+id/hd_pb" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:indeterminate="true" android:indeterminateTint="@color/h_ink" android:visibility="gone"/>
+</FrameLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/sum" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginBottom="8dp">
+<TextView style="@style/T.X" android:id="@+id/big" android:textSize="19dp" android:textColor="@color/h_ink" android:text="–"/>
+<TextView style="@style/T" android:id="@+id/side" android:gravity="end" android:textSize="12.5dp" android:textColor="@color/h_side" android:paddingStart="8dp" android:layout_width="0dp" android:layout_weight="1"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:id="@+id/bar0" android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/bar_gold" android:layout_marginEnd="3dp" android:contentDescription="@null"/>
+<ImageView android:id="@+id/bar1" android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/bar_strict" android:layout_marginEnd="3dp" android:contentDescription="@null"/>
+<ImageView android:id="@+id/bar2" android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/bar_multi" android:layout_marginEnd="3dp" android:contentDescription="@null"/>
+<ImageView android:id="@+id/bar3" android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/bar_strong" android:layout_marginEnd="3dp" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/sig" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:layout_weight="1" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:paddingLeft="13dp" android:paddingRight="13dp">
+<ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:clipToPadding="false" android:paddingTop="4dp" android:paddingBottom="6dp"/>
+<TextView style="@style/T.S" android:id="@+id/none" android:visibility="gone" android:gravity="center" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+</LinearLayout>
+<TextView style="@style/T.B" android:id="@+id/stale" android:textColor="@color/cau" android:textSize="11.5dp" android:background="@drawable/bg_cau" android:layout_width="match_parent" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:visibility="gone" android:layout_marginTop="6dp"/>
+</LinearLayout>

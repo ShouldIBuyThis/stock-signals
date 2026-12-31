@@ -15,7 +15,7 @@ object Net {
   const val RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/"
   private val WATCH = listOf(SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json")
 
-  /** 꽉 찬 위젯을 붙였을 때만 더 보는 파일(뉴스) */
+  /** 옵션·경제 요약이 있는 위젯을 붙였을 때만 더 보는 파일(뉴스) */
   private const val NEWS = RAW + "backtest/market_banner.json"
 
   private fun cm(c: Context) = c.getSystemService(ConnectivityManager::class.java)!!
@@ -30,8 +30,8 @@ object Net {
     return (URL(a).openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 25_000 }
   }
 
-  /** 파일이 바뀌었는지 표시(ETag)만 물어본다 — 약 2KB. 사이트 두 파일은 꼭 확인돼야 하고, 나머지는 못 물어보면 비워 둔다. */
-  fun tags(eco: Boolean): String = (if (eco) WATCH + NEWS else WATCH).mapIndexed { i, u ->
+  /** 파일이 바뀌었는지 표시(ETag)만 물어본다 — 약 2KB. 앱이 새 버전이면 새로 읽는 값이 있을 수 있어 앱 번호도 함께 적는다. 사이트 두 파일은 꼭 확인돼야 하고, 나머지는 못 물어보면 비워 둔다. */
+  fun tags(eco: Boolean): String = "${BuildConfig.VERSION_CODE}|" + (if (eco) WATCH + NEWS else WATCH).mapIndexed { i, u ->
     try { val h = open(u); h.requestMethod = "HEAD"; try { if (h.responseCode != 200) throw IOException("HTTP ${h.responseCode}"); (h.getHeaderField("ETag") ?: h.getHeaderField("Last-Modified") ?: "").removePrefix("W/") } finally { h.disconnect() } }
     catch (e: IOException) { if (i < 2) throw e; "?" }
   }.joinToString("|")

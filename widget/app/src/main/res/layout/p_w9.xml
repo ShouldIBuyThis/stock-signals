@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_card" android:clipToOutline="true" android:gravity="center" android:paddingLeft="16dp" android:paddingRight="16dp" android:paddingTop="14dp" android:paddingBottom="14dp">
+<TextView style="@style/T.X" android:textSize="16dp" android:text="종합 전체"/>
+<TextView style="@style/T.S" android:textSize="12.5dp" android:maxLines="3" android:gravity="center" android:lineSpacingMultiplier="1.2" android:layout_marginTop="7dp" android:text="신호 · 모의로봇 · AI\n옵션·경제 · 뉴스"/>
+</LinearLayout>

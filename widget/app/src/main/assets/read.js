@@ -58,7 +58,7 @@
     return { from: F ? F.start : null, asof: day ? day.d : null, days: F && F.days ? F.days.filter(function (d) { return d.eq; }).length : 0, qlive: day ? pc(day.eq.QQQ) : null, qback: num(b0.ixret) == null ? null : b0.ixret * 100, year: b0.frm || null, basof: L ? L.asof : null,
       list: ids.map(function (i) { var b = back["r" + i] || {}, a = (F.acc && F.acc[i]) || {}; return { i: i, n: F.names[i], live: day ? pc(day.eq[i]) : null, back: num(b.ret) == null ? null : b.ret * 100, held: (a.held || []).map(function (h) { return h.k; }) }; }) };
   }
-  /* 옵션·경제 초보자 화면 — '꽉 찬 위젯'을 붙였을 때만(window.__jgEco) 그 탭을 한 번 열고, 사이트가 그린 문장과 값을 그대로 옮긴다 */
+  /* 옵션·경제 초보자 화면 — '종합 전체'나 '옵션·경제' 위젯을 붙였을 때만(window.__jgEco) 그 탭을 한 번 열고, 사이트가 그린 문장과 값을 그대로 옮긴다 */
   function eco() {
     var h = qa("#ecTab .oe-hl span").map(tx).filter(Boolean); if (!h.length) return null;
     var rg = q("#ecTab .oe-brief .oe-rg"), day = /(\d+)\/(\d+)/.exec(tx(q("#ecTab .oe-hd .oe-d"))), ko = function (s) { return (/\(([^)]+)\)/.exec(s) || [])[1] || s; };
@@ -89,13 +89,21 @@
       e.nw = { d: w.date || null, g: top(w.g), m: top(w.m) }; return e;
     });
   }
+  /* 실적 캘린더 — 사이트 실적 탭과 같은 자료(종목마다 붙은 발표 날짜). 어제(미국 날짜)부터 뒤로만 옮긴다 */
+  function cal(A) {
+    var cs = state.data.calendar_status; if (!cs) return null;
+    var lo = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    return { ok: !!cs.ok, l: A.filter(function (s) { return s.earnings && /^\d{4}-\d\d-\d\d$/.test(s.earnings.date || "") && s.earnings.date >= lo; }).map(function (s) {
+      var e = s.earnings, kr = e.market === "KR"; return { t: s.ticker, n: s.name || s.ticker, d: e.date, w: kr ? "" : e.timing === "BMO" || e.timing === "AMC" ? e.timing : "", kr: kr, s: kr && e.estimated === false, h: !!s.earnings_hold };
+    }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.kr - b.kr || (a.t < b.t ? -1 : 1); }) };
+  }
   function read() {
     var M = window.__muKit, A = allStocks(), LV = { strong: "강세", neutral: "중립", caution: "주의", weak: "약세" };
     var S = signals(M, A), bs = tx(q(".mu-bs")), kr = A.filter(function (s) { return /\.K[SQ]$/.test(s.ticker) && s.market_level; })[0];
     var o = { ok: 1, v: 1, gen: state.data.generated_at || null, n: S.n, st: S.st,
       base: { us: (/미장 ([\d.]+)/.exec(bs) || [])[1] || null, kr: (/국장 ([\d.]+)/.exec(bs) || [])[1] || null },
       rg: { us: LV[(state.data.market || {}).level] || null, kr: LV[kr && kr.market_level] || null },
-      say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, ai: soft(function () { return ai(M); }), rb: null };
+      say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, cal: soft(function () { return cal(A); }), ai: soft(function () { return ai(M); }), rb: null };
     return Promise.all([json("backtest/robot-log.json", true).catch(function () { return null; }), json("backtest/robot-forward.json").catch(function () { return null; }), econ().catch(function () { return null; })])
       .then(function (r) { o.rb = soft(function () { return robots(r[0], r[1]); }); if (window.__jgEco) o.eco = r[2]; o.ms = Date.now() - t0; end(o); });
   }

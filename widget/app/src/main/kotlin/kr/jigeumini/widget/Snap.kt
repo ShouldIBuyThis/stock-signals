@@ -1,5 +1,6 @@
 package kr.jigeumini.widget
 
+import java.time.LocalDate
 import org.json.JSONObject
 
 /** 사이트의 네 신호. 표시 순서 = 사이트 순서.
@@ -28,6 +29,9 @@ class News(val name: String, val x: Double)
 /** 옵션·경제 초보자 화면의 요약 — 꽉 찬 위젯에만 쓴다 */
 class Eco(val day: String?, val phase: String?, val tone: String?, val head: List<String>, val sub: String?, val good: Watch?, val bad: Watch?, val gauges: List<Gauge>, val facts: List<Triple<String, String, String?>>,
   val newsDay: String?, val world: List<News>, val us: List<News>, val old: Boolean)
+/** 실적 발표 한 건. day = 미국 종목은 미국 날짜, 한국 종목은 한국 날짜 · time = BMO 장 시작 전, AMC 장 종료 후, 그 밖은 시간 미확인 · sure = 한국 종목의 확정일 */
+class Earn(val t: String, val name: String, val day: LocalDate, val time: String, val kr: Boolean, val sure: Boolean, val hold: Boolean)
+class Cal(val ok: Boolean, val list: List<Earn>)
 class Robots(val from: String?, val year: Int, val list: List<Robot>, val qLive: Double?, val qBack: Double?, val old: Boolean)
 
 /** 마지막으로 정상 수신한 사이트 값. 여기서 계산하는 것은 없다 — read.js가 옮겨 적은 그대로다. */
@@ -50,6 +54,7 @@ class Snap(j: JSONObject) {
     Robots(r.str("from"), r.optInt("year"), r.getJSONArray("list").objs().map { Robot(it.getString("n"), it.num("live"), it.num("back"), it.optJSONArray("held")?.length() ?: 0) }, r.num("qlive"), r.num("qback"), j.optBoolean("rbOld"))
   }
 
+  val cal: Cal? = j.optJSONObject("cal")?.let { a -> Cal(a.optBoolean("ok"), a.getJSONArray("l").objs().mapNotNull { e -> runCatching { Earn(e.getString("t"), e.getString("n"), LocalDate.parse(e.getString("d")), e.optString("w"), e.optBoolean("kr"), e.optBoolean("s"), e.optBoolean("h")) }.getOrNull() }) }
   val eco: Eco? = j.optJSONObject("eco")?.let { e ->
     fun ob(k: String) = e.optJSONObject(k)?.let { Watch(it.strs("n"), it.str("w")) }
     val w = e.optJSONObject("nw"); fun news(k: String) = w?.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getJSONArray(it) }.map { News(it.getString(0), it.getDouble(1)) } }.orEmpty()

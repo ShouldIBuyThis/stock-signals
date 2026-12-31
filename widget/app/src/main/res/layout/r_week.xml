@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/wk" android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal" android:baselineAligned="false">
+<LinearLayout android:id="@+id/dc0" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn0" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du0" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk0" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc1" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn1" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du1" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk1" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc2" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn2" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du2" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk2" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc3" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn3" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du3" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk3" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc4" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn4" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du4" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk4" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc5" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn5" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du5" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk5" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/dc6" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
+<TextView style="@style/T.B" android:id="@+id/dn6" android:textSize="13dp" android:gravity="center" android:layout_width="30dp" android:layout_height="22dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="5dp" android:orientation="horizontal" android:layout_marginTop="2dp" android:gravity="center">
+<ImageView android:id="@+id/du6" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_us" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dk6" android:layout_width="5dp" android:layout_height="5dp" android:background="@drawable/dot_kr" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:visibility="gone" android:contentDescription="@null"/>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

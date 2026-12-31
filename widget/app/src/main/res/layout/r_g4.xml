@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/gc" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center_vertical" android:background="@drawable/bg_tile" android:paddingLeft="13dp" android:paddingRight="13dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView style="@style/T.S" android:id="@+id/gk" android:textSize="11.5dp" android:layout_width="0dp" android:layout_weight="1"/>
+<TextView style="@style/T.F" android:id="@+id/gd" android:textSize="10dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView style="@style/T.X" android:id="@+id/gv" android:textSize="23dp"/>
+<TextView style="@style/T.B" android:id="@+id/gu" android:textSize="12.5dp" android:gravity="end" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="6dp"/>
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="4dp" android:background="@drawable/bar_well">
+<ImageView android:id="@+id/gf" android:layout_width="4dp" android:layout_height="match_parent" android:background="@drawable/bar_multi" android:contentDescription="@null"/>
+</FrameLayout>
+</LinearLayout>

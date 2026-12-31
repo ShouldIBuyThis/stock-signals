@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/sl" android:layout_width="match_parent" android:layout_height="31dp" android:orientation="horizontal" android:baselineAligned="false">
+<LinearLayout android:id="@+id/st1" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="horizontal" android:layout_weight="1" android:gravity="center_vertical">
+<TextView style="@style/T.B" android:id="@+id/sn1" android:textSize="14dp"/>
+<TextView style="@style/T.F" android:id="@+id/sk1" android:textSize="10.5dp" android:layout_marginStart="5dp" android:layout_width="0dp" android:layout_weight="1"/>
+<TextView style="@style/T" android:id="@+id/sp1" android:textSize="13.5dp" android:layout_marginStart="6dp"/>
+<TextView style="@style/T" android:id="@+id/sg1" android:textSize="13dp" android:layout_width="61dp" android:gravity="end"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/st2" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="horizontal" android:layout_weight="1" android:gravity="center_vertical" android:layout_marginStart="18dp">
+<TextView style="@style/T.B" android:id="@+id/sn2" android:textSize="14dp"/>
+<TextView style="@style/T.F" android:id="@+id/sk2" android:textSize="10.5dp" android:layout_marginStart="5dp" android:layout_width="0dp" android:layout_weight="1"/>
+<TextView style="@style/T" android:id="@+id/sp2" android:textSize="13.5dp" android:layout_marginStart="6dp"/>
+<TextView style="@style/T" android:id="@+id/sg2" android:textSize="13dp" android:layout_width="61dp" android:gravity="end"/>
+</LinearLayout>
+</LinearLayout>

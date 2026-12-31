@@ -9,7 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 
-/** 위젯 네 종류의 공통 동작. 저장된 자료로 바로 그리고, 자료가 없거나 오래됐을 때만 새로 확인한다. */
+/** 위젯 공통 동작. 저장된 자료로 바로 그리고, 자료가 없거나 오래됐을 때만 새로 확인한다. */
 open class Base : AppWidgetProvider() {
   override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
     val st = Store.state(c); ids.forEach { Draw.one(c, m, it, st) }; Plan.arm(c)
@@ -19,21 +19,30 @@ open class Base : AppWidgetProvider() {
   override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = Draw.one(c, m, id)
   override fun onDeleted(c: Context, ids: IntArray) { Store.drop(c, ids); if (Draw.none(c)) Plan.off(c) }
 }
-/** 꽉 찬 위젯: 처음 붙였을 때 옵션·경제 요약이 아직 없으면 바로 받는다 */
-class W9 : Base() {
+/** 다른 위젯에는 없는 자료(옵션·경제 요약, 실적 날짜)를 쓰는 위젯: 처음 붙였을 때 아직 없으면 바로 받는다 */
+abstract class More(private val has: (Snap) -> Boolean) : Base() {
   override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
     super.onUpdate(c, m, ids); val st = Store.state(c)
-    if (st.snap != null && st.snap.eco == null && !st.busy && System.currentTimeMillis() - st.failAt > 60_000L) Plan.now(c)
+    if (st.snap != null && !has(st.snap) && !st.busy && System.currentTimeMillis() - st.failAt > 60_000L) Plan.now(c)
   }
 }
+/** 종합 전체 */
+class W9 : More({ it.eco != null })
+/** 신호 집중 */
+class W1 : Base()
+/** 옵션·경제 집중 */
+class W3 : More({ it.eco != null })
+/** 실적 캘린더 집중 */
+class W5 : More({ it.cal != null })
 class W8 : Base()
 class W4 : Base()
 class W2 : Base()
 
-/** 새로고침 단추, 앱에서 위젯을 붙였을 때의 모양 지정 */
+/** 새로고침 단추, 앱에서 위젯을 붙였을 때의 모양 지정, 실적 달력의 날짜 고르기 */
 class Tap : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
     if (i.action == "r") { Plan.now(c); val w = goAsync(); Handler(Looper.getMainLooper()).postDelayed({ Plan.stuck(c); w.finish() }, 7000); return }
+    if (i.action == "day") { val p = i.data?.pathSegments.orEmpty(); val w = p.getOrNull(0)?.toIntOrNull() ?: return; Store.day(c, w, p.getOrNull(1)?.takeIf { it != "all" }); return Draw.one(c, AppWidgetManager.getInstance(c), w) }
     val id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
     if (i.action == "pin" && id != 0) { Store.list(c, id, i.getBooleanExtra("list", false)); Draw.one(c, AppWidgetManager.getInstance(c), id) }
   }

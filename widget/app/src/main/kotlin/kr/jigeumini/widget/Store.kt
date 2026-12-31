@@ -50,7 +50,10 @@ object Store {
 
   fun list(c: Context, id: Int) = sp(c).getBoolean("l$id", false)
   fun list(c: Context, id: Int, on: Boolean) = sp(c).edit().putBoolean("l$id", on).commit()
-  fun drop(c: Context, ids: IntArray) { val e = sp(c).edit(); ids.forEach { e.remove("l$it") }; e.apply() }
+  /** 실적 달력에서 고른 날짜(위젯마다) */
+  fun day(c: Context, id: Int) = sp(c).getString("d$id", null)
+  fun day(c: Context, id: Int, d: String?) = sp(c).edit().apply { if (d == null) remove("d$id") else putString("d$id", d) }.commit()
+  fun drop(c: Context, ids: IntArray) { val e = sp(c).edit(); ids.forEach { e.remove("l$it"); e.remove("d$it") }; e.apply() }
 }
 
 /** 나중에 정식 승인된 신호를 알림으로 보낼 때 쓸 자리. 지금은 아무 일도 하지 않고, 알림 권한도 요청하지 않는다. */
