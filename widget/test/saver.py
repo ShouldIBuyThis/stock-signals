@@ -107,7 +107,9 @@ if not OLD:
     print('PUT', sh(f'chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml; echo $?').strip())
     sh(f'am start -W -n {PK}/{APP}.MainActivity')
     time.sleep(3)
-    tap([x for x in ui() if '리스트형' in x['t']][-1])   # 붙인 위젯을 다시 그린다
+    us = ui()
+    low = max(x['b'][3] for x in us if x['b']) * .93      # 맨 아래 제스처 줄에 걸린 단추는 누르지 않는다
+    tap([x for x in us if '리스트형' in x['t'] and x['b'][3] < low][-1])   # 붙인 위젯을 다시 그린다
     time.sleep(2)
     home()
     n = find('앱에서 받기', ui())
