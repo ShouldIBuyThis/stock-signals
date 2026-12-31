@@ -38,12 +38,18 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     requireViewById<View>(R.id.go_site).setOnClickListener { startActivity(Intent(this, SiteActivity::class.java).setData(Uri.parse("jg://go/home"))) }
     requireViewById<View>(R.id.go_bat).setOnClickListener { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
     requireViewById<View>(R.id.go_web).setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Net.SITE))) } }
+    requireViewById<View>(R.id.up_go).setOnClickListener { fresh?.let { n -> Renew.go(this, n) { if (!isDestroyed) requireViewById<TextView>(R.id.up_s).text = it } } }
     val add = requireViewById<LinearLayout>(R.id.add)
     Draw.KINDS.forEach { k -> line(add, NAME[k]!!, getString(WHAT[k]!!), base(k) to { pin(k, false) }, if (one(k)) null else "리스트형" to { pin(k, true) }) }
   }
+  private var fresh: Renew.New? = null
+  /** 앱을 열 때마다 새 버전이 나왔는지 물어본다. 있을 때만 맨 위에 업데이트 칸이 보인다 */
+  private fun ask() { val v = requireViewById<TextView>(R.id.ver); val now = "버전 ${BuildConfig.VERSION_NAME}"; if (v.text.isEmpty()) v.text = now
+    Renew.check { n, ok -> if (isDestroyed) return@check; if (ok) fresh = n; val f = fresh; requireViewById<View>(R.id.up_box).visibility = if (f == null) View.GONE else View.VISIBLE; v.text = if (f != null) "$now · 새 버전 ${f.name}" else if (ok) "$now · 최신이에요" else now
+      if (f != null) { requireViewById<TextView>(R.id.up_t).text = "새 버전 ${f.name}이 나왔어요"; val old = Store.sp(this).getString("renew", null); requireViewById<TextView>(R.id.up_s).text = old ?: f.note.ifEmpty { "붙인 위젯은 그대로 있어요" }; if (old != null) Store.sp(this).edit().remove("renew").apply() } } }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i }
   override fun onResume() { super.onResume(); val get = intent?.action == "get"; if (get) intent = Intent(this, MainActivity::class.java)
-    Store.sp(this).registerOnSharedPreferenceChangeListener(this); show(); val s = Store.state(this); if (get || s.snap == null && !s.busy || !s.busy && System.currentTimeMillis() - s.okAt > 4 * HOUR) Plan.now(this) }
+    Store.sp(this).registerOnSharedPreferenceChangeListener(this); show(); ask(); val s = Store.state(this); if (get || s.snap == null && !s.busy || !s.busy && System.currentTimeMillis() - s.okAt > 4 * HOUR) Plan.now(this) }
   override fun onPause() { Store.sp(this).unregisterOnSharedPreferenceChangeListener(this); super.onPause() }
   override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { runOnUiThread { show() } }
 

@@ -15,6 +15,10 @@
   }
   function soft(f) { try { return f(); } catch (e) { return null; } }
 
+  /* 원화 — 사이트가 가격 옆에 그리는 것과 같은 함수의 결과에서 괄호만 뗀다. 여기서 환율을 곱하지 않는다. 한국 종목·환율 미확인이면 비워 둔다 */
+  function won(s) { return soft(function () { var m = typeof wonS === "function" && /\(([\d,]+원)\)/.exec(wonS(s, s.price)); return m ? m[1] : null; }); }
+  function rate(A) { return soft(function () { if (typeof fxAt !== "function") return null; var s = A.filter(isUsd)[0], o = s && fxAt(s.last_date); return o ? { d: o.d, r: o.r } : { d: null, r: null }; }); }
+
   function signals(M, A) {
     var all = q("[data-mu-all]"); if (all && !M.MU.all) all.click();   /* '더 보기' — 사이트의 목록 순서를 끝까지 읽으려고 */
     var kind = {}, n = { gold: 0, strict: 0, multi: 0, strong: 0 };
@@ -30,7 +34,7 @@
     var sum = KO.reduce(function (a, k) { return a + n[k]; }, 0), big = /(\d+)종목/.exec(tx(q(".mu-big"))), shown = big ? +big[1] : 0;
     if (sum !== shown || order.length !== sum) throw new Error("신호 개수 불일치 " + [sum, shown, order.length].join("/"));   /* 화면의 합계와 다르면 저장하지 않는다 */
     var by = {}; A.forEach(function (s) { by[s.ticker] = s; });
-    return { n: Object.assign({ all: sum }, n), st: order.map(function (t) { var s = by[t]; return { t: t, n: s.name || t, k: kind[t], p: fmtPrice(s), c: num(s.change_1d) }; }) };
+    return { n: Object.assign({ all: sum }, n), st: order.map(function (t) { var s = by[t]; return { t: t, n: s.name || t, k: kind[t], p: fmtPrice(s), w: won(s), c: num(s.change_1d) }; }) };
   }
   function themes() {
     var o = {};
@@ -100,7 +104,7 @@
   function read() {
     var M = window.__muKit, A = allStocks(), LV = { strong: "강세", neutral: "중립", caution: "주의", weak: "약세" };
     var S = signals(M, A), bs = tx(q(".mu-bs")), kr = A.filter(function (s) { return /\.K[SQ]$/.test(s.ticker) && s.market_level; })[0];
-    var o = { ok: 1, v: 1, gen: state.data.generated_at || null, n: S.n, st: S.st,
+    var o = { ok: 1, v: 1, gen: state.data.generated_at || null, n: S.n, st: S.st, fx: rate(A),
       base: { us: (/미장 ([\d.]+)/.exec(bs) || [])[1] || null, kr: (/국장 ([\d.]+)/.exec(bs) || [])[1] || null },
       rg: { us: LV[(state.data.market || {}).level] || null, kr: LV[kr && kr.market_level] || null },
       say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, cal: soft(function () { return cal(A); }), ai: soft(function () { return ai(M); }), rb: null };
@@ -114,7 +118,7 @@
     var on = false, late = Date.now() - t0;
     try { on = typeof state !== "undefined" && state.data && allStocks().length > 0 && window.__muKit && !!q(".mu-big"); } catch (e) {}
     if (on) {
-      var full = false; try { full = !!(window.__muKit.MU.eco && q(".mu-mk .mu-mid") && q(".tfx-hc") && TICKER_BT && SIGNAL_BT); } catch (e) {}
+      var full = false; try { full = !!(window.__muKit.MU.eco && q(".mu-mk .mu-mid") && q(".tfx-hc") && TICKER_BT && SIGNAL_BT && !(typeof FX_ST === "string" && FX_ST === "wait")); } catch (e) {}
       var now = qa(".mu-c3,.mu-list,.mu-big,.mu-mk .mu-mid,.tfx-hc").map(tx).join("|"); same = now === sig ? same + 1 : 0; sig = now;
       if (same >= 6 && (full || late > 20000)) {   /* 신호는 반드시, 나머지 자료는 20초까지 기다린다 */
         try { read().catch(function (e) { end({ ok: 0, e: String(e && e.message || e) }); }); } catch (e) { end({ ok: 0, e: String(e && e.message || e) }); }

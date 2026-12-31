@@ -38,10 +38,11 @@ class W8 : Base()
 class W4 : Base()
 class W2 : Base()
 
-/** 새로고침 단추, 앱에서 위젯을 붙였을 때의 모양 지정, 실적 달력의 날짜 고르기 */
+/** 새로고침 단추, 앱에서 위젯을 붙였을 때의 모양 지정, 실적 달력의 날짜 고르기, 앱 업데이트 결과 */
 class Tap : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
     if (i.action == "r") { Plan.now(c); val w = goAsync(); Handler(Looper.getMainLooper()).postDelayed({ Plan.stuck(c); w.finish() }, 7000); return }
+    if (i.action == "renew") return Renew.reply(c, i)
     if (i.action == "day") { val p = i.data?.pathSegments.orEmpty(); val w = p.getOrNull(0)?.toIntOrNull() ?: return; Store.day(c, w, p.getOrNull(1)?.takeIf { it != "all" }); return Draw.one(c, AppWidgetManager.getInstance(c), w) }
     val id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
     if (i.action == "pin" && id != 0) { Store.list(c, id, i.getBooleanExtra("list", false)); Draw.one(c, AppWidgetManager.getInstance(c), id) }

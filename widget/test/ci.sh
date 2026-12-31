@@ -1,6 +1,6 @@
 #!/bin/bash
 # 빌드 → 접히는 가상 기기 켜기 → drive.py 시험 → 화면과 서명 전 APK를 로그로 내보내기 (lab-quick에서 실행)
-#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   SAVER=1 = 절전모드 시험   ·   TAPS=1 = 받는 도중에 또 누르기   ·   FULL=1 = 종합 전체·작은 위젯의 종목 이름   ·   FOCUS=1|2 = 신호 · 옵션·경제 · 실적 위젯   ·   ONLY_BUILD=1 = 빌드만
+#   API=36 bash widget/test/ci.sh [--reboot]   ·   LIVE=1 = 실제 사이트 한 번 확인   ·   SAVER=1 = 절전모드 시험   ·   TAPS=1 = 받는 도중에 또 누르기   ·   FULL=1 = 종합 전체·작은 위젯의 종목 이름   ·   RENEW=1 = 앱 안 업데이트   ·   FOCUS=1|2 = 신호 · 옵션·경제 · 실적 위젯   ·   ONLY_BUILD=1 = 빌드만
 set -u
 R=$(pwd); O=/tmp/w; mkdir -p $O; API=${API:-36}; IMG="system-images;android-$API;${KIND:-google_apis};x86_64"; B=$ANDROID_HOME/cmdline-tools/latest/bin
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -10,6 +10,13 @@ pip install -q pillow
 (yes | $B/sdkmanager --install "$IMG" emulator platform-tools > $O/sdk.log 2>&1; echo "image $?") &
 (cd widget && gradle --no-daemon -q :app:assembleCheck :app:assembleRelease 2>&1 | grep -v '^$' | tail -40)
 wait
+if [ "${RENEW:-}" = 1 ]; then
+  mkdir -p $O/k; cp widget/app/build/outputs/apk/check/app-check.apk widget/app/build/outputs/apk/release/app-release-unsigned.apk $O/k/
+  (cd widget && gradle --no-daemon -q -Pvc=$(( $(grep -oP '\?: "\K\d+' app/build.gradle.kts) + 1 )) :app:assembleCheck 2>&1 | grep -v '^$' | tail -10)
+  cp widget/app/build/outputs/apk/check/app-check.apk $O/next.apk; cp $O/k/app-check.apk widget/app/build/outputs/apk/check/
+  keytool -genkeypair -keystore $O/f.p12 -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=f 2> /dev/null
+  $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner sign --ks $O/f.p12 --ks-pass pass:testtest --out $O/fake.apk $O/next.apk
+fi
 C=widget/app/build/outputs/apk/check/app-check.apk; A=widget/app/build/outputs/apk/release/app-release-unsigned.apk
 ls -l $C $A || exit 1
 sha256sum $A; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump badging $A | grep -E "package|sdkVersion|targetSdk|uses-permission|launchable"
@@ -43,6 +50,8 @@ elif [ "${FULL:-}" = 1 ]; then   # 꽉 찬 위젯과 작은 위젯의 등급별 
   timeout ${LIMIT:-1500} python3 widget/test/full.py $R $R/$C $O "$@" 2>&1; E=$?
 elif [ -n "${FOCUS:-}" ]; then   # 신호 · 옵션·경제 · 실적 캘린더 위젯 (FOCUS=1 또는 2 — 반씩 나눠 돌린다)
   timeout ${LIMIT:-1500} python3 widget/test/focus.py $R $R/$C $O --part=$FOCUS 2>&1; E=$?
+elif [ "${RENEW:-}" = 1 ]; then   # 앱 안 업데이트 단추: 다음 버전 시험판과 서명이 다른 시험판을 따로 만들어 끝까지 눌러 본다
+  timeout ${LIMIT:-900} python3 widget/test/renew.py $R $R/$C $O $O/next.apk $O/fake.apk 2>&1; E=$?
 elif [ "${WHY:-}" = 1 ]; then   # 시스템이 다시 시작되는 까닭 가리기
   timeout ${LIMIT:-1500} python3 widget/test/why.py $R $R/$C $O 2>&1; E=$?
 else

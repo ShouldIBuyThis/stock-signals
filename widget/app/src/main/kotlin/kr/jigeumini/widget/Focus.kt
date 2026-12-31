@@ -36,15 +36,17 @@ internal fun Look.signals() {
   Grade.entries.forEach { g -> val x = s.stocks.filter { it.grade == g }; if (x.isEmpty()) return@forEach
     o += row(R.layout.r_sec).also { v -> v.setInt(R.id.sc_b, "setBackgroundResource", g.bar); t(R.id.sc_n, g.full, 12.5f, g.ink, v); t(R.id.sc_c, "${x.size}", 12.5f, 0, v); v.setOnClickFillInIntent(R.id.sc, jump("signals")) }
     x.chunked(if (spread) 2 else 1).forEach { p -> o += row(R.layout.r_sig).also { v ->
-      cell(v, p[0], half, R.id.st1, R.id.sn1, R.id.sk1, R.id.sp1, R.id.sg1); v.setViewVisibility(R.id.st2, if (!spread) View.GONE else if (p.size > 1) View.VISIBLE else View.INVISIBLE)
-      if (p.size > 1) cell(v, p[1], half, R.id.st2, R.id.sn2, R.id.sk2, R.id.sp2, R.id.sg2) } } }
+      if (p.any { it.won != null }) v.setViewLayoutHeight(R.id.sl, maxOf(34f, pair(13.5f, 10f) + 1), DP)
+      cell(v, p[0], half, R.id.st1, R.id.sn1, R.id.sk1, R.id.sp1, R.id.sw1, R.id.sg1); v.setViewVisibility(R.id.st2, if (!spread) View.GONE else if (p.size > 1) View.VISIBLE else View.INVISIBLE)
+      if (p.size > 1) cell(v, p[1], half, R.id.st2, R.id.sn2, R.id.sk2, R.id.sp2, R.id.sw2, R.id.sg2) } } }
   if (s.baseUs != null || s.baseKr != null) o += note("가격은 종가 · " + listOfNotNull(s.baseUs?.let { "미국 $it" }, s.baseKr?.let { "한국 $it" }).joinToString(" · "))
+  if (s.fxRate != null) o += note("원화는 ${Clock.md(s.fxDay)} 고시환율 · 1달러 ${String.format(java.util.Locale.US, "%,.1f", s.fxRate)}원") else if (s.fxNo) o += note("원화는 환율 자료 미확인")
   fill(R.id.list, o)
   tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); stale(true, R.id.sum, R.id.bar, R.id.list)
 }
-private fun Look.cell(v: RemoteViews, x: Stock, room: Float, box: Int, nm: Int, code: Int, price: Int, chg: Int) {
-  val left = room - 61 - 6 - len(x.price, 13.5f); val z = fit(x.name, 14f, left, 11f); val k = if (x.short == x.t && left - len(x.name, z) - 5 > len(x.t, 10.5f) + 1) x.t else ""
-  t(nm, x.name, z, 0, v); v.setViewLayoutWidth(nm, minOf(len(x.name, z) + 1, left), DP); t(code, k, 10.5f, 0, v); t(price, x.price, 13.5f, 0, v); t(chg, pct(x.chg), 13f, dir(x.chg), v); v.setOnClickFillInIntent(box, jump("stock", x.t))
+private fun Look.cell(v: RemoteViews, x: Stock, room: Float, box: Int, nm: Int, code: Int, price: Int, won: Int, chg: Int) {
+  val left = room - 61 - 6 - maxOf(len(x.price, 13.5f), len(x.won, 10f)); val z = fit(x.name, 14f, left, 11f); val k = if (x.short == x.t && left - len(x.name, z) - 5 > len(x.t, 10.5f) + 1) x.t else ""
+  t(nm, x.name, z, 0, v); v.setViewLayoutWidth(nm, minOf(len(x.name, z) + 1, left), DP); t(code, k, 10.5f, 0, v); t(price, x.price, 13.5f, 0, v); t(won, x.won ?: "", 10f, 0, v); v.setViewVisibility(won, if (x.won == null) View.GONE else View.VISIBLE); t(chg, pct(x.chg), 13f, dir(x.chg), v); v.setOnClickFillInIntent(box, jump("stock", x.t))
 }
 
 // ── 옵션·경제 집중: 시장 요약 · 공포·탐욕 게이지 · 뉴스 보도량(자리가 되면 관찰 테마와 지표까지)

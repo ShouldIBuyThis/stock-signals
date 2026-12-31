@@ -13,7 +13,7 @@ import java.net.URL
 object Net {
   const val SITE = "https://shouldibuythis.github.io/stock-signals/"
   const val RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/"
-  private val WATCH = listOf(SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json")
+  private val WATCH = listOf(SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json", RAW + "backtest/fx.json")
 
   /** 옵션·경제 요약이 있는 위젯을 붙였을 때만 더 보는 파일(뉴스) */
   private const val NEWS = RAW + "backtest/market_banner.json"
@@ -26,7 +26,7 @@ object Net {
 
   /** 시험판에서만 시험 서버로 바꾼다. 배포판은 MIRROR가 비어 있어 항상 실제 사이트다. */
   private fun open(u: String): HttpURLConnection {
-    val m = BuildConfig.MIRROR; val a = if (m.isEmpty()) u else u.replace(SITE, m).replace(RAW, m)
+    val m = BuildConfig.MIRROR; val a = if (m.isEmpty()) u else u.replace(SITE, m).replace(RAW, m).replace(Renew.AT, m + "dist/")
     return (URL(a).openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 25_000 }
   }
 
@@ -36,6 +36,7 @@ object Net {
     catch (e: IOException) { if (i < 2) throw e; "?" }
   }.joinToString("|")
 
+  fun bytes(u: String, most: Int): ByteArray { val h = open(u); try { if (h.responseCode != 200) throw IOException("HTTP ${h.responseCode}"); val o = java.io.ByteArrayOutputStream(); h.inputStream.use { s -> val b = ByteArray(16384); while (o.size() <= most) { val n = s.read(b); if (n < 0) break; o.write(b, 0, n) } }; return o.toByteArray() } finally { h.disconnect() } }
   fun text(u: String): String { val h = open(u); try { if (h.responseCode != 200) throw IOException("HTTP ${h.responseCode}"); return h.inputStream.bufferedReader().use { it.readText() } } finally { h.disconnect() } }
 
   /** 시험판: 숨은 창의 요청을 시험 서버로 넘긴다 */

@@ -2,6 +2,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/r" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_weight="1">
 <TextView style="@style/T.B" android:id="@+id/kd" android:textSize="11dp" android:layout_width="50dp"/>
 <TextView style="@style/T.B" android:id="@+id/nm" android:layout_width="0dp" android:layout_weight="1"/>
-<TextView style="@style/T" android:id="@+id/pr" android:layout_marginStart="9dp"/>
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end" android:layout_marginStart="9dp">
+<TextView style="@style/T" android:id="@+id/pr"/>
+<TextView style="@style/T.F" android:id="@+id/pw" android:textSize="10dp" android:visibility="gone"/>
+</LinearLayout>
 <TextView style="@style/T" android:id="@+id/ch" android:layout_width="61dp" android:gravity="end"/>
 </LinearLayout>

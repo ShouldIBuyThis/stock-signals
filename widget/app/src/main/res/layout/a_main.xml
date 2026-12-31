@@ -2,6 +2,13 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/page" android:clipToPadding="false">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingLeft="16dp" android:paddingTop="14dp" android:paddingRight="16dp" android:paddingBottom="28dp">
 <TextView style="@style/A" android:textSize="22sp" android:textFontWeight="700" android:layout_marginTop="10dp" android:layout_marginLeft="4dp" android:text="지금이니? 위젯"/>
+<LinearLayout android:id="@+id/up_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="14dp" android:paddingRight="14dp" android:paddingBottom="14dp" android:visibility="gone">
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+<TextView style="@style/A.H" android:id="@+id/up_t"/>
+<TextView style="@style/A.S" android:id="@+id/up_s" android:layout_marginTop="3dp"/>
+</LinearLayout>
+<TextView style="@style/Btn.Main" android:id="@+id/up_go" android:layout_marginLeft="10dp" android:text="업데이트"/>
+</LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_panel" android:layout_marginTop="12dp" android:paddingLeft="18dp" android:paddingTop="16dp" android:paddingRight="18dp" android:paddingBottom="16dp">
 <TextView style="@style/A.H" android:id="@+id/st1"/>
 <TextView style="@style/A.S" android:id="@+id/st2" android:layout_marginTop="4dp"/>
@@ -35,5 +42,6 @@
 <TextView style="@style/Btn" android:id="@+id/go_web" android:text="브라우저로 사이트 열기"/>
 </LinearLayout>
 </LinearLayout>
+<TextView style="@style/A.S" android:id="@+id/ver" android:layout_marginTop="14dp" android:layout_marginLeft="4dp"/>
 </LinearLayout>
 </ScrollView>

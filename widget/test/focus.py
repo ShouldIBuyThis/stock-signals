@@ -71,9 +71,32 @@ if not p:
     print(sh('logcat -d -t 400 | grep -iE "jigeumini|chromium|AndroidRuntime" | tail -60'))
     sys.exit(1)
 S = json.loads(p['snap'])
-ok('신호·실적 위젯은 옵션·경제를 받지 않음', not S.get('eco') and net(s0)[2] == 4, net(s0))
+ok('신호·실적 위젯은 옵션·경제를 받지 않음', not S.get('eco') and net(s0)[2] == 5, net(s0))
 time.sleep(1.5)
 name = lambda us: [x['t'] for x in us if x['id'] in ('sn1', 'sn2')]
+
+
+def won_table():
+    """원화를 위젯과 따로 계산한다: 저장소의 가격 × 그 가격 날짜의 고시환율(없으면 직전 고시일)"""
+    fx, sig = (json.load(open(os.path.join(sys.argv[1], f), encoding='utf8')) for f in ('backtest/fx.json', 'signals.json'))
+    d, by = D.date.fromisoformat(fx['start']), {}
+    for v in fx['v']:
+        by[d] = v
+        d += D.timedelta(3 if d.weekday() == 4 else 1)
+    out = {}
+    for q in [x for v in sig.values() if isinstance(v, list) for x in v if isinstance(x, dict) and x.get('ticker')]:
+        if q.get('price') and q.get('last_date') and not q['ticker'].endswith(('.KS', '.KQ')):
+            d = D.date.fromisoformat(q['last_date'])
+            while not by.get(d):
+                d -= D.timedelta(1)
+            out[q['ticker']] = f"{int(q['price'] * by[d] + .5):,}원"
+    return out
+
+
+WON = won_table()
+US = [s for s in S['st'] if s['p'].startswith('$')]
+ok('원화 = 가격 × 그 날짜 환율', bool(US) and all(s['w'] == WON.get(s['t']) for s in US), [(s['t'], s.get('w'), WON.get(s['t'])) for s in US if s['w'] != WON.get(s['t'])][:3])
+ok('한국 종목에는 원화를 더 붙이지 않음', all(not s.get('w') for s in S['st'] if not s['p'].startswith('$')))
 many = lambda z: z.update(st=(lambda o: o[::-1])([dict(z['st'][0], t=f'{"GSMB"[ORDER.index(g)]}{chr(65 + i)}{"XYZ"[i % 3]}', n=f'{"GSMB"[ORDER.index(g)]}{chr(65 + i)}{"XYZ"[i % 3]} 홀딩스', k=g) for g, m in (('gold', 4), ('strict', 7), ('multi', 16), ('strong', 21)) for i in range(m)]), n=dict(gold=4, strict=7, multi=16, strong=21, all=48))
 
 if '1' in PART:
@@ -93,6 +116,10 @@ if '1' in PART:
         shot(f'41-sig-{i + 1}')
         if i in (0, 3):
             every(b, S)
+            board(b)
+            got = scroll(lambda us: [x['t'] for x in us if x['id'] in ('sw1', 'sw2')])
+            want = [s['w'] for g in ORDER for s in S['st'] if s['k'] == g and s['w']]
+            ok(b + ' · 화면의 원화가 저장된 값과 같음', got == want, f'{len(got)}/{len(want)} {got[:3]}')
     have = [FULL_NAME[g] for g in ORDER if any(s['k'] == g for s in S['st'])]
     board('1,380,690,0')
     ok('신호 집중 · 묶음 제목 순서', [x['t'] for x in mine() if x['id'] == 'sc_n'] == have[:len([x for x in mine() if x['id'] == 'sc_n'])], have)

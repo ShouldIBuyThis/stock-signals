@@ -86,7 +86,7 @@ if not p:
     sys.exit(1)
 S = json.loads(p['snap'])
 print('NET 작은 위젯만', net(s0), 'eco' in S)
-ok('작은 위젯만 있으면 옵션·경제는 안 받음', not S.get('eco') and net(s0)[2] == 4, net(s0))
+ok('작은 위젯만 있으면 옵션·경제는 안 받음', not S.get('eco') and net(s0)[2] == 5, net(s0))
 time.sleep(1.5)
 check('중형·소형', S, False)
 shot('31-small')

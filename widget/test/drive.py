@@ -307,7 +307,7 @@ else:
     tap(again(us))
     p2 = wait(lambda: (lambda x: x if x.get('ok', 0) > before else None)(prefs()), 40)
     n = net(s1)
-    ok('바뀐 것 없으면 받지 않음', bool(p2) and n[3] == 0 and n[2] == 4, f'요청 {n}')
+    ok('바뀐 것 없으면 받지 않음', bool(p2) and n[3] == 0 and n[2] == 5, f'요청 {n}')
     if not p2:
         look('새로고침 뒤 응답 없음')
         print('PREFS', {k: v for k, v in prefs().items() if k != 'snap'}, re.findall(r'JOB #\S+/(\d+)', sh('dumpsys jobscheduler ' + PK)), sh('dumpsys jobscheduler ' + PK + ' | grep -iE "unsatisfied|quota|bucket" | head -8'))

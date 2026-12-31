@@ -141,17 +141,22 @@ internal class Look(val c: Context, val st: St, val w: Float, val h: Float, val 
   }
   private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, if (st.held != null) open else again) }
 
+  /** 달러 가격 아래에 원화를 한 줄 더 적는지 */
+  private val wons get() = s.stocks.any { it.won != null }
+  /** 가격과 원화 두 줄이 눌리지 않는 줄 높이 */
+  fun pair(a: Float, b: Float) = lh(a) + lh(b) + 3
   private fun stocks(layout: Int, high: Float, wide: Float = w - 36, only: Int? = null, each: Float = 0f) {
     val slim = wide < 296; val narrow = wide < 309
-    r.removeAllViews(R.id.rows); val k = only ?: (high / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9)
+    r.removeAllViews(R.id.rows); val one = if (slim) 23.5f else 29f; val wz = if (narrow) 9.5f else 10f
+    val k = only ?: (high / if (wons) maxOf(one, pair(if (narrow) 12.5f else 13.5f, wz)) else one).toInt().coerceIn(1, 9)
     show(R.id.rows, s.stocks.isNotEmpty()); show(R.id.none, s.stocks.isEmpty())
     if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 신호가 없어요", 13f)
     val bar = layout == R.layout.r_stock; val zp = if (narrow) 12.5f else 13.5f; val zc = if (narrow) 12f else 13f; val chg = if (slim) 54f else 61f
     s.stocks.take(k).forEach { x -> val v = row(layout); val kind = if (bar) x.grade.brief else x.grade.full
       if (bar) v.setInt(R.id.dot, "setBackgroundResource", x.grade.bar); if (each > 0) v.setViewLayoutHeight(R.id.r, each, TypedValue.COMPLEX_UNIT_DIP)
-      val room = wide - 9 - chg - len(x.price, zp) - if (bar) 19 + len(kind, 10.5f) else 50f
+      val room = wide - 9 - chg - maxOf(len(x.price, zp), len(x.won, wz)) - if (bar) 19 + len(kind, 10.5f) else 50f
       t(R.id.nm, x.name, fit(x.name, if (narrow) 13f else 14f, room, 11f), 0, v); t(R.id.kd, kind, if (bar) 10.5f else 11f, x.grade.ink, v)
-      t(R.id.pr, x.price, zp, 0, v); t(R.id.ch, pct(x.chg), zc, dir(x.chg), v); v.setViewLayoutWidth(R.id.ch, chg, TypedValue.COMPLEX_UNIT_DIP)
+      t(R.id.pr, x.price, zp, 0, v); t(R.id.pw, x.won ?: "", wz, 0, v); v.setViewVisibility(R.id.pw, if (x.won == null) View.GONE else View.VISIBLE); t(R.id.ch, pct(x.chg), zc, dir(x.chg), v); v.setViewLayoutWidth(R.id.ch, chg, TypedValue.COMPLEX_UNIT_DIP)
       v.setOnClickPendingIntent(R.id.r, go("stock", x.t)); r.addView(R.id.rows, v) }
   }
   private fun grades(room: Float): String { val g = Grade.entries.filter { s.count(it) > 0 }.map { "${it.brief} ${s.count(it)}" }; val a = g.joinToString(" · ")
@@ -275,9 +280,9 @@ internal class Look(val c: Context, val st: St, val w: Float, val h: Float, val 
     listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
     val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)
     if (c.packageName.endsWith(".check")) android.util.Log.i("JGFIT", "${w.toInt()}x${h.toInt()} sig=${left.toInt()} hero=${hero.toInt()} eco=${(eco[0] + listOf(R.id.ec_f, R.id.opw, R.id.ec_p).filter { it !in gone }.sumOf { size[it]!!.toDouble() }).toInt()} nw=${news.toInt()} two=${tw.toInt()} low=${th.toInt()} want=${want.toInt()} duo=${listOf(R.layout.w_full2, R.layout.w_full3, R.layout.w_full4, R.layout.w_full5).indexOf(duo) + 2}")   // 시험판에서만: 잰 높이와 실제 높이 대조
-    if (!nothing()) { val n = s.stocks.size
-      val k = (min(n, 18) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
-      show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(if (open) 34f else 30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
+    if (!nothing()) { val n = s.stocks.size; val u = if (wons) pair(if (room < 309) 12.5f else 13.5f, if (room < 309) 9.5f else 10f) else 24f
+      val k = (min(n, 18) downTo 0).firstOrNull { it * u + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
+      show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(maxOf(if (open) 34f else 30f, u), (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * u, z) } else show(R.id.rest, false)
     if (R.id.low !in gone) themes((col - 7) / 2)
     tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); tap(R.id.sig, "signals"); tap(R.id.eco, "econ"); tap(R.id.nw, "econ"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot")
     stale(true, R.id.sum, R.id.bar, R.id.sig, R.id.eco, R.id.nw, R.id.low, R.id.two, R.id.mini)

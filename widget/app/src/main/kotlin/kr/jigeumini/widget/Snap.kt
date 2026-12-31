@@ -14,7 +14,8 @@ enum class Grade(val key: String, val full: String, val brief: String, val ink: 
   companion object { fun of(k: String) = entries.firstOrNull { it.key == k } }
 }
 
-class Stock(val t: String, val name: String, val grade: Grade, val price: String, val chg: Double?) {
+/** won = 사이트가 달러 가격 옆에 적는 원화(가격 날짜의 고시환율). 한국 종목이나 환율 미확인이면 null */
+class Stock(val t: String, val name: String, val grade: Grade, val price: String, val chg: Double?, val won: String?) {
   /** 작은 칸용: 미국 종목은 티커, 한국 종목은 이름(숫자 코드는 알아보기 어려워서) */
   val short get() = if (t.all { it.isLetter() || it == '-' }) t else name
 }
@@ -40,10 +41,12 @@ class Snap(j: JSONObject) {
   private val n = j.getJSONObject("n")
   val all = n.optInt("all")
   fun count(g: Grade) = n.optInt(g.key)
-  val stocks = j.getJSONArray("st").objs().mapNotNull { s -> Grade.of(s.optString("k"))?.let { Stock(s.getString("t"), s.getString("n"), it, s.optString("p"), s.num("c")) } }.sortedBy { it.grade }   // 황금 → 기회 → 정밀 → 매수, 같은 등급 안에서는 사이트 순서
+  val stocks = j.getJSONArray("st").objs().mapNotNull { s -> Grade.of(s.optString("k"))?.let { Stock(s.getString("t"), s.getString("n"), it, s.optString("p"), s.num("c"), s.str("w")) } }.sortedBy { it.grade }   // 황금 → 기회 → 정밀 → 매수, 같은 등급 안에서는 사이트 순서
   val us = j.optJSONObject("rg")?.str("us"); val kr = j.optJSONObject("rg")?.str("kr")
   val baseUs = j.optJSONObject("base")?.str("us"); val baseKr = j.optJSONObject("base")?.str("kr")
   val say = j.str("say")
+  /** 원화에 쓴 환율: 날짜(YYYY-MM-DD)와 1달러의 원. 환율을 못 받았으면 fxNo */
+  val fxDay = j.optJSONObject("fx")?.str("d"); val fxRate = j.optJSONObject("fx")?.num("r"); val fxNo = !j.isNull("fx") && fxDay == null
   val themeUs = themes(j, "us"); val themeKr = themes(j, "kr")
   val ai: Ai? = j.optJSONObject("ai")?.let { a ->
     val v = a.optJSONObject("live"); val l = a.optJSONObject("last")
