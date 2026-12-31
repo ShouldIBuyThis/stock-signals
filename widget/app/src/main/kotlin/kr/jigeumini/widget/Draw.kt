@@ -252,16 +252,19 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     // 펼친 화면: 주도 테마와 AI·로봇을 어느 쪽에 두어야 양쪽 빈 자리가 가장 적은지 재서 고른다
     val th = size[R.id.low]!!; val tw = ai[0] + ai[1]; val free = h - 16 - eco.sum() - news
     if (open) { val best = listOf(R.layout.w_full2 to 0f, R.layout.w_full3 to th, R.layout.w_full4 to tw, R.layout.w_full5 to th + tw).filter { it.second <= maxOf(0f, free) }
-        .minBy { maxOf(free - it.second, sig - (th + tw - it.second) - min(s.stocks.size, 18) * 30f) }.first
+        .minBy { maxOf(free - it.second, sig - (th + tw - it.second) - min(s.stocks.size, 18) * 34f) }.first
       if (best != duo) { duo = best; make(); return } }
     val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p) + (if (duo == R.layout.w_full3 || duo == R.layout.w_full5) setOf(R.id.low) else setOf()) + (if (duo == R.layout.w_full4 || duo == R.layout.w_full5) setOf(R.id.two, R.id.ai_f) else setOf())
-    val left = if (open) { cut(h - 16 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
+    val left = if (open) { val a = cut(h - 16 - eco[0], 0f) { it in right }
+      // 그래도 남는 자리는 옵션·경제 칸 안의 간격으로 고르게 나눈다
+      if (e != null) (a / 4).coerceIn(0f, 14f).let { g -> listOf(R.id.obs to 7f, R.id.ec_g to 8f, R.id.ec_f to 6f).forEach { (k, m) -> r.setViewLayoutMargin(k, RemoteViews.MARGIN_TOP, m + g, TypedValue.COMPLEX_UNIT_DIP) } }
+      cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
     listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
     val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)
     if (c.packageName.endsWith(".check")) android.util.Log.i("JGFIT", "${w.toInt()}x${h.toInt()} sig=${left.toInt()} hero=${hero.toInt()} eco=${(eco[0] + listOf(R.id.ec_f, R.id.opw, R.id.ec_p).filter { it !in gone }.sumOf { size[it]!!.toDouble() }).toInt()} nw=${news.toInt()} two=${tw.toInt()} low=${th.toInt()} want=${want.toInt()} duo=${listOf(R.layout.w_full2, R.layout.w_full3, R.layout.w_full4, R.layout.w_full5).indexOf(duo) + 2}")   // 시험판에서만: 잰 높이와 실제 높이 대조
     if (!nothing()) { val n = s.stocks.size
       val k = (min(n, 18) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
-      show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
+      show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(if (open) 34f else 30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
     if (R.id.low !in gone) themes((col - 7) / 2)
     tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); tap(R.id.sig, "signals"); tap(R.id.eco, "econ"); tap(R.id.nw, "econ"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot")
     stale(true, R.id.sum, R.id.bar, R.id.sig, R.id.eco, R.id.nw, R.id.low, R.id.two, R.id.mini)
@@ -320,8 +323,8 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     t(R.id.rb_t, if (b?.old == true) "로봇 · 이전 자료" else "모의 로봇", 11.5f, if (b?.old == true) R.color.cau else R.color.sub); t(R.id.rb_a, if (b == null) "" else "운영", 10.5f); t(R.id.rb_b, if (b == null) "자료 없음" else "백테스트", 10.5f)
     fun line(n: String, x: Double?, y: Double?, soft: Boolean) { val v = row(R.layout.r_robot); t(R.id.n, n, fit(n, z, part * 1.3f - 90), if (soft) R.color.sub else 0, v); t(R.id.a, pct(x), 12f, dir(x), v); t(R.id.b, pct(y, 0), 12f, dir(y), v); r.addView(R.id.rb_r, v) }
     few.forEach { line(it.name, it.live, it.back, false) }; if (b != null) line("나스닥100", b.qLive, b.qBack, true)
-    val p = a?.let { lastPick(it, false) } ?: ""; t(R.id.ai_f, p, 10.5f); t(R.id.rb_f, if (b == null) "" else "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", 10.5f)
-    return floatArrayOf(21 + lh(11.5f) + 3 * (lh(z) + 4), 2 + maxOf(tall(p, 10.5f, part, 2), lh(10.5f)))
+    val p = a?.let { lastPick(it, false) } ?: ""; val zp = fit(p, 10.5f, part, 10f); t(R.id.ai_f, p, zp); t(R.id.rb_f, if (b == null) "" else "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", 10.5f)
+    return floatArrayOf(21 + lh(11.5f) + 3 * (lh(z) + 4), 2 + maxOf(tall(p, zp, part, 2), lh(10.5f)))
   }
 
   // ── 리스트형 · 1안
