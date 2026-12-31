@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """새로고침을 누른 뒤 받는 도중에 일어나는 일들.  python3 taps.py <저장소> <시험판.apk> <결과 폴더> [--old]
-  한 번 더 누르기 · 여러 번 누르기 · 자동 확인과 겹치기 · 화면 끄기 · 앱을 열어 누르기 · 도중에 앱이 꺼지기.
+  한 번 더 누르기 · 여러 번 누르기 · 자동 확인과 겹치기 · 화면 끄기 · 앱을 열어 누르기 · 첫 연결 실패 · 시스템이 멈춤 · 도중에 앱이 꺼지기.
   받고 있는 동안 '새 자료를 못 받았어요'가 잠깐이라도 나오면 안 되고, 끝에는 받은 상태여야 한다."""
 import os, re, subprocess, sys, time
 src = open(__file__.replace('taps.py', 'drive.py'), encoding='utf8').read().split('# ── 준비')[0]
@@ -87,7 +87,13 @@ run('누르고 다른 앱 열기', [0], extra=[(1.5, lambda: sh('am start -a and
 run('아주 느린 인터넷', [0], slow=4, sec=100)
 run('누르고 앱도 열기', [0], extra=[(2, lambda: sh(f'am start -n {PK}/{APP}.MainActivity')), (3.5, lambda: tap(next((x for x in ui() if x['id'] == 'go_now'), None)))])
 home()
-run('도중에 앱이 꺼짐', [0], extra=[(2.5, lambda: print('KILL', sh(f'run-as {PK} sh -c "kill -9 $(pidof {PK})"').strip()[:80]))], sec=100)
+down = lambda on: open(OVER + '/DOWN', 'w').close() if on else os.remove(OVER + '/DOWN')
+down(True)
+run('처음 몇 초 연결이 안 됨', [0], slow=.2, extra=[(4, lambda: down(False))])
+# 시스템이 작업을 시간 초과로 멈추는 경우 — 이어서 한 번 더 받아야 한다
+run('시스템이 도중에 멈춤', [0], extra=[(4, lambda: print('STOP', sh(f'cmd jobscheduler timeout {PK} 3').strip()[:120]))], sec=100)
+pid = lambda: sh(f'pidof {PK}').strip()
+run('도중에 앱이 꺼짐', [0], extra=[(4, lambda: print('KILL', pid(), sh(f'run-as {PK} kill -9 {pid()}').strip()[:80], '→', pid() or '꺼짐'))], sec=120)
 c = sh('logcat -d -b crash | tail -20').strip()
 ok('앱 멈춤 없음', 'jigeumini' not in c, c[-600:] if 'jigeumini' in c else '')
 srv.kill()
