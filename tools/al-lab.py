@@ -145,15 +145,20 @@ def curve(R, months):
     ym = R["U"] // 100; k = np.searchsorted(ym, months, side="right") - 1; return np.where(k[:, None] >= 0, R["eq"][np.maximum(k, 0)] / SEED, 1.)
 
 
+def mixed(R, q, k):
+    """참고용: 정액 계좌의 일부를 처음부터 현금으로 떼어 평균 현금 비중을 규칙 q와 똑같이 맞췄을 때의 수익·낙폭. k가 없으면 같은 평균 정액."""
+    k = q + 5 if k is None else k; w = min(1., (1 - R["cash"][q]) / max(1 - R["cash"][k], 1e-9)); e = SEED * (1 - w) + w * R["eq"][:, k]; pk = np.maximum(np.maximum.accumulate(e), SEED); return float(e[-1] / SEED - 1), float((1 - e / pk).max())
+
+
 _G = {}
 
 
 def job(a):
     u, per, m = a; E, N, A, flat, uni, shuf = (_G[k] for k in ("E", "N", "A", "flat", "uni", "shuf")); d0, d1 = PER[per]; pickd = np.zeros(len(N["names"]), bool); pickd[uni[u]] = True; ev = order(E, np.flatnonzero(pickd[E["tid"]] & (E["day"] >= d0) & (E["day"] <= d1))); B = A[m][ev].T; n = len(ev)
-    rg = np.random.default_rng([20261231, u, list(PER).index(per), m]); rows = [np.full((1, n), 500.), B, np.repeat(flat[m][:, None], n, 1)]
+    rg = np.random.default_rng([_G["seed"], u, list(PER).index(per), m]); rows = [np.full((1, n), 500.), B, np.repeat(flat[m][:, None], n, 1)]
     for q in range(5): rows.append(np.stack([B[q][rg.permutation(n)] for _ in range(shuf)]) if shuf else np.zeros((0, n)))
     amt = np.concatenate(rows); cap = np.zeros(len(amt), bool); cap[[2, 3]] = True; cap[NM + shuf:NM + 3 * shuf] = True; R = sim(E, ev, amt, cap, m, N["nsec"]); mo = np.array([y * 100 + k for y in range(d0 // 10000, d1 // 10000 + 1) for k in range(1, 13)]); o = {k: np.asarray(R[k])[:NM].tolist() for k in ("ret", "mdd", "cash", "n", "win", "pf", "rr", "worst", "avg")}
-    o["sr"], o["sm"] = R["ret"][NM:].reshape(5, shuf), R["mdd"][NM:].reshape(5, shuf); o["cv"] = curve(R, mo); o["ev"] = n; return a, o
+    o["mix"] = [[mixed(R, 1 + q, k) for q in range(5)] for k in (0, None)]; o["sr"], o["sm"] = R["ret"][NM:].reshape(5, shuf), R["mdd"][NM:].reshape(5, shuf); o["cv"] = curve(R, mo); o["ev"] = n; return a, o
 
 
 def perwon(E, A, i, seed=5, n=2000):
@@ -166,10 +171,10 @@ def perwon(E, A, i, seed=5, n=2000):
     return out
 
 
-def study(E, N, nu=40, shuf=200, procs=4, out=print):
-    pool = ~N["ew"]; A = amounts(E, pool); rg = np.random.default_rng(20261231); cnt = [int((N["watch"] & (N["g"] == g)).sum()) for g in range(4)]; can = [np.flatnonzero(~N["watch"] & (N["g"] == g)) for g in range(4)]; assert all(len(c) >= k for c, k in zip(can, cnt)), ("뽑을 종목이 모자란다", cnt, [len(c) for c in can])
+def study(E, N, nu=40, shuf=200, procs=4, seed=20261231):
+    pool = ~N["ew"]; A = amounts(E, pool); rg = np.random.default_rng(seed); cnt = [int((N["watch"] & (N["g"] == g)).sum()) for g in range(4)]; can = [np.flatnonzero(~N["watch"] & (N["g"] == g)) for g in range(4)]; assert all(len(c) >= k for c, k in zip(can, cnt)), ("뽑을 종목이 모자란다", cnt, [len(c) for c in can])
     uni = [np.concatenate([rg.choice(c, k, replace=False) for c, k in zip(can, cnt)]) for _ in range(nu)]; d0, d1 = PER["고르기"]; sel = np.concatenate([np.flatnonzero(np.isin(E["tid"], u) & (E["day"] >= d0) & (E["day"] <= d1)) for u in uni]); mean = lambda a: float(a[a > 0].mean()) if (a > 0).any() else 500.; flat = [np.array([max(LO, round(mean(A[m][sel, q]) / 50) * 50) for q in range(5)]) for m in range(2)]
-    _G.update(E=E, N=N, A=A, flat=flat, uni=uni, shuf=shuf); J = [(u, p, m) for u in range(nu) for p in PER for m in range(2)]
+    _G.update(E=E, N=N, A=A, flat=flat, uni=uni, shuf=shuf, seed=seed); J = [(u, p, m) for u in range(nu) for p in PER for m in range(2)]
     if procs > 1:
         with mp.get_context("fork").Pool(procs) as po: L = dict(po.imap_unordered(job, J, chunksize=2))
     else: L = dict(map(job, J))
@@ -198,7 +203,12 @@ def study(E, N, nu=40, shuf=200, procs=4, out=print):
             t = (E["day"] >= a) & (E["day"] <= b); run = lambda s: (lambda ev: sim(E, order(E, ev), np.concatenate([np.full((1, len(ev)), 500.), A[m][order(E, ev)].T]), np.array([0, 0, 1, 1, 0, 0], bool), m, N["nsec"], 6))(np.flatnonzero(s)); z = {"관심종목": [run(t & N["ew"])]}
             for nm, f in (("한국만", ~E["us"]), ("미국만", E["us"]), ("황금만", E["grade"] == 4)): z[nm] = [run(t & f & np.isin(E["tid"], u)) for u in uni]
             R["ref"][f"{MET[m]}|{p}"] = {nm: {k: [round(md([x[k][q] for x in v]), 4) for q in range(6)] for k in ("ret", "mdd", "n", "cash", "win")} for nm, v in z.items()}
-    R["ix"] = {}; return R, A
+    R["mix"] = {}
+    for m in range(2):
+        for p in PER:
+            o = [L[(u, p, m)] for u in range(nu)]
+            for a, nm in enumerate(("정액 500", "같은 평균 정액")): x = np.array([v["mix"][a] for v in o]); r, d = np.array([v["ret"][1:6] for v in o]), np.array([v["mdd"][1:6] for v in o]); R["mix"][f"{MET[m]}|{p}|{nm}"] = {"ret": np.median(x[:, :, 0], 0).round(4).tolist(), "mdd": np.median(x[:, :, 1], 0).round(4).tolist(), "rbeat": (r > x[:, :, 0]).mean(0).round(3).tolist(), "dbeat": (d < x[:, :, 1]).mean(0).round(3).tolist()}
+    return R, A
 
 
 def show(R, E, N, A):
@@ -215,7 +225,10 @@ def show(R, E, N, A):
     print("\n== 참고(판정에 쓰지 않음) 정액500·A1~A5")
     for k, v in R["ref"].items():
         for nm, s in v.items(): print(k, nm, "수익", [pc(x) for x in s["ret"]], "낙폭", [round(x * 100, 1) for x in s["mdd"]], "거래", [int(x) for x in s["n"]], "현금", [round(x * 100) for x in s["cash"]])
-    print("JSON<<" + json.dumps({k: R[k] for k in ("sum", "curve", "flat", "watch")}, ensure_ascii=False, separators=(",", ":")) + ">>")
+    print("\n== 참고: 정액 계좌에서 현금을 떼어 평균 현금 비중을 똑같이 맞추면 (A1~A5)")
+    for k, v in R["mix"].items(): print(k, "수익", [pc(x) for x in v["ret"]], "낙폭", [round(x * 100, 1) for x in v["mdd"]], "규칙이 수익에서 이긴 묶음", [f"{x * 100:.0f}%" for x in v["rbeat"]], "낙폭이 더 작은 묶음", [f"{x * 100:.0f}%" for x in v["dbeat"]])
+    i = np.flatnonzero(N["ew"]); i = i[np.argsort(E["buy"][i], kind="stable")][-14:]; print("EX<<" + json.dumps([{"t": N["names"][E["tid"][k]], "d": int(E["day"][k]), "g": P.GRADE[E["grade"][k]], "h": round(float(E["hit"][k]), 1), "past": None if not E["smp"][k] else round(float(E["past"][k]) * 100, 2), "x": bool(E["cross"][k]), "w": bool(E["weak"][k]), "risk": round(float(E["risk"][k]) * 100, 1), "lev": bool(E["g"][k] == 3), "a": A[0][k].round().tolist(), "r": round(float(E["r0"][k]) * 100, 2)} for k in i], ensure_ascii=False, separators=(",", ":")) + ">>")
+    print("JSON<<" + json.dumps({k: R[k] for k in ("sum", "curve", "flat", "watch", "mix", "ref")}, ensure_ascii=False, separators=(",", ":")) + ">>")
 
 
 # ── 시험 ──
@@ -289,9 +302,9 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--tab", nargs="+"); ap.add_argument("--uni", type=int, default=40); ap.add_argument("--shuf", type=int, default=200); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); t0 = time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("--tab", nargs="+"); ap.add_argument("--uni", type=int, default=40); ap.add_argument("--shuf", type=int, default=200); ap.add_argument("--seed", type=int, default=20261231); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args(); t0 = time.time()
     if a.selftest: sys.exit(1 if selftest() else 0)
-    E, N = build([pickle.load(open(f, "rb")) for f in a.tab]); print("종목", len(N["names"]), "신호", len(E["day"]), f"{time.time() - t0:.0f}초", flush=True); R, A = study(E, N, a.uni, a.shuf, os.cpu_count() or 4); show(R, E, N, A); print(f"{time.time() - t0:.0f}초")
+    E, N = build([pickle.load(open(f, "rb")) for f in a.tab]); print("종목", len(N["names"]), "신호", len(E["day"]), f"{time.time() - t0:.0f}초", flush=True); R, A = study(E, N, a.uni, a.shuf, os.cpu_count() or 4, a.seed); show(R, E, N, A); print(f"{time.time() - t0:.0f}초")
 
 
 if __name__ == "__main__": main()
