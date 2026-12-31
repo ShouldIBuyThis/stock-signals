@@ -231,6 +231,17 @@ def _event_date(v):
         m = __import__("re").search(r"\d{4}-\d{2}-\d{2}", s)
         return m.group(0) if m else None
 
+def _event_utc(v):
+    """발표 시각을 UTC 문자열로. 시간대가 없거나 0시(날짜만 있는 값)이면 시각을 모르는 것으로 본다."""
+    try:
+        ts = pd.Timestamp(v)
+        if pd.isna(ts) or ts.tzinfo is None: return None
+        ts = ts.tz_convert("UTC")
+        if ts.hour == 0 and ts.minute == 0: return None
+        return ts.strftime("%Y-%m-%dT%H:%MZ")
+    except Exception:
+        return None
+
 def _timing_code(v):
     s = str(v or "").strip().lower()
     if "before" in s or s == "bmo": return "BMO"
@@ -628,7 +639,11 @@ def fetch_event_calendars(now_kst, wanted_tickers):
                     if not label: continue
                     dt = _event_date(r.get("Event Time")); region = str(r.get("Region") or "")
                     if region and region.upper() not in ("US", "USA"): continue
-                    if dt: out_market.append({"type":label, "name":name, "date":dt})
+                    if dt:
+                        item = {"type":label, "name":name, "date":dt}
+                        at = _event_utc(r.get("Event Time"))      # 발표 시각(UTC) — 화면 표시용. 없으면 넣지 않는다
+                        if at: item["at"] = at
+                        out_market.append(item)
                 if len(edf) < 100: break
                 off += 100
         # 호출 자체가 정상 완료되면 빈 결과도 정상으로 본다. 실패한 날에는 과거 hist에 '이벤트 없음'을 고정하지 않는다.

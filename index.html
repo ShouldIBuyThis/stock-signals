@@ -9,9 +9,9 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://shouldibuythis.github.io/stock-signals/terms.html">
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
-<script src="i18n.js?v=19"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
+<script src="i18n.js?v=20"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=4" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=11" defer></script><script src="cart-ui.js?v=8" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=2" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=12" defer></script><script src="cart-ui.js?v=8" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=5" defer></script><script src="ai-data.js?v=9" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -446,8 +446,6 @@ table.validation-cmp th[colspan="3"]{color:var(--ink);font-weight:800}
 .cb button.primary:active{transform:scale(.95)}
 .adv-mode-btn{margin-left:6px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card,transparent);font-size:15px;line-height:1.4;cursor:pointer;vertical-align:middle}
 .adv-mode-btn:active{transform:scale(.94)}
-.qgrade{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;line-height:1.8}
-.qgrade .tkrec-sub{display:block}
 .hit-warn{display:block;margin-top:4px;color:var(--sell);font-weight:700;font-size:12px;line-height:1.6}
 .exit-list{margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.9}
 .exit-list li{margin-bottom:4px}
@@ -465,8 +463,6 @@ details.tkrec-fold[open]>summary.tkrec-1line::after{content:" ▴"}
 .nedge{display:inline-block;margin-left:5px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;line-height:1.6;cursor:pointer;vertical-align:middle;border-bottom:1px dashed currentColor}
 .nedge-t td,.nedge-t th{padding:7px 8px;vertical-align:middle}
 .nedge-t .nedge-on td{background:var(--buy-soft)}
-.nedge-t .nedge-cur td{outline:2px solid var(--buy);outline-offset:-2px}
-.nedge-t tr.nedge-note td{padding-top:0;border-bottom:1px solid var(--line)}
 .nedge-t .tkrec-rate{font-size:14px}
 .nedge-vxn{color:var(--buy);background:var(--buy-soft)}
 .nedge-vxn2{color:var(--sell);background:var(--sell-soft)}
@@ -900,6 +896,39 @@ html[data-theme="dark"] .badge.gOh,html[data-theme="dark"] .c-badge.gOh,html[dat
 .tc-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%;text-align:left;background:none;border:0;border-top:1px dashed var(--line,#e5e7eb);padding:7px 0;cursor:pointer;font:inherit;color:inherit}
 .tc-tk{font-size:14px}.tc-nm{font-size:13px}.tc-why{flex-basis:100%;font-size:11px;color:var(--muted);padding-left:2px}
 .tc-empty{font-size:12px;color:var(--muted);padding:6px 0}
+/* ── 오늘의 신호·캔들 신호 — 크리스탈 블루 카드 + ⓘ 설명(2026-12-31). 글자 크기는 작게 둔다 ── */
+.sb-i{position:relative;flex:none;align-self:center;display:inline-grid;place-items:center;width:18px;height:18px;border:0;background:none;padding:0;margin:0;color:var(--faint);cursor:pointer;line-height:0}
+.sb-i::after{content:"";position:absolute;inset:-12px -9px}.sb-i[aria-expanded=true]{color:var(--cx-ac,#3565b0)}.sb-i:focus-visible{outline:2px solid var(--cx-ac,#3565b0);outline-offset:3px;border-radius:50%}
+.widget-h .sb-i{margin:0 auto 0 6px}
+.sb-board.cx .section-h{flex-wrap:wrap;gap:4px 7px}.sb-board.cx .section-h .sub{order:9;flex:0 0 100%;min-width:0}
+.sb-board.cx .sb-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px;align-items:start}
+.sb-board.cx .sb-group{border:1px solid var(--line);border-radius:14px;padding:10px 14px 4px;margin:0;background:var(--card);min-width:0}
+.sb-board.cx .sb-gh{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;font-size:13.5px;margin:0;padding-bottom:7px}.sb-board.cx .sb-gh b{font-weight:650}.sb-board.cx .sb-gh small{font-size:11.5px;margin-left:5px}
+.sb-board.cx .sb-gnote{font-size:11.5px;line-height:1.55;margin:0;padding:0 0 7px}
+.sb-board.cx .sb-item>summary{display:grid;grid-template-columns:46px minmax(0,1fr) auto 15px;align-items:center;gap:0 9px;padding:8px 0;border-top:1px solid var(--line)}
+.sb-board.cx .sb-item>summary .sb-thumb{padding:0;min-width:0;justify-self:center}.sb-board.cx .sb-item>summary .sb-thumb svg{max-width:46px;height:auto;display:block}
+.sb-m{min-width:0;display:block}.sb-n1{display:flex;align-items:baseline;gap:5px;min-width:0}.sb-board.cx .sb-n1 .sb-tk{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sb-n1 small{font-size:11px;color:var(--faint);white-space:nowrap}
+.sb-board.cx .sb-nm{display:block;font-size:12px;line-height:1.5;color:var(--reason)}.sb-board.cx .sb-nm small{color:var(--faint);font-size:11px}
+.sb-board.cx .sb-item>summary .sb-hit{display:block;margin:0;font-size:11.5px;line-height:1.5;color:var(--muted)}
+.sb-board.cx .sb-item>summary>.ch{color:var(--faint)}.sb-board.cx .sb-item[open]>summary>.ch{transform:rotate(180deg)}
+.sb-board.cx .vb{font-size:11px;font-weight:600;padding:2px 7px}.sb-board.cx .vb-g{background:var(--buy-soft);color:var(--buy)}.sb-board.cx .vb-y{background:var(--cx-goldbg);color:var(--cx-gold)}.sb-board.cx .vb-n{background:var(--surface2);color:var(--muted)}
+.sb-board.cx .sb-card{background:var(--surface2);border-radius:12px}.sb-board.cx .sb-card .sb-nums div{background:var(--card)}
+.sb-board.cx .sb-rest>summary{padding:9px 0;border-top:1px solid var(--line);font-weight:600;color:var(--cx-ac)}
+.sb-board.cx .sb-ok{color:var(--buy)}.sb-board.cx .sb-no{color:var(--faint)}
+.sb-board.cx .sb-gold-wrap{margin-top:10px}.sb-board.cx .sb-group.sb-gold{background:var(--card);border:1px solid var(--line);padding-bottom:10px}
+.sb-board.cx .sb-gold .sb-gh{display:block}.sb-board.cx .sb-goldrow{border-top:1px solid var(--line);padding:8px 0}.sb-board.cx .sb-goldrow .sb-go{border:0;padding:0;background:none}
+.cx-d.n{background:#94a0b0}.cx-d.gd{background:#c9a24a}
+.section.cx>.widgets>.widget{border-radius:14px;box-shadow:none}.section.cx>.widgets>.widget>.widget-h{background:none;border-color:var(--line)}.section.cx>.widgets>.widget>.widget-h .wt{font-weight:650}
+.section.cx>.widgets>.widget:last-child:nth-child(odd){grid-column:1/-1}
+.section.cx>.widgets .wrow,html[data-theme="dark"] .section.cx>.widgets .wrow{border-color:var(--line)}
+.wquick .cx-i{width:19px;height:19px;stroke-width:1.5}.wquick.on .cx-i{fill:currentColor;fill-opacity:.18}
+.wrow .tk.nmf{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrow .nmf~.nm{flex:1 0 auto;color:var(--faint)}
+.pw-m{flex:1;min-width:0;display:block}.pw-n{display:flex;align-items:baseline;gap:5px;min-width:0}.pw-n b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pw-n small{font-size:11px;color:var(--faint);white-space:nowrap}
+.pw-w{display:block;font-size:11.5px;line-height:1.5;color:var(--muted)}.wrow.pw .pl-pill{margin-right:0;font-size:11.5px;font-weight:700;width:74px;min-width:74px;flex:none;box-sizing:border-box;padding:3px 0}
+.cx .pl-red{background:#fbeeee;color:#b4383d}.cx .pl-orange{background:#fbf2e9;color:#a65a12}.cx .pl-yellow{background:#f8f4e6;color:#7d6512}.cx .pl-blue{background:var(--cx-soft);color:var(--cx-ac)}
+html[data-theme="dark"] .cx .pl-red{background:#3a2529;color:#ffb3b5}html[data-theme="dark"] .cx .pl-orange{background:#382b1d;color:#ffc48a}html[data-theme="dark"] .cx .pl-yellow{background:#35301d;color:#ecd68c}
+.tc-box.cx{border-color:var(--line);border-radius:14px;padding:10px 14px 4px;background:var(--card)}.tc-box.cx .tc-h{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-size:13.5px;padding-bottom:6px;margin:0}.tc-box.cx .tc-h small{margin:0;flex-basis:100%}
+.tc-box.cx .tc-row{flex-wrap:nowrap;gap:9px;border-top:1px solid var(--line)}
 .pl-grey{background:#eef0f3;color:#4b5563}
 /* 52주 신고가·신저가 그래프 */
 .hl-box{margin:12px 0;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:8px 10px;background:var(--card,#fff)}
@@ -1660,6 +1689,56 @@ html[data-theme="dark"] .cx-tl{color:#fff}
 .cx-krn{display:flex;flex-wrap:wrap;gap:2px 12px}.cx-krn button{min-height:26px;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}.cx-krn i{margin-left:4px;padding:1px 5px;border-radius:5px;font-size:10.5px;font-style:normal;background:var(--surface2);color:var(--muted)}.cx-krn i.ok{background:var(--cx-goldbg);color:var(--cx-gold)}
 .cx-krm{display:block;width:100%;min-height:36px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}.cx-krp{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted);word-break:keep-all}
 .cx-crow+.cx-cq{border-top:0;margin-top:0}.cx-cq{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.6;color:var(--faint)}.cx-cq b{font-size:12px;color:var(--muted)}.cx-cq p{word-break:keep-all}
+/* 시장 이벤트 — 팝업과 실적 탭 달력이 같은 자료·같은 모양을 쓴다 */
+.cx{--ev-rate:#2f6fd6;--ev-infl:#d9660a;--ev-jobs:#23a897;--ev-opex:#a5307f;--ev-etc:#8592a3}html[data-theme="dark"] .cx{--ev-rate:#5b93ec;--ev-infl:#cf8230;--ev-jobs:#2aa79b;--ev-opex:#d06ab2;--ev-etc:#8d9aac}
+html[data-theme="dark"] .modal-box:has(.ev-pop){background:#1a212d}.modal-box .ev-pop h3{font-size:18px;letter-spacing:-.4px;margin-bottom:10px}
+.ev-box .cx-cds{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.ev-box .cx-cds button{padding:7px 0 5px;min-height:62px;font:inherit;cursor:pointer}.ev-box .cx-cds b{font-size:17px}
+.ev-box .cx-cds .dts{display:flex;justify-content:center;gap:3px;height:9px;align-items:center}.ev-box .cx-cds .dts i,.ev-box .cx-cds button.on .dts i{width:6px;height:6px;margin:0;background:var(--ev-c)}
+.ev-box .cx-cds .off b,.ev-box .cx-cds .past b{color:var(--faint);font-weight:600}.ev-box .cx-cds .past{opacity:.55}.ev-box .cx-cds .past.on{opacity:1}
+.k-rate{--ev-c:var(--ev-rate)}.k-infl{--ev-c:var(--ev-infl)}.k-jobs{--ev-c:var(--ev-jobs)}.k-opex{--ev-c:var(--ev-opex)}.k-etc{--ev-c:var(--ev-etc)}
+.ev-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0 -5px;font-size:11.5px;text-align:center;color:var(--faint)}
+.ev-m .cx-cds button{min-height:52px;padding:6px 0 4px}.ev-m .cx-cds em{min-height:12px}
+.ev-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:11.5px;color:var(--muted)}.ev-lg span,.ev-kd{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.ev-lg i,.ev-kd i{width:7px;height:7px;border-radius:50%;background:var(--ev-c);flex:none}
+.ev-row{grid-template-columns:58px minmax(0,1fr) auto}.ev-row:last-child{border-bottom:0}.ev-row .cx-cw b{display:block;font-size:14.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.3px}.ev-row .cx-cw{font-size:11px;line-height:1.35;color:var(--faint)}
+.ev-row .cx-cn b{display:block;font-size:14.5px;line-height:1.4;word-break:keep-all}.ev-kd{font-size:11.5px;font-weight:600;color:var(--muted)}
+.ev-day{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px;padding:11px 0 3px;border-top:1px solid var(--line)}.ev-day b{font-size:14px;font-weight:800}.ev-day span{font-size:12px;color:var(--faint);text-align:right}
+.ev-no{padding:11px 0 3px;font-size:13px;color:var(--muted);line-height:1.55;word-break:keep-all}
+.ev-st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 11px;align-items:center;border-radius:14px;padding:12px 14px;background:var(--cx-soft)}.ev-st>.cx-i{grid-row:1/4;width:24px;height:24px;color:var(--cx-ac)}
+.ev-st small{font-size:12px;color:var(--muted)}.ev-st b{font-size:16.5px;font-weight:800;letter-spacing:-.4px;line-height:1.35;word-break:keep-all}.ev-st span{font-size:12.5px;color:var(--reason);line-height:1.5;word-break:keep-all}
+.ev-st.has{background:var(--sell-soft)}.ev-st.has>.cx-i{color:var(--sell)}.ev-st.bad{background:var(--surface2);outline:1px dashed var(--cx-off);outline-offset:-1px}.ev-st.bad>.cx-i{color:var(--muted)}
+.ev-ef{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--muted)}.ev-ef div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;padding:3px 2px}.ev-ef b{color:var(--ink);font-weight:700}
+.ev-sub{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px}.ev-sub b{font-size:14px;font-weight:800}.ev-sub span{font-size:11.5px;color:var(--faint)}
+.ev-more{margin-top:12px;border-top:1px solid var(--line)}.ev-more>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:42px;font-size:13px;font-weight:600;color:var(--muted)}.ev-more>summary::-webkit-details-marker{display:none}.ev-more[open]>summary .ch{transform:rotate(180deg)}
+.ev-tx{font-size:12px;line-height:1.65;color:var(--muted);padding-bottom:4px}.ev-tx dt{font-weight:700;color:var(--ink);margin-top:8px}.ev-tx dt:first-child{margin-top:0}.ev-tx dd{margin:0;word-break:keep-all}
+.modal-box:has(.ev-pop) .modal-actions button.primary{background:var(--cx-ac);border-color:var(--cx-ac);color:#fff;border-radius:12px;height:46px}html[data-theme="dark"] .modal-box .ev-pop .modal-actions button.primary{background:#31425c;border-color:#31425c}
+/* 미국지수 전용 */
+.ix-box>summary>.market-bench-summary-main i{font-style:normal}.ix-box .market-bench-body{padding:12px 13px;border-top:1px solid var(--line)}
+.ix-2{display:grid;gap:12px}@media(min-width:700px){.ix-2{grid-template-columns:1fr 1fr}}
+.ix-c{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:14px;min-width:0;display:flex;flex-direction:column;gap:11px}
+.ix-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ix-h>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ix-h .p{align-items:flex-end}
+.ix-h>div:first-child>b{font-size:16.5px;font-weight:800;letter-spacing:-.4px}.ix-h small{font-size:12px;color:var(--muted)}.ix-h .p>b{font-size:17px;font-weight:800;letter-spacing:-.4px}.ix-h .p>span{font-size:12.5px;font-weight:700}
+.ix-g{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;text-align:left;border:0;border-radius:13px;background:var(--cx-soft);padding:11px 13px;color:var(--ink);font:inherit}
+button.ix-g{cursor:pointer;padding-right:32px}.ix-g>.cx-i{position:absolute;right:10px;top:calc(50% - 7px);color:var(--faint)}
+.ix-g>span{grid-column:1/-1;font-size:11.5px;color:var(--muted)}.ix-g>b{font-size:16px;font-weight:800;letter-spacing:-.4px;color:var(--cx-ac)}.ix-g>small{grid-column:1/-1;font-size:12.5px;line-height:1.5;color:var(--reason);word-break:keep-all}
+.ix-g.s0,.ix-g.sh{background:var(--surface2)}.ix-g.s0>b,.ix-g.sh>b{color:var(--reason)}
+.ix-m{display:flex;gap:3px;font-style:normal}.ix-m u{width:15px;height:6px;border-radius:3px;background:var(--cx-off);opacity:.55;text-decoration:none}.ix-m u.on{background:var(--cx-ac);opacity:1}
+.ix p{margin:0;font-size:12.5px;line-height:1.6;color:var(--reason);word-break:keep-all}.ix p b{color:var(--ink)}
+.ix ul{list-style:none;margin:0;padding:0}.ix-l li{display:flex;align-items:baseline;gap:8px;padding:7px 0;font-size:13px}.ix-l li+li{border-top:1px solid var(--line)}
+.ix-l span{flex:1;min-width:0;color:var(--muted);word-break:keep-all}.ix-l b{font-weight:700;white-space:nowrap}.ix-l b small{margin-left:4px;font-size:11px;font-weight:600;color:var(--muted)}.ix-l em{font-style:normal;font-size:11.5px;color:var(--faint);flex:0 0 42%;text-align:right;word-break:keep-all}.ix-l em:empty{display:none}
+.ix-l .on em{color:var(--cx-ac);font-weight:800}.ix-l .on span{color:var(--ink)}
+.ix-ch{position:relative;height:74px;margin-top:auto}.ix-ch svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.ix-ch polyline{fill:none;stroke:var(--cx-near);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ix-ch i{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--cx-ac)}
+.ix-ax{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--faint);margin-top:-6px}.ix-ax .k{display:flex;align-items:center;gap:5px}.ix-ax .k i{width:7px;height:7px;border-radius:50%;background:var(--cx-ac)}
+.ix-b{display:flex;flex-wrap:wrap;gap:7px}.ix-b button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:0 9px;flex:1 1 auto;white-space:nowrap;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.ix-b button.on{border-color:var(--cx-ac);color:var(--cx-ac)}
+.ix-more{margin-top:11px;border-top:1px solid var(--line)}.ix-more>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:13px;font-weight:700;cursor:pointer}.ix-more>summary::-webkit-details-marker{display:none}.ix-more[open]>summary .ch{transform:rotate(180deg)}
+.ix-more>*+*{margin-bottom:10px}.ix-rule li{display:grid;gap:1px;padding:7px 0;font-size:12.5px;line-height:1.55}.ix-rule li+li{border-top:1px solid var(--line)}.ix-rule b{font-size:13px;color:var(--cx-ac)}.ix-rule span{color:var(--reason);word-break:keep-all}.ix-rule+p{margin-top:6px}
+.ix-none{padding:14px 0;color:var(--muted)}
+.ix-pop h3{font-size:18px;letter-spacing:-.4px;margin-bottom:11px}.ix-pop h3 small{font-size:12.5px;font-weight:600;color:var(--muted)}.ix-pop h4{font-size:13.5px;margin:12px 0 4px}.ix-pop>p,.ix-pop>.ix-g+ul,.ix-pop table+p{margin-top:9px}.ix-pop .ix-ax{margin:4px 0 12px}
+.ix-t{width:100%;border-collapse:collapse;font-size:13px}.ix-t th{font-size:11.5px;font-weight:600;color:var(--muted);text-align:right;padding:5px 0}.ix-t td{text-align:right;padding:7px 0;border-top:1px solid var(--line)}.ix-t td:first-child{text-align:left;color:var(--muted)}
+.ix-n{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}.ix-n span{display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:11px;background:var(--surface2);padding:8px 3px;font-size:11.5px;color:var(--muted);text-align:center;word-break:keep-all}.ix-n b{font-size:16px;color:var(--ink)}
+.ix-fl li{display:grid;grid-template-columns:62px auto minmax(0,1fr);gap:2px 9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.ix-fl .d{font-size:12.5px;color:var(--muted);white-space:nowrap}.ix-fl b{font-size:13.5px;color:var(--cx-ac)}.ix-fl .s0 b,.ix-fl .sh b{color:var(--muted);font-weight:700}.ix-fl small{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--reason);word-break:keep-all}.ix-fl .now .d{color:var(--ink);font-weight:800}
+.modal-box:has(.ix-pop) .modal-actions button.primary{background:var(--cx-ac);border-color:var(--cx-ac);color:#fff;border-radius:12px;height:46px}html[data-theme="dark"] .modal-box:has(.ix-pop){background:#1a212d}html[data-theme="dark"] .modal-box:has(.ix-pop) .modal-actions button.primary{background:#31425c;border-color:#31425c}
+.ix-t{width:100%;border-collapse:collapse;font-size:13px;color:var(--ink)}.ix-t th{padding:7px 4px;font-weight:600;font-size:11.5px;color:var(--cx-near);text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.ix-t td{padding:9px 4px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}.ix-t th:first-child,.ix-t td:first-child{text-align:left;padding-left:0}.ix-t td small{display:block;font-size:11.5px;color:var(--cx-near);margin-top:2px}.ix-t em{font-style:normal;font-weight:700;color:var(--cx-ac)}.ix-t b.up{color:var(--cx-ac)}
 /* 60거래일 팝업 */
 .modal-box .cx-tlm{--surface2:transparent}html[data-theme="dark"] .modal-box:has(.cx-tlm){background:#1a212d}
 .modal-box .cx-tlm h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;font-size:14px;font-weight:600;margin-bottom:4px;color:var(--muted)}.cx-tlm h3 b{font-size:20px;font-weight:800;letter-spacing:-.6px;color:var(--ink)}.cx-tlm h3 small{font-size:12px;font-weight:500}
@@ -2211,7 +2290,7 @@ function normalize(raw, opts){
    강한다중 → 기회신호 · 다중신호 → 정밀신호 · 강한매수 → 매수신호. 판정·점수·기록에는 관여하지 않는다(글자만). */
 function SN(t){
   if (typeof t !== "string") return t;
-  return t.replace(/강한 ?매수 ?우위/g, "큰 매수 우위")
+  return t.replace(/강한 ?매수 ?우위/g, "매수 우위 2단계")
     .replace(/(강한 ?다중|강다중)( ?신호)?((?:<\/\w+>|[’'”)]){0,2})(이에요|이었|이어야|이라|이나|으로|[이은을과](?![가-힣]))?/g, (z, a, s, q, j) => "기회신호" + q + (j ? (s ? j : { "이에요": "예요", "이었": "였", "이어야": "여야", "이라": "라", "이나": "나", "으로": "로", "이": "가", "은": "는", "을": "를", "과": "와" }[j]) : ""))
     .replace(/(강한 ?매수·)다중(?=·)/g, "$1정밀신호")
     .replace(/다중 ?신호/g, "정밀신호")
@@ -3592,8 +3671,8 @@ function widget(title, sub, rows, emptyMsg, jumpSort="overall", fv=""){
     return `
     <button class="wrow" data-rankgoto="${esc(r.ticker)}" data-rank-sort="${esc(jumpSort)}">
       <span class="rk ${rnum<=3?"top":""}">${rnum}</span>
-      <span class="tk">${esc(r.ticker)}</span>${r._multiStrict?multiBulb(r.ticker):""}
-      <span class="nm">${esc(r.name||"")}</span>
+      <span class="tk nmf">${esc(r.name && r.name !== r.ticker ? r.name : r.ticker)}</span>${r._multiStrict?multiBulb(r.ticker):""}
+      <span class="nm">${r.name && r.name !== r.ticker ? esc(r.ticker) : ""}</span>
       ${(r.val!==undefined && r.val!==null && r.val!=="")?`<span class="val ${r.cls||""}">${esc(String(r.val))}</span>`:""}
       <span class="wquick ${state.favorites.includes(r.ticker)?"on":""}" role="button" tabindex="0" data-qfav="${esc(r.ticker)}" title="관심종목">${state.favorites.includes(r.ticker)?"★":"☆"}</span>
       <span class="wquick ${state.cart.includes(r.ticker)?"on":""}" role="button" tabindex="0" data-qcart="${esc(r.ticker)}" title="모의점검 장바구니">${state.cart.includes(r.ticker)?"🛒✓":"🛒"}</span>
@@ -3739,6 +3818,13 @@ function qqqTierRule(streak, vxn, vxnPrev, breadth){
   if(why.length) return { tier:1, bulb:false, why, streak, peak, bottom, bottomPeak, breadth };
   return { tier:0, bulb:false, why:[], streak, peak, bottom, bottomPeak, breadth };
 }
+/* 나스닥 전용 등급의 화면 이름(2026-12-31 용어 정리). 판정은 그대로: 1 = tier 1 · 2 = tier 2 · 3 = tier 2에서 조건이 둘 이상 겹침(bulb) */
+const QQQ_STEP = ["중립","매수 우위 1단계","매수 우위 2단계","매수 우위 3단계"];
+const QQQ_STEP_EN = ["Neutral","Buy edge level 1","Buy edge level 2","Buy edge level 3"];
+function qqqStep(g){ return g.tier === 2 ? (g.bulb ? 3 : 2) : g.tier; }
+function qqqStepName(n){ return evT(QQQ_STEP[n], QQQ_STEP_EN[n]); }
+/* 같은 조건을 최근 5년으로 다시 센 값 [표본, +3일] — tools/qqq-window-check.py 출력 그대로(help-ui.js QW와 같은 값) */
+const QQQ_5Y = { base:55.0, down3:[114,54.4], vxn:[136,50.7], bottomVxn:[194,52.1], multi:[89,56.2], down2:[270,58.5], bottom:[391,53.2] };
 function qqqGrade(){
   const mx = (state.data && state.data.market_extra) || {};
   const v = mx.vxn || {};
@@ -3808,49 +3894,6 @@ function qqqSignalHistory(s){
   });
 }
 
-function qqqGauges(){
-  const g=qqqGrade(), mx=(state.data&&state.data.market_extra)||{}, v=mx.vxn||{};
-  const vv=num(v.value), vp=num(v.prev);
-  const delta=(vv!==null&&vp!==null)?vv-vp:null;
-  const streakColor=g.streak>=3?"#0f9d58":g.streak===2?"#2f6fd0":"#9aa4b2";
-  const vxnColor=g.peak?"#0f9d58":vv!==null&&vv>=28?"#f0872b":"#9aa4b2";
-  const deltaColor=g.peak?"#0f9d58":delta!==null&&delta>0?"#f0872b":"#9aa4b2";
-  const vxnPct=vv===null?0:clamp((vv-15)/20*100,0,100);
-  const deltaPct=delta===null?50:clamp(50+delta*12,0,100);
-  const deltaText=delta===null?"—":`${delta<0?"▼":delta>0?"▲":"·"} ${Math.abs(delta).toFixed(1)}`;
-  const br = has(g.breadth) ? g.breadth : null;
-  const brColor = g.bottomPeak ? "#0f9d58" : g.bottom ? "#2f6fd0" : "#9aa4b2";
-  return `<div class="gauges">
-    ${gauge("하락 연속", clamp(g.streak/3*100,0,100), `${g.streak}일`, {color:streakColor,ticks:[66]})}
-    ${gauge("VXN 수준", vxnPct, vv===null?"—":r1(vv), {color:vxnColor,ticks:[65]})}
-    ${gauge("VXN 변화", deltaPct, deltaText, {color:deltaColor,ticks:[50]})}
-    ${gauge("20일선 위", br===null?0:clamp(100-br,0,100), br===null?"—":`${r1(br)}%`, {color:brColor,ticks:[70]})}
-  </div>
-  <div class="minor"><b>이 등급은 나스닥 지수(QQQ)에만 씁니다 — 개별 종목 등급과는 다른 잣대예요.</b><br>
-  📗 <b>매수 우위</b> = 이틀 연속 내렸거나, 바닥권(관심종목 중 20일 평균가 위에 있는 게 30%도 안 될 때)<br>
-  📘 <b>큰 매수 우위</b> = 사흘 연속 내렸거나, 공포지수(VXN)가 28을 넘었다가 꺾였거나, 바닥권 + VXN 꺾임<br>
-  💡 <b>기회신호</b> = 위 큰 매수 우위 조건이 2개 이상 겹친 날 (3년에 15번뿐이라 참고용)<br>
-  <b>왜 '내렸는데' 매수 우위인가요?</b> 지수는 100종목을 한 바구니에 담은 거라, 개별 종목처럼 한 회사가 망해서 계속 빠지는 일이 없어요.
-  <b>짧게 빠지면 도로 올라오는</b> 힘이 셉니다. 3년(694거래일) 동안 사흘 연속 내린 날은 47번 있었는데
-  그 뒤 3일 안에 올라 있던 게 <b>47번 중 33번(70%)</b>이었어요. 아무 날이나 샀으면 <b>694번 중 424번(61%)</b>이고요.
-  <b>개별 종목은 반대예요</b> — 계속 내리는 종목은 더 내릴 때가 많아서, 지수에서만 통하는 이야기입니다.</div>`;
-}
-
-/* QQQ 카드의 등급 뱃지. 개별주 뱃지가 있던 자리를 그대로 쓴다 —
-   '미적용'이라고 비워 두면 고장 난 것처럼 보인다(2026-08-24 사용자 지적).
-   색은 개별주 등급과 같은 팔레트를 쓰되(g5 강한매수 / g4 매수관심 / g3 중립),
-   판정 근거는 지수 전용 산식이다. */
-function qqqGradeBadge(){
-  const g = qqqGrade();
-  const [cls, lab] = g.tier === 2 ? ["g5", g.bulb ? "💡 기회신호" : "큰 매수 우위"]
-                   : g.tier === 1 ? ["g4", "매수 우위"]
-                   : ["g3", "중립"];
-  const f = qqqGradeFact(g);
-  const tip = g.tier
-    ? `나스닥 전용 등급 · ${g.why.join(" · ")} · 이런 날 3일 뒤 올라 있던 경우 ${f.r[3]}% (${f.n}번 중) · 아무 날이나 ${QQQ_FACTS.base[3]}%`
-    : `나스닥 전용 등급 · 발동 조건(2일 이상 연속 하락 · VXN 꺾임 · 바닥권) 없음`;
-  return `<span class="badge ${cls} clickable" data-explain="나스닥등급" title="눌러서 설명 보기">${lab}</span>`;
-}
 /* 의원 거래 ETF(NANC 민주·GOP 공화)의 QQQ 대비 20일 초과수익(rs20)이 5거래일 사이에 ≤0 → >0 으로
    돌아선 날. 4년(855거래일, tools/politics-lab.py) 실측: GOP 반전 120건 다음날 65%·+3일 73%·+10일 76%
    (기준선 57/60/65, 전반 66·후반 67), NANC 반전 131건 58/64/69(+5일 +9%p). 둘 다 QQQ보다 앞선 날
@@ -3875,7 +3918,7 @@ function nasdaqEdgeBadges(){
   if(g.tier){
     const f = qqqGradeFact(g);
     out.push({ key:"qqq-grade", cls:"nedge-vxn", icon: g.tier === 2 ? "🟢" : "🔵",
-      label: g.tier === 2 ? (g.bulb ? "💡 나스닥 기회신호" : "나스닥 큰 매수 우위") : "나스닥 매수 우위",
+      label: "나스닥 " + QQQ_STEP[qqqStep(g)],
       tip:`${g.why.join(" · ")} · 이런 날 3일 뒤 올라 있던 경우 ${f.r[3]}% (${f.n}번 중) · 아무 날이나 ${QQQ_FACTS.base[3]}%` });
   }
   const mx = (state.data && state.data.market_extra) || {};
@@ -3913,32 +3956,21 @@ function breadthNow(){
   });
   return n ? { pct: Math.round(above/n*1000)/10, above, n } : null;
 }
-function nasdaqEdgeHtml(){
-  const b = nasdaqEdgeBadges();
-  if(!b.length) return "";
-  return b.map(x=>`<span class="nedge ${x.cls}" role="button" tabindex="0" data-nedge="${esc(x.key)}"
-    title="${esc(x.tip)}">${x.icon} ${esc(x.label)}</span>`).join("");
-}
 /* 뱃지를 누르면 근거를 통째로 보여준다. 숫자는 2026-08-18에 188거래일
    백테스트로 측정한 고정값이다 — 화면이 매번 다시 세는 값이 아니므로
    '언제 무엇으로 쟀는지'를 같이 적는다. 백테스트를 다시 돌리면 여기도 고쳐야 한다. */
 const NEDGE_FACTS = [
-  { key:"qqq-grade", icon:"🟢", label:"나스닥 전용 등급 v2", win:"3년",
-    rule:"사흘 이상 연속 하락 · 공포지수(VXN) 28 넘고 꺾임 · 바닥권+VXN 꺾임 = 큰 매수 우위 / 이틀 연속 하락 · 바닥권 = 매수 우위",
-    d1:70, e1:12, d3:70, e3:9, n:47,
-    note:"3년(694거래일) 동안 재어 봤어요. '20일선 위냐 아래냐' 같은 추세 잣대는 지수엔 거의 안 통했고, 살아남은 건 '짧게 연속으로 빠진 뒤 되돌림' 하나였어요. 이틀 연속 빠진 날(122번)도, 사흘 연속 빠진 날(47번)도 3일 뒤 올라 있던 경우가 10번 중 7번이었고, VXN이 28을 넘었다가 꺾인 날(22번)도 10번 중 7번이었어요. 아무 날이나 산 경우는 10번 중 6번. 바닥권 하나만으로는 앞 절반 기간에서 평균에 못 미쳐 '매수 우위'까지만 줬어요." },
-  { key:"vxn-peak", icon:"💡⚡", label:"변동성 피크아웃", win:"3년",
-    rule:"VXN ≥ 28 이면서 전일보다 꺾인 날",
-    d1:68, e1:10, d3:73, e3:12, n:22,
-    note:"22번 나온 자리예요. 기록표의 'VXN 28+ 꺾임' 줄과 같은 값이에요(3년 694거래일)." },
-  { key:"vxn-high", icon:"⚡", label:"고변동 구간", win:"188일",
-    rule:"VXN ≥ 28 (꺾임은 안 봄)",
-    d1:64, e1:10, d3:71, e3:11, n:28,
-    note:"⚠ 이 줄만 <b>짧은 창(188거래일)</b>에서 잰 값이라 다른 줄과 직접 비교하면 안 돼요. VXN 25에서는 차이가 없었고 28을 넘어야 효과가 나타났어요. 3년 재측정 대기 중." },
-  { key:"breadth-low", icon:"🌊", label:"바닥권", win:"3년",
-    rule:"20일선 위 종목이 30% 미만인 날",
-    d1:56, e1:-2, d3:60, e3:-1, n:73,
-    note:"기록표의 '바닥권' 줄과 <b>같은 값</b>이에요(3년 694거래일 · 73번). 다음날·3일 뒤는 아무 날이나와 거의 같고, <b>10일 뒤에 73%(+9%p)</b>로 벌어져요 — 그래서 '큰 매수 우위'가 아니라 '매수 우위'까지만 줍니다. 예전에 이 자리에 9번짜리 짧은 창 값(78%·89%)이 있었는데, 같은 이름이 다른 숫자를 보여 줘서 3년 값으로 통일했어요." },
+  { key:"qqq-grade", label:["3일 이상 연속 하락","Down 3+ straight days"], win:["3년","3 years"], d1:70, d3:70, n:47,
+    note:["이틀 연속 내린 날(122번)과 공포지수가 28을 넘었다가 내린 날(22번)도 3거래일 뒤 10번 중 7번 올라 있었어요. 아무 날이나 사면 10번 중 6번이에요.",
+          "After two straight down days (122 cases) and after the fear index topped 28 and turned down (22 cases), QQQ was also higher three trading days later about 7 times in 10. For any day it was 6 in 10."] },
+  { key:"vxn-peak", label:["공포지수(VXN) 28 넘었다가 내림","VXN topped 28 and turned down"], win:["3년","3 years"], d1:68, d3:73, n:22,
+    note:["횟수가 적어 참고만 하세요.","Too few cases, so treat it as reference only."] },
+  { key:"vxn-high", label:["공포지수(VXN) 28 이상","VXN at 28 or higher"], win:["188거래일","188 trading days"], d1:64, d3:71, n:28,
+    note:["이 줄만 짧은 기간(188거래일)에서 잰 값이라 다른 줄과 비교할 수 없어요. VXN 25에서는 차이가 없었어요.",
+          "This row was measured over a shorter window (188 trading days), so it cannot be compared with the others. At VXN 25 there was no difference."] },
+  { key:"breadth-low", label:["20일 평균가 위 종목 30% 미만","Fewer than 30% above the 20-day average"], win:["3년","3 years"], d1:56, d3:60, n:73,
+    note:["다음 날과 3거래일 뒤는 평소와 비슷하고, 10거래일 뒤에 73%(평소 64%)로 벌어졌어요. 그래서 1단계까지만 줘요.",
+          "The next day and three days later were close to any day; the gap opened at ten trading days, 73% versus 64%. That is why it only earns level 1."] },
 ];
 /* ══════════ 투자 비서 (1단계 · LLM 없음) ══════════
    답을 지어내지 않는다. 화면이 이미 쓰는 값(cartLevels·evaluate·tickerHitRanks·
@@ -4372,8 +4404,8 @@ function chatKw(k){
     chatMe("나스닥 전용 등급 오늘은 어때?");
     const g = qqqGrade(); const f = qqqGradeFact(g); const B = QQQ_FACTS.base;
     chatBot(g.tier
-      ? `오늘 나스닥(QQQ) 전용 등급은 <b>${g.tier===2?(g.bulb?"💡 기회신호":"큰 매수 우위"):"매수 우위"}</b>예요 — ${esc(g.why.join(" · "))}.<br>이런 날 3일 뒤 올라 있던 경우가 <b>${f.r[3]}%</b>(${f.n}번 중, 아무 날이나 ${B[3]}%)였어요.`
-      : `오늘 나스닥 전용 등급은 <b>중립</b>이에요 — 이틀 이상 연속 하락, 공포지수(VXN) 28 넘고 꺾임, 바닥권 중 어느 조건도 아니에요.<br>지수는 100종목 묶음이라 <b>짧게 빠지면 되돌아오는</b> 성질이 세서, 개별 종목과 반대로 '연속 하락'을 매수 우위로 읽어요.`);
+      ? `오늘 나스닥(QQQ) 전용 등급은 <b>${QQQ_STEP[qqqStep(g)]}</b>예요 — ${esc(g.why.join(" · "))}.<br>이런 날 3일 뒤 올라 있던 경우가 <b>${f.r[3]}%</b>(${f.n}번 중, 아무 날이나 ${B[3]}%)였어요.`
+      : `오늘 나스닥 전용 등급은 <b>중립</b>이에요 — 켜진 조건이 없어요.<br>지수는 여러 회사를 묶은 것이라 <b>짧게 내린 뒤 되돌아오는 날</b>이 많아서, 개별 종목과 반대로 '연속 하락'을 매수 우위로 읽어요.`);
     renderChat([["closeModal();openNasdaqEdgeModal('qqq-grade')","🌐 근거 표 보기"],["chatMore()","🔍 다른 질문"],["chatHome()","↩ 처음으로"]]); return;
   }
   if(k==="extToday"){
@@ -4617,47 +4649,19 @@ function openQqqKnockModal(){
     <div class="modal-actions perf-sticky"><button class="primary" onclick="closeModal()">닫기</button></div>`);
 }
 function openNasdaqEdgeModal(key){
-  const on = new Set(nasdaqEdgeBadges().map(x=>x.key));
-  const b = breadthNow();
-  const mx = (state.data && state.data.market_extra) || {};
-  const rows = NEDGE_FACTS.map(f=>`
-    <tr class="${on.has(f.key)?"nedge-on":""}${f.key===key?" nedge-cur":""}">
-      <td><b>${f.icon} ${esc(f.label)}</b><span class="tkrec-n">${esc(f.rule)}</span></td>
-      <td><span class="tkrec-rate" style="color:${f.e1>=0?"var(--buy)":"var(--ink)"}">${f.d1}%</span>
-          <span class="vedge ${f.e1>=0?"vedge-up":"vedge-dn"}">${f.e1>=0?"+":""}${f.e1}%p</span></td>
-      <td><span class="tkrec-rate" style="color:${f.e3>=0?"var(--buy)":"var(--ink)"}">${f.d3}%</span>
-          <span class="vedge ${f.e3>=0?"vedge-up":"vedge-dn"}">${f.e3>=0?"+":""}${f.e3}%p</span></td>
-      <td><span class="tkrec-n">${f.n}번</span><span class="tkrec-n">${esc(f.win||"")}</span>${on.has(f.key)?`<span class="tkrec-n" style="color:var(--buy);font-weight:800">오늘 해당</span>`:""}</td>
-    </tr>
-    <tr class="nedge-note"><td colspan="4"><span class="tkrec-n">${esc(f.note)}</span></td></tr>`).join("");
-  openModal(`<h3>🌐 나스닥 전용 표시 — 무엇을 보고 붙였나</h3>
-    <p style="font-size:12.5px;color:var(--reason);line-height:1.8">
-      QQQ 카드에만 붙는 표시예요. <b>점수·등급·순위·시장 국면 판정에는 전혀 들어가지 않습니다.</b><br>
-      아래는 그 자리에서 <b>다음날 QQQ가 실제로 올랐는지</b>를 잰 결과예요.
-      아무 날이나 샀을 때는 다음날 <b>58%</b> · 3일 뒤 <b>61%</b>였어요(3년 694거래일).
-      '창' 칸은 언제 잰 값인지예요 — <b>창이 다르면 서로 비교하면 안 돼요.</b></p>
-    <table class="cmp nedge-t"><tr><th>표시</th><th>다음날</th><th>+3일</th><th>횟수 · 창</th></tr>${rows}</table>
-    <p style="font-size:12px;color:var(--reason);line-height:1.9;margin-top:8px">
-      ${(()=>{ /* 지금 값 + 꺾임 방향 + 한 줄 해석 */
-        const vNow=mx.vxn&&has(num(mx.vxn.value))?num(mx.vxn.value):null;
-        const vPrev=mx.vxn&&has(num(mx.vxn.prev))?num(mx.vxn.prev):null;
-        const dir=(vNow!=null&&vPrev!=null)?(vNow<vPrev?' · <span class="hl">전일보다 꺾임 ↘</span>':' · 전일보다 오름 ↗'):'';
-        const bd=b?` · 20일선 위 <span class="hl">${b.pct}%</span> (${b.above}/${b.n}종목)`:"";
-        let read="";
-        if(vNow!=null){
-          if(vNow>=28 && vPrev!=null && vNow<vPrev) read="지금은 <span class=\"hl\">변동성 피크아웃</span> 조건이에요 — 공포가 치솟다 꺾인 자리.";
-          else if(vNow>=28) read="지금은 <span class=\"hl\">고변동 구간</span>이에요 — 아직 꺾임은 안 나왔어요.";
-          else read=`VXN이 문턱(28)보다 <span class="hl">한참 낮은 평온한 구간</span>이라 변동성 표시는 꺼져 있어요.`;
-        }
-        if(b && b.pct<30) read+=" 그리고 지금은 <span class=\"hl\">바닥권</span>(20일선 위 30% 미만)에도 해당해요.";
-        else if(b) read+=` 바닥권(30% 미만)과도 거리가 멀어요.`;
-        return `지금 값 · VXN <span class="hl">${vNow!=null?r1(vNow):"—"}</span> (전일 ${vPrev!=null?r1(vPrev):"—"})${dir}${bd}<br>${read}`;
-      })()}</p>
-    <p style="font-size:11.5px;color:var(--sell);line-height:1.8">
-      ⚠ '변동성 피크아웃'(22번)·'고변동 구간'(28번)은 횟수가 적어 참고만 하세요 — 우연과 구분하려면 보통 50번은 필요해요.
-      그래서 <b>점수에는 넣지 않고 표시만</b> 해요.<br>
-      숫자는 과거를 미리 재 둔 값이라 매일 바뀌지 않아요.</p>
-    <div class="modal-actions perf-sticky"><button class="primary" onclick="closeModal()">닫기</button></div>`);
+  const on = new Set(nasdaqEdgeBadges().map(x=>x.key)), i = evEn()?1:0, B = QQQ_FACTS.base, br = breadthNow();
+  const v = ((state.data && state.data.market_extra) || {}).vxn || {}, vv = num(v.value), vp = num(v.prev);
+  if(qqqGrade().streak < 3) on.delete("qqq-grade");   /* 첫 줄은 3일 이상 연속 하락의 기록이다 */
+  const c = (p,b) => `<b class="${p-b>=5?"up":""}">${p}%</b>`;
+  openModal(`<div class="cx ix ix-pop" data-noi18n><h3>${evT("나스닥 조건별 기록","Nasdaq record by condition")} <small>QQQ</small></h3>
+    <p class="ix-r">${evT("조건에 맞은 날 뒤에 QQQ가 올라 있던 비율이에요.","How often QQQ was higher after a day that met each condition.")}</p>
+    <table class="ix-t"><tr><th>${evT("조건","Condition")}</th><th>${evT("다음 날","Next day")}</th><th>${evT("3거래일 뒤","3 days later")}</th><th>${evT("횟수","Cases")}</th></tr>
+      <tr><td>${evT("평소(아무 날이나)","Any day")}</td><td><b>${B[1]}%</b></td><td><b>${B[3]}%</b></td><td>${QQQ_FACTS.baseN}</td></tr>
+      ${NEDGE_FACTS.map(f=>`<tr class="${on.has(f.key)?"on":""}"><td>${f.label[i]}<small>${f.win[i]}${on.has(f.key)?` · <em>${evT("오늘 해당","Met today")}</em>`:""}</small></td><td>${c(f.d1,B[1])}</td><td>${c(f.d3,B[3])}</td><td>${f.n}</td></tr>`).join("")}</table>
+    <p class="ix-r">${evT("지금","Now")} · VXN <b>${has(vv)?r1(vv):"—"}</b>${has(vp)?` (${evT("전날","prev.")} ${r1(vp)})`:""}${br?` · ${evT("20일 평균가 위 종목","Above 20-day average")} <b>${br.pct}%</b> (${br.above}/${br.n})`:""}</p>
+    <details class="ix-more"><summary>${evT("조건별 설명","Notes on each condition")}${cxI("dn","ch")}</summary><ul class="ix-fl">${NEDGE_FACTS.map(f=>`<li><b>${f.label[i]}</b><small>${f.note[i]}</small></li>`).join("")}</ul>
+      <p>${evT("과거를 미리 재 둔 값이라 매일 바뀌지 않아요. 개별 종목의 점수·등급·순위에는 쓰지 않아요.","These are fixed past measurements and do not change daily. They are not used in any stock's score, grade or rank.")}</p></details>
+    <div class="modal-actions perf-sticky"><button class="primary" onclick="closeModal()">${evT("닫기","Close")}</button></div></div>`);
 }
 
 function qqqBenchmarkStock(){
@@ -4738,11 +4742,11 @@ function hkWatchHtml(){
     </div>`;
   }).join("");
   return `<details class="market-bench hk-watch" id="hkWatch">
-    <summary><b>🇭🇰 홍콩 따로 보기</b><span class="market-bench-summary-main">${sum}</span></summary>
+    <summary><b>🇭🇰 홍콩주식(실험실)</b><span class="market-bench-summary-main">${sum}</span></summary>
     <div class="market-bench-body">
       ${list.length ? rows : `<div class="market-bench-reason" style="margin-top:10px">아직 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
       <button class="chip" data-market="hk" style="margin-top:10px">🇭🇰 홍콩 화면으로 크게 보기 (차트 포함)</button>
-      <div style="margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--muted)">랭킹·정밀신호·통계·원장에 넣지 않는 따로 보기 칸이에요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</div>
+      <div style="margin-top:9px;font-size:10.5px;line-height:1.6;color:var(--muted)">랭킹·정밀신호·통계·원장에 넣지 않는 실험실 칸이에요 · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써요</div>
     </div>
   </details>`;
 }
@@ -4784,7 +4788,7 @@ function hkCard(s, R){
   return `<div class="stock cx g${g} hk-stock" id="${hkCardId(s.ticker)}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       <span class="cx-id"><span class="s-nm${nm.length>9?" lg":""}">${esc(nm)}</span><span class="cx-id2"><span class="s-tk">${esc(s.ticker)}</span></span></span>
-      <span class="s-tools"><span class="hk-flag" title="홍콩 상장 · 따로 보기">🇭🇰</span></span>
+      <span class="s-tools"><span class="hk-flag" title="홍콩 상장 · 실험실">🇭🇰</span></span>
     </div>
     <div class="s-price">
       <span class="p num">${fmtPrice(s)}</span><span class="cx-dc">${s.last_date ? `<span class="close-date">${cxDate(s.last_date)}</span>` : ""}<span class="c num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span></span>
@@ -4797,7 +4801,7 @@ function hkCard(s, R){
       <button class="rc-big" data-rcbig="${esc(s.ticker)}" title="눌러서 크게">${svg}</button>
       <div class="rc-legend"><span style="color:#e5484d">▮ 양봉</span> <span style="color:#3b82f6">▮ 음봉</span> <span style="color:#f59e0b">━ 볼린저(20, 2σ)</span> <span>▼ 마지막 거래일</span> · 아래 막대 = 거래량</div>
     </details>` : ""}
-    ${cxRankHtml([hkRk("추세", rk.pull), hkRk("반등", rk.rev), hkRk("거래량", rk.vol)], `<span>🇭🇰 홍콩 ${rk.n}종목 중</span> <span>홍콩끼리만 · 국장·미장 순위와 별개</span>`, "홍콩 따로 보기 종목끼리만 매긴 순위예요 — 국장·미장 순위에는 들어가지 않고, 그쪽 순위도 바뀌지 않아요")}
+    ${cxRankHtml([hkRk("추세", rk.pull), hkRk("반등", rk.rev), hkRk("거래량", rk.vol)], `<span>🇭🇰 홍콩 ${rk.n}종목 중</span> <span>홍콩끼리만 · 국장·미장 순위와 별개</span>`, "홍콩주식(실험실) 종목끼리만 매긴 순위예요 — 국장·미장 순위에는 들어가지 않고, 그쪽 순위도 바뀌지 않아요")}
     ${cxFlowHtml(s, nh, nh >= 2)}${detail}${cxExpand(open)}
   </div>`;
 }
@@ -4848,66 +4852,113 @@ function hkMarketHtml(withSwitch){
         <button class="${on("all")}" data-market="all" title="전체">🌐</button>
         <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
         <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
-        <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
+        <button class="${on("hk")}" data-market="hk" title="홍콩주식(실험실)">🇭🇰</button>
       </span>` : "";
   const last = list.map(s => s.last_date || "").sort().pop();
   return `<div class="section hk-market">
-    <div class="section-h"><h2>🇭🇰 홍콩 따로 보기</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span>${list.length ? fvBtn("hk") : ""}</div>
+    <div class="section-h"><h2>🇭🇰 홍콩주식(실험실)</h2>${sw}<span class="sub">${list.length}종목${last ? " · " + esc(closeDateLabel(last)) : ""}</span>${list.length ? fvBtn("hk") : ""}</div>
     ${list.length ? cxPlain(hkRankWidgetsHtml(list) + hkSortBar()) + `<div class="grid">${(R => hkOrdered(list).map(s => hkCard(s, R)).join(""))(rankMapsFor(list))}</div>`
       : `<div class="empty-state">아직 홍콩 데이터가 없어요. 홍콩 장 마감 뒤 첫 갱신에서 채워져요.</div>`}
-    <div class="hk-note">랭킹·정밀신호·통계·원장에 넣지 않는 따로 보기예요 · 순위 목록과 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개 · 종합·정밀 순위는 국장·미장 원장으로 잰 적중률을 써서 홍콩에는 없어요) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 🌐·🇺🇸·🇰🇷를 누르면 원래 목록으로 돌아가요</div>
+    <div class="hk-note">랭킹·정밀신호·통계·원장에 넣지 않는 실험실 화면이에요 · 순위 목록과 카드의 순위는 <b>홍콩 종목끼리만</b> 매긴 번호예요(국장·미장 순위와 별개 · 종합·정밀 순위는 국장·미장 원장으로 잰 적중률을 써서 홍콩에는 없어요) · 등급은 같은 산식을 <b>국장 종목과 같은 규칙</b>(미국 QQQ 국면 필터 미적용)으로 계산한 <b>참고값</b>이고, 홍콩 종목으로 승률을 검증한 적은 없어요 · VXN 가점·시장폭도 적용하지 않아요 · 야후 일봉, 홍콩 마감(현지 16:10) 뒤 확정 종가만 써서 그날 종가는 보통 다음 날 아침 갱신 때 들어와요 · 실적 발표 일정은 반영하지 않아요(국장·미장의 '실적 영향권 보류'가 없어요) · 변화 칩·신호 흐름은 원장이 아니라 갱신 때마다 야후 일봉으로 다시 계산한 값이에요 · 위 시장 버튼을 누르면 원래 목록으로 돌아가요</div>
   </div>`;
 }
+/* ── 미국지수 전용 (2026-12-31 사용자 요청) — 나스닥100(QQQ)과 S&P500(SPY)을 화면 맨 아래 한곳에 묶는다.
+   등급 산식은 qqqTierRule() 그대로이고 여기서는 이름과 모양만 바꾼다. S&P500에는 등급이 없다:
+   나스닥 조건을 그대로 넣어 잰 결과(tools/spy-grade-check.py · 5년 1,245거래일)가 평소와 거의 같아서 사실만 보여 준다. */
+function ixIndexStock(tk){
+  if(tk==="QQQ") return qqqBenchmarkStock();
+  const r=state.data&&state.data.spy_card; if(!r||!has(num(r.price))) return null;
+  return { ticker:"SPY", name:"S&P500", currency:"USD", price:num(r.price), change_1d:num(r.change_1d), ma20:num(r.ma20), ret20:num(r.ret20),
+    pct_from_high:num(r.pct_from_high), last_date:r.last_date||"", _hist:Array.isArray(r.hist)?r.hist:[] };
+}
+/* [날짜, 종가] 옛날 → 오늘. 원장 배열은 앞 두 칸이 날짜·종가다(HIST_FIELDS_DEFAULT) */
+function ixCloses(s){
+  return (s&&s._hist||[]).map(x=>Array.isArray(x)?[String(x[0]||""),num(x[1])]:[String(x.last_date||x.date||""),num(x.price)]).filter(x=>x[0]&&has(x[1]));
+}
+function ixDownDays(c){ let n=0; for(let i=c.length-1;i>0&&c[i][1]<c[i-1][1];i--) n++; return n; }
+/* 최근 60거래일 종가 선. 나스닥은 매수 우위 2단계 이상인 날에 점을 찍는다 */
+function ixChart(c, steps){
+  if(c.length<2) return `<p class="ix-none">${evT("가격 기록이 쌓이는 중이에요","Price history is still building")}</p>`;
+  const v=c.map(x=>x[1]), lo=Math.min(...v), hi=Math.max(...v), X=i=>i/(c.length-1)*100, Y=p=>hi===lo?50:8+(hi-p)/(hi-lo)*84;
+  const dots=steps?c.map((x,i)=>steps[x[0]]>=2?`<i class="s${steps[x[0]]}" style="left:${X(i).toFixed(2)}%;top:${Y(x[1]).toFixed(1)}%" title="${esc(evMd(x[0])+" · "+qqqStepName(steps[x[0]]))}"></i>`:"").join(""):"";
+  return `<div class="ix-ch" role="img" aria-label="${evT(`최근 ${c.length}거래일 종가 ${v[0]}에서 ${v[v.length-1]}`,`Close over ${c.length} trading days, ${v[0]} to ${v[v.length-1]}`)}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${c.map((x,i)=>X(i).toFixed(2)+","+Y(x[1]).toFixed(1)).join(" ")}"/></svg>${dots}</div>
+    <div class="ix-ax"><span>${evMd(c[0][0]).split(" ")[0]}</span>${dots?`<span class="k"><i></i>${evT("2단계 이상인 날","Level 2 or higher")}</span>`:""}<span>${evMd(c[c.length-1][0]).split(" ")[0]}</span></div>`;
+}
+const ixBar = n => `<i class="ix-m" aria-hidden="true">${[1,2,3].map(k=>`<u${k<=n?' class="on"':""}></u>`).join("")}</i>`;
+function ixRow(name, val, note, on){
+  return `<li${on?' class="on"':""}><span>${name}</span><b class="num">${val}</b><em>${note}</em></li>`;
+}
+function ixHead(name, s){
+  return `<div class="ix-h"><div><b>${name}</b><small>${esc(s.ticker)}${s.last_date?` · ${evT(`${evMd(s.last_date).split(" ")[0]} 종가`,`${evMd(s.last_date).split(" ")[0]} close`)}`:""}</small></div>
+    <div class="p"><b class="num">${fmtPrice(s)}</b><span class="num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span></div></div>`;
+}
+function ixQqqCard(s){
+  const g=qqqGrade(), st=qqqStep(g), f=qqqGradeFact(g), B=QQQ_FACTS.base, F5=QQQ_5Y, hold=marketEventHold(s), ev=hold?marketEventTypes(marketEventsForRow(s)).map(evTypeT).join(" · "):"";
+  const v=((state.data&&state.data.market_extra)||{}).vxn||{}, vv=num(v.value), vp=num(v.prev), dv=has(vv)&&has(vp)?vv-vp:null, br=has(g.breadth)?g.breadth:null;
+  const ho=qqqHoldDays(s), steps={}; qqqSignalHistory(s).forEach(x=>{ if(x.tier&&!ho[x.d]) steps[x.d]=qqqStep(x); });
+  const cart=state.cart.includes("QQQ"), kn=resTouchCount(s), yes=evT("해당","Met");
+  const k5=f&&F5[Object.keys(QQQ_FACTS).find(k=>QQQ_FACTS[k]===f)];
+  return `<article class="ix-c">${ixHead(evT("나스닥100","Nasdaq-100"), s)}
+    <button type="button" class="ix-g s${hold?"h":st}" data-explain="나스닥등급"><span>${evT("나스닥 전용 등급","Nasdaq-only grade")}</span>
+      <b>${hold?evT("보류","On hold"):evT(QQQ_STEP[st],QQQ_STEP_EN[st])}</b>${ixBar(hold?0:st)}<small>${hold?evT(`${esc(ev)} 발표일이라 새로 사기 전에 결과부터 확인하세요 · 산식으로는 ${QQQ_STEP[st]}`,`${esc(ev)} is out that day, so check the result first · by formula: ${QQQ_STEP_EN[st]}`)
+        :st?ixWhy(g):evT("켜진 조건이 없어요","No condition is met")}</small>
+      ${cxI("rt","ch")}</button>
+    ${f?`<p class="ix-r">${evT(`이런 날 3거래일 뒤 오른 비율은 3년 <b>${f.r[3]}%</b>(평소 ${B[3]}%)${k5?`, 5년 <b>${Math.round(k5[1])}%</b>(평소 ${Math.round(F5.base)}%)`:""}예요.${k5&&k5[1]-F5.base<5?" 5년으로 보면 평소와 비슷해서 참고로만 보세요.":""}`,
+      `Higher 3 trading days later: <b>${f.r[3]}%</b> over 3 years (any day ${B[3]}%)${k5?`, <b>${Math.round(k5[1])}%</b> over 5 years (any day ${Math.round(F5.base)}%)`:""}.${k5&&k5[1]-F5.base<5?" Over 5 years it is close to any day, so treat it as reference only.":""}`)}</p>`:""}
+    <ul class="ix-l">
+      ${ixRow(evT("연속 하락","Straight down days"),evT(`${g.streak}일`,`${g.streak}d`),g.streak>=2?yes:evT("2일부터 해당","From 2 days"),g.streak>=2)}
+      ${ixRow(evT("나스닥 공포지수(VXN)","Nasdaq fear index (VXN)"),has(vv)?r1(vv)+(dv===null?"":`<small>${dv<0?"▼":dv>0?"▲":""}${Math.abs(dv).toFixed(1)}</small>`):"—",!has(vv)?evT("자료 없음","No data"):g.peak?yes:vv>=28?evT("28 이상 · 아직 오르는 중","28+ · still rising"):evT("28 넘었다 내리면 해당","Met after topping 28 and falling"),g.peak)}
+      ${ixRow(evT("20일 평균가 위 종목","Stocks above 20-day average"),br===null?"—":r1(br)+"%",br===null?evT("자료 없음","No data"):g.bottom?yes:evT("30% 아래면 해당","Met below 30%"),g.bottom)}
+    </ul>
+    ${ixChart(ixCloses(s), steps)}
+    <div class="ix-b"><button type="button" data-timeline="QQQ">${cxI("flow")}${evT("신호 흐름","Signal history")}</button>${kn>=2?`<button type="button" data-qknock="1">${evT(`두드림 ${kn}회`,`Resistance hits ${kn}`)}</button>`:""}<button type="button" class="${cart?"on":""}" data-qcart="QQQ" aria-pressed="${cart}">${cxI(cart?"ok":"cart")}${cart?evT("담음","Added"):evT("장바구니","Cart")}</button></div>
+  </article>`;
+}
+function ixSpyCard(s){
+  const c=ixCloses(s), n=ixDownDays(c), up=has(s.price)&&has(s.ma20)?s.price>s.ma20:null, pc=v=>has(v)?`${v>0?"+":""}${v.toFixed(1)}%`:"—";
+  return `<article class="ix-c">${ixHead("S&amp;P500", s)}
+    <div class="ix-g s0"><span>${evT("S&P500 전용 등급","S&P 500 grade")}</span><b>${evT("없음","None")}</b><small>${evT("나스닥 조건을 그대로 넣어 5년을 재 봤지만 평소와 거의 같았어요","The Nasdaq conditions made almost no difference here over 5 years")}</small></div>
+    <ul class="ix-l">
+      ${ixRow(evT("연속 하락","Straight down days"),evT(`${n}일`,`${n}d`),"")}
+      ${ixRow(evT("최근 20거래일","Last 20 trading days"),pc(s.ret20),"")}
+      ${ixRow(evT("20일 평균가","20-day average"),up===null?"—":up?evT("위","Above"):evT("아래","Below"),"")}
+      ${ixRow(evT("1년 최고가와 차이","From 1-year high"),pc(s.pct_from_high),"")}
+    </ul>
+    ${ixChart(c, null)}
+  </article>`;
+}
+function ixWhy(g){
+  if(!evEn()) return esc(g.why.join(" · "));
+  const o=[]; if(g.streak>=2) o.push(`${g.streak} straight down days`); if(g.peak) o.push("VXN topped 28 and fell"); if(g.bottomPeak) o.push("few stocks above average + VXN falling"); else if(g.bottom) o.push("few stocks above their 20-day average");
+  return o.join(" · ");
+}
 function marketBar(){
-  const mk=(state.data&&state.data.market)||{};
-  const levelLabel={strong:"강세",neutral:"중립",caution:"주의",weak:"약세"}[mk.level]||"중립";
-  const s=qqqBenchmarkStock();
-
-  /* 기본은 접힌 상태. 테마 흐름 맨 아래에서 요약 한 줄만 보여주고 사용자가 눌렀을 때 상세를 연다. */
-  if(!s){
-    const px=has(mk.price)?` · $${Number(mk.price).toFixed(2)}`:"";
-    const r20=has(mk.ret20)?` · 20일 ${Number(mk.ret20)>=0?"+":""}${Number(mk.ret20).toFixed(1)}%`:"";
-    return `<details class="market-bench">
-      <summary><b>🌐 QQQ · 나스닥100 시장 기준</b>${nasdaqEdgeHtml()}<span class="market-bench-summary-main">시장국면 ${esc(levelLabel)}${px}${r20}${highLowSummaryText()}</span></summary>
-      <div class="market-bench-body">
-        <div class="market-bench-main" style="margin-top:10px"><span><button type="button" class="gl-term" data-term="mregime">시장국면</button> <b>${esc(levelLabel)}</b>${px}${r20}</span></div>
-        <div class="market-bench-reason">QQQ 기술점수 준비 중 · 다음 데이터 갱신 후 추세·반등·매수강도가 자동 표시됩니다.</div>
-      </div>
-    </details>`;
-  }
-
-  const histBtn=(s._hist&&s._hist.length>=2)?`<button data-timeline="QQQ">📈 최근 ${histWindowDays()}거래일 신호 흐름</button>`:"";
-  const cartOn=state.cart.includes("QQQ");
-  return `<details class="market-bench">
-    <summary><b>🌐 QQQ · 나스닥100 시장 기준</b>${qqqGradeBadge()}${resTouchMark(s)}${nasdaqEdgeHtml()}<span class="market-bench-summary-main">시장 ${esc(levelLabel)}${highLowSummaryText()}</span></summary>
-    <div class="market-bench-body">
-      <div class="market-bench-cardtop">
-        <div class="s-price">
-          <span class="p num">${fmtPrice(s)}</span>${s.last_date?`<span class="close-date">${esc(closeDateLabel(s.last_date))}</span>`:""}
-          <span class="c num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</span>
-          ${qqqGradeBadge()}${resTouchMark(s)}
-        </div>
-        <button class="market-bench-cart ${cartOn?"on":""}" data-qcart="QQQ" title="나스닥100 모의점검 장바구니">${cartOn?"🛒✓ 장바구니":"🛒 장바구니"}</button>
-      </div>
-      <div class="market-bench-reason"><button type="button" class="gl-term" data-term="mregime">시장 국면</button> <b>${esc(levelLabel)}</b> · 나스닥 전용 등급은 개별주 매수강도·추세·반등 점수를 쓰지 않습니다.${s.last_date?` · ${esc(closeDateLabel(s.last_date))}`:""}</div>
-      ${marketThemeLine()}
-      <div class="market-bench-indicators" style="margin-top:9px">
-        ${qqqGauges()}
-      </div>
-      <div class="qgrade">${(()=>{ const g=qqqGrade(), B=QQQ_FACTS.base;
-        if(!g.tier) return `⚪ <b>나스닥 전용 등급</b> — 오늘은 발동 없음
-             <span class="tkrec-sub">발동 조건: 2일 이상 연속 하락 · VXN 꺾임 · 바닥권(20일선 위 30% 미만) —
-             ${QQQ_FACTS.window} 기준선 +3일 ${B[3]}%</span>`;
-        const f = qqqGradeFact(g);
-        return `${g.tier===2?"🟢":"🔵"} <b>나스닥 전용 등급 — <span class="hl">${g.tier===2?"큰 매수 우위":"매수 우위"}</span></b> (${g.why.map(esc).join(" · ")})
-             <span class="tkrec-sub">실측: +1일 <span class="hl">${f.r[1]}%</span> · +3일 <span class="hl">${f.r[3]}%</span> · +10일 ${f.r[10]}%
-             (${f.n}건 · 기준선 ${B[1]}/${B[3]}/${B[10]}%)</span>`;
-      })()} <span class="nedge nedge-br" role="button" tabindex="0" data-nedge="qqq-grade">ⓘ 근거</span></div>
-      <div class="market-bench-h" style="margin-top:8px"><span class="sub">시장 기준 전용 · QQQ 시장필터 자기적용 없음 · 랭킹/정렬 제외
-        · <span class="nedge nedge-br" role="button" tabindex="0" data-qknock="1" style="margin-left:2px">🔨 두드림 ${resTouchCount(s)}회 · 과거 돌파 기록</span></span></div>
-      ${histBtn?`<div class="market-bench-actions">${histBtn}</div>`:""}
-    </div>
+  const mk=(state.data&&state.data.market)||{}, lv=mk.level||"neutral";
+  const L={strong:["강세","Strong"],neutral:["중립","Neutral"],caution:["주의","Caution"],weak:["약세","Weak"]}[lv]||["중립","Neutral"];
+  const q=ixIndexStock("QQQ"), p=ixIndexStock("SPY"), hl=highLowLatest();
+  const st=q?qqqStep(qqqGrade()):0, one=(n,s,x)=>s?`${n} <i class="num ${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</i>${x||""}`:"";
+  const sum=[one(evT("나스닥","Nasdaq"),q,` ${q&&marketEventHold(q)?evT("보류","On hold"):evT(QQQ_STEP[st],QQQ_STEP_EN[st])}`),one("S&amp;P500",p)].filter(Boolean).join(" · ");
+  return `<details class="market-bench ix-box" id="ixBox">
+    <summary><b data-noi18n>${evT("미국지수 전용","US index board")}</b><span class="market-bench-summary-main" data-noi18n>${sum||evT("자료 준비 중","Preparing data")}</span></summary>
+    <div class="market-bench-body"><div class="cx ix">
+      ${q||p?`<div class="ix-2" data-noi18n>${q?ixQqqCard(q):""}${p?ixSpyCard(p):""}</div>`:`<p class="ix-none" data-noi18n>${evT("다음 자료 갱신 뒤에 보여 드려요","This fills in after the next data update")}</p>`}
+      <details class="ix-more"><summary data-noi18n>${evT("시장 전체와 등급 기준","Market overview and grade rules")}${cxI("dn","ch")}</summary>
+        <p data-noi18n><button type="button" class="gl-term" data-term="mregime">${evT("시장 국면","Market regime")}</button> <b>${evT(L[0],L[1])}</b>${hl?` · ${evT(`신고가 ${hl.nh} · 신저가 ${hl.nl}`,`New highs ${hl.nh} · new lows ${hl.nl}`)}`:""}</p>
+        ${marketThemeLine()}
+        <div data-noi18n>${ixRuleHtml()}</div>
+        <div class="ix-b" data-noi18n><button type="button" data-nedge="qqq-grade">${evT("조건별 기록 보기","Record by condition")}</button></div>
+      </details>
+    </div></div>
   </details>`;
+}
+/* 등급 기준 — 카드 아래 접힘 상자와 등급 팝업이 같은 글을 쓴다 */
+function ixRuleHtml(){
+  const R=[[1,evT("이틀 연속 하락, 또는 20일 평균가 위에 있는 종목이 30% 아래","Two straight down days, or fewer than 30% of stocks above their 20-day average")],
+    [2,evT("사흘 연속 하락, 또는 공포지수가 28을 넘었다 내림, 또는 30% 아래이면서 공포지수도 내림","Three straight down days, or VXN topped 28 and fell, or below 30% while VXN is falling")],
+    [3,evT("2단계 조건이 두 개 이상 겹침 · 3년에 15번뿐이라 참고용","Two or more level-2 conditions together · only 15 times in 3 years, so reference only")]];
+  return `<ul class="ix-rule">${R.map(x=>`<li><b>${evT(QQQ_STEP[x[0]],QQQ_STEP_EN[x[0]])}</b><span>${x[1]}</span></li>`).join("")}</ul>
+    <p>${evT("지수는 여러 회사를 묶은 것이라 짧게 내린 뒤 되돌아오는 날이 많았어요. 개별 종목에는 맞지 않는 기준이에요.","An index is a basket of companies, so short dips often recovered. This does not work for single stocks.")}</p>`;
 }
 function isoAddDays(iso,n){
   const d=new Date(iso+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10);
@@ -5172,7 +5223,7 @@ function themeHoldBar(){
       <button class="${on("all")}" data-market="all" title="전체">🌐</button>
       <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
       <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
-      <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
+      <button class="${on("hk")}" data-market="hk" title="홍콩주식(실험실)">🇭🇰</button>
     </span>
     <button class="chip tgl mini2 ${state.showHoldings?"on":""}" data-hold="1">⭐ 보유종목</button>
   </div>`;
@@ -5365,10 +5416,9 @@ function todayCandleRows(list){
 function todayCandleHtml(list){
   const rows = todayCandleRows(list);
   const d = rows.length && rows[0].s.last_date ? ` · ${esc(closeDateLabel(rows[0].s.last_date))}` : "";
-  return `<div class="tc-box"><div class="tc-h">🕯 <b>오늘 캔들 신호</b><small>마지막 종가 기준 · 볼밴 위에서 처음 나온 캔들${d}</small></div>
+  return `<div class="tc-box cx"><div class="tc-h"><b>오늘 캔들 신호</b>${infoBtn("candle", "tc", "캔들 신호 설명")}<small>마지막 종가 기준 · 볼밴 위에서 처음 나온 캔들${d}</small></div>
     ${rows.length ? rows.map(r=>`<button class="tc-row" data-rankgoto="${esc(r.s.ticker)}" data-rank-sort="overall">
-        <span class="pl-pill ${r.cls}">${r.act}</span><b class="tc-tk">${esc(r.s.ticker)}</b><span class="tc-nm">${esc(r.name)}</span>
-        <small class="tc-why">${esc(r.why)}</small></button>`).join("")
+        <span class="pl-pill ${r.cls}">${r.act}</span><span class="pw-m"><span class="pw-n"><b class="tc-tk">${esc(r.s.name && r.s.name !== r.s.ticker ? r.s.name : r.s.ticker)}</b>${r.s.name && r.s.name !== r.s.ticker ? `<small>${esc(r.s.ticker)}</small>` : ""}</span><span class="pw-w">${esc(r.name)}</span><span class="pw-w">${esc(r.why)}</span></span></button>`).join("")
       : `<div class="tc-empty">오늘은 볼밴 위에서 새로 나온 캔들 신호가 없어요.</div>`}
   </div>`;
 }
@@ -5670,6 +5720,7 @@ const SB_KIND = {
   caution:{icon:"⚠️", title:"주의 안내 (변동성·고점)", head:"주의 안내", pill:"pl-yellow"},
 };
 const SB_ORDER = ["green", "blue", "orange", "red", "caution"];
+const SB_DOT = {green:"g", blue:"b", orange:"o", red:"r", caution:"y"};
 const SB_NAMES = {   /* signal-stats.json이 없을 때 쓰는 이름(정의는 pattern_flags.py SIGNAL_CODES·CODES와 같다) */
   B_DIVUP:"과매도 뒤 RSI 상승 다이버전스", B_ENGULF:"과매도 뒤 상승장악형", B_HAMMER:"볼밴 하단 망치형", B_MSTAR:"과매도 뒤 샛별형(상승반전)",
   B_VOLUP:"과매도 뒤 거래량 실린 양봉", B_SUPPORT:"120일 지지선 반등", B_STOCH:"과매도 뒤 스토캐스틱 K≤20 골든", B_BBLO:"과매도 뒤 볼밴 하단 재진입",
@@ -5912,6 +5963,34 @@ function plainThumb(s){
   const real = realMiniCandles(s, 5);
   return real ? `<button type="button" class="edu-big sb-thumb" data-edubig="" data-edutk="${esc(s.ticker)}" title="실제 최근 5거래일 일봉(장 마감 확정 봉만) · 오른쪽 끝이 마지막 확정일 · 눌러서 크게">${real}</button>` : "";
 }
+/* 장식용 그림문자 없애기(2026-12-31 사용자 요청 "불필요한 이모티콘 빼고") — 화면 글자 사이의 것만 바꾼다(속성·자료·판정은 그대로).
+   색 동그라미 → 작은 색 점, 표의 ✅·❌ → ✓·✕, 메달 → 숫자, 장바구니 → 선 아이콘. 시장 고르기 국기와 기회신호 💡는 남긴다. */
+const PLAIN_DOT = {"🟢":"g","🔵":"b","🟠":"o","🔴":"r","🟡":"y","⚪":"n"};
+const PLAIN_ONE = {"🥇":"1","🥈":"2","🥉":"3","✅":"✓","❌":"✕","➖":"–","🚫":"✕"};
+const PLAIN_EM = "(?:[\\u{1F1E6}-\\u{1F1FF}]{2}|(?![\\u{1F4A1}\\u{1F310}])[\\u{1F300}-\\u{1FAFF}\\u{26A0}\\u{26A1}\\u{26AA}\\u{26AB}\\u{2705}\\u{274C}\\u{2796}\\u{2B50}\\u{23F0}-\\u{23F3}])\\u{FE0F}?";
+const PLAIN_T = new RegExp(PLAIN_EM, "u"), PLAIN_G = new RegExp(PLAIN_EM + "\\s?", "gu"), PLAIN_FLAG = /^[\u{1F1E6}-\u{1F1FF}]{2}$/u;
+const classicView = () => { try { return localStorage.getItem("ss-main-view") === "classic"; } catch (e) { return false; } };
+function plainHtml(h){
+  return String(h).replace(/(<span class="vb[^>]*>)(?:✅|🟡|⚪)\s?/g, "$1").replace(/>([^<]+)(?=<)/g, (m, t) => {
+    if (!PLAIN_T.test(t)) return m;
+    const one = t.trim().replace(/\uFE0F/g, "");
+    if (PLAIN_FLAG.test(one)) return m;
+    if (one === "🛒" || one === "🛒✓") return ">" + cxI("cart");
+    if (PLAIN_ONE[one]) return ">" + t.replace(/\uFE0F/g, "").replace(one, PLAIN_ONE[one]);
+    return ">" + t.replace(PLAIN_G, q => { const k = PLAIN_DOT[q.trim().replace(/\uFE0F/g, "")]; return k ? `<i class="cx-d ${k}"></i>` : ""; });
+  });
+}
+const infoBtn = (k, ex, lab) => `<button type="button" class="sb-i" data-mu-pop="${k}" data-mu-ex="${ex}" aria-expanded="false" aria-label="${lab}">${cxI("info")}</button>`;
+/* 오늘의 신호판 전용 줄 — 내용(종목·미니 캔들·신호 이름·과거 성적·배지·펼친 카드)은 sbRowHtml과 같고 모양만 다르다 */
+function sbBoardRow(g){
+  const x = g[0], s = x.s, nm = s.name && s.name !== s.ticker ? s.name : "";
+  const names = [...new Set(g.map(y=>y.name.replace(/ \(사이트 판정\)| \(희귀 고적중 후보\)/g,"")))];
+  return `<details class="sb-item"><summary>${sbThumb(g)}
+      <span class="sb-m"><span class="sb-n1"><b class="sb-tk">${esc(nm || s.ticker)}</b>${nm ? `<small>${esc(s.ticker)}</small>` : ""}</span>
+        <span class="sb-nm">${esc(names[0])}${names.length>1?` <small>+${names.length-1}</small>`:""}${x._cau?` <small title="펼치면 뜻">변동성 주의</small>`:""}</span>
+        ${x._compact ? "" : `<span class="sb-hit">${esc(sbShortHit(x))}</span>`}</span>
+      ${x._compact ? "<span></span>" : sbBadge(x)}${cxI("dn","ch")}</summary>${sbCardHtml(g)}</details>`;
+}
 function sbThumb(group){
   const s = group[0].s;
   const n = group.map(g=>CODE_EDU[g.code]).find(Boolean) || todayShape(s);
@@ -6115,13 +6194,14 @@ function sbGoldInner(cands){
       <div class="sb-goldl">📅 일봉 <b>${esc(c.tier)}</b> · 🕯 ${esc(c.pats.slice(0, 2).join(", "))}${c.pats.length > 2 ? ` 외 ${c.pats.length - 2}` : ""}${c.red ? ` · <span class="down">🔴 위험 패턴도 함께</span>` : ""}</div>
       <div class="sb-goldl">${c.kr ? `🇰🇷 국장은 일봉 등급 ∩ (캔들 또는 볼밴 하단 %B≤${GOLD_KR_BB})으로 황금(3년 백테스트 3일 ${GOLD_3Y.kr.r3}%) · 장중 참고: ` : `⏱ 장중(${esc(idMDsafe(s.last_date))}) `}${sbIdText(r && r.r ? r.r : r && r.err ? r : null)}</div></div>`; };
   const rest = cands.filter(c => !gold.includes(c));
-  return `<div class="sb-group sb-gold"><div class="sb-gh">🏆 <b>황금신호</b>   <small>일봉 매수신호 · 캔들패턴 · 그날 장중 5분 ▲ 겹침(미장은 나스닥 💡 또는 종목 💡 · 국장은 장중 조건 없이) · ${wait ? `장중 확인 중 ${wait}종목` : `${gold.length}종목`}</small></div>
+  return `<div class="sb-group sb-gold"><div class="sb-gh">🏆 <b>황금신호</b>   <small>매수신호 · 캔들패턴 · 그날 장중 5분 ▲가 겹친 종목(미장은 나스닥 매수 우위 3단계 또는 종목 기회신호 · 국장은 장중 조건 없이) · ${wait ? `장중 확인 중 ${wait}종목` : `${gold.length}종목`}</small></div>
     ${gold.length ? gold.map(row).join("") : `<div class="sb-empty">${wait ? "장중 5분봉을 확인하고 있어요…" : "오늘은 셋이 모두 겹친 종목이 없어요."}</div>`}
     ${rest.length ? `<details class="sb-rest"${gold.length ? "" : " open"}><summary>${gold.length ? `나머지 ${rest.length}종목` : `일봉 매수신호 ∩ 캔들패턴 ${rest.length}종목`} — 장중 조건이 덜 맞았거나 확인 중</summary>${rest.map(row).join("")}</details>` : ""}
     <div class="sb-note">셋이 겹친 '참고 표시'예요.${bt} 표본이 적고 약세장 한 구간이라 매수 확정 신호가 아니에요. 등급·점수는 바꾸지 않아요.</div></div>`;
 }
 function idMDsafe(day){ try { return day ? idMD(day) : "—"; } catch(e){ return day || "—"; } }
-function sbGoldPaint(){ document.querySelectorAll(".sb-gold-wrap").forEach(el => { el.innerHTML = sbGoldInner(SB_GOLD.cands); }); }
+const sbGoldView = c => classicView() ? plainHtml(sbGoldInner(c)) : sbGoldInner(c);
+function sbGoldPaint(){ document.querySelectorAll(".sb-gold-wrap").forEach(el => { el.innerHTML = sbGoldView(SB_GOLD.cands); }); }
 async function sbGoldKick(){
   if (SB_GOLD.run) return;
   let need; try { need = SB_GOLD.cands.map(c => c.s).filter(s => !SB_GOLD.m.has(sbGoldKey(s))).slice(0, 20); } catch(e){ return; }
@@ -6162,17 +6242,16 @@ function sbBoardHtml(list){
     rows.forEach(g=>{ g[0]._compact = shared.includes(sigOf(g)); });
     const gnote = shared.map(k2=>{ const x = rows.find(g=>sigOf(g)===k2)[0];
       return `<div class="sb-gnote">${esc(x.name.replace(/ \(사이트 판정\)/,""))} — ${esc(sbShortHit(x))} ${sbBadge(x)} <small>· ${cnt[k2]}종목 공통</small></div>`; }).join("");
-    return `<div class="sb-group sb-${k}"><div class="sb-gh">${K.icon} <b>${K.title}</b> <small>${rows.length}종목</small>${fvBtn("board", k)}</div>${gnote}
-      ${rows.slice(0,SHOW).map(sbRowHtml).join("")}
-      ${rows.length > SHOW ? `<details class="sb-rest"><summary>전체 신호 보기 (${rows.length}종목)</summary>${rows.slice(SHOW).map(sbRowHtml).join("")}</details>` : ""}
+    return `<div class="sb-group sb-${k}"><div class="sb-gh"><i class="cx-d ${SB_DOT[k]}"></i><b>${K.title}</b><small>${rows.length}종목</small>${fvBtn("board", k)}</div>${gnote}
+      ${rows.slice(0,SHOW).map(sbBoardRow).join("")}
+      ${rows.length > SHOW ? `<details class="sb-rest"><summary>전체 신호 보기 (${rows.length}종목)</summary>${rows.slice(SHOW).map(sbBoardRow).join("")}</details>` : ""}
     </div>`;
   }).join("") || `<div class="sb-none">오늘 새로 발생한 신호가 없습니다.</div>`;
   let gold = []; try { gold = sbGoldCands(list); } catch(e){}
   SB_GOLD.cands = gold;
   if (gold.length) setTimeout(() => { try { sbGoldKick(); } catch(e){} }, 0);
-  return `<div class="section sb-board"><div class="section-h"><h2>🚦 오늘의 신호</h2><span class="sub">일봉 종가 기준 · 매수신호와 캔들패턴 (교집합은 맨 아래 🏆 황금신호) · 종목을 누르면 자세히</span>${fvBtn("board", "all")}</div>
-    <div class="sb-legend"><span class="vb vb-g">✅ 검증</span> <span class="vb vb-y">🟡 연구 후보</span> <span class="vb vb-n">⚪ 평소 수준</span> <small>= 과거에 이 신호가 얼마나 믿을 만했나</small></div>
-    ${sec}<div class="sb-gold-wrap">${sbGoldInner(gold)}</div></div>`;
+  return `<div class="section sb-board cx"><div class="section-h"><h2>오늘의 신호</h2>${infoBtn("today", "board", "오늘의 신호 설명")}<span class="sub">일봉 종가 기준 · 매수신호와 캔들패턴 · 겹치면 황금신호</span>${fvBtn("board", "all")}</div>
+    <div class="sb-groups">${plainHtml(sec)}</div><div class="sb-gold-wrap">${sbGoldView(gold)}</div></div>`;
 }
 /* 페이지 맨 아래 — 연구·검증 자료(기본 접힘). 판단에 쓰는 숫자는 위 카드에, 방법·원자료는 여기에. */
 function researchFooterHtml(){
@@ -6488,24 +6567,23 @@ function openPatternHorizonHelp(){
 }
 function patternWidget(list){
   const rows = patternWidgetRows(list);
-  const body = rows.length ? rows.map(r=>`
-    <button class="wrow" data-patpick="${esc(r.s.ticker)}">
+  const body = rows.length ? rows.map(r=>{
+    const s = r.s, nm = s.name && s.name !== s.ticker ? s.name : "", cau = r.more.includes("⚠");
+    const stat = (()=>{ /* 2026-11-09 사용자 "승률 작은 글씨로" — 신호판과 같은 10년 실측(signal-stats.json) */
+      const up = PAT_INFO[r.code][0]==="bounce" || PAT_INFO[r.code][0]==="theme";
+      if (up && LEVERAGED[s.ticker]) { const L = LEV_CANDLE_CAND;   /* 레버리지 종목은 레버리지 별도 연구 숫자로 */
+        return `소표본 연구 후보 · 레버리지 ETF 그룹 전체 통계(이 종목만의 승률 아님) · ${L.h}일 상승 ${L.hit} · 평소 ${L.base} (${L.n}건·${L.note})`; }
+      const st = SIGNAL_BT && SIGNAL_BT.stats && SIGNAL_BT.stats[r.code] && SIGNAL_BT.stats[r.code].all; if (!st || st.hit10==null || st.base10==null || st.n < SMALL_MIN) return "";
+      return `${isSmallCand(st.n, st.hit10, st.base10) ? "소표본 연구 후보 · " : ""}10일 ${up?"상승":"하락"} ${pctS(st.hit10)} · 평소 ${pctS(st.base10)} (${st.n}건)`; })();
+    return `
+    <button class="wrow pw" data-patpick="${esc(s.ticker)}">
       <span class="pl-pill ${r.cls}">${esc(r.label)}</span>
-      <span class="tk">${esc(r.s.ticker)}</span>
-      <span class="nm">${esc(r.s.name||"")}</span>
-      <span class="val"><small>${esc(r.why)}</small>${r.more?` ${r.more}`:""}${(()=>{ /* 2026-11-09 사용자 "승률 작은 글씨로" — 신호판과 같은 10년 실측(signal-stats.json) */
-        const up = PAT_INFO[r.code][0]==="bounce" || PAT_INFO[r.code][0]==="theme";
-        if (up && LEVERAGED[r.s.ticker]) { const L = LEV_CANDLE_CAND;   /* 레버리지 종목은 레버리지 별도 연구 숫자로 */
-          return `<small class="wstat">🟡 소표본 연구 후보 · 레버리지 ETF 그룹 전체 통계(이 종목만의 승률 아님) · ${L.h}일 상승 ${L.hit} · 평소 ${L.base} (${L.n}건·${L.note})</small>`; }
-        const st = SIGNAL_BT && SIGNAL_BT.stats && SIGNAL_BT.stats[r.code] && SIGNAL_BT.stats[r.code].all; if (!st || st.hit10==null || st.base10==null || st.n < SMALL_MIN) return "";
-        return `<small class="wstat">${isSmallCand(st.n, st.hit10, st.base10) ? "🟡 소표본 연구 후보 · " : ""}10일 ${up?"상승":"하락"} ${pctS(st.hit10)} · 평소 ${pctS(st.base10)} (${st.n}건)</small>`; })()}</span>
-    </button>`).join("") : `<div class="widget-empty">오늘 뜬 캔들·패턴 신호 없음</div>`;
+      <span class="pw-m"><span class="pw-n"><b>${esc(nm || s.ticker)}</b>${nm ? `<small>${esc(s.ticker)}</small>` : ""}</span>
+        <span class="pw-w">${esc(r.why)}</span>${cau ? `<span class="pw-w">변동성 주의도 있음</span>` : ""}${stat ? `<span class="pw-w">${stat}</span>` : ""}</span>
+    </button>`; }).join("") : `<div class="widget-empty">오늘 뜬 캔들·패턴 신호 없음</div>`;
   return `<div class="widget">
-    <div class="widget-h"><span class="wt">🕯 캔들·패턴 신호</span><span class="ws"><button class="strategy-info" onclick="openPatternHorizonHelp()">3일~2주 관점</button></span>${fvBtn("pattern")}</div>
+    <div class="widget-h"><span class="wt">캔들·패턴 신호</span>${infoBtn("candle", "act", "캔들 신호 설명")}${fvBtn("pattern")}</div>
     ${body}
-    <div class="widget-empty" style="text-align:left;font-size:11px">
-      뜻 보기: <button class="pl-pill pl-red" data-explain="패턴하락">사지 마</button> <button class="pl-pill pl-orange" data-explain="패턴위험">비중 줄이기</button>
-      <button class="pl-pill pl-yellow" data-explain="패턴익절">조금 팔기</button> <button class="pl-pill pl-blue" data-explain="패턴반등">살 만함</button> · ⚠️ = 변동성 주의도 있음</div>
   </div>`;
 }
 /* 2026-11-12 사용자 지시: 앞설 테마 TOP3 ∩ '테마 신저가 비율 감소'(D)를 연구 후보로 표시 — 순위·산식은 그대로, 표본 부족 명시.
@@ -6843,10 +6921,10 @@ function themeFlowHtml(groups, hotOf, coldOf, legacy){
   return legacy;
 }
 function renderTheme(){
-  if (state.market === "hk") return hkMarketHtml(true);   // 🇭🇰 시장 버튼 = 홍콩 따로 보기 화면(일반 목록·랭킹 밖)
+  if (state.market === "hk") return classicView() ? plainHtml(hkMarketHtml(true)) : hkMarketHtml(true);   // 🇭🇰 시장 버튼 = 홍콩주식(실험실) 화면(일반 목록·랭킹 밖)
   const list = visible();
   if (!list.length){
-    return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + marketBar() + hkWatchHtml();
+    return earningsHoldSection() + themeHoldBar() + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState()) + hkWatchHtml() + marketBar();
   }
   const secs = sectorStats(list);
   /* 2026-12-15 원호스트 허락 요청 "한국·미국 데이터를 하나의 테마 순위에 섞지 말 것" — 🌐에서도 시장별로 따로 정렬한다.
@@ -6874,14 +6952,14 @@ function renderTheme(){
   const rev = visibleStrategyRanked(list,"reversal").slice(0,5)
     .map(s=>({ticker:s.ticker,name:s.name,val:"",_multiStrict:strictFlag(s),rank:gr(rk.rev,s.ticker)}));
 
-  return `
-  <div class="section">
+  const top5 = plainHtml(`
+  <div class="section cx">
     <div class="section-h"><h2>핵심 시그널 TOP 5</h2>
       <span class="mkswitch sm">
         <button class="${state.market==="all"?"on":""}" data-market="all" title="전체">🌐</button>
         <button class="${state.market==="us"?"on":""}" data-market="us" title="미국장">🇺🇸</button>
         <button class="${state.market==="kr"?"on":""}" data-market="kr" title="한국장">🇰🇷</button>
-        <button class="${state.market==="hk"?"on":""}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
+        <button class="${state.market==="hk"?"on":""}" data-market="hk" title="홍콩주식(실험실)">🇭🇰</button>
       </span>
       <button class="chip tgl mini2 ${state.showHoldings?"on":""}" data-hold="1">⭐ 보유종목</button>
       ${basisNote()}</div>
@@ -6900,10 +6978,8 @@ function renderTheme(){
       </div>
     </div>
     ${earningsHoldSection()}
-  </div>
-
-  ${sbBoardHtml(sbBoardList())}
-
+  </div>`), board = sbBoardHtml(sbBoardList());
+  const rest = `
   <div class="section">
     <div class="section-h"><h2>테마 흐름</h2><span class="pill">전일 종가 기준</span><span class="sub">레버리지 1배 환산 · 상승=빨강, 하락=파랑</span></div>
     ${themeFlowHtml(secGroups, hotOf, coldOf, `${secGroups.map(([lab, ss]) => `${lab ? `<div class="heat-mk">${lab}</div>` : ""}<div class="heat">
@@ -6920,10 +6996,11 @@ function renderTheme(){
     </div>`)}
     ${themeForecastHtml()}
   </div>
-  ${marketBar()}
   ${hkWatchHtml()}
   ${hlPanelHtml()}
-  ${researchFooterHtml()}`;
+  ${researchFooterHtml()}
+  ${marketBar()}`;
+  return top5 + "\n  " + board + "\n" + (classicView() ? plainHtml(rest) : rest);
 }
 
 /* ══════════ VIEW 2 · 전체순위 ══════════ */
@@ -7054,44 +7131,99 @@ function basisNote(){
   return `<span class="basis">${esc(txt)}${eventBtn}</span>`;
 }
 
-function openMarketEventModal(date){
-  const events=marketEventsOnDate(date);
-  const types=marketEventTypes(events);
-  const p=String(date||"").split("-");
-  const md=p.length===3?`${+p[1]}/${+p[2]}`:String(date||"");
-  const cal=(state.data&&state.data.calendar_status)||{};
-  const close=`<div class="modal-actions"><button class="primary" onclick="closeModal()">닫기</button></div>`;
-  /* 앞으로 7일 안에 예정된 이벤트 — 장전 발표(고용지표 8:30 ET 등)는 당일 종가 데이터로는 이미 늦으므로
-     하루 전에 이 버튼을 눌러도 보이게 한다(2026-09-05 사용자 지적). */
-  const soon=marketEventsUpcoming(date, 7);
-  const soonHtml=soon.length
-    ? `<div class="strip" style="margin-top:10px"><b>🗓 앞으로 예정</b><br>${soon.slice(0,6).map(ev=>{
-        const d=String(ev.date||""); const pp=d.split("-"); const dd=pp.length===3?`${+pp[1]}/${+pp[2]}`:d;
-        const diff=Math.round((new Date(d+"T00:00:00Z")-new Date(String(date)+"T00:00:00Z"))/86400000);
-        return `<b>${esc(dd)}</b>${diff===1?" <span style=\"color:var(--sell)\">(다음 거래일)</span>":` (${diff}일 뒤)`} — ${esc(ev.type||ev.name||"시장 이벤트")}`;
-      }).join("<br>")}<br><span style="font-size:11px;color:var(--muted)">고용지표·CPI 같은 발표는 <b>미국 장이 열리기 전</b>(한국시간 밤 9시 30분쯤)에 나옵니다. 이 화면의 데이터는 그날 장이 끝난 뒤 만들어지니, <b>전날 미리 확인</b>하세요.</span></div>`
-    : "";
-  if(!types.length){
-    const failed=cal.economic_events_ok===false;
-    openModal(`<h3>시장 이벤트</h3>
-      <p style="font-size:13px;color:var(--reason);line-height:1.8"><b>미국 ${esc(md)} 종가 기준</b><br><br>${failed?"오늘의 주요 경제 이벤트 캘린더를 정상 확인하지 못했어요. 기술적 신호만 보고 판단하지 말고 외부 일정을 한 번 더 확인해 주세요.":"이 날짜에 잡힌 주요 시장 이벤트는 없어요."}</p>${soonHtml}
-      <p style="font-size:13px;color:var(--reason);line-height:1.8"><br>
-      <b>여기서 잡는 것</b> — FOMC · 금리(연준 발언·의사록 포함) · CPI · PCE · 고용지표.
-      미국 경제 캘린더에 <b>예정으로 올라온 발표</b>만 봅니다.
-      여기에 <b>옵션만기일</b>(3·6·9·12월 셋째 금요일 — 지수·개별주 선물·옵션 동시 만기)은 달력으로 직접 계산해 붙입니다.<br>
-      <b>여기서 못 잡는 것</b> — 연준 인사 지명·돌발 발언, 지정학 사건처럼
-      <b>일정에 없던 충격</b>은 캘린더에 나오지 않아 표시되지 않아요.</p>${close}`);
-    return;
-  }
-  const rows=events.map(ev=>{
-    const type=String(ev.type||"시장 이벤트");
-    const name=String(ev.name||type);
-    return `<div class="help-card" style="margin-top:7px"><b>⚠ ${esc(type)}</b>${name&&name!==type?`<br><span style="font-size:11.5px;color:var(--muted)">${esc(name)}</span>`:""}</div>`;
-  }).join("");
-  openModal(`<h3>시장 이벤트</h3>
-    <p style="font-size:13px;color:var(--reason);line-height:1.8"><b>미국 ${esc(md)} 종가 기준</b> · ${esc(types.join(" · "))}<br><br>FOMC·CPI·PCE·주요 고용지표·옵션만기일 같은 시장 이벤트일에는 변동성이 커져 <b>기술적 신호가 평소보다 빗나갈 수 있어요.</b><br>점수·등급·랭킹은 바꾸지 않고 경고만 표시합니다.</p>
-    ${rows}${soonHtml}${close}`);
+/* ══ 시장 이벤트 화면 ══ 팝업과 실적 탭 달력이 state.data.market_events 하나를 같이 읽는다(따로 받아 오는 자료 없음).
+   날짜는 미국 현지 날짜, 발표 시간은 자료에 들어 있을 때만 한국시간으로 바꿔 보여 준다(서머타임은 브라우저 시간대 자료가 계산). 점수·등급·순위·보류 판정에는 쓰지 않는다. */
+const EV = {pop:null, tab:null, more:false};
+const evEn = () => window.__LANG==="en";
+const evT = (k,e) => evEn() ? e : k;
+const EV_KIND = {rate:["FOMC·금리","FOMC · rates"], infl:["CPI·PCE","CPI · PCE"], jobs:["고용지표","Jobs"], opex:["옵션만기","Options expiry"], etc:["기타","Other"]};
+const evKind = t => /FOMC|금리/.test(t) ? "rate" : /CPI|PCE/.test(t) ? "infl" : /고용/.test(t) ? "jobs" : /만기|마녀/.test(t) ? "opex" : "etc";
+const evTypeT = t => !evEn() ? t : /만기|마녀/.test(t) ? "Options expiry" : /고용/.test(t) ? "Jobs data" : /금리/.test(t) ? "Rates" : t;
+const evKindName = k => evT(EV_KIND[k][0], EV_KIND[k][1]);
+/* 뉴욕증시 휴장일·조기 폐장일 — exchange_calendars 4.13.4(XNYS)로 뽑은 2026-07 ~ 2030-12. 이 밖의 날짜는 '다음 거래일'이라고 말하지 않는다. */
+const EV_CAL = {lo:"2026-07-01", hi:"2030-12-31",
+  off:new Set("2026-07-03 2026-09-07 2026-11-26 2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25 2029-01-01 2029-01-15 2029-02-19 2029-03-30 2029-05-28 2029-06-19 2029-07-04 2029-09-03 2029-11-22 2029-12-25 2030-01-01 2030-01-21 2030-02-18 2030-04-19 2030-05-27 2030-06-19 2030-07-04 2030-09-02 2030-11-28 2030-12-25".split(" ")),
+  early:new Set("2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24 2029-07-03 2029-11-23 2029-12-24 2030-07-03 2030-11-29 2030-12-24".split(" "))};
+const evDow = d => new Date(d+"T00:00:00Z").getUTCDay();
+const evWd = d => evT([..."일월화수목금토"][evDow(d)], ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][evDow(d)]);
+const evMd = d => `${+d.slice(5,7)}/${+d.slice(8,10)} (${evWd(d)})`;
+/* 미국장 — wk 주말 · hol 휴장 · early 조기 폐장 · open 정상 · null 달력 밖(모름) */
+const evSess = d => d<EV_CAL.lo||d>EV_CAL.hi ? null : evDow(d)%6===0 ? "wk" : EV_CAL.off.has(d) ? "hol" : EV_CAL.early.has(d) ? "early" : "open";
+/* from 다음부터 to까지의 실제 거래일 수. 모르는 날이 끼면 null */
+function evTradeDays(from,to){ let n=0; for(let d=isoAddDays(from,1); d<=to; d=isoAddDays(d,1)){ const v=evSess(d); if(v===null) return null; if(v==="open"||v==="early") n++; if(n>60) return null; } return n; }
+const evNyDate = t => t.toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+/* 일정 자료의 상태 — 받기에 실패했는지, 어느 날짜까지 모았는지(main.py: 만든 날의 미국 날짜 −16일 ~ +21일) */
+function evFeed(){
+  const D=state.data||{}, cs=D.calendar_status||{}, g=/(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(String(D.generated_at||"")), ny=g?evNyDate(new Date(`${g[1]}T${g[2]}:00+09:00`)):"";
+  return {ok:cs.economic_events_ok===true&&Array.isArray(D.market_events), lo:ny?isoAddDays(ny,-16):"", hi:ny?isoAddDays(ny,21):""};
 }
+const evIn = (F,d) => !F.lo || (d>=F.lo&&d<=F.hi);
+const EV_NAME = [[/non-?farm/i,"비농업 고용자 수","Non-farm payrolls"],[/unemployment rate/i,"실업률","Unemployment rate"],[/initial jobless/i,"신규 실업수당 청구","Initial jobless claims"],[/jobless/i,"실업수당 청구","Jobless claims"],[/jolts/i,"구인 건수(JOLTS)","Job openings (JOLTS)"],[/employment situation/i,"고용 보고서","Employment report"],
+  [/cleveland/i,"클리블랜드 연은 CPI","Cleveland Fed CPI"],[/core (cpi|consumer price)/i,"근원 CPI","Core CPI"],[/cpi|consumer price/i,"소비자물가(CPI)","CPI"],[/core pce/i,"근원 PCE 물가","Core PCE prices"],[/pce|personal consumption/i,"PCE 물가","PCE prices"],
+  [/minutes/i,"FOMC 의사록","FOMC minutes"],[/fed funds|rate decision|fed interest/i,"기준금리 결정","Rate decision"],[/powell|fed chair/i,"연준 의장 발언","Fed chair speech"],[/humphrey|monetary policy/i,"연준 통화정책 보고","Fed monetary policy report"],[/fomc|federal open/i,"FOMC","FOMC"],[/witching|만기/i,"선물·옵션 동시 만기","Quarterly futures & options expiry"]];
+const evName = n => { const m=EV_NAME.find(x=>x[0].test(n)); return m ? evT(m[1],m[2]) : n.replace(/\s*\*+\s*$/,""); };
+/* 같은 날·같은 유형·같은 시각 발표는 한 줄로 묶는다 */
+function evGroups(d){
+  const m=new Map();
+  marketEventsOnDate(d).forEach(x=>{ const kd=evKind(String(x.type||"")), at=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x.at||"")?x.at:"", k=kd+"|"+at, g=m.get(k)||{kd,at,names:[]}; const n=evName(String(x.name||x.type||"")); if(!g.names.includes(n)) g.names.push(n); m.set(k,g); });
+  /* 같은 발표가 시간 있는 줄에 이미 있으면 '미확인' 줄에서는 뺀다(예: 근원 PCE의 전월비만 시간이 있고 전년비는 없는 자료) */
+  [...m].forEach(([k,g])=>{ if(g.at) return; g.names=g.names.filter(n=>![...m.values()].some(o=>o.at&&o.kd===g.kd&&o.names.includes(n))); if(!g.names.length) m.delete(k); });
+  return [...m.values()].sort((a,b)=>(a.at||"9").localeCompare(b.at||"9"));
+}
+const evRow = (d,g) => {
+  let l=evT("미확인","Not set"), sub="", em=evT(`미국 ${evMd(d)} · 발표 시간 자료 없음`,`US ${evMd(d)} · release time not available`);
+  if(g.kd==="opex"){ l=evT("만기일","Expiry"); const sh=["wk","hol"].includes(evSess(d)); em=sh ? evT("이날이 휴장이라 실제 만기는 직전 거래일이에요","Market closed that day — contracts expire on the previous trading day") : evT(`미국 ${evMd(d)} · 정해진 발표 시간은 없어요`,`US ${evMd(d)} · no set release time`); }
+  else if(g.at){ const t=new Date(g.at), kd=t.toLocaleDateString("en-CA",{timeZone:"Asia/Seoul"}), f=z=>t.toLocaleTimeString("en-GB",{timeZone:z,hour:"2-digit",minute:"2-digit"});
+    l=f("Asia/Seoul"); sub=kd!==d ? evT(`한국 ${+kd.slice(5,7)}/${+kd.slice(8,10)}`,`KST ${+kd.slice(5,7)}/${+kd.slice(8,10)}`) : evT("한국시간","KST"); em=evT(`미국 ${evMd(d)} ${f("America/New_York")} 발표`,`US ${evMd(d)} ${f("America/New_York")} ET`); }
+  return `<div class="cx-crow ev-row"><span class="cx-cw"><b>${esc(l)}</b>${sub}</span><span class="cx-cn"><b>${g.names.map(esc).join(" · ")}</b><em>${em}</em></span><span class="ev-kd k-${g.kd}"><i></i>${evKindName(g.kd)}</span></div>`; };
+/* 그날의 거래일 표시 — 달력 다음 날이 아니라 실제 거래일로 센다 */
+function evWhen(d,base){ const v=evSess(d); if(v==="wk") return evT("주말 휴장","Weekend"); if(v==="hol") return evT("미국 휴장","US holiday"); const e=v==="early"?evT(" · 조기 폐장"," · early close"):"";
+  if(d===base) return evT("미국 오늘","Today (US)")+e; const n=d>base?evTradeDays(base,d):null; return (n===1?evT("다음 거래일","Next trading day"):n?evT(`${n}거래일 뒤`,`In ${n} trading days`):evT("미국 날짜","US date"))+e; }
+function evList(d,ny,F){
+  const G=evGroups(d), v=evSess(d);
+  return `<div class="ev-day"><b>${evT(`${+d.slice(5,7)}월 ${+d.slice(8,10)}일 ${evWd(d)}요일`,evMd(d))}</b><span>${evWhen(d,ny)}</span></div>${G.map(g=>evRow(d,g)).join("")}${
+    !F.ok ? `<p class="ev-no">${evT("일정을 받지 못했어요. 이벤트가 없다는 뜻이 아니에요.","The schedule could not be loaded. This does not mean there are no events.")}</p>`
+    : G.length ? "" : `<p class="ev-no">${!evIn(F,d) ? evT("아직 일정을 모으지 않은 날이에요","The schedule for this day has not been collected yet") : v==="wk"||v==="hol" ? evT("미국 증시가 쉬는 날이에요","The US market is closed") : evT("예정된 주요 이벤트가 없어요","No major event is scheduled")}</p>`}`;
+}
+const evCell = (d,o) => { const ks=[...new Set(evGroups(d).map(g=>g.kd))], v=evSess(d), off=v==="wk"||v==="hol";
+  return `<button type="button" class="${d===o.sel?"on":""}${d===o.ny?" today":""}${off?" off":""}${d<o.ny?" past":""}" data-ev-d="${d}" data-ev-m="${o.m}" aria-pressed="${d===o.sel}" aria-label="${esc(evMd(d)+" "+(ks.length?ks.map(evKindName).join(", "):o.F.ok?evT("이벤트 없음","no event"):evT("확인 못 함","not checked")))}">${o.wd?`<small>${evWd(d)}</small>`:""}<b>${+d.slice(8,10)}</b><span class="dts">${ks.map(k=>`<i class="k-${k}"></i>`).join("")}</span><em>${d===o.ny?evT("오늘","Today"):v==="hol"?evT("휴장","Closed"):d.slice(8)==="01"?evT(+d.slice(5,7)+"월",d.slice(5,7)+"/1"):""}</em></button>`; };
+const evLegend = () => `<div class="ev-lg">${["rate","infl","jobs","opex"].map(k=>`<span class="k-${k}"><i></i>${evKindName(k)}</span>`).join("")}</div>`;
+const evHelp = () => `<dl class="ev-tx"><dt>${evT("이벤트 날에는 이렇게 표시해요","On event days")}</dt><dd>${evT("나스닥 지수(QQQ)는 등급을 ‘보류’로 바꿔요. 개별 종목은 점수·등급·순위를 그대로 두고 주의 표시만 붙여요.","The Nasdaq index (QQQ) shows its grade as on hold. Individual stocks keep their score, grade and rank and only get a caution mark.")}</dd>
+  <dt>${evT("모으는 일정","What is collected")}</dt><dd>${evT("FOMC·금리(연준 발언·의사록 포함), CPI·PCE, 고용지표 중 미국 경제 캘린더에 예정으로 올라온 발표만 봐요. 오늘부터 약 3주 뒤까지예요. 옵션만기일은 3·6·9·12월 셋째 금요일을 달력으로 계산해요.","FOMC and rates (including Fed speeches and minutes), CPI and PCE, and jobs data that are listed on the US economic calendar, for about three weeks ahead. Options expiry is the third Friday of March, June, September and December.")}</dd>
+  <dt>${evT("미리 알 수 없는 것","What it cannot catch")}</dt><dd>${evT("연준 인사 지명, 돌발 발언, 지정학 사건처럼 일정에 없던 충격은 나오지 않아요.","Surprises that are not on a schedule, such as Fed nominations, unscheduled remarks or geopolitical events.")}</dd>
+  <dt>${evT("날짜와 시간","Dates and times")}</dt><dd>${evT("날짜는 미국 현지 날짜, 시간은 한국시간이에요. 미국 아침 8시 30분 발표는 한국시간 밤 10시 30분, 서머타임에는 밤 9시 30분이에요. 이 화면은 하루 한 번 바뀌니 전날 미리 확인하세요.","Dates are US dates and times are Korea time. An 8:30 a.m. ET release is 22:30 KST, or 21:30 KST during US daylight saving time. This page updates once a day, so check the day before.")}</dd></dl>`;
+/* 실적 탭 — 실적 캘린더 바로 아래. 이번 주 월요일부터 3주 */
+function marketEventCalendar(){
+  const ny=evNyDate(new Date()), F=evFeed(), lo=isoAddDays(ny,-((evDow(ny)+6)%7)), days=Array.from({length:21},(_,i)=>isoAddDays(lo,i)), hi=days[20];
+  const sel=days.includes(EV.tab)?EV.tab:days.find(d=>d>=ny&&evGroups(d).length)||ny, o={sel,ny,F,m:"tab"};
+  return `<div class="cx-cal ev-box ev-m" data-ev-box="tab" data-noi18n>
+    <div class="cx-ch">${cxI("cal")}<div><b>${evT("시장 이벤트","Market events")}</b><span>${evT(`미국 날짜 · 미국은 지금 ${evMd(ny)}`,`US dates · it is ${evMd(ny)} in New York`)}</span></div><button type="button" class="cx-cm" data-ev-more aria-expanded="${EV.more}">${evT("자세히","Details")}${cxI("dn","ch")}</button></div>
+    ${F.ok?"":`<p class="ev-no">${evT("경제 일정을 받지 못했어요. 이벤트가 없다는 뜻이 아니니 다른 곳에서 한 번 더 확인해 주세요.","The economic schedule could not be loaded. This does not mean there are no events, so please check elsewhere.")}</p>`}
+    <div class="ev-wd" aria-hidden="true">${days.slice(0,7).map(d=>`<span>${evWd(d)}</span>`).join("")}</div>
+    <div class="cx-cds">${days.map(d=>evCell(d,o)).join("")}</div>${evLegend()}
+    ${evList(sel,ny,F)}${EV.more?`<div class="cx-cq">${evHelp()}</div>`:""}</div>`;
+}
+function evPopHtml(date){
+  const ny0=evNyDate(new Date()), ny=ny0>date?ny0:date, F=evFeed(), days=Array.from({length:7},(_,i)=>isoAddDays(ny,i)), G=evGroups(date), ks=[...new Set(G.map(g=>g.kd))];
+  const nx=marketEventsUpcoming(date,30)[0], nd=nx&&String(nx.date), sel=days.includes(EV.pop)?EV.pop:days.find(d=>evGroups(d).length)||ny, has=G.length>0, bad=!F.ok&&!has;
+  const next=nd?evT(`다음 이벤트는 ${evMd(nd)} ${[...new Set(evGroups(nd).map(g=>evKindName(g.kd)))].join(" · ")} · ${evWhen(nd,ny)}`,`Next: ${evMd(nd)} ${[...new Set(evGroups(nd).map(g=>evKindName(g.kd)))].join(" · ")} · ${evWhen(nd,ny)}`):F.ok?evT("앞으로 3주 안에 잡힌 주요 이벤트가 없어요","No major event within three weeks"):"";
+  return `<div class="cx ev-pop ev-box" data-ev-box="pop" data-ev-base="${esc(date)}" data-noi18n><h3>${evT("시장 이벤트","Market events")}</h3>
+    <div class="ev-st ${has?"has":bad?"bad":"none"}">${cxI(has||bad?"warn":"cal")}<small>${evT(`기준일 · 미국 ${evMd(date)} 종가`,`Based on the US close of ${evMd(date)}`)}</small>
+      <b>${has?evT(`${ks.map(evKindName).join(" · ")} 있는 날`,`${ks.map(evKindName).join(" · ")} day`):bad?evT("이벤트가 있는지 확인하지 못했어요","Could not check for events"):evT("주요 이벤트 없음","No major event")}</b>
+      ${bad?`<span>${evT("일정을 받는 데 실패했어요. 이벤트가 없다는 뜻이 아니니 다른 곳에서 한 번 더 확인해 주세요.","The schedule could not be loaded. This does not mean there are no events, so please check elsewhere.")}</span>`:has&&!F.ok?`<span>${evT("나머지 경제 일정은 받지 못했어요.","Other economic events could not be loaded.")}</span>`:next?`<span>${next}</span>`:""}</div>
+    ${has?`${days.includes(date)?"":G.map(g=>evRow(date,g)).join("")}<div class="ev-ef"><div><b>${evT("나스닥 지수(QQQ)","Nasdaq index (QQQ)")}</b><span>${evT("등급을 보류해요","Grade on hold")}</span></div><div><b>${evT("개별 종목","Stocks")}</b><span>${evT("등급·순위는 그대로, 주의만 표시해요","Grade and rank unchanged, caution mark only")}</span></div></div>`:""}
+    <div class="ev-sub"><b>${evT("앞으로 7일","Next 7 days")}</b><span>${evT(`미국은 지금 ${evMd(evNyDate(new Date()))}`,`It is ${evMd(evNyDate(new Date()))} in New York`)}</span></div>
+    <div class="cx-cds">${days.map(d=>evCell(d,{sel,ny,F,m:"pop",wd:true})).join("")}</div>${evLegend()}
+    ${evList(sel,ny,F)}
+    <details class="ev-more"><summary>${evT("자세히 보기","More detail")}${cxI("dn","ch")}</summary>${evHelp()}</details>
+    <div class="modal-actions"><button class="primary" onclick="closeModal()">${evT("닫기","Close")}</button></div></div>`;
+}
+function openMarketEventModal(date){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||""))) return; EV.pop=null; openModal(evPopHtml(String(date))); }
+document.addEventListener("click", e => { const b=e.target.closest&&e.target.closest("[data-ev-d],[data-ev-more]"); if(!b) return;
+  const box=b.closest("[data-ev-box]"), k=b.dataset.evD, m=box&&box.dataset.evBox; if(!box) return;
+  if(k) EV[m]=k; else EV.more=!EV.more;
+  if(m==="pop"){ const op=box.querySelector(".ev-more").open; box.outerHTML=evPopHtml(box.dataset.evBase); if(op) document.querySelector(".ev-pop .ev-more").open=true; } else box.outerHTML=marketEventCalendar();
+  const nb=document.querySelector(k?`[data-ev-box="${m}"] [data-ev-d="${k}"]`:"[data-ev-more]"); if(nb) nb.focus({preventScroll:true}); });
 const badgeKey = t => String(t).replace(/\(오늘[^)]*\)/,"").replace(/[\d.]+배/,"").replace(/—.*$/,"").trim();
 const BADGE_STRONG_BUY = "🔥 매수신호";
 const BADGE_BUY_TURN   = "✨ 중립→매수관심 이상";
@@ -7651,12 +7783,12 @@ function qqqGradeRecordTable(compact){
   const B = QQQ_FACTS.base, HS = [1,3,5,10];
   const g = qqqGrade();
   const rows = [
-    { lab:"💡 기회신호", sub:"강한 축 2개 이상 겹침", f:QQQ_FACTS.multi, on:g.tier===2 && g.bulb },
-    { lab:"🟢 큰 매수 우위", sub:"3일 이상 연속 하락", f:QQQ_FACTS.down3, on:g.tier===2 && g.streak>=3 && !g.bulb },
-    { lab:"🟢 큰 매수 우위", sub:"VXN 28+ 꺾임(변동성 피크아웃)", f:QQQ_FACTS.vxn, on:g.tier===2 && g.peak && !g.bulb },
-    { lab:"🟢 큰 매수 우위", sub:"바닥권(20일선 위 30%↓) + VXN 꺾임", f:QQQ_FACTS.bottomVxn, on:g.tier===2 && g.bottomPeak && !g.bulb },
-    { lab:"🔵 매수 우위",     sub:"2일 연속 하락",       f:QQQ_FACTS.down2, on:g.tier===1 && g.streak===2 },
-    { lab:"🔵 매수 우위",     sub:"바닥권 · 20일선 위 30% 미만", f:QQQ_FACTS.bottom, on:g.tier===1 && g.bottom },
+    { lab:"매수 우위 3단계", sub:"2단계 조건이 2개 이상 겹침", f:QQQ_FACTS.multi, on:g.tier===2 && g.bulb },
+    { lab:"매수 우위 2단계", sub:"3일 이상 연속 하락", f:QQQ_FACTS.down3, on:g.tier===2 && g.streak>=3 && !g.bulb },
+    { lab:"매수 우위 2단계", sub:"공포지수(VXN) 28 넘었다가 내림", f:QQQ_FACTS.vxn, on:g.tier===2 && g.peak && !g.bulb },
+    { lab:"매수 우위 2단계", sub:"20일선 위 종목 30% 미만 + VXN 내림", f:QQQ_FACTS.bottomVxn, on:g.tier===2 && g.bottomPeak && !g.bulb },
+    { lab:"매수 우위 1단계", sub:"2일 연속 하락",       f:QQQ_FACTS.down2, on:g.tier===1 && g.streak===2 },
+    { lab:"매수 우위 1단계", sub:"20일선 위 종목 30% 미만", f:QQQ_FACTS.bottom, on:g.tier===1 && g.bottom },
   ];
   const cell = (f, h) => {
     const d = f.r[h] - B[h];
@@ -7676,22 +7808,16 @@ function qqqGradeRecordTable(compact){
       : `<span class="tkrec-thin">오늘은 중립 — 전용 등급이 발동하지 않았어요</span>`) + `</div>`;
   }
   return `<div class="tkrec">
-    <div class="tkrec-h">📌 나스닥100 ETF 전용 등급 적중률 <span class="tkrec-sub"><b>${QQQ_FACTS.window}</b></span></div>
+    <div class="tkrec-h">나스닥100 전용 등급 기록 <span class="tkrec-sub"><b>${QQQ_FACTS.window}</b></span></div>
     <table class="cmp tkrec-t">
       <tr><th>등급</th>${HS.map(h=>`<th>+${h}일</th>`).join("")}</tr>
       <tr><td><b>(아무 날이나 = 기준선)</b></td>${HS.map(h=>`<td><span class="tkrec-rate">${B[h]}%</span><span class="tkrec-n">${QQQ_FACTS.baseN}건</span></td>`).join("")}</tr>
       ${rows.map(r => `<tr${r.on?' style="background:var(--buy-soft)"':''}><td><b>${r.lab}</b>
         <span class="tkrec-n">${r.sub}${r.on?" · <b>지금 여기</b>":""}</span></td>${HS.map(h=>cell(r.f,h)).join("")}</tr>`).join("")}
     </table>
-    <p class="tkrec-note">QQQ 카드에 붙는 <b>나스닥 전용 등급</b> 그대로의 성적이에요.
-      '아무 날이나'는 같은 기간에 등급을 안 보고 산 경우예요.
-      지수는 하루 움직임이 작아서 <b>조금이라도 오르면 승</b>으로 셌어요 —
-      개별 종목 표(±1%를 넘어야 승패)와 같은 자로 잰 숫자는 아니에요.</p>
-    <p class="tkrec-note" style="color:var(--sell)">⚠ 'VXN 꺾임' 줄은 22번뿐이라 참고만 하세요.
-      바닥권 하나만으로는 3년 중 앞 절반에서 평균에 못 미쳐 '매수 우위'까지만 줬고,
-      VXN 꺾임까지 겹친 날만 앞뒤 절반 모두 평균보다 잘 올랐어요.<br>
-      📅 <b>사흘 연속 내린 뒤 하루하루</b> — 다음날부터 오르기 시작해 3~4일째에 올라 있던 경우가 가장 많았어요
-      (10번 중 6~7번, 아무 날이나 10번 중 6번). 하루 기다렸다 들어가도 더 낫진 않았어요.</p></div>`;
+    <p class="tkrec-note">지수는 하루 움직임이 작아서 <b>조금이라도 오르면</b> 오른 것으로 셌어요. 개별 종목 표(±1%를 넘어야 셈)와는 기준이 달라요.</p>
+    <p class="tkrec-note">공포지수 조건은 22번뿐이라 참고만 하세요. 20일선 조건 하나만으로는 앞 절반 기간에 평소보다 낮아서 1단계만 줘요.<br>
+      사흘 연속 내린 뒤에는 3~4일째에 올라 있던 날이 가장 많았어요(10번 중 6~7번, 평소 6번). 하루 기다렸다 사도 더 낫지는 않았어요.</p></div>`;
 }
 
 function tickerRecordTable(s, compact){
@@ -7777,34 +7903,26 @@ function tickerRecordTable(s, compact){
     ${rankLine}${detail}${btNote}</div>`;
 }
 
+/* 시장 이벤트로 등급을 '보류'로 보이는 날 — 카드 그래프와 신호 흐름이 같이 쓴다 */
+function qqqHoldDays(s){ const o={}; (histStocks(s)||[]).forEach(h=>{ const t=marketEventHold(Object.assign({},h,{_benchmark:true}))?marketEventTypes(marketEventsForRow(h)):[]; if(t.length) o[h.last_date]=t; }); return o; }
 function openQqqTimeline(s){
   const rows=qqqSignalHistory(s);
   if(rows.length<2){ toast("아직 이력이 충분하지 않아요"); return; }
-  const label=["중립","매수 우위","큰 매수 우위"];
-  const cls=["g3","g4","g5"];
-  const md=d=>{const p=String(d).split("-");return p.length===3?`${+p[1]}/${+p[2]}`:d;};
-  const body=rows.map((r,i)=>{
-    const vxnText=r.vxn===null?"VXN 과거값 대기":`VXN ${r1(r.vxn)}${r.vxnPrev===null?"":` · 전일 ${r1(r.vxnPrev)}${r.peak?"에서 꺾임":""}`}`;
-    const why=r.why&&r.why.length?r.why.join(" · "):"발동 조건 없음";
-    const width=[18,58,100][r.tier];
-    return `<div class="tlrow${i===rows.length-1?" now":""}">
-      <span class="tldate">${esc(md(r.d))}</span>
-      <span class="tlbar"><i style="width:${width}%" class="${r.tier===2?"pos":r.tier===1?"up":"neg"}"></i></span>
-      <span class="tlnum">${r.bulb?"💡":r.tier===2?"강":r.tier===1?"매":"·"}</span>
-      <span class="tlg ${cls[r.tier]}">${r.bulb?"💡 기회신호":label[r.tier]}</span>
-    </div>
-    <div class="tlsub">${esc(why)} · ${esc(vxnText)}${has(r.breadth)?` · 20일선 위 ${r1(r.breadth)}%`:""}${r.source==="backfill"?` · <span style="color:var(--faint)">소급 판정</span>`:""}</div>`;
-  }).reverse().join("");
-  openModal(`<h3>📈 QQQ 나스닥 전용 신호 흐름</h3>
-    <p style="font-size:12px;color:var(--muted);margin-bottom:9px">최근 ${rows.length}거래일 · 최신순 · 개별주 점수와 분리</p>
-    <div class="tl">${body}</div>
-    <p style="font-size:12px;color:var(--reason);line-height:1.75;margin-top:11px">
-      <b>매수 우위</b>는 2일 연속 하락 또는 바닥권(20일선 위 30% 미만), <b>큰 매수 우위</b>는 3일 연속 하락 · VXN 28 이상 후 하락 전환 · 바닥권+VXN 하락 전환이에요.
-      바닥권은 관심종목 원장으로 되짚어 현재 규칙으로 다시 매깁니다.<br>
-      VXN 과거값이 있는 행은 같은 전용 기준으로 소급 판정했고, 이후 새 거래일은 해당 종가 시점의 값으로 고정합니다.
-      이 흐름은 나스닥 자리 참고용이며 일반 종목 점수·랭킹에는 영향을 주지 않아요.</p>
-    ${qqqGradeRecordTable(false)}
-    <div class="modal-actions perf-sticky"><button class="primary" onclick="document.getElementById('modal').classList.remove('on')">닫기</button></div>`);
+  const last=rows[rows.length-1].d, evOf=qqqHoldDays(s);
+  const why=r=>{ if(evEn()) return ixWhy(r); return esc((r.why||[]).join(" · ")); };
+  const row=r=>{ const st=qqqStep(r), ev=evOf[r.d], sub=[r.tier?why(r):"", has(r.vxn)?`VXN ${r1(r.vxn)}${has(r.vxnPrev)?` (${evT("전날","prev.")} ${r1(r.vxnPrev)})`:""}`:evT("VXN 기록 없음","No VXN record"), has(r.breadth)?evT(`20일선 위 ${r1(r.breadth)}%`,`${r1(r.breadth)}% above 20-day`):"", r.source==="backfill"?evT("나중에 계산한 날","Calculated later"):""].filter(Boolean).join(" · ");
+    return `<li class="s${ev?"h":st}${r.d===last?" now":""}"><span class="d">${evMd(r.d)}</span>${ixBar(ev?0:st)}<b>${ev?evT("보류","On hold"):qqqStepName(st)}</b><small>${ev?`${esc(ev.map(evTypeT).join(" · "))} · ${evT(`산식으로는 ${QQQ_STEP[st]}`,`by formula: ${QQQ_STEP_EN[st]}`)} · `:""}${sub}</small></li>`; };
+  const all=rows.slice().reverse(), on=all.filter(r=>r.tier||evOf[r.d]||r.d===last), off=all.filter(r=>!on.includes(r)), n=k=>rows.filter(r=>!evOf[r.d]&&qqqStep(r)===k).length;
+  const steps={}; rows.forEach(r=>{ if(r.tier&&!evOf[r.d]) steps[r.d]=qqqStep(r); });
+  openModal(`<div class="cx ix ix-pop"><div data-noi18n><h3>${evT("나스닥 신호 흐름","Nasdaq signal history")} <small>${evT(`최근 ${rows.length}거래일`,`last ${rows.length} trading days`)}</small></h3>
+    ${ixChart(ixCloses(s), steps)}
+    <div class="ix-n">${[1,2,3].map(k=>`<span><b class="num">${n(k)}</b>${evT(`${k}단계`,`Level ${k}`)}</span>`).join("")}<span><b class="num">${rows.length-n(1)-n(2)-n(3)}</b>${evT("중립·보류","Neutral or on hold")}</span></div>
+    <ul class="ix-fl">${on.map(row).join("")}</ul>
+    ${off.length?`<details class="ix-more"><summary>${evT(`중립인 날 ${off.length}일 보기`,`Show ${off.length} neutral days`)}${cxI("dn","ch")}</summary><ul class="ix-fl">${off.map(row).join("")}</ul></details>`:""}
+    <details class="ix-more"><summary>${evT("등급 기준","Grade rules")}${cxI("dn","ch")}</summary>${ixRuleHtml()}
+      <p>${evT("모든 날을 지금 기준으로 다시 매겨요. 보류는 FOMC·물가·고용 같은 발표가 있던 날이에요.","Every day is graded by today's rules. On hold marks days with releases such as FOMC, inflation or jobs data.")}</p></details></div>
+    <details class="ix-more"><summary data-noi18n>${evT("조건별 기록","Record by condition")}${cxI("dn","ch")}</summary>${qqqGradeRecordTable(false)}</details>
+    <div class="modal-actions perf-sticky"><button class="primary" onclick="document.getElementById('modal').classList.remove('on')">닫기</button></div></div>`);
 }
 
 function openTimeline(tk){
@@ -7851,7 +7969,7 @@ function openTimeline(tk){
       <span style="color:var(--faint)">과거 원시지표를 <b>현재 산식으로 재평가</b>합니다. 산식이 바뀌면 과거 신호와 등급도 함께 바뀔 수 있어요.<br>
       💤 실적 영향권 날짜는 기술점수는 그대로 보여주되 <b>신규진입·신뢰도 검증에서는 제외</b>합니다.<br>
       ⚠ FOMC·CPI·PCE·주요 고용지표 같은 <b>시장 이벤트 날짜는 기술신호가 평소보다 빗나갈 수 있어 경고만 표시</b>하며, 점수·랭킹은 바꾸지 않습니다.</span></p>
-    ${s._hk ? `<div class="tkrec"><div class="tkrec-h">🇭🇰 홍콩 따로 보기</div><div class="tkrec-none">홍콩 종목은 원장에 쌓지 않아요 — 위 흐름은 그날 실제로 본 기록이 아니라 <b>갱신 때마다 야후 일봉으로 다시 계산한 값</b>이에요. 미국 시장 국면 필터 없이 국장 종목과 같은 규칙으로 계산했고, 실적 일정은 반영하지 않아요. 개별 적중률은 세지 않아요(홍콩 승률 미검증).</div></div>` : tickerRecordTable(s)}
+    ${s._hk ? `<div class="tkrec"><div class="tkrec-h">🇭🇰 홍콩주식(실험실)</div><div class="tkrec-none">홍콩 종목은 원장에 쌓지 않아요 — 위 흐름은 그날 실제로 본 기록이 아니라 <b>갱신 때마다 야후 일봉으로 다시 계산한 값</b>이에요. 미국 시장 국면 필터 없이 국장 종목과 같은 규칙으로 계산했고, 실적 일정은 반영하지 않아요. 개별 적중률은 세지 않아요(홍콩 승률 미검증).</div></div>` : tickerRecordTable(s)}
     <div class="modal-actions perf-sticky"><button class="primary" onclick="document.getElementById('modal').classList.remove('on')">닫기</button></div></div>`);
 }
 function openTrendModal(tk){
@@ -7952,6 +8070,7 @@ function riskNoticeHtml(s){ const r=externalRiskInfo(s); return r?`<div class="r
    표시 전용이다. 등급·점수·순위·승률·배지 조건은 전부 기존 함수(evaluate·displayTags·sbItemsFor·flowBadges…)가 낸 값을 그대로 쓴다.
    모양은 .cx 안에서만 바뀐다 — 다른 탭·도움말 영상의 예전 카드 모양(.stock)은 그대로다. */
 const CX_P = {
+  info:'<circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.6"/><path d="M12 7.6v.1" stroke-width="2.3"/>',
   star:'<path d="M12 3.4l2.65 5.4 5.95.86-4.3 4.2 1.01 5.93L12 17l-5.31 2.79 1.01-5.93-4.3-4.2 5.95-.86z"/>',
   cart:'<path d="M2.8 4h2.5l2.2 10.6h10.1l2-7.6H6.2"/><circle cx="9" cy="19" r="1.35"/><circle cx="16.4" cy="19" r="1.35"/>',
   x:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
@@ -8520,7 +8639,7 @@ function renderAllBody(){
   const holdCards = holds.length ? `<div class="section earnings-hold">
       <div class="section-h"><h2>보류 ${holds.length}종목</h2><span class="sub">실적 영향권 · 순위 산정 안 함</span>${fvBtn("hold")}</div>
       <div class="${wrapCls}">${holds.map((s,i)=>compact?compactRow(s,i,true):stockCard(s,i,true)).join("")}</div></div>` : "";
-  if (state.sort === "hold") return filterBar() + recentEarningsCalendar() + (holdCards || `<div class="empty-state">현재 보류된 종목이 없어요.</div>`);
+  if (state.sort === "hold") return filterBar() + recentEarningsCalendar() + marketEventCalendar() + (holdCards || `<div class="empty-state">현재 보류된 종목이 없어요.</div>`);
 
   const list = decorateMultiFlags(visible());
   if (!list.length) return filterBar() + holdCards + (state.showHoldings && !state.holdings.length ? noHoldingState() : emptyState());
@@ -8573,7 +8692,7 @@ function filterBar(){
         <button class="${on("all")}" data-market="all" title="전체" aria-label="전체">${cxI("globe")}</button>
         <button class="${on("us")}" data-market="us" title="미국장">🇺🇸</button>
         <button class="${on("kr")}" data-market="kr" title="한국장">🇰🇷</button>
-        <button class="${on("hk")}" data-market="hk" title="홍콩 (따로 보기)">🇭🇰</button>
+        <button class="${on("hk")}" data-market="hk" title="홍콩주식(실험실)">🇭🇰</button>
       </span>
       <button class="chip tgl ${state.badge?"on":""}" data-badgeopen="1">${cxI("tag")}배지${state.badge?" ✓":""}</button>
       ${state.view==="cards" ? `<button class="chip tgl" data-foldall="1">${allExpanded ? cxI("up2")+"모두 접기" : cxI("down2")+"모두 펼치기"}</button>` : ""}
@@ -9229,7 +9348,7 @@ function goldHelpHtml(){
   const base3 = bn ? Math.round(bu/bn*100) : null;
   const nLive = ev.filter(x => x.e.src === "원장").length, nBack = ev.length - nLive;
   /* 쇼케이스 3칸(2026-11-11 사용자 지시) — 선정 기준은 '확정 수익률'(가장 긴 확정 구간: 10일 → 5일 → 3일)이고 +1% 넘게 오른 성공 사례만.
-     ① 대표 종목(GOLD_PIN = 코어위브) 실시간 포착: 현재 규칙의 사례든 '💡 도입 전' 실시간 기록이든 성공 사례가 있으면 항상 첫 칸 고정
+     ① 대표 종목(GOLD_PIN = 코어위브) 실시간 포착: 현재 규칙의 사례든 '옛 규칙' 실시간 기록이든 성공 사례가 있으면 항상 첫 칸 고정
        (정식 신호에 들어 있다는 이유로 고정이 풀리지 않게 — 이전 버그)
      ② 국장 대표 성공 사례 1개 ③ 나머지 중 확정 수익률 최고 1개 · 종목 중복 없이. 승률 통계 산식은 그대로. */
   const GOLD_PIN = ["CRWV"], perf = x => x.o.r5 ?? x.o.r3;
@@ -9246,7 +9365,7 @@ function goldHelpHtml(){
   ev.filter(y => okCase(y) && !seen.has(y.s.ticker)).sort(byBest).forEach(y => { if (top.length < 3) add(y); });
   const big = (lab, v, tone, earn) => `<div class="gc-stat"><b class="${tone || ((v ?? 0) >= 0 ? "up" : "down")}">${earn && v == null ? "실적 제외" : pct(v)}</b><span>${lab}</span></div>`;
   const card = x => `<article class="gold-case">
-      <div class="gc-head"><div><b>${esc(GOLD_KR_LABEL[x.s.ticker] || x.s.name || x.s.ticker)}</b><span>${esc(x.s.ticker)} · ${esc(idMDsafe(x.e.date))} 신호</span></div><em class="gc-badge">${x.legacy ? "실시간 기록 · 💡 도입 전" : x.e.src === "원장" ? "실시간 기록" : "소급 재현"}</em></div>
+      <div class="gc-head"><div><b>${esc(GOLD_KR_LABEL[x.s.ticker] || x.s.name || x.s.ticker)}</b><span>${esc(x.s.ticker)} · ${esc(idMDsafe(x.e.date))} 신호</span></div><em class="gc-badge">${x.legacy ? "실시간 기록 · 옛 규칙" : x.e.src === "원장" ? "실시간 기록" : "소급 재현"}</em></div>
       <div class="gold-chart">${goldChartSvg(x.s, x.o)}</div>
       <div class="gc-stats">${x.o.e3 && x.o.pre ? big(`${x.o.pre.n}일 후 (실적 전)`, x.o.pre.v) : ""}${big("3일 후", x.o.r3, null, x.o.e3)}${x.o.r5 != null || x.o.e5 ? big("5일 후", x.o.r5, null, x.o.e5) : ""}${x.o.r10 != null ? big("10일 후", x.o.r10) : big("5일 안 최고", x.o.mfe, "gold")}</div>
       <p class="gc-line">${esc(goldOneLine(x.o))}</p>
@@ -9274,10 +9393,10 @@ function goldHelpHtml(){
       5일 내 회복: 3일째 −1% 아래로 실패한 ${f3.length}건 중 ${rec5.length}건은 5일째 −1% 위로 돌아왔어요${rec5.length ? ` (${rec5.map(x => esc(x.s.ticker) + " " + esc(idMDsafe(x.e.date))).join(", ")})` : ""}. 성과 구간이 실적 발표 영향권에 걸리면 사이트 승률표처럼 그 구간은 빼요.<br>
       ${esc(idMDsafe(dmin))}~${esc(idMDsafe(dmax))} · 실시간 기록 ${nLive}건 + 소급 재현 ${nBack}건 · 신호일 종가에 사서 n거래일 뒤 종가 기준(사이트 승률표와 같음)${base3 != null ? ` · 같은 기간 아무 날 매수 3일 후 상승 ${base3}%` : ""}<br>
       ${allGood ? `대표 사례는 전체 ${ev.length}건 중 골라 보여주는 예시예요. 실패 사례도 위 통계에 모두 들어 있어요.<br>` : ""}
-      ${top.some(x => x.legacy) ? `‘💡 도입 전’ 사례는 미장에 나스닥 💡 조건을 붙이기(11/11) 전 화면에 실제로 뜬 황금신호예요. 지금 규칙으로는 황금신호가 아니라서 통계에는 넣지 않았어요.<br>` : ""}
-      연간 횟수는 3년 백테스트(약 2.7년)에서 셌어요: 미장 일봉 등급 ∩ 캔들 ∩ (나스닥 💡 또는 종목 💡) 95건(연 약 41번, 장중 ▲까지 맞는 비율 약 2/3을 곱하면 약 27번) · 국장 일봉 등급 ∩ (상승 캔들 또는 볼밴 %B≤10) 39건(연 약 14번).<br>
+      ${top.some(x => x.legacy) ? `‘옛 규칙’은 미장에 나스닥 조건을 붙이기(11/11) 전에 실제로 뜬 황금신호예요. 지금 규칙으로는 황금신호가 아니라서 통계에서 뺐어요.<br>` : ""}
+      연간 횟수는 3년 백테스트(약 2.7년)에서 셌어요: 미장 일봉 등급 ∩ 캔들 ∩ (나스닥 매수 우위 3단계 또는 종목 기회신호) 95건(연 약 41번, 장중 ▲까지 맞는 비율 약 2/3을 곱하면 약 27번) · 국장 일봉 등급 ∩ (상승 캔들 또는 볼밴 %B≤10) 39건(연 약 14번).<br>
       아직 표본이 적어 참고용 통계예요. 이 기간은 약세장이라 신호 전반의 성적이 평소보다 낮게 나왔어요.<br>
-      황금신호 = 일봉 매수신호·💡 기회신호·정밀신호 ∩ 같은 날 상승 캔들패턴 ∩ 그날 장중 5분 재돌파(▲) 1회 이상. 미장은 여기에 그날 나스닥 등급 💡 기회신호 또는 종목 자체 💡 기회신호여야 해요. 국장은 장중 조건 없이 일봉 등급 ∩ (상승 캔들패턴 또는 볼밴 하단 %B≤10)으로 봐요(3년 백테스트 3일 ${GOLD_3Y.kr.r3}% · 2026-11-11부터 — 그전 규칙은 캔들만, 3일 73%·14건). ‘소급 재현’은 캔들패턴 기록(11/5~)이 시작되기 전 날짜를 같은 함수로 다시 계산한 것이라 그날 화면에 실제로 보였던 신호는 아니에요.
+      황금신호 = 일봉 매수신호·기회신호·정밀신호 ∩ 같은 날 상승 캔들패턴 ∩ 그날 장중 5분 재돌파(▲) 1회 이상. 미장은 여기에 그날 나스닥이 매수 우위 3단계이거나 종목 자체가 기회신호여야 해요. 국장은 장중 조건 없이 일봉 등급 ∩ (상승 캔들패턴 또는 볼밴 하단 %B≤10)으로 봐요(3년 백테스트 3일 ${GOLD_3Y.kr.r3}% · 2026-11-11부터 — 그전 규칙은 캔들만, 3일 73%·14건). ‘소급 재현’은 캔들패턴 기록(11/5~)이 시작되기 전 날짜를 같은 함수로 다시 계산한 것이라 그날 화면에 실제로 보였던 신호는 아니에요.
     </div></details>
   </div>`;
 }
@@ -9884,22 +10003,16 @@ function explainStyle(kind){
   if (kind === "나스닥등급"){
     const g = qqqGrade(), f = qqqGradeFact(g);
     const B = QQQ_FACTS.base;
-    openModal(`<h3>📈 나스닥 전용 등급</h3>` +
-      P(`<b>한 줄 요약 — 이 등급은 <u>나스닥 지수(QQQ)에만</u> 쓰는 잣대예요. 개별 종목 등급과 규칙이 완전히 다릅니다.</b><br><br>
-         <b>오늘은?</b> ${g.tier ? `<b>${esc(g.why.join(" · "))}</b> 조건이 걸렸어요.
-           이런 날 3일 뒤 올라 있던 경우가 <b>${f.n}번 중 ${Math.round(f.r[3]*f.n/100)}번(${f.r[3]}%)</b>이었어요.
-           아무 날이나 샀으면 ${B[3]}%예요.`
-         : `발동 조건이 하나도 없어요(연속 하락도 아니고, 공포지수도 안 꺾였고, 바닥권도 아니에요).`}<br><br>
-         <b>세 단계</b><br>
-         📗 <b>매수 우위</b> — 이틀 연속 내렸거나, 바닥권(관심종목 중 20일 평균가 위에 있는 게 30%도 안 될 때)<br>
-         📘 <b>큰 매수 우위</b> — 사흘 연속 내렸거나, 공포지수(VXN)가 28을 넘었다가 꺾였거나, 바닥권 + VXN 꺾임<br>
-         💡 <b>기회신호</b> — 위 큰 매수 우위 조건이 2개 이상 겹친 날 (3년에 15번뿐이라 참고용)<br><br>
-         <b>왜 '내렸는데' 매수 우위인가요?</b><br>
-         지수는 100종목을 한 바구니에 담은 거라 한 회사가 망해서 계속 빠지는 일이 없어요.
-         <b>짧게 빠지면 도로 올라오는</b> 힘이 셉니다. 3년(694거래일) 동안 사흘 연속 내린 날은 47번 있었는데
-         그 뒤 3일 안에 올라 있던 게 <b>47번 중 33번(70%)</b>이었어요. 아무 날이나 샀으면 <b>694번 중 424번(61%)</b>이고요.<br>
-         <b>개별 종목은 반대예요</b> — 계속 내리는 종목은 더 내릴 때가 많습니다. 지수에서만 통하는 이야기예요.<br><br>
-         ⚠ 이 등급은 <b>지수를 살지 말지</b>를 볼 때만 쓰세요. 개별 종목 카드의 🟢·🔶 등급과 섞어 읽으면 안 됩니다.`) + close);
+    const F5=QQQ_5Y, k5=f&&F5[Object.keys(QQQ_FACTS).find(k=>QQQ_FACTS[k]===f)], q=qqqBenchmarkStock(), hold=marketEventHold(q);
+    openModal(`<div class="cx ix ix-pop" data-noi18n><h3>${evT("나스닥 전용 등급","Nasdaq-only grade")}</h3>
+      <div class="ix-g s${hold?"h":qqqStep(g)}"><span>${evT("지금","Now")}</span><b>${hold?evT("보류","On hold"):qqqStepName(qqqStep(g))}</b>${ixBar(hold?0:qqqStep(g))}<small>${hold?evT(`시장 이벤트 발표일이에요 · 산식으로는 ${QQQ_STEP[qqqStep(g)]}`,`A market event is out that day · by formula: ${QQQ_STEP_EN[qqqStep(g)]}`):g.tier?ixWhy(g):evT("켜진 조건이 없어요","No condition is met")}</small></div>
+      ${ixRuleHtml()}
+      ${f?`<h4>${evT("이런 날 3거래일 뒤 오른 비율","Higher 3 trading days later")}</h4>
+      <table class="ix-t"><tr><th></th><th>${evT("이런 날","Days like this")}</th><th>${evT("평소","Any day")}</th><th>${evT("표본","Cases")}</th></tr>
+        <tr><td>${evT("3년","3 years")}</td><td><b class="num">${f.r[3]}%</b></td><td class="num">${B[3]}%</td><td class="num">${f.n}</td></tr>
+        ${k5?`<tr><td>${evT("5년","5 years")}</td><td><b class="num">${Math.round(k5[1])}%</b></td><td class="num">${Math.round(F5.base)}%</td><td class="num">${k5[0]}</td></tr>`:""}</table>
+      <p>${evT("5년으로 넓히면 평소와의 차이가 크게 줄어요. 이 등급 하나로 사지 말고 참고로만 보세요.","Over five years the edge shrinks a lot. Do not buy on this grade alone; treat it as reference.")}</p>`:""}
+      <p>${evT("개별 종목의 매수·정밀·기회·황금신호와는 다른 기준이에요.","This is separate from the Buy, Precision, Opportunity and Golden signals of single stocks.")}</p></div>` + close);
     return;
   }
   if (kind === "매도소진"){
@@ -11128,7 +11241,7 @@ function runSearch(){
   /* 🇭🇰 홍콩 따로 보기 종목도 검색에만 붙인다(누르면 그 칸으로 이동). */
   for (const h of hkStocks()) if (match(h)){ if (hits.length >= 8) hits.length = 7; hits.push(h); }
   qRes.innerHTML = hits.length
-    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}${s.ticker==="QQQ"?" · 시장 기준카드":s._hk?" · 🇭🇰 홍콩 따로 보기":""}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
+    ? hits.map(s=>`<button data-goto="${esc(s.ticker)}"><span class="tk">${esc(s.ticker)}</span><span class="nm">${esc(s.name||"")}${s.ticker==="QQQ"?" · 시장 기준카드":s._hk?" · 🇭🇰 홍콩주식(실험실)":""}</span><span class="val ${chgCls(s.change_1d)} num">${fmtChg(s.change_1d)}</span></button>`).join("")
     : `<div class="empty">검색 결과가 없어요</div>`;
   qRes.classList.remove("hidden");
 }
@@ -11207,7 +11320,7 @@ function gotoStock(tk, preferredSort=null){
       card.classList.add("focus");
       setTimeout(()=>card.classList.remove("focus"),2000);
       try{card.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){card.scrollIntoView();}
-      toast("🇭🇰 홍콩 따로 보기로 이동했어요");
+      toast("🇭🇰 홍콩주식(실험실)로 이동했어요");
     },60);
     return;
   }
@@ -11216,12 +11329,12 @@ function gotoStock(tk, preferredSort=null){
     state.badge=null; state._badgeOpen=false;
     save(); render(); qRes.classList.add("hidden"); qEl.value="";
     setTimeout(()=>{
-      const card=document.querySelector("details.market-bench");
+      const card=document.getElementById("ixBox");
       if(!card) return;
       card.open=true; card.classList.add("focus");
       setTimeout(()=>card.classList.remove("focus"),2000);
       try{card.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){card.scrollIntoView();}
-      toast("QQQ · 나스닥100 시장 기준 카드로 이동했어요");
+      toast("미국지수 카드로 이동했어요");
     },60);
     return;
   }
@@ -11329,7 +11442,7 @@ const mainClick = e=>{
     else if(state.cart.length>=CART_MAX){ openCartFullModal(); }
     else { state.cart=state.cart.concat(tk); toast("🛒 모의점검에 담았어요"); }
     save(); render();
-    if(tk==="QQQ") setTimeout(()=>{const d=document.querySelector("details.market-bench");if(d)d.open=true;},0);
+    if(tk==="QQQ") setTimeout(()=>{const d=document.getElementById("ixBox");if(d)d.open=true;},0);
     return;
   }
   const t2 = e.target.closest("[data-tf2]");
@@ -11492,7 +11605,7 @@ document.getElementById("main").addEventListener("click", mainClick);
 let fvJs = null;
 function fvLoad(){
   if (window.FVX) return Promise.resolve();
-  if (!fvJs) fvJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "full-ui.js?v=2"; sc.async = true;
+  if (!fvJs) fvJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "full-ui.js?v=3"; sc.async = true;
     sc.onload = () => window.FVX ? ok() : no(new Error("full-ui")); sc.onerror = () => { fvJs = null; sc.remove(); no(new Error("full-ui")); }; document.head.appendChild(sc); });
   return fvJs;
 }

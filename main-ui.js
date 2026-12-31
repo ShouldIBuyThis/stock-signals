@@ -686,7 +686,7 @@
     strict: () => [K("공포장 속 비추격 매수 후보", "Not-chased candidates in a fearful market"), `<div class="pv">${PV.strict()}</div>${cg([["VXN", K("25 이상", "≥ 25")], [K("볼린저밴드 위치", "Bollinger position"), K("80 이하", "≤ 80")], [K("당일 상승률", "Same-day change"), K("2% 이하", "≤ +2%")], [K("3일 누적 상승률", "3-day change"), K("5% 이하", "≤ +5%")]])}<p class="ps" style="margin-top:8px">${K("평온한 시장에서는 나오지 않아요.", "It does not appear in calm markets.")}</p>`,
       ul([K("반등만으로 매수신호가 된 종목은 볼밴 위치 70 이하, RSI 49 이하, 반등점수 2.5 이상, 3일 누적 10% 이하도 만족해야 해요.", "Rebound-only Buy signals also need band position ≤ 70, RSI ≤ 49, rebound score ≥ 2.5 and a 3-day change ≤ 10%."), K("3일 누적은 레버리지 ETF면 1배로 환산해요. 값이 없으면 5% 조건은 건너뛰지만, 반등만으로 켜진 종목은 값이 있어야 해요.", "The 3-day change is converted to 1x for leveraged ETFs. If missing, the 5% rule is skipped, but rebound-only names must have it."), K("정밀신호의 볼밴 68·RSI 60 조건을 모두 채워야 하는 하위 신호가 아니에요.", "It is not a subset of Precision signal (band ≤ 68, RSI ≤ 60)."), K("VXN은 나스닥 변동성지수예요. CNN 공포·탐욕지수와 달라요.", "VXN is the Nasdaq volatility index, not CNN's Fear & Greed Index.")])],
     gold: () => [K("특별한 교차 조건을 포착해요", "Catches a special overlap"), `<div class="pv">${PV.gold()}</div>${cg([[K("국장", "Korea"), K("등급 + 상승 신호, 또는 밴드 위치 10 이하", "Grade + bullish signal, or band position ≤ 10")], [K("미장", "US"), K("등급 + 상승 신호 + 장중 재돌파", "Grade + bullish signal + intraday re-breakout")]], " g")}`,
-      ul([K("등급은 그날 매수신호·정밀신호·기회신호 중 하나예요.", "The grade is Buy signal, Precision signal or Opportunity signal that day."), K("상승 신호는 오늘의 신호 중 반등·상승 쪽이에요.", "The bullish signal is a rebound or uptrend item from Today's signal."), K("미장은 나스닥 전용 등급이나 종목 자신이 기회신호여야 해요.", "US names need the Nasdaq grade or the stock itself to be an Opportunity signal."), K("미장은 그날 5분봉에서 재돌파(▲)를 확인해야 확정이에요. 확인 전에는 후보로만 두고 세지 않아요.", "US names are confirmed only after a 5-minute re-breakout (▲) that day. Until then they are candidates and are not counted.")])],
+      ul([K("등급은 그날 매수신호·정밀신호·기회신호 중 하나예요.", "The grade is Buy signal, Precision signal or Opportunity signal that day."), K("상승 신호는 오늘의 신호 중 반등·상승 쪽이에요.", "The bullish signal is a rebound or uptrend item from Today's signal."), K("미장은 나스닥이 매수 우위 3단계이거나 종목 자신이 기회신호여야 해요.", "US names need the Nasdaq at buy edge level 3 or the stock itself to be an Opportunity signal."), K("미장은 그날 5분봉에서 재돌파(▲)를 확인해야 확정이에요. 확인 전에는 후보로만 두고 세지 않아요.", "US names are confirmed only after a 5-minute re-breakout (▲) that day. Until then they are candidates and are not counted.")])],
     today: () => { const x = sigRows().find(r => r.S.bull.length) || sigRows().find(r => r.S.risk.length), s = x && x.s, rm = s ? (() => { try { return realMiniCandles(s, 5, 2); } catch (e) { return ""; } })() : "";
       return [K("오늘 나타난 기술적 변화를 찾아요", "Finds today's technical changes"), rm ? `<div class="pv" style="max-width:150px">${rm.replace(/ width="\d+" height="\d+"/, "")}<small>${EN() ? E(TRX(s.name || s.ticker)) : E(s.name || s.ticker)} · ${K("실제 최근 5거래일", "last 5 real days")}</small></div>` : `<div class="pv"></div>`, `<p class="pi">${K("볼린저밴드 · RSI · 이동평균선 · 거래량 · 스토캐스틱 · 캔들 모양", "Bollinger Bands · RSI · moving averages · volume · stochastic · candle shapes")}</p><p class="ps">${K("등급과 별개로, 그날 어떤 조건이 나왔는지 알려 줘요.", "Separate from the grades: it tells which conditions appeared that day.")}</p>`,
         ul([K("반등: 과매도(RSI·볼밴·낙폭) 뒤 장악형·망치형·샛별형, 다이버전스, 하단 재진입", "Rebound: engulfing, hammer, morning star, divergence or band re-entry after oversold"), K("상승: 20일선 돌파, 골든크로스, 거래량이 붙은 20일 고점 돌파", "Uptrend: 20-day line break, golden cross, 20-day high on volume"), K("과열: 볼밴 상단 밖, RSI 70 이상", "Overheated: outside the upper band, RSI 70+"), K("위험: 석별형, 장대음봉, 지지선·60일선 이탈", "Risk: evening star, large down candle, support or 60-day line break"), K("매수신호가 켜진 종목은 그 사실도 함께 적어요. 모두 장 마감 뒤 확정된 일봉으로 봐요.", "If a Buy signal is on, that is listed too. Only confirmed daily candles are used.")])]; },
@@ -709,10 +709,29 @@
     p.style.left = left + window.scrollX + "px"; p.style.top = top + window.scrollY + "px";
   }
   const PYR = { gold: "gold", strict: "opp", multi: "pre", strong: "buy" };   /* 도움말 '신호 4단계 한눈에 보기'의 층 이름 */
+  /* 클래식 신호판·캔들 칸의 ⓘ — 같은 설명에 그 칸에 적힌 말의 뜻을 더한다 */
+  const EXL = (t, a) => `<p class="pt">${t}</p><div class="rel">${a.map(q => `<div style="margin:0 0 5px"><b>${q[0]}</b> ${q[1]}</div>`).join("")}</div>`;
+  const EX = {
+    board: () => EXL(K("과거 성적 표시", "Track-record labels"), [
+      [K("검증", "Verified"), K("10년 동안 평소보다 5%p 이상 잘 맞았고 최근에도 재현된 신호", "Beat a normal day by 5+ pts over 10 years and held up recently")],
+      [K("연구 후보", "Research"), K("평소보다 나았지만 표본이나 최근 재현이 부족한 신호", "Better than usual, but too few cases or not yet repeated")],
+      [K("평소 수준", "Average"), K("나와도 과거 성적이 아무 날과 비슷했던 신호", "Past results were about the same as any day")]]),
+    act: () => EXL(K("표시된 말의 뜻", "What the labels mean"), [
+      [K("살 만함", "Buyable"), K("크게 빠진 뒤 돌아서는 첫 모양", "First turn after a deep drop")],
+      [K("조금 팔기", "Trim"), K("볼린저밴드 위로 나간 단기 익절 자리", "Short-term profit spot above the band")],
+      [K("비중 줄이기", "Cut size"), K("너무 많이 올라 크게 흔들릴 수 있는 자리", "Stretched — large swings are likely")],
+      [K("사지 마", "Don't buy"), K("그 테마에서 이 모양 뒤에 자주 내렸던 자리", "This shape often led to drops in that theme")]])
+      + `<button type="button" class="lk" data-mu-hz="1">${K("왜 3일~2주를 보나요?", "Why a 3-day to 2-week view?")}</button>`,
+    tc: () => EXL(K("표시된 말의 뜻", "What the labels mean"), [
+      [K("조금 팔기", "Trim"), K("같은 테마에서 이 캔들에 팔았을 때 평균 이익이 1% 이상", "Selling on this candle gained 1%+ on average in the theme")],
+      [K("들고 가기", "Hold"), K("같은 테마에서 이 캔들에 팔면 평균 손해", "Selling on this candle lost on average in the theme")],
+      [K("참고만", "Note only"), K("효과가 작거나 표본이 5건 미만", "Little effect, or fewer than 5 cases")]])
+  };
   function popKind(by, k) {
+    const ex = (EX[by.dataset.muEx] || (() => ""))();
     const b = PB[k](), body = b.length === 4 ? b[1] + b[2] : b[1], det = b[b.length - 1];
     const py = PYR[k] ? `<button type="button" class="lk" data-mu-pyr="${PYR[k]}">${K("신호 4단계 한눈에 보기", "See the 4 signals at a glance")}</button>` : "";
-    openPop(by, `<div data-noi18n><p class="pk">${PL(k)}</p><p class="ph">${b[0]}</p>${body}${more(det, k)}${py}</div>`, PL(k));
+    openPop(by, `<div data-noi18n><p class="pk">${PL(k)}</p><p class="ph">${b[0]}</p>${body}${ex}${more(det, k)}${py}</div>`, PL(k));
   }
   /* 종목 카드의 신호 이름 → 그 신호의 실제 조건·원래 설명 문장·검증 기간과 표본(전부 기존 값) */
   function popSig(by) {
@@ -874,13 +893,14 @@
       if (dashW) dash.appendChild(dashW);
       t5.appendChild(top5);
       rows.appendChild(accRow("sb", "🚦", T("오늘의 신호", "Today's signals"), `<span data-noi18n>${K("상세 신호판 · 색깔별 신호 · 황금신호 후보", "Full signal board · by colour · golden-signal candidates")}</span>`, board));
-      [["bench", bench], ["hl", hl]].forEach(p => { if (p[1]) { p[1].dataset.mu = p[0]; rows.appendChild(p[1]); } });
+      if (hl) { hl.dataset.mu = "hl"; rows.appendChild(hl); }
       const lead = [].slice.call(flow.querySelectorAll(":scope > .tkrec-note, :scope > .tkrec.tf2, :scope > details.acc"));
       if (lead.length) { const lb = mk("div", ""); lead.forEach(n => lb.appendChild(n)); rows.appendChild(accRow("lead", "🔭", T("앞설 테마 TOP5", "Leading themes TOP5"), `<span data-noi18n>${K("미장 전용 · 이전 방식 TOP3 포함", "US only · includes the previous TOP3")}</span>`, lb)); }
       if (rs) { rs.dataset.mu = "rs"; rows.appendChild(rs); }
       /* '모든 지표는 장 마감 후 종가 기준입니다' — 맨 위에 있던 기존 설명을 글자 그대로 이 줄로 옮겨 보여 준다 */
       const sd = topStrip && topStrip.querySelector("details"), sdBody = sd && sd.querySelector(":scope > div");
       if (sdBody) rows.appendChild(accRow("basis", "🕘", "모든 지표는 장 마감 후 종가 기준입니다", "", '<div class="mu-basis">' + sdBody.innerHTML.replace(/\sid="[^"]*"/g, "") + "</div>"));
+      if (bench) { bench.dataset.mu = "bench"; rows.appendChild(bench); }   /* 미국지수 전용은 맨 아래(2026-12-31 사용자 요청) */
       if (hk) { hk.dataset.mu = "hk"; hkb.appendChild(hk); const hs = hk.querySelector(":scope > summary"); if (hs) hs.classList.add("mu-sum"); } else hkb.style.display = "none";
       [].forEach.call(rows.children, d => { d.open = MU.more === d.dataset.mu; const sm = d.querySelector(":scope > summary"); if (sm) sm.classList.add("mu-sum"); });
       document.body.classList.add("mu-on");
@@ -934,7 +954,7 @@
   /* 팝업 밖을 누르거나 Esc·닫기 버튼 → 닫힘. 다른 신호를 누르면 앞의 팝업은 저절로 닫힌다 */
   document.addEventListener("click", e => {
     if (!popEl || !e.target.closest) return; const t = e.target;
-    if (popEl.contains(t)) { const y = t.closest("[data-mu-pyr]"); if (y) { const k = y.dataset.muPyr; closePop(false); goPyramid(k); return; } if (t.closest("[data-mu-px]")) closePop(true); else { const f = t.closest("[data-mu-full]"); if (f) { const k = f.dataset.muFull; closePop(false); if (k === "gold") goldHelp(); else openSignalScoringHelp(); } } return; }
+    if (popEl.contains(t)) { const y = t.closest("[data-mu-pyr]"); if (y) { const k = y.dataset.muPyr; closePop(false); goPyramid(k); return; } if (t.closest("[data-mu-px]")) closePop(true); else if (t.closest("[data-mu-hz]")) { closePop(false); openPatternHorizonHelp(); } else { const f = t.closest("[data-mu-full]"); if (f) { const k = f.dataset.muFull; closePop(false); if (k === "gold") goldHelp(); else openSignalScoringHelp(); } } return; }
     if (!t.closest("[data-mu-pop],[data-mu-sig],[data-mu-info]")) closePop(false);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && popEl) closePop(true); });
