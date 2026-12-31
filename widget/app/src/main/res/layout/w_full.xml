@@ -39,12 +39,12 @@
 <LinearLayout android:id="@+id/op" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_well" android:paddingLeft="10dp" android:paddingRight="8dp" android:paddingTop="7dp" android:paddingBottom="7dp">
 <TextView style="@style/T.B" android:id="@+id/opt" android:textSize="11dp" android:textColor="@color/pos"/>
 <TextView style="@style/T.B" android:id="@+id/opn" android:maxLines="2" android:textSize="13dp" android:lineSpacingMultiplier="1.06" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
-<TextView style="@style/T.F" android:id="@+id/opw" android:textSize="10.5dp" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
+<TextView style="@style/T.F" android:id="@+id/opw" android:maxLines="2" android:textSize="10.5dp" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
 </LinearLayout>
 <LinearLayout android:id="@+id/oc" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_well" android:paddingLeft="10dp" android:paddingRight="8dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginStart="7dp">
 <TextView style="@style/T.B" android:id="@+id/oct" android:textSize="11dp" android:textColor="@color/cau"/>
 <TextView style="@style/T.B" android:id="@+id/ocn" android:maxLines="2" android:textSize="13dp" android:lineSpacingMultiplier="1.06" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
-<TextView style="@style/T.F" android:id="@+id/ocw" android:textSize="10.5dp" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
+<TextView style="@style/T.F" android:id="@+id/ocw" android:maxLines="2" android:textSize="10.5dp" android:layout_marginTop="2dp" android:layout_width="match_parent"/>
 </LinearLayout>
 </LinearLayout>
 <LinearLayout android:id="@+id/ec_g" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp" android:baselineAligned="false" android:gravity="top">

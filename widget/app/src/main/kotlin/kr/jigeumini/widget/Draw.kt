@@ -252,6 +252,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     val left = if (duo) { cut(h - 16 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 6, want) { true }
     listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, it !in gone && size[it]!! > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw !in gone) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f !in gone) }
     val small = R.id.low in gone && R.id.mini !in gone; show(R.id.mini, small); r.removeAllViews(R.id.mini); if (small) lines(room, R.id.two in gone)
+    if (c.packageName.endsWith(".check")) android.util.Log.i("JGFIT", "${w.toInt()}x${h.toInt()} sig=${left.toInt()} hero=${hero.toInt()} eco=${(eco[0] + right.filter { it in size && it != R.id.nw && it !in gone }.sumOf { size[it]!!.toDouble() }).toInt()} nw=${news.toInt()} want=${want.toInt()}")   // 시험판에서만: 잰 높이와 실제 높이 대조
     if (!nothing()) { val n = s.stocks.size
       val k = (min(n, 12) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0; val tail = need(s.stocks.drop(k), room, z)
       show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k, min(30f, (left - tail) / k)); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
@@ -292,7 +293,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
       v.setViewLayoutWidth(R.id.f, (bar * (x.v ?: 0).coerceIn(0, 100) / 100).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP); v.setInt(R.id.f, "setBackgroundResource", if (old) R.drawable.bar_none else if (warm) R.drawable.bar_cau else if (good) R.drawable.bar_pos else R.drawable.bar_multi)
       t(R.id.u, x.word ?: "확인 필요", fit(x.word ?: "확인 필요", 10.5f, cell, 9f), if (old) R.color.sub else if (warm) R.color.cau else if (good) R.color.pos else R.color.sub, v); r.addView(R.id.ec_g, v) }
     val f = e.facts.filter { it.first != "세계 긴장도" }.map { (n, v, w) -> n.removePrefix("시장 변동성 ") + " " + v + if (v.any(Char::isDigit) && w != null) " $w" else "" }.toMutableList(); while (f.size > 1 && len(f.joinToString(" · "), 11.5f) > room) f.removeAt(f.lastIndex); t(R.id.ec_f, f.joinToString(" · "), 11.5f)
-    return floatArrayOf(16 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + lh(16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
+    return floatArrayOf(16 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + tall("0", 16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
   }
   private fun news(e: Eco?, room: Float): Float {
     r.removeAllViews(R.id.nw_r); if (e?.newsDay == null) return 0f

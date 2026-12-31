@@ -37,6 +37,15 @@ def check(tag, S, lines=True):
     return us
 
 
+def slack(tag, us):
+    """신호 칸에 한 줄 넘게 빈 자리가 남지 않는지 — 남으면 높이를 실제보다 크게 재고 있다는 뜻"""
+    at = {x['id']: x['b'] for x in us if x['id'] in ('sig', 'rows', 'rest', 'eco', 'nw', 'hero', 'mini', 'low', 'two')}
+    high = lambda k: round((at[k][3] - at[k][1]) / DP) if k in at else 0
+    free = high('sig') - 10 - high('rows') - high('rest')
+    print('FIT', tag, '빈 자리', free, {k: high(k) for k in at}, '|', (re.findall(r'JGFIT\s*: (.*)', sh('logcat -d -s JGFIT:I | tail -3')) or ['?'])[-1], flush=True)
+    ok(tag + ' · 신호 칸에 한 줄 넘게 빈 자리 없음', 'sig' in at and -2 <= free <= 26, free)
+
+
 def blocks(tag, us):
     """꽉 찬 위젯에서 자리가 모자라 빠진 칸"""
     have = ' | '.join(x['t'].replace('\n', ' ') for x in us)
@@ -81,6 +90,7 @@ time.sleep(2)
 # ── 2. 크기별
 us = check('접은 화면 큰 칸', S)
 shot('30-full')
+slack('접은 화면 큰 칸', us)
 have = ' | '.join(x['t'].replace('\n', ' ') for x in us)
 ok('옵션·경제: 헤드라인·국면', E['h'][0] in have and E['rg'] in have)
 ok('옵션·경제: 긍정·주의 관찰', all(x in have for x in E['up']['n'][:2] + E['dn']['n'][:2]))
@@ -89,7 +99,9 @@ ok('뉴스', '평소보다 늘어난 뉴스' in have and E['nw']['g'][0][0] in h
 ok('AI·로봇·주도 테마', not blocks('접은 화면 큰 칸', us))
 for i, b in enumerate(['9,380,610,0', '9,336,640,0', '9,360,480,0', '9,380,400,0', '9,300,560,0', '9,350,590,0', '9,380,760,0']):
     board(b)
-    gone = blocks(b, check(b, S))
+    us = check(b, S)
+    slack(b, us)
+    gone = blocks(b, us)
     if int(b.split(',')[2]) >= 590:
         ok(b + ' · 빠진 칸 없음', not gone, gone)
     shot(f'32-full-{i + 1}')
@@ -100,7 +112,12 @@ q = wait(lambda: (lambda x: x if x.get('ok', 0) > a['ok'] else None)(prefs()), 4
 ok('바뀐 것 없으면 받지 않음(뉴스 파일까지 5개 확인)', bool(q) and net(s2)[2:] == (5, 0), net(s2))
 sh('cmd uimode night yes')
 time.sleep(4)
+board('9,380,690,0')
+us = check('꽉 찬 위젯 다크', S)
 shot('33-full-dark')
+im = grab().convert('L')
+lit = {k: round(sum(im.crop(x['b']).histogram()[128:]) / max(1, (x['b'][2] - x['b'][0]) * (x['b'][3] - x['b'][1])), 2) for k in ('sig', 'eco', 'nw', 'mini', 'low', 'two') for x in us if x['id'] == k}
+ok('꽉 찬 위젯 다크 · 모든 칸이 어두운 바탕', len(lit) >= 4 and max(lit.values()) < .3, lit)   # 밝은 점의 비율. 글자만 밝아야 한다
 board('4,380,190,0;4,380,190,1;2,185,185,0;2,175,185,1')
 check('중형·소형 다크', S, False)
 shot('33-small-dark')
@@ -193,7 +210,14 @@ W = '9,380,690,0'
 go('full-econ', lambda u: next((x for x in u if x['id'] == 'ec_h'), None), ['오늘의 시장 브리핑', E['h'][0]], W, 90)
 go('full-news', lambda u: next((x for x in u if x['id'] == 'nw_t'), None), ['오늘의 시장 브리핑', E['h'][0]], W, 90)
 go('full-signals', lambda u: next((x for x in u if x['id'] == 'big'), None), ['시그널 브리핑'], W)
-go('full-robot', lambda u: next((x for x in u if x['id'] == 'rb_t'), None), ['모의매매 로봇', '모의투자'], W, 90)
+robot = lambda u: next((x for x in u if x['id'] == 'rb_t'), None) or find('로봇 운영', u)   # 자리에 따라 칸으로도, 한 줄로도 나온다
+go('full-robot', robot, ['모의매매 로봇', '모의투자'], W, 90)
+go('full-robot-card', robot, ['모의매매 로봇', '모의투자'], '9,380,760,0', 90)
+# 꽉 찬 위젯을 작게 줄여도 빈 화면이 되지 않는다
+board('9,336,300,0')
+us = check('꽉 찬 위젯을 작게', S, False)
+ok('꽉 찬 위젯을 작게 줄여도 신호가 나옴', any(str(len(S['st'])) in x['t'] for x in us), [x['t'][:16] for x in us][:8])
+shot('38-shrunk')
 go('small-names', lambda u: next((x for x in u if x['id'] == 'n'), None), ['시그널 브리핑'], '2,185,185,0')
 
 # ── 6. 실제 바탕화면에 붙이기
@@ -202,7 +226,8 @@ time.sleep(2)
 shot('39-app')
 tap(wait(lambda: find('꽉 찬 위젯 붙이기', ui()), 20))
 b = wait(lambda: next((x for x in ui() if x['t'].lower() in ('add to home screen', 'add automatically', 'add')), None), 15)
-ok('꽉 찬 위젯 붙이기', bool(b))
+shot('39-pin')
+ok('꽉 찬 위젯 붙이기', bool(b), sh('logcat -d -t 600 | grep -iE "AddItem|pinItem|PinRequest|WidgetsModel" | tail -6')[-700:] if not b else '')
 if b:
     tap(b)
 time.sleep(4)
