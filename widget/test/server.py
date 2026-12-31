@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """시험 서버 — 저장소 파일을 사이트처럼 내보낸다. 실제 사이트에는 접속하지 않는다.
   python3 server.py <저장소> <바꿔 끼울 폴더> <기록 파일>
-  바꿔 끼울 폴더에 DOWN 파일이 있으면 모든 요청에 503, 같은 경로의 파일이 있으면 그것을 대신 준다."""
-import gzip, hashlib, os, sys
+  바꿔 끼울 폴더에 DOWN 파일이 있으면 모든 요청에 503, 같은 경로의 파일이 있으면 그것을 대신 준다.
+  SLOW 파일이 있으면 그 안에 적힌 초만큼 요청마다 늦게 답한다(느린 인터넷)."""
+import gzip, hashlib, os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT, OVER, LOG = sys.argv[1:4]
 T = {'js': 'text/javascript', 'json': 'application/json', 'css': 'text/css', 'html': 'text/html'}
@@ -14,6 +15,8 @@ class H(BaseHTTPRequestHandler):
     def go(self, body):
         p = self.path.split('?')[0].lstrip('/') or 'index.html'
         code, b = 200, b''
+        if os.path.exists(os.path.join(OVER, 'SLOW')):
+            time.sleep(float(open(os.path.join(OVER, 'SLOW')).read() or 0))
         if os.path.exists(os.path.join(OVER, 'DOWN')):
             code = 503
         else:
