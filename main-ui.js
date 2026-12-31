@@ -820,7 +820,7 @@
     const urls = ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/econ_dash.json", "backtest/econ_dash.json"];
     (function next(i) {
       if (i >= urls.length) { MU.ecoTry = "fail"; paintEco(); return; }
-      fetch(urls[i], { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!j || !j.market) throw 0; MU.eco = j; paintEco(); }).catch(() => next(i + 1));
+      fetch(urls[i], { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!j || !j.market) throw 0; MU.eco = j; (window.afterPress || (f => f()))(paintEco); }).catch(() => next(i + 1));
     })(0);
   }
   function paintEco() { const n = main.querySelector(".mu-mkt"); if (n) n.innerHTML = ecoHtml(); }

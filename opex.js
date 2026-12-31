@@ -105,7 +105,7 @@
       }
       if (got) { S.data[k] = got; S.st[k] = "ok"; if (k === "core") SRC.core = gotAt; }
       else { S.st[k] = "err"; ERRAT[k] = Date.now(); }
-      try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); }
+      late(rerender);
     })();
   }
   const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
@@ -113,6 +113,8 @@
     ? `<div class="ox-note">자료(backtest/${esc(FILES[k])})를 불러오지 못했습니다. <button type="button" class="ox-btn" data-ox="retry:${k}">다시 불러오기</button></div>`
     : `<div class="ox-note">불러오는 중…</div>`;
 
+  /* 늦게 온 자료로 다시 그리는 일은 누르는 동안 미룬다(index.html afterPress) — 단추를 눌러 그리는 rerender()는 그대로 바로 그린다 */
+  const late = f => { try { typeof afterPress === "function" ? afterPress(f) : f(); } catch (e) { if (typeof console !== "undefined") console.error(e); } };
   function rerender() {
     const el = document.getElementById("oxPanel");
     if (el) el.outerHTML = panel();

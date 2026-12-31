@@ -131,7 +131,7 @@
       }
       if (got) { S.data[k] = got; S.st[k] = "ok"; }
       else { S.st[k] = "err"; ERRAT[k] = Date.now(); }
-      try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); }
+      late(rerender);
     })();
   }
   const need = k => { if (!S.data[k]) load(k); return S.data[k]; };
@@ -141,6 +141,8 @@
   /* 첫 화면용 가벼운 사본: 큰 파일이 이미 있으면 그것을, 아니면 요약 파일의 같은 모양 부분을 쓴다.
      요약 파일을 못 받으면(첫 갱신 전 등) 예전처럼 큰 파일을 받는다. */
   const lite = k => S.data[k] || (S.st.sum === "err" ? need(k) : ((need("sum") || {})[k] || null));
+  /* 늦게 온 자료로 다시 그리는 일은 누르는 동안 미룬다(index.html afterPress) — 단추를 눌러 그리는 rerender()는 그대로 바로 그린다 */
+  const late = f => { try { typeof afterPress === "function" ? afterPress(f) : f(); } catch (e) { if (typeof console !== "undefined") console.error(e); } };
   function rerender() {
     const el = document.getElementById("ecTab");
     if (el) el.outerHTML = tab();
@@ -951,7 +953,7 @@
     const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
     return fetch(u, ctl ? { referrerPolicy: "no-referrer", signal: ctl.signal } : { referrerPolicy: "no-referrer" }).then(r => { if (!r.ok) throw 0; return blob ? r.blob() : r.text(); }).then(v => { if (tm) clearTimeout(tm); return v; }, e => { if (tm) clearTimeout(tm); throw e; });
   }
-  const satDone = () => { try { rerender(); } catch (e) { if (typeof console !== "undefined") console.error(e); } };
+  const satDone = () => late(rerender);
   function satDom() {
     if (SAT.dom === "err" && Date.now() - SAT.at > 30000) SAT.dom = null;
     if (SAT.dom) return SAT.dom;
@@ -1430,7 +1432,7 @@
   let XVS = "";
   function xvPart(part, D) {
     const old = () => part === "top" ? envSum() : "";
-    if (!window.__xv && !XVS) { XVS = "wait"; const c = document.createElement("script"), e = document.querySelector('script[src*="econ.js"]'); c.src = "expert-view.js" + (((e && e.src) || "").match(/\?.*$/) || [""])[0]; c.onload = () => { XVS = "ok"; rerender(); }; c.onerror = () => { XVS = "err"; rerender(); }; document.head.append(c); }
+    if (!window.__xv && !XVS) { XVS = "wait"; const c = document.createElement("script"), e = document.querySelector('script[src*="econ.js"]'); c.src = "expert-view.js" + (((e && e.src) || "").match(/\?.*$/) || [""])[0]; c.onload = () => { XVS = "ok"; late(rerender); }; c.onerror = () => { XVS = "err"; late(rerender); }; document.head.append(c); }
     const k = envK(), en = window.__LANG === "en", d = { dash: D, env: k && k.get(), err: {} };
     for (const x of ["rel", "tw", "ver", "cx"].concat(en ? ["relen"] : [])) { d[x] = need(x); if (S.st[x] === "err") d.err[x] = 1; }
     if (XVS === "err" || d.err.rel || !D.core || (!d.env && S.st.env === "err")) return old();
@@ -1950,7 +1952,7 @@
     const a = need("lq"), b = need("dod"); if (!a || !b) return wait(a ? "dod" : "lq");
     if (!window.nbDetail) {
       if (DWS === 2) { DWS = 0; return `<div class="ec-note">화면을 불러오지 못했어요. 접었다가 다시 펼쳐 주세요.</div>`; }
-      if (!DWS) { DWS = 1; const c = document.createElement("script"); c.src = "nb-detail.js?v=2"; c.onload = () => { DWS = 0; rerender(); }; c.onerror = () => { DWS = 2; rerender(); }; document.head.append(c); }
+      if (!DWS) { DWS = 1; const c = document.createElement("script"); c.src = "nb-detail.js?v=2"; c.onload = () => { DWS = 0; late(rerender); }; c.onerror = () => { DWS = 2; late(rerender); }; document.head.append(c); }
       return `<div class="ec-note">불러오는 중…</div>`;
     }
     if (!DW) { DW = document.createElement("div"); DW.className = "nbd-h"; try { window.nbDetail(DW, a, b); } catch (e) { DW = null; throw e; } }
