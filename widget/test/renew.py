@@ -83,9 +83,11 @@ if b:
 ok('새 버전으로 바뀜', bool(wait(lambda: code() == v0 + 1, 60)), code())
 time.sleep(4)
 ok('받아 둔 자료가 그대로', {s['t']: s.get('w') for s in snap().get('st', [])} == won and any(won.values()), won)
-board('8,350,400,0;8,350,400,1')
+board('1,380,690,0')   # 원화가 줄마다 보이는 신호 위젯
 us = [x for x in ui() if x['p'] == PK]
-ok('업데이트 뒤 위젯이 그려짐', all(any(x['t'] == w for x in us) for w in won.values() if w), [x['t'] for x in us if x['t']][:30])
+seen = [s['n'] for s in snap()['st'] if any(x['t'] == s['n'] for x in us)]
+want = [s['w'] for s in snap()['st'] if s['n'] in seen and s.get('w')]
+ok('업데이트 뒤 위젯이 그려짐 · 보이는 미국 종목의 원화가 저장된 값과 같음', len(seen) >= 8 and len(want) >= 3 and all(any(x['t'] == w for x in us) for w in want), (len(seen), want))
 shot('53-after')
 srv.kill()
 print('RESULT', 'BAD ' + ' / '.join(bad) if bad else 'ALL OK', flush=True)
