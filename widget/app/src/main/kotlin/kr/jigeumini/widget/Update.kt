@@ -27,17 +27,21 @@ object Plan {
   fun slot(c: Context) = js(c).schedule(job(c, SLOT).setMinimumLatency(Clock.next()).setPersisted(true).build())
   fun off(c: Context) = js(c).cancelAll()
 
+  /** 이 앱이 켜져 있는 동안 누른 작업을 예약했는지. 받는 도중에 앱이 꺼지면 함께 사라진다 → 그때는 기다리지 않고 바로 새로 받는다 */
+  private var sent = false
+
   /** 새로고침을 눌렀을 때: 바로 실행. 인터넷이 없으면 기다리지 않고 실패로 알린다.
    *  이미 받고 있으면 새로 시작하지 않는다 — 같은 번호로 다시 예약하면 시스템이 받던 작업을 멈춰, 누를 때마다 실패로 끝난다(1.0.2까지의 오류). */
   fun now(c: Context) {
     if (UpdateJob.running) { Store.busy(c); UpdateJob.asked = true; Draw.all(c); return }
-    if (Store.state(c).busy && js(c).getPendingJob(NOW) != null) { Draw.all(c); return }
+    if (sent && Store.state(c).busy && js(c).getPendingJob(NOW) != null) { Draw.all(c); return }
     if (!Net.online(c)) { Store.fail(c, "인터넷 연결 없음"); Draw.all(c); return }
     Store.busy(c); Draw.all(c); start(c)
   }
+  /** 누른 작업이 어떤 까닭으로든 끝맺지 못하면(받는 도중에 앱이 꺼지는 등) 45초 뒤 한 번 더 — '확인 중'인 채로 남지 않게. 정상으로 끝나면 취소한다 */
+  fun guard(c: Context) { js(c).schedule(job(c, RETRY).setMinimumLatency(45_000L).setOverrideDeadline(60_000L).build()) }
   private fun start(c: Context) {
-    /* 누른 작업이 어떤 까닭으로든 끝맺지 못하면 2분 뒤 한 번 더 — '확인 중'인 채로 남지 않게. 정상으로 끝나면 취소한다 */
-    js(c).schedule(job(c, RETRY).setMinimumLatency(2 * 60_000L).build())
+    sent = true; guard(c)
     /* '급한 작업'은 절전모드에서도 인터넷을 쓸 수 있다. 하루 몫을 다 써서 거절되면 보통 작업으로 — 막혀 있으면 보통 작업은 시작되지 않으므로 바로 알린다 */
     if (js(c).schedule(job(c, NOW).setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS) return
     if (Net.blocked(c) == null) js(c).schedule(job(c, NOW).build()) else stuck(c)
@@ -52,18 +56,18 @@ object Plan {
 
 class UpdateJob : JobService() {
   /** 한 번의 실행. 멈춘 실행이 늦게 끝나도 다음 실행의 결과를 건드리지 못하게 실행마다 따로 센다 */
-  private class Run(val p: JobParameters) { var reader: Reader? = null; val t0 = SystemClock.elapsedRealtime(); val sec get() = (SystemClock.elapsedRealtime() - t0) / 1000 }
+  private class Run(val p: JobParameters, val eco: Boolean) { var reader: Reader? = null; val t0 = SystemClock.elapsedRealtime(); val sec get() = (SystemClock.elapsedRealtime() - t0) / 1000 }
   private var cur: Run? = null
 
   override fun onStartJob(p: JobParameters): Boolean {
     val c = applicationContext
     if (Draw.none(c) && p.jobId != Plan.NOW) { Plan.off(c); return false }
     if (!Draw.none(c)) Plan.arm(c)
-    if (running) return false
-    val run = Run(p); cur = run; running = true
+    if (running) { if (p.jobId == Plan.RETRY) main.post { if (running) Plan.guard(c) }; return false }   // 아직 받는 중 — 조금 뒤에 다시 본다
+    val run = Run(p, Draw.eco(c)); cur = run; running = true
     io.execute {
       try {
-        val tags = soon { Net.tags() }; val sp = Store.sp(c)
+        val tags = soon { Net.tags(run.eco) }; val sp = Store.sp(c)
         /* 네 파일이 모두 그대로면 여기서 끝 — 하루 한 번은 그래도 새로 읽는다 */
         if (tags == sp.getString("tags", "") && System.currentTimeMillis() - sp.getLong("read", 0) < 24 * HOUR) { main.post { if (cur === run) { Store.same(c); finish(run, null) } }; return@execute }
         val html = soon { Net.text(Net.SITE + "index.html") }
@@ -82,7 +86,7 @@ class UpdateJob : JobService() {
     val c = applicationContext
     fun bad(why: String) { if (cur === run && more && run.sec < 40) { if (Store.state(c).busy) Store.busy(c); main.postDelayed({ read(run, html, tags, false) }, 2000) } else finish(run, why) }
     try {
-      run.reader = Reader(c, html) { j, why -> if (cur === run) { if (j == null) bad(why) else finish(run, runCatching { Store.save(c, j, tags) }.exceptionOrNull()?.let { "자료 모양이 다름" }) } }
+      run.reader = Reader(c, html, run.eco) { j, why -> if (cur === run) { if (j == null) bad(why) else finish(run, runCatching { Store.save(c, j, tags, run.eco) }.exceptionOrNull()?.let { "자료 모양이 다름" }) } }
       run.reader?.start()
     } catch (e: Exception) { bad(e.message ?: "화면 엔진을 열지 못함") }
   }
@@ -94,6 +98,7 @@ class UpdateJob : JobService() {
     Draw.all(c); jobFinished(run.p, false)
     if (id == Plan.SLOT) Plan.slot(c)
     if (why != null) Plan.retry(c) else if (id != Plan.RETRY) Plan.done(c)
+    if (why == null && !run.eco && Draw.eco(c)) Plan.now(c)   // 받는 사이에 꽉 찬 위젯을 붙였으면 옵션·경제까지 이어서 받는다
   }
 
   /** 시스템이 중간에 멈추면(연결 끊김 등): 사용자가 누른 것이면 한 번은 이어서 받고, 그래도 안 되면 실패로 적고 나중에 다시 한다 */

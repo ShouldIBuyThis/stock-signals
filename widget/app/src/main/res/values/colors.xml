@@ -23,6 +23,12 @@
   <color name="hero1">#1C2743</color>
   <color name="hero2">#27498C</color>
   <color name="page">#F4F7FC</color>
+  <color name="pos">#1B7F55</color>
+  <color name="well">#F3F6FB</color>
+  <color name="track">#E4E9F1</color>
+  <color name="cb">#E5825F</color>
+  <color name="nb">#A9B4C4</color>
+  <color name="pb">#4FB388</color>
   <!-- 라이트·다크 같은 색 -->
   <color name="h_ink">#FFFFFF</color>
   <color name="h_time">#C3D3EE</color>

@@ -33,16 +33,16 @@ object Store {
   /** 바뀐 것이 없음을 확인함 */
   fun same(c: Context) = sp(c).edit().putLong("ok", System.currentTimeMillis()).putInt("tries", 0).commit()
 
-  /** 새 자료를 저장한다. 일부 자료(브리핑·AI·로봇·테마)만 못 받았으면 그 칸은 전에 받은 값을 남기고 '이전'이라고 표시한다. */
-  fun save(c: Context, j: JSONObject, tags: String) {
+  /** 새 자료를 저장한다. 일부 자료(브리핑·AI·로봇·테마·옵션·경제)만 못 받았으면 그 칸은 전에 받은 값을 남기고 '이전'이라고 표시한다. */
+  fun save(c: Context, j: JSONObject, tags: String, eco: Boolean) {
     Snap(j)   // 모양이 맞지 않으면 여기서 예외 — 저장하지 않는다
     val p = sp(c); val b = p.getString("snap", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
     if (b != null) {
       if (b.optString("gen") > j.optString("gen")) { same(c); return }   // 중간 서버가 옛 사본을 준 경우
       fun keep(flag: String?, vararg k: String) { if (k.all { j.isNull(it) || (j.opt(it) as? JSONObject)?.length() == 0 }) { var hit = false; k.forEach { if (!b.isNull(it)) { j.put(it, b.get(it)); hit = true } }; if (hit && flag != null) j.put(flag, true) } }
-      keep("aiOld", "ai"); keep("rbOld", "rb"); keep(null, "say"); keep(null, "th")
+      keep("aiOld", "ai"); keep("rbOld", "rb"); keep(null, "say"); keep(null, "th"); if (eco) keep("ecoOld", "eco")
     }
-    val part = j.isNull("ai") || j.isNull("rb") || j.optBoolean("aiOld") || j.optBoolean("rbOld")
+    val part = j.isNull("ai") || j.isNull("rb") || j.optBoolean("aiOld") || j.optBoolean("rbOld") || eco && (j.isNull("eco") || j.optBoolean("ecoOld"))
     val now = System.currentTimeMillis()
     p.edit().putString("snap", j.toString()).putString("tags", if (part) "" else tags).putLong("ok", now).putLong("read", now).putInt("tries", 0).commit()
     Hook.after(c, b, j)

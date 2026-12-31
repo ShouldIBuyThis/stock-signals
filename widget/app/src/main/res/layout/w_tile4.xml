@@ -10,24 +10,15 @@
 </FrameLayout>
 </LinearLayout>
 </FrameLayout>
-<LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_weight="1.12" android:layout_marginTop="7dp" android:baselineAligned="false">
-<LinearLayout android:id="@+id/t0" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
-<TextView style="@style/T.S" android:id="@+id/l0" android:text="황금신호"/>
-<TextView style="@style/T.X" android:id="@+id/n0" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
+<LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:layout_weight="1" android:gravity="center_vertical" android:background="@drawable/bg_tile" android:layout_marginTop="7dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:paddingLeft="13dp" android:paddingRight="13dp">
+<LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 </LinearLayout>
-<LinearLayout android:id="@+id/t1" android:layout_width="0dp" android:layout_marginStart="7dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
-<TextView style="@style/T.S" android:id="@+id/l1" android:text="기회신호"/>
-<TextView style="@style/T.X" android:id="@+id/n1" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
+<TextView style="@style/T.S" android:id="@+id/none" android:visibility="gone" android:gravity="center" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
 </LinearLayout>
-<LinearLayout android:id="@+id/t3" android:layout_width="0dp" android:layout_marginStart="7dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
-<TextView style="@style/T.S" android:id="@+id/l3" android:text="매수신호"/>
-<TextView style="@style/T.X" android:id="@+id/n3" android:textSize="26dp" android:letterSpacing="-0.04" android:text="–"/>
-</LinearLayout>
-</LinearLayout>
-<LinearLayout android:id="@+id/low" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_weight="1" android:layout_marginTop="7dp" android:baselineAligned="false">
-<LinearLayout android:id="@+id/tu" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp">
+<LinearLayout android:id="@+id/low" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp" android:baselineAligned="false">
+<LinearLayout android:id="@+id/tu" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/bg_tile">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-<TextView style="@style/T.S" android:id="@+id/lu" android:layout_width="0dp" android:layout_weight="1" android:text="미국 주도 테마"/>
+<TextView style="@style/T.S" android:id="@+id/lu" android:layout_width="0dp" android:layout_weight="1"/>
 <TextView style="@style/T.X" android:id="@+id/qu" android:textSize="12.5dp" android:visibility="gone"/>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
@@ -35,9 +26,9 @@
 <TextView style="@style/T.X" android:id="@+id/pu" android:textSize="13.5dp" android:layout_marginStart="4dp"/>
 </LinearLayout>
 </LinearLayout>
-<LinearLayout android:id="@+id/tk" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:background="@drawable/bg_tile" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp" android:layout_marginStart="7dp">
+<LinearLayout android:id="@+id/tk" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:gravity="center_vertical" android:paddingLeft="13dp" android:paddingRight="11dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/bg_tile" android:layout_marginStart="7dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-<TextView style="@style/T.S" android:id="@+id/lk" android:layout_width="0dp" android:layout_weight="1" android:text="한국 주도 테마"/>
+<TextView style="@style/T.S" android:id="@+id/lk" android:layout_width="0dp" android:layout_weight="1"/>
 <TextView style="@style/T.X" android:id="@+id/qk" android:textSize="12.5dp" android:visibility="gone"/>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
@@ -45,6 +36,8 @@
 <TextView style="@style/T.X" android:id="@+id/pk" android:textSize="13.5dp" android:layout_marginStart="4dp"/>
 </LinearLayout>
 </LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/ln" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp" android:layout_marginBottom="1dp" android:paddingLeft="7dp" android:paddingRight="7dp">
 </LinearLayout>
 <TextView style="@style/T.B" android:id="@+id/stale" android:textColor="@color/cau" android:textSize="11.5dp" android:background="@drawable/bg_cau" android:layout_width="match_parent" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:visibility="gone" android:layout_marginTop="7dp"/>
 </LinearLayout>

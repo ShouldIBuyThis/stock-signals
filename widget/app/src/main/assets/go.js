@@ -24,6 +24,7 @@
     if (!ready()) { if (n++ < 200) setTimeout(w, 200); return; }
     if (go === "stock") { gotoStock(tk, "overall"); return to(['.stock[data-tk="' + CSS.escape(tk) + '"]'], false, true); }
     if (go === "robot") { tab("help"); return to(['details[data-hx="robot"]'], true); }
+    if (go === "econ") { tab("econ"); return to([".oe-brief", "#ecTab"]); }
     tab("theme");
     if (go === "signals") to([".mu-sig"]); else if (go === "brief") to([".mu-mkt"]); else if (go === "ai") to([".mu-ai", ".mu-mkt"]); else if (go === "theme") to([".tfx"]); else scrollTo(0, 0);
   })();

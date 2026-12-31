@@ -58,6 +58,37 @@
     return { from: F ? F.start : null, asof: day ? day.d : null, days: F && F.days ? F.days.filter(function (d) { return d.eq; }).length : 0, qlive: day ? pc(day.eq.QQQ) : null, qback: num(b0.ixret) == null ? null : b0.ixret * 100, year: b0.frm || null, basof: L ? L.asof : null,
       list: ids.map(function (i) { var b = back["r" + i] || {}, a = (F.acc && F.acc[i]) || {}; return { i: i, n: F.names[i], live: day ? pc(day.eq[i]) : null, back: num(b.ret) == null ? null : b.ret * 100, held: (a.held || []).map(function (h) { return h.k; }) }; }) };
   }
+  /* 옵션·경제 초보자 화면 — '꽉 찬 위젯'을 붙였을 때만(window.__jgEco) 그 탭을 한 번 열고, 사이트가 그린 문장과 값을 그대로 옮긴다 */
+  function eco() {
+    var h = qa("#ecTab .oe-hl span").map(tx).filter(Boolean); if (!h.length) return null;
+    var rg = q("#ecTab .oe-brief .oe-rg"), day = /(\d+)\/(\d+)/.exec(tx(q("#ecTab .oe-hd .oe-d"))), ko = function (s) { return (/\(([^)]+)\)/.exec(s) || [])[1] || s; };
+    var tone = function (e) { return !e ? null : e.classList.contains("p") ? "p" : e.classList.contains("c") ? "c" : null; };
+    var ob = function (k) { var e = q("#ecTab .oe-obs .oe-ob." + k); return e ? { n: qa("b", e).filter(function (b) { return !b.classList.contains("none"); }).map(tx), w: tx(q("small", e)) || null } : null; };
+    var st = qa("#ecTab .g4-st.g4-g > span").map(tx), src = qa("#ecTab .g4-st.g4-src > span").map(tx), NM = { btc: "비트코인", cnn: "CNN", ndx: "나스닥", gpr: "긴장도" };
+    var g = qa("#ecTab .g4-tabs button[data-g4k]").map(function (b, i) {
+      var v = tx(q("b", b)), d = /(\d+)\/(\d+)\s*$/.exec(src[i] || "");
+      return { k: b.dataset.g4k, n: NM[b.dataset.g4k] || tx(b).replace(v, "").trim(), v: /^\d+$/.test(v) ? +v : null, s: ko(st[i] || "") || null, c: (/g4-([fgl]\d?)/.exec((q("b", b) || {}).className) || [])[1] || null, d: d ? d[1] + "." + d[2] : null };
+    });
+    var f = qa("#ecTab .oe-g .oe-c").map(function (c) { var n = tx(q(".k", c)).replace(/[ⓘ?]/g, "").trim(), v = tx(q(".v", c)), b = q(".s b", c); return { n: n, v: v, s: ko(tx(b) || tx(q(".s", c))) || null }; }).filter(function (x) { return x.n; });
+    return { d: day ? day[1] + "." + day[2] : null, rg: tx(rg) || null, rt: tone(rg), h: h, p: tx(q("#ecTab .oe-brief .oe-p")) || null, up: ob("p"), dn: ob("c"), g: g, f: f, nw: null };
+  }
+  function econ() {
+    if (!window.__jgEco) return Promise.resolve(null);
+    var b = q('#tabs [data-tab="econ"]'); if (!b) return Promise.resolve(null); b.click();
+    var t = Date.now(), old = "", n = 0;
+    var page = new Promise(function (ok) {
+      (function f() {
+        var on = q("#ecTab .oe-hl") && qa("#ecTab .g4-tabs button[data-g4k] b").length > 0, now = on ? tx(q("#ecTab .oe-brief")) + tx(q("#ecTab .g4-tabs")) + tx(q("#ecTab .oe-g")) : "";
+        n = now && now === old ? n + 1 : 0; old = now;
+        if (n >= 4) return ok(soft(eco)); if (Date.now() - t > 15000) return ok(on ? soft(eco) : null); setTimeout(f, 250);
+      })();
+    });
+    return Promise.all([page, json("backtest/market_banner.json").catch(function () { return null; })]).then(function (r) {
+      var e = r[0], w = r[1] && r[1].news; if (!e || !w) return e;
+      var top = function (a) { return (a || []).slice(0, 3).map(function (x) { return [x.name, num(x.x)]; }).filter(function (x) { return x[0] && x[1] != null; }); };
+      e.nw = { d: w.date || null, g: top(w.g), m: top(w.m) }; return e;
+    });
+  }
   function read() {
     var M = window.__muKit, A = allStocks(), LV = { strong: "강세", neutral: "중립", caution: "주의", weak: "약세" };
     var S = signals(M, A), bs = tx(q(".mu-bs")), kr = A.filter(function (s) { return /\.K[SQ]$/.test(s.ticker) && s.market_level; })[0];
@@ -65,8 +96,8 @@
       base: { us: (/미장 ([\d.]+)/.exec(bs) || [])[1] || null, kr: (/국장 ([\d.]+)/.exec(bs) || [])[1] || null },
       rg: { us: LV[(state.data.market || {}).level] || null, kr: LV[kr && kr.market_level] || null },
       say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, ai: soft(function () { return ai(M); }), rb: null };
-    return Promise.all([json("backtest/robot-log.json", true).catch(function () { return null; }), json("backtest/robot-forward.json").catch(function () { return null; })])
-      .then(function (r) { o.rb = soft(function () { return robots(r[0], r[1]); }); o.ms = Date.now() - t0; end(o); });
+    return Promise.all([json("backtest/robot-log.json", true).catch(function () { return null; }), json("backtest/robot-forward.json").catch(function () { return null; }), econ().catch(function () { return null; })])
+      .then(function (r) { o.rb = soft(function () { return robots(r[0], r[1]); }); if (window.__jgEco) o.eco = r[2]; o.ms = Date.now() - t0; end(o); });
   }
   /* 늦게 온 자료로 화면이 다시 그려지는 동안에는 읽지 않는다 — 같은 화면이 이어질 때(약 1.5초)만 값을 옮긴다 */
   var sig = "", same = 0;

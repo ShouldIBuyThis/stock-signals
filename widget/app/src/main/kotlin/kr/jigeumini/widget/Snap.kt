@@ -13,11 +13,21 @@ enum class Grade(val key: String, val full: String, val brief: String, val ink: 
   companion object { fun of(k: String) = entries.firstOrNull { it.key == k } }
 }
 
-class Stock(val t: String, val name: String, val grade: Grade, val price: String, val chg: Double?)
+class Stock(val t: String, val name: String, val grade: Grade, val price: String, val chg: Double?) {
+  /** 작은 칸용: 미국 종목은 티커, 한국 종목은 이름(숫자 코드는 알아보기 어려워서) */
+  val short get() = if (t.all { it.isLetter() || it == '-' }) t else name
+}
 class Theme(val name: String, val pct: String)
 class Pick(val signal: String, val names: List<String>, val days: Int?, val ret: Double?, val done: Boolean)
 class Ai(val asof: String?, val rest: Boolean, val picks: List<String>, val top: List<String>, val from: String?, val weeks: Int, val last: Pick?, val hasLive: Boolean, val old: Boolean)
 class Robot(val name: String, val live: Double?, val back: Double?, val held: Int)
+/** 게이지 한 칸: 값 · 상태 · 그 값의 날짜. kind = 사이트 색 이름(f0 극단적 공포 … f4 극단적 탐욕 · g0…g4 긴장도 · l 마지막으로 받은 값) */
+class Gauge(val name: String, val v: Int?, val word: String?, val kind: String?, val day: String?)
+class Watch(val names: List<String>, val why: String?)
+class News(val name: String, val x: Double)
+/** 옵션·경제 초보자 화면의 요약 — 꽉 찬 위젯에만 쓴다 */
+class Eco(val day: String?, val phase: String?, val tone: String?, val head: List<String>, val sub: String?, val good: Watch?, val bad: Watch?, val gauges: List<Gauge>, val facts: List<Triple<String, String, String?>>,
+  val newsDay: String?, val world: List<News>, val us: List<News>, val old: Boolean)
 class Robots(val from: String?, val year: Int, val list: List<Robot>, val qLive: Double?, val qBack: Double?, val old: Boolean)
 
 /** 마지막으로 정상 수신한 사이트 값. 여기서 계산하는 것은 없다 — read.js가 옮겨 적은 그대로다. */
@@ -26,7 +36,7 @@ class Snap(j: JSONObject) {
   private val n = j.getJSONObject("n")
   val all = n.optInt("all")
   fun count(g: Grade) = n.optInt(g.key)
-  val stocks = j.getJSONArray("st").objs().mapNotNull { s -> Grade.of(s.optString("k"))?.let { Stock(s.getString("t"), s.getString("n"), it, s.optString("p"), s.num("c")) } }
+  val stocks = j.getJSONArray("st").objs().mapNotNull { s -> Grade.of(s.optString("k"))?.let { Stock(s.getString("t"), s.getString("n"), it, s.optString("p"), s.num("c")) } }.sortedBy { it.grade }   // 황금 → 기회 → 정밀 → 매수, 같은 등급 안에서는 사이트 순서
   val us = j.optJSONObject("rg")?.str("us"); val kr = j.optJSONObject("rg")?.str("kr")
   val baseUs = j.optJSONObject("base")?.str("us"); val baseKr = j.optJSONObject("base")?.str("kr")
   val say = j.str("say")
@@ -38,6 +48,13 @@ class Snap(j: JSONObject) {
   }
   val rb: Robots? = j.optJSONObject("rb")?.let { r ->
     Robots(r.str("from"), r.optInt("year"), r.getJSONArray("list").objs().map { Robot(it.getString("n"), it.num("live"), it.num("back"), it.optJSONArray("held")?.length() ?: 0) }, r.num("qlive"), r.num("qback"), j.optBoolean("rbOld"))
+  }
+
+  val eco: Eco? = j.optJSONObject("eco")?.let { e ->
+    fun ob(k: String) = e.optJSONObject(k)?.let { Watch(it.strs("n"), it.str("w")) }
+    val w = e.optJSONObject("nw"); fun news(k: String) = w?.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getJSONArray(it) }.map { News(it.getString(0), it.getDouble(1)) } }.orEmpty()
+    Eco(e.str("d"), e.str("rg"), e.str("rt"), e.strs("h"), e.str("p"), ob("up"), ob("dn"), e.optJSONArray("g")?.objs().orEmpty().map { Gauge(it.getString("n"), it.num("v")?.toInt(), it.str("s"), it.str("c"), it.str("d")) },
+      e.optJSONArray("f")?.objs().orEmpty().map { Triple(it.getString("n"), it.optString("v"), it.str("s")) }, w?.str("d"), news("g"), news("m"), j.optBoolean("ecoOld"))
   }
 
   private fun themes(j: JSONObject, k: String): List<Theme> { val a = j.optJSONObject("th")?.optJSONArray(k) ?: return emptyList(); return (0 until a.length()).map { a.getJSONArray(it) }.map { Theme(it.getString(0), it.getString(1)) } }

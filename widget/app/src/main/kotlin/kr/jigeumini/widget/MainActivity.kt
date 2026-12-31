@@ -18,8 +18,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
-private val NAME = mapOf(W8::class.java to "대형 4×4", W4::class.java to "중형 4×2", W2::class.java to "소형 2×2")
-private fun base(k: Class<*>) = if (k == W8::class.java) "큰 숫자" else "조각 타일"
+private val NAME = mapOf(W9::class.java to "꽉 찬 화면 4×6", W8::class.java to "대형 4×4", W4::class.java to "중형 4×2", W2::class.java to "소형 2×2")
+private fun base(k: Class<*>) = when (k) { W9::class.java -> "바탕화면에 붙이기"; W8::class.java -> "큰 숫자"; else -> "조각 타일" }
+/** 모양이 하나뿐인 위젯 */
+private fun one(k: Class<*>) = k == W9::class.java
 
 /** 상태 막대 아래로 내용을 내리고 글자색을 맞춘다 */
 internal fun Activity.fit(v: View) {
@@ -36,7 +38,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     requireViewById<View>(R.id.go_bat).setOnClickListener { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
     requireViewById<View>(R.id.go_web).setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Net.SITE))) } }
     val add = requireViewById<LinearLayout>(R.id.add)
-    Draw.KINDS.forEach { k -> line(add, NAME[k]!!, "", base(k) to { pin(k, false) }, "리스트형" to { pin(k, true) }) }
+    Draw.KINDS.forEach { k -> line(add, NAME[k]!!, "", base(k) to { pin(k, false) }, if (one(k)) null else "리스트형" to { pin(k, true) }) }
   }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i }
   override fun onResume() { super.onResume(); val get = intent?.action == "get"; if (get) intent = Intent(this, MainActivity::class.java)
@@ -50,14 +52,14 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     x.setTextColor(getColor(if (!s.busy && (s.old || s.snap == null && s.failed)) R.color.cau else R.color.ink))
     y.text = listOfNotNull(s.snap?.let { "사이트 자료 ${Clock.data(it.gen)}" }, if (s.okAt > 0) "마지막 정상 확인 ${Clock.at(s.okAt)}" else null, if (s.failed) "실패 ${Clock.at(s.failAt)} · ${Store.sp(this).getString("why", "")}" else null).joinToString("\n")
     y.visibility = if (y.text.isEmpty()) View.GONE else View.VISIBLE
-    val l = requireViewById<LinearLayout>(R.id.mine); l.removeAllViews(); val w = Draw.placed(this); requireViewById<View>(R.id.mine_box).visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
+    val l = requireViewById<LinearLayout>(R.id.mine); l.removeAllViews(); val w = Draw.placed(this).filter { !one(it.first) }; requireViewById<View>(R.id.mine_box).visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
     val seen = HashMap<Class<*>, Int>()
     w.forEach { (k, id) -> val n = (seen[k] ?: 0) + 1; seen[k] = n; val list = Store.list(this, id); fun set(on: Boolean) { Store.list(this, id, on); Draw.one(this, AppWidgetManager.getInstance(this), id) }
       line(l, NAME[k]!! + if (n > 1) " · $n" else "", "", (if (list) "" else "✓ ") + base(k) to { set(false) }, (if (list) "✓ " else "") + "리스트형" to { set(true) }) }
   }
-  private fun line(to: LinearLayout, name: String, sub: String, a: Pair<String, () -> Unit>, b: Pair<String, () -> Unit>) {
+  private fun line(to: LinearLayout, name: String, sub: String, a: Pair<String, () -> Unit>, b: Pair<String, () -> Unit>?) {
     val v = LayoutInflater.from(this).inflate(R.layout.a_row, to, false) as ViewGroup; v.requireViewById<TextView>(R.id.name).text = name
-    v.requireViewById<TextView>(R.id.b1).apply { text = a.first; setOnClickListener { a.second() } }; v.requireViewById<TextView>(R.id.b2).apply { text = b.first; setOnClickListener { b.second() } }; to.addView(v)
+    v.requireViewById<TextView>(R.id.b1).apply { text = a.first; setOnClickListener { a.second() } }; v.requireViewById<TextView>(R.id.b2).apply { if (b == null) visibility = View.GONE else { text = b.first; setOnClickListener { b.second() } } }; to.addView(v)
   }
   /** 바탕화면에 바로 붙이기. 붙은 뒤에 고른 모양을 그 위젯에 적어 둔다. */
   private fun pin(k: Class<*>, list: Boolean) {

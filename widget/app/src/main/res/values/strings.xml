@@ -1,6 +1,7 @@
 <resources>
   <string name="app">지금이니?</string>
+  <string name="w9">지금이니 꽉 찬 화면 4×6</string><string name="w9d">신호 종목 · 옵션·경제 요약 · 뉴스 · 주도 테마 · AI · 로봇</string>
   <string name="w8">지금이니 대형 4×4</string><string name="w8d">신호 종목 · AI 종합분석 · 모의 로봇</string>
-  <string name="w4">지금이니 중형 4×2</string><string name="w4d">황금신호 · 기회신호 · 매수신호 · 주도 테마</string>
-  <string name="w2">지금이니 소형 2×2</string><string name="w2d">시장 국면 · 신호 개수</string>
+  <string name="w4">지금이니 중형 4×2</string><string name="w4d">신호 종목(황금 → 기회 → 정밀 → 매수) · 주도 테마</string>
+  <string name="w2">지금이니 소형 2×2</string><string name="w2d">신호 종목(황금 → 기회 → 정밀 → 매수) · 시장 국면</string>
 </resources>

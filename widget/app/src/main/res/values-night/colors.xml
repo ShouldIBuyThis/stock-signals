@@ -23,4 +23,10 @@
   <color name="hero1">#1D2B4B</color>
   <color name="hero2">#2A4F94</color>
   <color name="page">#0F1622</color>
+  <color name="pos">#5CCB98</color>
+  <color name="well">#273347</color>
+  <color name="track">#35425A</color>
+  <color name="cb">#F08A74</color>
+  <color name="nb">#6C7A90</color>
+  <color name="pb">#4CC38A</color>
 </resources>

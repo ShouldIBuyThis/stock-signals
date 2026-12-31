@@ -15,6 +15,9 @@ object Net {
   const val RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/"
   private val WATCH = listOf(SITE + "signals.json", SITE + "index.html", RAW + "backtest/econ_dash.json", RAW + "backtest/robot-forward.json")
 
+  /** 꽉 찬 위젯을 붙였을 때만 더 보는 파일(뉴스) */
+  private const val NEWS = RAW + "backtest/market_banner.json"
+
   private fun cm(c: Context) = c.getSystemService(ConnectivityManager::class.java)!!
   /** 전화기에 인터넷이 있는지. 절전모드는 뒤에 있는 앱의 연결만 막는데, 그때 activeNetwork는 '연결 없음'과 똑같이 비어 보인다 → 연결 목록으로 본다. */
   @Suppress("DEPRECATION") fun online(c: Context) = cm(c).allNetworks.any { cm(c).getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
@@ -28,7 +31,7 @@ object Net {
   }
 
   /** 파일이 바뀌었는지 표시(ETag)만 물어본다 — 약 2KB. 사이트 두 파일은 꼭 확인돼야 하고, 나머지는 못 물어보면 비워 둔다. */
-  fun tags(): String = WATCH.mapIndexed { i, u ->
+  fun tags(eco: Boolean): String = (if (eco) WATCH + NEWS else WATCH).mapIndexed { i, u ->
     try { val h = open(u); h.requestMethod = "HEAD"; try { if (h.responseCode != 200) throw IOException("HTTP ${h.responseCode}"); (h.getHeaderField("ETag") ?: h.getHeaderField("Last-Modified") ?: "").removePrefix("W/") } finally { h.disconnect() } }
     catch (e: IOException) { if (i < 2) throw e; "?" }
   }.joinToString("|")

@@ -206,6 +206,37 @@ def ink(n):
     return grab().convert('L').crop(n['b']).getextrema()[0]
 
 
+def put(xml):
+    """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
+    sh('input keyevent KEYCODE_HOME')
+    time.sleep(1.5)
+    sh(f"run-as {PK} sh -c 'kill -9 $(pidof {PK})'")
+    open('/tmp/w.xml', 'w', encoding='utf8').write(xml)
+    adb('push', '/tmp/w.xml', '/data/local/tmp/w.xml')
+    sh(f"chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml")
+
+
+def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
+    ok('이동: ' + name, *redo('이동 ' + name, lambda: go1(target, want, big, wait_s)))
+    shot('08-go-' + name)
+
+
+def go1(target, want, big, wait_s):
+    board(big)
+    n = wait(lambda: target(ui()), 30)
+    if not n:
+        look('누를 곳 없음')
+        return False, '누를 곳 없음'
+    tap(n)
+    top = lambda: (re.findall(r'topResumedActivity=.*?/(\S+)', sh('dumpsys activity activities')) or [''])[0]
+    a = wait(lambda: 'SiteActivity' in top(), 10)
+    r = wait(lambda: next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None), wait_s, 1)
+    time.sleep(2.5)
+    r = next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None)
+    H = int(re.findall(r'cur=\d+x(\d+)', sh('dumpsys window displays'))[0])
+    return bool(a) and bool(r) and r['b'][1] < H * .75, r and f"'{(r['t'] or r['d'])[:24]}' 위치 {r['b'][1]}/{H}"
+
+
 # ── 준비
 srv = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'server.py'), ROOT, OVER, LOG])
 time.sleep(1)
@@ -351,16 +382,6 @@ else:
 
     system('7-2')
     # ── 7-2. 좁은 칸(펼친 바탕화면의 4×4가 이 폭) + 긴 이름·네 종류 신호가 한꺼번에 있을 때 — 잘리는 글자가 없어야 한다
-    def put(xml):
-        """저장된 값을 시험용으로 바꾼다(시험판 앱에서만 된다). 앱이 떠 있으면 덮어쓰므로 먼저 끝낸다."""
-        sh('input keyevent KEYCODE_HOME')
-        time.sleep(1.5)
-        sh(f"run-as {PK} sh -c 'kill -9 $(pidof {PK})'")
-        open('/tmp/w.xml', 'w', encoding='utf8').write(xml)
-        adb('push', '/tmp/w.xml', '/data/local/tmp/w.xml')
-        sh(f"chmod 644 /data/local/tmp/w.xml; run-as {PK} cp /data/local/tmp/w.xml shared_prefs/w.xml")
-
-
     NARROW = ['8,289,387,0;4,289,212,0', '8,289,387,1;4,289,212,1', '8,300,310,0;4,300,140,0', '8,320,400,0;4,320,165,0']
     for i, s in enumerate(NARROW):
         board(s)
@@ -387,34 +408,13 @@ else:
 
 system('8')
 # ── 8. 눌러서 이동
-def go(name, target, want, big='8,380,430,0;4,380,190,0', wait_s=60):
-    ok('이동: ' + name, *redo('이동 ' + name, lambda: go1(target, want, big, wait_s)))
-    shot('08-go-' + name)
-
-
-def go1(target, want, big, wait_s):
-    board(big)
-    n = wait(lambda: target(ui()), 30)
-    if not n:
-        look('누를 곳 없음')
-        return False, '누를 곳 없음'
-    tap(n)
-    top = lambda: (re.findall(r'topResumedActivity=.*?/(\S+)', sh('dumpsys activity activities')) or [''])[0]
-    a = wait(lambda: 'SiteActivity' in top(), 10)
-    r = wait(lambda: next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None), wait_s, 1)
-    time.sleep(2.5)
-    r = next((x for w in want for x in [find(w, ui())] if x and x['b'][3] - x['b'][1] > 4), None)
-    H = int(re.findall(r'cur=\d+x(\d+)', sh('dumpsys window displays'))[0])
-    return bool(a) and bool(r) and r['b'][1] < H * .75, r and f"'{(r['t'] or r['d'])[:24]}' 위치 {r['b'][1]}/{H}"
-
-
 sh('logcat -c')
 go('stock', lambda u: find(S['st'][0]['n'], u), [S['st'][0]['n']])
 go('signals', lambda u: next((x for x in u if x['id'] == 'big'), None), ['시그널 브리핑'])
 go('brief', lambda u: next((x for x in u if x['id'] == 'say'), None), ['마켓 브리핑', S['say'][:12]])
 go('ai', lambda u: find('AI 종합분석 v2', u), ['AI 종합 분석'])
 go('robot', lambda u: find('모의 로봇', u), ['모의매매 로봇', '모의투자'])
-go('theme', lambda u: find('미국 주도 테마', u), ['테마 흐름', '미국 테마', '상승 '])
+go('theme', lambda u: find('미국 주도 테마', u) or find('미국', u, exact=True), ['테마 흐름', '미국 테마', '상승 '])
 system('끝')
 print('CRASH', sh('logcat -d -b crash | tail -30').strip()[:1500])
 

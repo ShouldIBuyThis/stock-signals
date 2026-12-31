@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 android {
   namespace = "kr.jigeumini.widget"
   compileSdk = 37
-  defaultConfig { applicationId = "kr.jigeumini.widget"; minSdk = 31; targetSdk = 37; versionCode = 4; versionName = "1.0.3"; buildConfigField("String", "MIRROR", "\"\"") }
+  defaultConfig { applicationId = "kr.jigeumini.widget"; minSdk = 31; targetSdk = 37; versionCode = 5; versionName = "1.1.0"; buildConfigField("String", "MIRROR", "\"\"") }
   buildFeatures { buildConfig = true }
   androidResources { localeFilters += listOf("ko") }
   packaging { resources.excludes += setOf("**/*.kotlin_builtins", "META-INF/**", "kotlin/**", "DebugProbesKt.bin") }

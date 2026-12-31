@@ -7,12 +7,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.StyleSpan
 import android.util.SizeF
@@ -21,19 +22,22 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.min
 
 /** 위젯 그리기. 크기에 맞는 모양을 고르고 저장된 값을 그대로 채운다.
  *  색은 이름으로만 넘겨 라이트·다크가 바뀌면 화면이 알아서 바꾼다(다시 받지 않음). */
 object Draw {
-  val KINDS = listOf(W8::class.java, W4::class.java, W2::class.java)
+  val KINDS = listOf(W9::class.java, W8::class.java, W4::class.java, W2::class.java)
   private fun ids(c: Context, k: Class<*>) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, k))!!
   fun placed(c: Context): List<Pair<Class<*>, Int>> = KINDS.flatMap { k -> ids(c, k).map { k to it } }
   fun none(c: Context) = KINDS.all { ids(c, it).isEmpty() }
+  /** 옵션·경제 요약까지 받아야 하는지 — 꽉 찬 위젯을 붙였을 때만 */
+  fun eco(c: Context) = ids(c, W9::class.java).isNotEmpty()
 
   fun all(c: Context) { val m = AppWidgetManager.getInstance(c); val st = Store.state(c); placed(c).forEach { one(c, m, it.second, st) }; preview(c, m, st) }
   fun one(c: Context, m: AppWidgetManager, id: Int, st: St = Store.state(c)) {
-    val s = sizes(m.getAppWidgetOptions(id), m.getAppWidgetInfo(id)?.provider?.className); val list = Store.list(c, id)
-    val v = s.associateWith { Look(c, st, it.width, it.height, list).make() }
+    val k = m.getAppWidgetInfo(id)?.provider?.className; val s = sizes(m.getAppWidgetOptions(id), k); val list = Store.list(c, id)
+    val v = s.associateWith { Look(c, st, it.width, it.height, list, k == W9::class.java.name).make() }
     m.updateAppWidget(id, if (v.size == 1) v.values.first() else RemoteViews(v))
   }
 
@@ -44,18 +48,18 @@ object Draw {
     val g = { k: String -> o.getInt(k).toFloat() }
     val b = listOf(SizeF(g(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), g(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)), SizeF(g(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH), g(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))).filter { it.width > 0 && it.height > 0 }
     if (b.isNotEmpty()) return b.distinct()
-    return listOf(when (kind) { W8::class.java.name -> SizeF(340f, 400f); W4::class.java.name -> SizeF(340f, 190f); else -> SizeF(165f, 190f) })
+    return listOf(when (kind) { W9::class.java.name -> SizeF(350f, 640f); W8::class.java.name -> SizeF(340f, 400f); W4::class.java.name -> SizeF(340f, 190f); else -> SizeF(165f, 190f) })
   }
 
   /** 위젯 고르는 화면의 미리 보기도 실제 자료로(안드로이드 15 이상, 하루 한 번) */
   private fun preview(c: Context, m: AppWidgetManager, st: St) {
     if (Build.VERSION.SDK_INT < 35 || st.snap == null || st.old) return
     val p = Store.sp(c); if (p.getString("pv", "") == st.snap.gen.take(10)) return
-    runCatching { listOf(SizeF(350f, 420f), SizeF(350f, 200f), SizeF(170f, 200f)).forEachIndexed { i, s -> m.setWidgetPreview(ComponentName(c, KINDS[i]), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false).make()) }; p.edit().putString("pv", st.snap.gen.take(10)).apply() }
+    runCatching { listOf(SizeF(350f, 640f), SizeF(350f, 420f), SizeF(350f, 200f), SizeF(170f, 200f)).forEachIndexed { i, s -> if (i > 0 || st.snap.eco != null) m.setWidgetPreview(ComponentName(c, KINDS[i]), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false, i == 0).make()) }; p.edit().putString("pv", st.snap.gen.take(10)).apply() }
   }
 }
 
-private class Look(val c: Context, val st: St, val w: Float, val h: Float, val list: Boolean) {
+private class Look(val c: Context, val st: St, val w: Float, val h: Float, val list: Boolean, val full: Boolean = false) {
   private val f = c.resources.configuration.fontScale.coerceIn(.95f, 1.12f)   // 글자 크기 설정을 따르되 칸을 넘지 않을 만큼만
   private lateinit var r: RemoteViews
   private val s get() = st.snap!!
@@ -63,15 +67,19 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   private val pen = TextPaint().apply { typeface = Typeface.create(Typeface.DEFAULT, 600, false) }
   /** 글자 폭(dp) — 휴대전화에 설정된 글꼴 그대로 잰다 */
   private fun len(x: CharSequence?, z: Float): Float { pen.textSize = z * f * 10; return pen.measureText(x?.toString() ?: "") / 10 }
+  /** 글이 차지하는 높이(dp). 한글 글꼴은 전화기마다 줄 높이가 달라 그 전화기의 글꼴로 잰다 */
+  private fun tall(x: String?, z: Float, room: Float = 9999f, max: Int = 1, gap: Float = 1f): Float { if (x.isNullOrEmpty()) return 0f; pen.textSize = z * f * 10
+    return StaticLayout.Builder.obtain(x, 0, x.length, pen, (room * 10).toInt().coerceAtLeast(10)).setIncludePad(false).setUseLineSpacingFromFallbacks(true).setLineSpacing(0f, gap).setMaxLines(max).build().let { it.getLineBottom(min(it.lineCount, max) - 1) / 10f } }
+  private fun lh(z: Float) = tall("가A1", z)
   /** 칸을 넘으면 넘지 않을 만큼 글자를 줄인다 */
   private fun fit(x: CharSequence?, z: Float, room: Float, min: Float = 10.5f): Float { val a = len(x, z); return if (a <= room - 1) z else (z * (room - 1) / a).coerceIn(min, z) }
 
   fun make(): RemoteViews {
-    val big = w >= 240 && h >= 300; val wide = w >= 225
-    r = RemoteViews(c.packageName, when { st.snap == null -> R.layout.w_load; big -> if (list) R.layout.w_list else if (slim) R.layout.w_big2 else R.layout.w_big; wide -> if (list) R.layout.w_list4 else R.layout.w_tile4; else -> if (list) R.layout.w_list2 else R.layout.w_tile2 })
+    val most = full && w >= 240 && h >= 380; val big = !most && w >= 240 && h >= 300; val wide = w >= 225
+    r = RemoteViews(c.packageName, when { st.snap == null -> R.layout.w_load; most -> if (w >= 560) R.layout.w_full2 else R.layout.w_full; big -> if (list) R.layout.w_list else if (slim) R.layout.w_big2 else R.layout.w_big; wide -> if (list) R.layout.w_list4 else R.layout.w_tile4; else -> if (list) R.layout.w_list2 else R.layout.w_tile2 })
     r.setOnClickPendingIntent(android.R.id.background, go("home"))
-    head(big && !list && st.snap != null, wide)
-    when { st.snap == null -> load(); big -> if (list) listBig() else bigNumber(); wide -> if (list) listWide() else tileWide(); else -> if (list) listSmall() else tileSmall() }
+    head((most || big && !list) && st.snap != null, wide)
+    when { st.snap == null -> load(); most -> full(); big -> if (list) listBig() else bigNumber(); wide -> if (list) listWide() else tileWide(); else -> if (list) listSmall() else tileSmall() }
     return r
   }
 
@@ -119,20 +127,51 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
   }
   private fun load() { t(R.id.msg, if (st.failed && !st.busy) "아직 받은 자료가 없어요\n눌러서 다시 받기" else "자료를 받는 중이에요", 13.5f); r.setOnClickPendingIntent(R.id.msg, if (st.held != null) open else again) }
 
-  private fun stocks(layout: Int, room: Float) {
-    r.removeAllViews(R.id.rows); val k = (room / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9); val narrow = w < 345
+  private fun stocks(layout: Int, high: Float, wide: Float = w - 36, only: Int? = null) {
+    val slim = wide < 296; val narrow = wide < 309
+    r.removeAllViews(R.id.rows); val k = only ?: (high / if (slim) 23.5f else 29f).toInt().coerceIn(1, 9)
     show(R.id.rows, s.stocks.isNotEmpty()); show(R.id.none, s.stocks.isEmpty())
     if (s.stocks.isEmpty()) return t(R.id.none, "지금 켜진 신호가 없어요", 13f)
     val bar = layout == R.layout.r_stock; val zp = if (narrow) 12.5f else 13.5f; val zc = if (narrow) 12f else 13f; val chg = if (slim) 54f else 61f
     s.stocks.take(k).forEach { x -> val v = row(layout); val kind = if (bar) x.grade.brief else x.grade.full
       if (bar) v.setInt(R.id.mk, "setBackgroundResource", x.grade.bar)
-      val room = w - 36 - 9 - chg - len(x.price, zp) - if (bar) 19 + len(kind, 10.5f) else 50f
+      val room = wide - 9 - chg - len(x.price, zp) - if (bar) 19 + len(kind, 10.5f) else 50f
       t(R.id.nm, x.name, fit(x.name, if (narrow) 13f else 14f, room, 11f), 0, v); t(R.id.kd, kind, if (bar) 10.5f else 11f, x.grade.ink, v)
       t(R.id.pr, x.price, zp, 0, v); t(R.id.ch, pct(x.chg), zc, dir(x.chg), v); v.setViewLayoutWidth(R.id.ch, chg, TypedValue.COMPLEX_UNIT_DIP)
       v.setOnClickPendingIntent(R.id.r, go("stock", x.t)); r.addView(R.id.rows, v) }
   }
   private fun grades(room: Float): String { val g = Grade.entries.filter { s.count(it) > 0 }.map { "${it.brief} ${s.count(it)}" }; val a = g.joinToString(" · ")
     return if (g.size < 3 || len(a, 12f) <= room) a else g.chunked(2).joinToString("\n") { it.joinToString(" · ") } }
+  /** 신호 종류별 비율 막대. 돌려주는 값 = 신호 수 */
+  private fun bars(room: Float): Int { val on = Grade.entries.filter { s.count(it) > 0 }; val all = room - 3 * on.size; val sum = on.sumOf { s.count(it) }
+    Grade.entries.forEach { g -> show(g.seg, g in on); if (g in on) r.setViewLayoutWidth(g.seg, (all * s.count(g) / sum).coerceAtLeast(4f), TypedValue.COMPLEX_UNIT_DIP) }; return sum }
+
+  // ── 등급별 이름 줄: 황금 → 기회 → 정밀 → 매수
+  private fun groups(x: List<Stock>) = Grade.entries.map { g -> g to x.filter { it.grade == g }.map { it.short } }.filter { it.second.isNotEmpty() }
+  private fun tag(z: Float) = len("황금", z - 1) + 8
+  /** 이름을 중간에 끊지 않고 줄에 나눠 담는다 */
+  private fun wrap(x: List<String>, room: Float, z: Float): List<List<String>> { val o = mutableListOf(mutableListOf<String>()); val dot = len(" · ", z); var a = 0f
+    x.forEach { n -> val k = len(n, z); if (o.last().isNotEmpty() && a + dot + k > room) { o += mutableListOf<String>(); a = 0f }; a += (if (o.last().isEmpty()) 0f else dot) + k; o.last() += n }; return o }
+  private fun join(x: List<List<String>>) = x.joinToString("\n") { it.joinToString(" · ") }.replace(" · 외 ", " 외 ")
+  private fun step(z: Float) = tall("가A1\n가A1", z, 9999f, 2, 1.08f) - tall("가A1", z, 9999f, 1, 1.08f)
+  /** 모두 적는 데 드는 높이 */
+  private fun need(x: List<Stock>, room: Float, z: Float) = groups(x).sumOf { (wrap(it.second, room - tag(z), z).size * step(z) + 4).toDouble() }.toFloat()
+  /** 자리가 모자라면 높은 등급부터 줄을 주고, 넘친 이름은 '외 N'으로 센다 */
+  private fun names(id: Int, x: List<Stock>, room: Float, high: Float, z: Float) {
+    r.removeAllViews(id); val g = groups(x); if (g.isEmpty()) return
+    val n = ((high - 4 * g.size) / step(z)).toInt().coerceAtLeast(1); val on = g.take(n); var hid = g.drop(n).sumOf { it.second.size }; var left = n - on.size; val rm = room - tag(z)
+    on.forEachIndexed { i, (k, a) -> val all = wrap(a, rm, z); val give = 1 + min(all.size - 1, left); left -= give - 1; val rest = if (i == on.lastIndex) hid else 0
+      val text = if (give >= all.size && rest == 0) join(all) else join((a.size - (if (rest == 0) 1 else 0) downTo 0).map { m -> wrap(a.take(m) + "외 ${a.size - m + rest}", rm, z) }.firstOrNull { it.size <= give } ?: wrap(listOf("${a.size + rest}종목"), rm, z))
+      val v = row(R.layout.r_names); t(R.id.k, k.brief, z - 1, k.ink, v); v.setViewLayoutWidth(R.id.k, tag(z), TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, text, z, 0, v); r.addView(id, v) }
+  }
+  private fun nothing(): Boolean { val e = s.stocks.isEmpty(); show(R.id.rows, !e); show(R.id.none, e); if (e) t(R.id.none, "지금 켜진 신호가 없어요", 12.5f); return e }
+  private val regime get() = "미국 ${s.us ?: "–"} · 한국 ${s.kr ?: "–"}"
+  /** 주도 테마 한 줄(미국 | 한국) */
+  private fun themeLine(id: Int, room: Float) {
+    r.removeAllViews(id); val v = row(R.layout.r_duo); val half = room / 2 - 8
+    fun one(k: Int, n: Int, a: Int, where: String, x: List<Theme>) { val y = x.firstOrNull(); val p = y?.pct ?: ""; t(k, where, 11.5f, 0, v); t(n, y?.name ?: "자료 없음", fit(y?.name ?: "", 12.5f, half - len(where, 11.5f) - 9 - len(p, 12.5f)), 0, v); t(a, p, 12.5f, dir(p), v) }
+    one(R.id.k, R.id.n, R.id.a, "미국", s.themeUs); one(R.id.i, R.id.nm, R.id.ch, "한국", s.themeKr); r.addView(id, v)
+  }
   private fun held() = s.rb!!.list.count { it.held > 0 }.let { if (it == 0) "매수 대기" else "${it}개 보유 중" }
   private fun lastPick(a: Ai, lines: Boolean): String { val p = a.last
     return when { !a.hasLive -> "최근 실제 픽 확인 전"; p == null || p.names.isEmpty() -> "최근 실제 픽 없음 (${Clock.md(a.from)}~)"
@@ -147,8 +186,7 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     val unit = listOf("종목 신호", "종목").let { u -> u.firstOrNull { left(it) >= need } ?: u[0] }; t(R.id.unit, unit)
     val a = SpannableStringBuilder("미국 "); fun b(x: String?) { val i = a.length; a.append(x ?: "–"); a.setSpan(StyleSpan(android.graphics.Typeface.BOLD), i, a.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     b(s.us); a.append(" · 한국 "); b(s.kr); a.append("\n").append(grades(left(unit)).ifEmpty { "켜진 신호 없음" }); t(R.id.side, a, if (a.count { it == '\n' } > 1) 11.5f else if (slim) 12f else 12.5f)
-    val on = Grade.entries.filter { s.count(it) > 0 }; val full = w - 36 - 3 * on.size; val sum = on.sumOf { s.count(it) }
-    Grade.entries.forEach { g -> show(g.seg, g in on); if (g in on) r.setViewLayoutWidth(g.seg, (full * s.count(g) / sum).coerceAtLeast(4f), TypedValue.COMPLEX_UNIT_DIP) }
+    val sum = bars(w - 36)
     t(R.id.say, s.say, 12.5f); show(R.id.say, !tight && s.say != null)
     val warn = st.old && !st.busy
     val more = if (slim) { val x = aiLine(); robotTable(); (if (tight) 280 else 306) + x + (if (a.count { it == '\n' } > 1) 9 else 0) } else { ai(two); robots(); (if (tight) 252 else 278) + (if (two) 26 else 0) }
@@ -174,25 +212,87 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     t(R.id.rb_f, "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", if (w < 372) 10.5f else 11f)
   }
 
-  // ── 중형·소형 · 3안 조각 타일
-  private fun count(l: Int, n: Int, g: Grade, size: Float) { t(l, if (w < 225) g.brief else g.full, if (h < 165) 10.5f else 11.5f); t(n, "${s.count(g)}", size, if (s.count(g) > 0) g.ink else R.color.sub) }
+  // ── 중형·소형 · 조각 타일: 켜진 종목을 등급 순으로 작게 모두
   /** 테마 이름과 등락률이 한 줄에 안 들어가면 등락률을 윗줄 오른쪽으로 */
-  private fun theme(l: Int, up: Int, m: Int, p: Int, where: String, q: Float, x: List<Theme>) { val a = x.firstOrNull(); val z = if (h < 165) 12.5f else 13.5f; val n = a?.name ?: "자료 없음"; val v = a?.pct ?: ""
-    val room = (w - 25) / 2 - 24; val split = len(n, z) + 4 + len(v, z) > room
-    t(l, if (split) "$where 주도" else "$where 주도 테마", q); show(up, split); show(p, !split); t(up, v, z - 1, dir(v)); t(p, v, z, dir(v)); t(m, n, if (split) fit(n, z, room) else z) }
+  private fun theme(l: Int, up: Int, m: Int, p: Int, where: String, x: List<Theme>, room: Float) { val a = x.firstOrNull(); val z = 13.5f; val n = a?.name ?: "자료 없음"; val v = a?.pct ?: ""
+    val split = len(n, z) + 4 + len(v, z) > room
+    t(l, if (split) "$where 주도" else "$where 주도 테마", 11.5f); show(up, split); show(p, !split); t(up, v, z - 1, dir(v)); t(p, v, z, dir(v)); t(m, n, if (split) fit(n, z, room) else z) }
+  private fun themes(half: Float) { theme(R.id.lu, R.id.qu, R.id.mu, R.id.pu, "미국", s.themeUs, half - 24); theme(R.id.lk, R.id.qk, R.id.mk, R.id.pk, "한국", s.themeKr, half - 24); tap(R.id.tu, "theme"); tap(R.id.tk, "theme") }
+  private val themeHigh get() = 18 + lh(11.5f) + lh(13.5f)
+  private val staleHigh get() = if (st.old && !st.busy) 14 + lh(11.5f) else 0f
   private fun tileWide() {
-    val z = if (h < 165) 19f else 26f; val q = if (h < 165) 10.5f else 11.5f
-    count(R.id.l0, R.id.n0, Grade.GOLD, z); count(R.id.l1, R.id.n1, Grade.STRICT, z); count(R.id.l3, R.id.n3, Grade.STRONG, z)
-    theme(R.id.lu, R.id.qu, R.id.mu, R.id.pu, "미국", q, s.themeUs); theme(R.id.lk, R.id.qk, R.id.mk, R.id.pk, "한국", q, s.themeKr)
-    show(R.id.low, h >= 140)
-    listOf(R.id.t0, R.id.t1, R.id.t3).forEach { tap(it, "signals") }; tap(R.id.tu, "theme"); tap(R.id.tk, "theme"); stale(h >= 205, R.id.top, R.id.low)
+    val z = if (h < 165) 12f else 12.5f; val room = w - 44; val warn = h >= 180 && staleHigh > 0; val all = h - 18 - 26 - 7 - 12 - (if (warn) staleHigh + 7 else 0f)
+    val want = need(s.stocks, room, z); val tiles = want <= all - themeHigh - 7; val line = !tiles && h >= 130
+    if (!nothing()) names(R.id.rows, s.stocks, room, all - (if (tiles) themeHigh + 7 else if (line) lh(12.5f) + 8 else 0f), z)
+    show(R.id.low, tiles); show(R.id.ln, line); if (tiles) themes((w - 25) / 2) else if (line) { themeLine(R.id.ln, w - 32); tap(R.id.ln, "theme") }
+    tap(R.id.top, "signals"); stale(warn, R.id.top, R.id.low, R.id.ln)
   }
   private fun tileSmall() {
-    val z = if (h < 165) 18f else 26f; val q = if (h < 165) 10.5f else 11.5f
-    t(R.id.lu, "미국", q); t(R.id.lk, "한국", q); t(R.id.nu, s.us, if (h < 165) 15f else 18f); t(R.id.nk, s.kr, if (h < 165) 15f else 18f)
-    count(R.id.l0, R.id.n0, Grade.GOLD, z); t(R.id.la, if (w < 172) "전체" else "전체 신호", q); t(R.id.na, "${s.all}", z, if (s.all > 0) R.color.blue else R.color.sub)
-    show(R.id.top, h >= 130)
-    tap(R.id.tu, "brief"); tap(R.id.tk, "brief"); tap(R.id.t0, "signals"); tap(R.id.ta, "signals"); fade(R.id.top, R.id.low)
+    val z = if (h < 165) 11.5f else 12f; val on = h >= 125
+    if (!nothing()) names(R.id.rows, s.stocks, w - 38, h - 18 - 24 - 7 - 10 - (if (on) lh(11.5f) + 8 else 0f), z)
+    t(R.id.mkt, regime, fit(regime, 11.5f, w - 22)); show(R.id.mkt, on); tap(R.id.mkt, "brief"); tap(R.id.top, "signals"); fade(R.id.top, R.id.mkt)
+  }
+
+  // ── 꽉 찬 위젯: 신호 종목 + 옵션·경제 초보자 요약 + 뉴스 + 주도 테마 + AI·로봇
+  private fun full() {
+    val duo = w >= 560; val col = if (duo) (w - 25) / 2 else w - 18; val room = col - 26; val z = 12.5f; val e = s.eco
+    t(R.id.big, if (s.all > 0) "신호 ${s.all}종목" else "켜진 신호 없음", 17f); t(R.id.side, regime, 12.5f); show(R.id.bar, bars(room) > 0)
+    val hero = 66 + lh(17f)
+    // 칸마다 드는 높이를 재고, 모자라면 덜 중요한 것부터 뺀다 — 신호 종목과 옵션·경제의 핵심은 항상 남는다
+    val eco = economy(e, room); val news = news(e, room); val ai = compact(col)
+    val low = LinkedHashMap<Int, Float>().apply { put(R.id.ai_f, ai[1]); put(R.id.ec_f, eco[3]); put(R.id.low, themeHigh + 7); put(R.id.two, ai[0]); put(R.id.opw, eco[2]); put(R.id.nw, news); put(R.id.ec_p, eco[1]) }
+    val right = setOf(R.id.ec_f, R.id.opw, R.id.nw, R.id.ec_p)
+    fun cut(high: Float, want: Float, mine: (Int) -> Boolean): Float { var a = high - low.filterKeys(mine).values.sum(); for (k in low.keys.toList().filter(mine)) { if (a >= want) break; a += low.remove(k)!! }; return a }
+    val want = need(s.stocks, room, z).coerceIn(2 * step(z), 6 * step(z) + 8); val sig = h - 18 - hero - 19 - (if (staleHigh > 0) staleHigh + 7 else 0f)
+    val left = if (duo) { cut(h - 18 - eco[0], 0f) { it in right }; cut(sig, want) { it !in right } } else cut(sig - eco[0] - 7, want) { true }
+    listOf(R.id.ec_f, R.id.low, R.id.two, R.id.nw, R.id.ec_p).forEach { show(it, (low[it] ?: 0f) > 0) }; listOf(R.id.opw, R.id.ocw).forEach { show(it, R.id.opw in low) }; listOf(R.id.ai_f, R.id.rb_f).forEach { show(it, R.id.ai_f in low) }
+    if (!nothing()) { val n = s.stocks.size
+      val k = (min(n, 12) downTo 0).firstOrNull { it * 24f + need(s.stocks.drop(it), room, z) <= left } ?: 0
+      show(R.id.rows, k > 0); show(R.id.rest, k < n); if (k > 0) stocks(R.layout.r_stock, 0f, room, k); show(R.id.rows, k > 0); names(R.id.rest, s.stocks.drop(k), room, left - k * 24f, z) } else show(R.id.rest, false)
+    if (R.id.low in low) themes((col - 7) / 2)
+    tap(R.id.sum, "signals"); tap(R.id.bar, "signals"); tap(R.id.side, "brief"); tap(R.id.sig, "signals"); tap(R.id.eco, "econ"); tap(R.id.nw, "econ"); tap(R.id.ai, "ai"); tap(R.id.rb, "robot")
+    stale(true, R.id.sum, R.id.bar, R.id.sig, R.id.eco, R.id.nw, R.id.low, R.id.two)
+  }
+  /** 돌려주는 값 = [꼭 필요한 높이, 덧붙인 한 줄 설명, 관찰 이유, 맨 아래 지표 줄] */
+  private fun economy(e: Eco?, room: Float): FloatArray {
+    show(R.id.ec_b, e != null); show(R.id.ec_x, e == null); t(R.id.ec_t, if (e?.day != null) "옵션·경제 · ${e.day} 미국 마감" else "옵션·경제", 11.5f)
+    if (e == null) { t(R.id.ec_rg, "", 11.5f); t(R.id.ec_x, if (st.busy) "옵션·경제 요약을 받는 중이에요" else "옵션·경제 요약을 아직 받지 못했어요", 12.5f); return floatArrayOf(18 + lh(11.5f) + lh(12.5f), 0f, 0f, 0f) }
+    t(R.id.ec_rg, if (e.old) "이전 자료" else e.phase ?: "", 11.5f, if (e.old || e.tone == "c") R.color.cau else if (e.tone == "p") R.color.pos else R.color.blue)
+    val one = e.head.joinToString(" "); val z = fit(one, 15f, room, 13.5f); val h1 = if (len(one, z) <= room - 1 || e.head.size < 2) one else e.head.joinToString("\n"); val zh = if ('\n' in h1) fit(e.head.maxBy { it.length }, 15f, room) else z; t(R.id.ec_h, h1, zh)
+    t(R.id.ec_p, e.sub, 11.5f)
+    val half = (room - 7) / 2 - 18; var names = 0f; var why = 0f
+    fun ob(k: Int, n: Int, y: Int, name: String, x: Watch?) { val a = x?.names.orEmpty().take(2); val l = if (a.isEmpty()) "지금은 없어요" else a.joinToString("\n"); val q = if (a.isEmpty()) 12f else fit(a.maxBy { it.length }, 13f, half)
+      t(k, name, 11f); t(n, l, q, if (a.isEmpty()) R.color.sub else R.color.ink); t(y, x?.why, 10.5f); names = maxOf(names, tall(l, q, half, 2, 1.06f)); why = maxOf(why, tall(x?.why, 10.5f, half, 2)) }
+    ob(R.id.opt, R.id.opn, R.id.opw, "긍정적 관찰", e.good); ob(R.id.oct, R.id.ocn, R.id.ocw, "주의 관찰", e.bad)
+    r.removeAllViews(R.id.ec_g); val g = e.gauges.take(4); val cell = room / g.size.coerceAtLeast(1) - 9
+    g.forEach { x -> val v = row(R.layout.r_gauge); val warm = x.kind in setOf("f0", "f1", "g2", "g3", "g4"); val good = x.kind in setOf("f3", "f4"); val old = x.kind == "l"
+      t(R.id.k, x.name, 11f, 0, v); val d = if (x.day == null || x.day == e.day || !old && len(x.name, 11f) + len(x.day, 10f) + 3 > cell) "" else x.day; t(R.id.d, d, 10f, 0, v)
+      t(R.id.v, x.v?.toString() ?: "–", 16f, if (old) R.color.sub else R.color.ink, v); val bar = cell - len(x.v?.toString() ?: "–", 16f) - 6
+      v.setViewLayoutWidth(R.id.f, (bar * (x.v ?: 0).coerceIn(0, 100) / 100).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP); v.setInt(R.id.f, "setBackgroundResource", if (old) R.drawable.bar_none else if (warm) R.drawable.bar_cau else if (good) R.drawable.bar_pos else R.drawable.bar_multi)
+      t(R.id.u, x.word ?: "확인 필요", fit(x.word ?: "확인 필요", 10.5f, cell, 9f), if (old) R.color.sub else if (warm) R.color.cau else if (good) R.color.pos else R.color.sub, v); r.addView(R.id.ec_g, v) }
+    val f = e.facts.filter { it.first != "세계 긴장도" }.map { (n, v, w) -> n.removePrefix("시장 변동성 ") + " " + v + if (v.any(Char::isDigit) && w != null) " $w" else "" }.toMutableList(); while (f.size > 1 && len(f.joinToString(" · "), 11.5f) > room) f.removeAt(f.lastIndex); t(R.id.ec_f, f.joinToString(" · "), 11.5f)
+    return floatArrayOf(18 + lh(11.5f) + 4 + tall(h1, zh, room, 2, 1.06f) + 7 + 16 + lh(11f) + names + (if (g.isEmpty()) 0f else 10 + lh(11f) + lh(16f) + lh(10.5f)), if (e.sub == null) 0f else 3 + tall(e.sub, 11.5f, room, 2, 1.08f), 2 + why, if (f.isEmpty()) 0f else 6 + lh(11.5f))
+  }
+  private fun news(e: Eco?, room: Float): Float {
+    r.removeAllViews(R.id.nw_r); if (e?.newsDay == null) return 0f
+    t(R.id.nw_t, "평소보다 늘어난 뉴스", 11.5f); t(R.id.nw_d, "${Clock.md(e.newsDay)} · 숫자는 보도량", 10.5f); val k = len("미국 증시", 11.5f) + 9
+    fun line(where: String, x: List<News>) { if (x.isEmpty()) return; val a = x.map { "${it.name} ${String.format(Locale.US, "%.1f", it.x)}배" }.toMutableList(); while (a.size > 1 && len(a.joinToString(" · "), 12f) > room - k) a.removeAt(a.lastIndex)
+      val v = row(R.layout.r_news); t(R.id.k, where, 11.5f, 0, v); v.setViewLayoutWidth(R.id.k, k, TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, a.joinToString(" · "), fit(a.joinToString(" · "), 12f, room - k), 0, v); r.addView(R.id.nw_r, v) }
+    line("세계", e.world); line("미국 증시", e.us); val n = (if (e.world.isEmpty()) 0 else 1) + if (e.us.isEmpty()) 0 else 1
+    if (n == 0) { val v = row(R.layout.r_news); t(R.id.k, "", 11.5f, 0, v); v.setViewLayoutWidth(R.id.k, 0f, TypedValue.COMPLEX_UNIT_DIP); t(R.id.n, "크게 늘어난 뉴스가 없어요", 12f, 0, v); r.addView(R.id.nw_r, v) }
+    return 24 + lh(11.5f) + maxOf(n, 1) * (lh(12f) + 4)
+  }
+  /** AI·로봇 두 칸(짧게). 돌려주는 값 = [높이, 맨 아래 설명 줄] */
+  private fun compact(col: Float): FloatArray {
+    val a = s.ai; val b = s.rb; val z = 12.5f; val part = (col - 26 - 21) / 2.3f; r.removeAllViews(R.id.ai_r); r.removeAllViews(R.id.rb_r)
+    val rest = a == null || a.rest || a.picks.isEmpty(); val top = (if (rest) a?.top else a.picks).orEmpty().take(3); val few = b?.list.orEmpty().take(2)
+    t(R.id.ai_t, if (rest) "AI 관찰 테마" else "AI 이번 주 픽", 11.5f); t(R.id.ai_s, when { a == null -> "자료 없음"; a.old -> "이전 자료"; rest -> "관망"; else -> "${a.picks.size}개" }, 11.5f, if (a?.old == true) R.color.cau else if (rest) R.color.sub else R.color.blue)
+    top.forEachIndexed { i, n -> val v = row(R.layout.r_rank); t(R.id.i, "${i + 1}", z, 0, v); t(R.id.n, n, fit(n, z, part - 16), 0, v); r.addView(R.id.ai_r, v) }
+    t(R.id.rb_t, if (b?.old == true) "로봇 · 이전 자료" else "모의 로봇", 11.5f, if (b?.old == true) R.color.cau else R.color.sub); t(R.id.rb_a, if (b == null) "" else "운영", 10.5f); t(R.id.rb_b, if (b == null) "자료 없음" else "백테스트", 10.5f)
+    fun line(n: String, x: Double?, y: Double?, soft: Boolean) { val v = row(R.layout.r_robot); t(R.id.n, n, fit(n, z, part * 1.3f - 90), if (soft) R.color.sub else 0, v); t(R.id.a, pct(x), 12f, dir(x), v); t(R.id.b, pct(y, 0), 12f, dir(y), v); r.addView(R.id.rb_r, v) }
+    few.forEach { line(it.name, it.live, it.back, false) }; if (b != null) line("나스닥100", b.qLive, b.qBack, true)
+    val p = a?.let { lastPick(it, false) } ?: ""; t(R.id.ai_f, p, 10.5f); t(R.id.rb_f, if (b == null) "" else "운영 ${Clock.md(b.from)}~ · 백테스트 ${b.year}~", 10.5f)
+    return floatArrayOf(24 + lh(11.5f) + 3 * (lh(z) + 4), 2 + maxOf(tall(p, 10.5f, part, 2), lh(10.5f)))
   }
 
   // ── 리스트형 · 1안
@@ -226,18 +326,14 @@ private class Look(val c: Context, val st: St, val w: Float, val h: Float, val l
     line("운영 ${Clock.md(b.from)}~", 2, listOf(two.getOrNull(0)?.live, two.getOrNull(1)?.live, b.qLive)); line("백테스트 ${b.year}~", 0, listOf(two.getOrNull(0)?.back, two.getOrNull(1)?.back, b.qBack))
   }
   private fun listWide() {
-    r.removeAllViews(R.id.t0); r.removeAllViews(R.id.tu)
-    listOf(Grade.GOLD, Grade.STRICT, Grade.STRONG).forEach { g -> val v = row(R.layout.r_two); t(R.id.n, g.full, 13.5f, R.color.ink, v); t(R.id.a, "${s.count(g)}", if (h < 165) 16f else 19f, if (s.count(g) > 0) g.ink else R.color.sub, v); r.addView(R.id.t0, v) }
-    val k = if (h > 180) 2 else 1
-    listOf("미국" to s.themeUs, "한국" to s.themeKr).forEach { (m, x) -> x.take(k).forEachIndexed { i, y -> val v = row(R.layout.r_theme); t(R.id.k, if (i == 0) m else "", 11.5f, 0, v); t(R.id.n, y.name, fit(y.name, 13f, (w - 37) * 1.35f / 2.17f - 46 - len(y.pct, 13f)), 0, v); t(R.id.a, y.pct, 13f, dir(y.pct), v); r.addView(R.id.tu, v) } }
-    t(R.id.foot, "정밀신호 ${s.count(Grade.MULTI)} 포함 전체 ${s.all}종목 · 오른쪽은 주도 테마", 11f); show(R.id.foot, h >= 150 && !(st.old && !st.busy && h < 205))
-    tap(R.id.t0, "signals"); tap(R.id.tu, "theme"); stale(h >= 180, R.id.t0, R.id.tu)
+    val z = if (h < 165) 12f else 12.5f; val warn = h >= 180 && staleHigh > 0; val all = h - 28 - 24 - 5 - (if (warn) staleHigh + 6 else 0f); val line = h >= 125
+    if (!nothing()) names(R.id.rows, s.stocks, w - 36, all - (if (line) lh(12.5f) + 13 else 0f), z)
+    show(R.id.low, line); if (line) themeLine(R.id.tu, w - 36)
+    tap(R.id.top, "signals"); tap(R.id.low, "theme"); stale(warn, R.id.top, R.id.low)
   }
   private fun listSmall() {
-    r.removeAllViews(R.id.t0)
-    fun line(n: String, x: String, ink: Int, to: String) { val v = row(R.layout.r_two); t(R.id.n, n, if (h < 150) 12f else 13f, 0, v); t(R.id.a, x, if (h < 150) 13.5f else 16f, ink, v); v.setOnClickPendingIntent(R.id.r, go(to)); r.addView(R.id.t0, v) }
-    if (h >= 130) { line("미국 시장", s.us ?: "–", R.color.ink, "brief"); line("한국 시장", s.kr ?: "–", R.color.ink, "brief") }
-    line("신호", "${s.all}", if (s.all > 0) R.color.blue else R.color.sub, "signals"); line("황금신호", "${s.count(Grade.GOLD)}", if (s.count(Grade.GOLD) > 0) R.color.gold else R.color.sub, "signals")
-    fade(R.id.t0)
+    val z = if (h < 165) 11.5f else 12f; val on = h >= 125
+    if (!nothing()) names(R.id.rows, s.stocks, w - 30, h - 26 - 22 - 5 - (if (on) lh(11.5f) + 11 else 0f), z)
+    t(R.id.mkt, regime, fit(regime, 11.5f, w - 30)); show(R.id.low, on); tap(R.id.low, "brief"); tap(R.id.top, "signals"); fade(R.id.top, R.id.low)
   }
 }
