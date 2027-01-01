@@ -1,0 +1,97 @@
+diff --git a/ai-data.js b/ai-data.js
+index 6294fc6..23ae6c4 100644
+--- a/ai-data.js
++++ b/ai-data.js
+@@ -9,7 +9,7 @@
+ 
+   /* ══ ① 이름 찾기 ══ */
+   /* 코드=영문 이름/별명. 한글 이름은 종목 자료에서 읽는다 */
+-  const AL = "KO=Coca-Cola/코크|BRK-B=Berkshire Hathaway B/버크셔/버크셔해서웨이/버핏|SCHD=US Dividend ETF/슈드/배당etf/배당다우존스|WMT=Walmart|LLY=Eli Lilly/릴리|UNH=UnitedHealth/유나이티드헬스케어|HQH=Healthcare Fund|MRNA=Moderna|JPM=JPMorgan/제이피모건/jp모간/제이피모간/모건|MA=Mastercard/마스터|V=Visa/비자카드|UYG=Financials 2x/금융2배|FXO=Financials ETF|CAT=Caterpillar/캐터필라|AIT=Applied Industrial|DUSL=Industrials 3x/산업재3배|MU=Micron/마이크론테크놀로지/마이크론테크|SNDK=SanDisk/샌디|STX=Seagate/시게이트|SKHY=SK hynix/하이닉스adr/sk하이닉스adr|DRAM=Memory Chip ETF/메모리etf/디램etf|TSM=티에스엠씨/대만반도체|INTC=Intel|NVDA=NVIDIA/엔비/엔비댜/엔디비아/앤비디아|AMD=에이엠디/암드|SOXL=Semiconductors 3x/속슬/반도체3배/삭슬|ALAB=Astera Labs/아스테라/아스테라랩|AMAT=Applied Materials/어플라이드머티리얼즈/어플라이드머티어리얼/어플라이드머트리얼즈/어플라이드머터리얼즈|DELL=Dell/델테크놀로지|AVGO=Broadcom|MRVL=Marvell Technology/마벨/마블테크놀로지|ASML=에이에스엠엘|CBRS=Cerebras/세레브라스시스템즈|SNPS=Synopsys|ARM=Arm Holdings/arm홀딩스/에이알엠|SMCI=Super Micro Computer/슈마컴/슈퍼마이크로/슈마이크로|ENTG=Entegris|LRCX=Lam Research/램리서처|APLD=Applied Digital/어플라이드디지탈/어플디|NBIS=Nebius/네비|CRWV=CoreWeave/코위브|IREN=IREN/아이리스에너지|ANET=Arista Networks/아리스타/아리스타네트워크|CSCO=Cisco/시스코시스템즈|MSFT=Microsoft/마소/엠에스|NOW=ServiceNow|PLTR=Palantir/팔란/팔란티르|CRWD=CrowdStrike/크스|SNOW=Snowflake/스노플레이크|DDOG=Datadog/데이타독|NET=Cloudflare/클라우드플래어|ANT=Anthropic/앤쓰로픽/엔트로픽|IBM=아이비엠|PANW=Palo Alto Networks/팔로알토/팔로알토네트워크|FTNT=Fortinet/포티넷트/포티네트|AAOI=Applied Optoelectronics/어플라이드옵토일렉트로닉스/어플옵|GLW=Corning|LITE=Lumentum/루멘텀홀딩스|CIEN=Ciena/씨에나|CRDO=Credo Technology/크레도|COHR=Coherent/코히어런트|TSLA=Tesla/테슬|PONY=Pony AI/포니/포니에이아이|CEG=Constellation Energy/컨스텔레이션/콘스텔레이션에너지/콘스텔레이션|BE=Bloom Energy/블룸|GEV=GE Vernova/지이버노바/버노바|EOSE=Eos Energy/이오스|AIPO=AI Power Infrastructure ETF/아이포/전력인프라/ai전력/ai전력etf/디파이언스|GDXU=Gold Miners 3x/금광주3배/금광3배|GLD=Gold ETF/금현물/금etf/금값/금시세/골드|AG=First Majestic Silver/퍼스트마제스틱|XOM=ExxonMobil/엑손모빌/엑슨/엑손|CVX=Chevron/쉐브론/셰브런|USO=US Oil ETF/원유etf/원유|DBA=Agriculture ETF/농산물|MP=MP Materials/엠피머티리얼즈/mp머티리얼스|UUUU=Energy Fuels/에너지퓨얼즈|USAR=USA Rare Earth/유에스에이레어어스/레어어스|SCCO=Southern Copper/서던카퍼/서던코퍼|FCX=Freeport McMoRan/Freeport/프리포트 맥모란/프리포트|BMNR=BitMine|CIFR=Cipher Mining/사이퍼|WULF=TeraWulf|HUT=Hut 8/허트에잇/헛8/허트|WELL=Welltower (healthcare REIT)/웰타워|IONQ=IonQ/아온큐/아이온|QBTS=D-Wave/디웨이브퀀텀|INFQ=Infleqtion|RGTI=Rigetti Computing/리게티|QNT=Quantinuum/퀀티뉴엄/콴티넘|RKLB=Rocket Lab/로켓|SPCX=SpaceX/스페이스엑스/스페이스액스|PL=Planet Labs/플래닛|JOBY=Joby Aviation/조비|RDW=Redwire|LMT=Lockheed Martin/록히드/록마|AXON=Axon/엑손엔터프라이즈|ITB=US Homebuilders ETF/주택건설etf/미국주택etf|NAIL=Homebuilders 3x/주택건설3배/네일|META=Meta/페이스북/메타플랫폼스|AAPL=Apple|GOOGL=Google/알파벳/goog|AMZN=Amazon/아마존닷컴|FNGU=팡3배/팡플러스|BULZ=FANG·Innovation 3x/불즈/혁신기술3배|SPY=s&p500/sp500/에스앤피500/에센피500/에스앤피/스파이/snp500|KORU=Korea 3x/한국3배/코루|069500.KS=KOSPI/kodex200/코스피200/코스피|229200.KS=KOSDAQ/코스닥150/코스닥|005930.KS=Samsung Electronics/삼전/삼성|005935.KS=Samsung Electronics (pref.)/삼전우/삼성전자우선주|000660.KS=SK hynix/하이닉스/닉스/에스케이하이닉스/하닉/sk닉스|000990.KS=DB HiTek/디비하이텍/동부하이텍|042700.KS=Hanmi Semiconductor/한미반|403870.KQ=에이치피에스피|036930.KQ=Jusung Engineering/주성/주성엔지|122640.KQ=YEST|086390.KQ=UniTest|067310.KQ=Hana Micron/하마론|036540.KQ=SFA Semicon/에스에프에이반도체|240810.KQ=Wonik IPS/원익/원익아이피에스|006400.KS=Samsung SDI/삼성에스디아이/삼스디|003670.KS=POSCO Future M/포퓨/포퓨엠/포스코케미칼|365340.KQ=Sungeel HiTech/성일|010120.KS=ls일렉트릭/엘에스일렉트릭/ls일렉/엘에스일렉|298040.KS=효성/Hyosung Heavy Industries/효중|034020.KS=Doosan Enerbility/두빌/두에빌/두산중공업|078930.KS=지에스|000150.KS=Doosan|034730.KS=에스케이|003550.KS=엘지|035420.KS=네이버|018260.KS=Samsung SDS/삼성sds/삼스|053800.KQ=AhnLab/안철수연구소|042000.KQ=Cafe24/카페이십사|064400.KS=엘지씨엔에스/엘지cns|017670.KS=SK Telecom/skt/에스케이텔레콤/슼텔/스크텔|030200.KS=케이티|032640.KS=LG Uplus/엘지유플러스/유플러스/lgu+|105560.KS=KB Financial/케이비금융/케이비/국민은행/kb금융지주/kb|316140.KS=Woori Financial/우리금융/우리은행|005940.KS=NH Investment & Securities/엔에이치투자증권/nh투자/농협증권|001450.KS=Hyundai Marine & Fire/현대해상화재|032190.KQ=Daou Data/다우데이터|207940.KS=Samsung Biologics/삼성바이오/삼바/삼바이오|068270.KS=Celltrion/셀트|0126Z0.KS=Samsung Epis Holdings/삼성에피스/에피스|096770.KS=SK Innovation/sk이노/에스케이이노베이션/슼이노|010130.KS=Korea Zinc|204320.KS=HL Mando/에이치엘만도/만도|108490.KQ=Robotis/로보티스|012330.KS=Hyundai Mobis/모비스|005387.KS=Hyundai Motor 2nd Pref B/현대차2우비/현대2우B/현대차 2우선주/현대차우선주2|000270.KS=Kia/기아차/기아자동차|012450.KS=Hanwha Aerospace/한화에어로/한에어로|064350.KS=Hyundai Rotem/로템|003490.KS=Korean Air/대한항공우|089590.KS=Jeju Air|272450.KS=Jin Air|091810.KS=Trinity Air/티웨이항공/티웨이|011200.KS=에이치엠엠/현대상선/흠|009150.KS=Samsung Electro-Mechanics|079160.KS=cgv/씨제이씨지브이/씨지브이|352820.KS=HYBE/빅히트";
++  const AL = "KO=Coca-Cola/코크|BRK-B=Berkshire Hathaway B/버크셔/버크셔해서웨이/버핏|SCHD=US Dividend ETF/슈드/배당etf/배당다우존스|WMT=Walmart|LLY=Eli Lilly/릴리|UNH=UnitedHealth/유나이티드헬스케어|HQH=Healthcare Fund|MRNA=Moderna|JPM=JPMorgan/제이피모건/jp모간/제이피모간/모건|MA=Mastercard/마스터|V=Visa/비자카드|UYG=Financials 2x/금융2배|FXO=Financials ETF|CAT=Caterpillar/캐터필라|AIT=Applied Industrial|DUSL=Industrials 3x/산업재3배|MU=Micron/마이크론테크놀로지/마이크론테크|SNDK=SanDisk/샌디|STX=Seagate/시게이트|SKHY=SK hynix/하이닉스adr/sk하이닉스adr|DRAM=Memory Chip ETF/메모리etf/디램etf|TSM=티에스엠씨/대만반도체|INTC=Intel|NVDA=NVIDIA/엔비/엔비댜/엔디비아/앤비디아|AMD=에이엠디/암드|SOXL=Semiconductors 3x/속슬/반도체3배/삭슬|ALAB=Astera Labs/아스테라/아스테라랩|AMAT=Applied Materials/어플라이드머티리얼즈/어플라이드머티어리얼/어플라이드머트리얼즈/어플라이드머터리얼즈|DELL=Dell/델테크놀로지|AVGO=Broadcom|MRVL=Marvell Technology/마벨/마블테크놀로지|ASML=에이에스엠엘|CBRS=Cerebras/세레브라스시스템즈|SNPS=Synopsys|ARM=Arm Holdings/arm홀딩스/에이알엠|SMCI=Super Micro Computer/슈마컴/슈퍼마이크로/슈마이크로|ENTG=Entegris|LRCX=Lam Research/램리서처|APLD=Applied Digital/어플라이드디지탈/어플디|NBIS=Nebius/네비|CRWV=CoreWeave/코위브|IREN=IREN/아이리스에너지|ANET=Arista Networks/아리스타/아리스타네트워크|CSCO=Cisco/시스코시스템즈|MSFT=Microsoft/마소/엠에스|NOW=ServiceNow|PLTR=Palantir/팔란/팔란티르|CRWD=CrowdStrike/크스|SNOW=Snowflake/스노플레이크|DDOG=Datadog/데이타독|NET=Cloudflare/클라우드플래어|ANT=Anthropic/앤쓰로픽/엔트로픽|IBM=아이비엠|PANW=Palo Alto Networks/팔로알토/팔로알토네트워크|FTNT=Fortinet/포티넷트/포티네트|AAOI=Applied Optoelectronics/어플라이드옵토일렉트로닉스/어플옵|GLW=Corning|LITE=Lumentum/루멘텀홀딩스|CIEN=Ciena/씨에나|CRDO=Credo Technology/크레도|COHR=Coherent/코히어런트|TSLA=Tesla/테슬|PONY=Pony AI/포니/포니에이아이|CEG=Constellation Energy/컨스텔레이션/콘스텔레이션에너지/콘스텔레이션|BE=Bloom Energy/블룸|GEV=GE Vernova/지이버노바/버노바|EOSE=Eos Energy/이오스|AIPO=AI Power Infrastructure ETF/아이포/전력인프라/ai전력/ai전력etf/디파이언스|GDXU=Gold Miners 3x/금광주3배/금광3배|GLD=Gold ETF/금현물/금etf/금값/금시세/골드|AG=First Majestic Silver/퍼스트마제스틱|XOM=ExxonMobil/엑손모빌/엑슨/엑손|CVX=Chevron/쉐브론/셰브런|USO=US Oil ETF/원유etf/원유|DBA=Agriculture ETF/농산물|MP=MP Materials/엠피머티리얼즈/mp머티리얼스|UUUU=Energy Fuels/에너지퓨얼즈|USAR=USA Rare Earth/유에스에이레어어스/레어어스|SCCO=Southern Copper/서던카퍼/서던코퍼|FCX=Freeport McMoRan/Freeport/프리포트 맥모란/프리포트|CPER=Copper ETF/구리etf/구리값/구리시세/구리원자재|COPX=Copper Miners ETF/구리광산etf/구리광산|COPJ=Junior Copper Miners ETF/중소형구리/중소형구리광산/구리주니어|BMNR=BitMine|CIFR=Cipher Mining/사이퍼|WULF=TeraWulf|HUT=Hut 8/허트에잇/헛8/허트|WELL=Welltower (healthcare REIT)/웰타워|IONQ=IonQ/아온큐/아이온|QBTS=D-Wave/디웨이브퀀텀|INFQ=Infleqtion|RGTI=Rigetti Computing/리게티|QNT=Quantinuum/퀀티뉴엄/콴티넘|RKLB=Rocket Lab/로켓|SPCX=SpaceX/스페이스엑스/스페이스액스|PL=Planet Labs/플래닛|JOBY=Joby Aviation/조비|RDW=Redwire|LMT=Lockheed Martin/록히드/록마|AXON=Axon/엑손엔터프라이즈|ITB=US Homebuilders ETF/주택건설etf/미국주택etf|NAIL=Homebuilders 3x/주택건설3배/네일|META=Meta/페이스북/메타플랫폼스|AAPL=Apple|GOOGL=Google/알파벳/goog|AMZN=Amazon/아마존닷컴|FNGU=팡3배/팡플러스|BULZ=FANG·Innovation 3x/불즈/혁신기술3배|SPY=s&p500/sp500/에스앤피500/에센피500/에스앤피/스파이/snp500|KORU=Korea 3x/한국3배/코루|069500.KS=KOSPI/kodex200/코스피200/코스피|229200.KS=KOSDAQ/코스닥150/코스닥|005930.KS=Samsung Electronics/삼전/삼성|005935.KS=Samsung Electronics (pref.)/삼전우/삼성전자우선주|000660.KS=SK hynix/하이닉스/닉스/에스케이하이닉스/하닉/sk닉스|000990.KS=DB HiTek/디비하이텍/동부하이텍|042700.KS=Hanmi Semiconductor/한미반|403870.KQ=에이치피에스피|036930.KQ=Jusung Engineering/주성/주성엔지|122640.KQ=YEST|086390.KQ=UniTest|067310.KQ=Hana Micron/하마론|036540.KQ=SFA Semicon/에스에프에이반도체|240810.KQ=Wonik IPS/원익/원익아이피에스|006400.KS=Samsung SDI/삼성에스디아이/삼스디|003670.KS=POSCO Future M/포퓨/포퓨엠/포스코케미칼|365340.KQ=Sungeel HiTech/성일|010120.KS=ls일렉트릭/엘에스일렉트릭/ls일렉/엘에스일렉|298040.KS=효성/Hyosung Heavy Industries/효중|034020.KS=Doosan Enerbility/두빌/두에빌/두산중공업|078930.KS=지에스|000150.KS=Doosan|034730.KS=에스케이|003550.KS=엘지|035420.KS=네이버|018260.KS=Samsung SDS/삼성sds/삼스|053800.KQ=AhnLab/안철수연구소|042000.KQ=Cafe24/카페이십사|064400.KS=엘지씨엔에스/엘지cns|017670.KS=SK Telecom/skt/에스케이텔레콤/슼텔/스크텔|030200.KS=케이티|032640.KS=LG Uplus/엘지유플러스/유플러스/lgu+|105560.KS=KB Financial/케이비금융/케이비/국민은행/kb금융지주/kb|316140.KS=Woori Financial/우리금융/우리은행|005940.KS=NH Investment & Securities/엔에이치투자증권/nh투자/농협증권|001450.KS=Hyundai Marine & Fire/현대해상화재|032190.KQ=Daou Data/다우데이터|207940.KS=Samsung Biologics/삼성바이오/삼바/삼바이오|068270.KS=Celltrion/셀트|0126Z0.KS=Samsung Epis Holdings/삼성에피스/에피스|096770.KS=SK Innovation/sk이노/에스케이이노베이션/슼이노|010130.KS=Korea Zinc|204320.KS=HL Mando/에이치엘만도/만도|108490.KQ=Robotis/로보티스|012330.KS=Hyundai Mobis/모비스|005387.KS=Hyundai Motor 2nd Pref B/현대차2우비/현대2우B/현대차 2우선주/현대차우선주2|000270.KS=Kia/기아차/기아자동차|012450.KS=Hanwha Aerospace/한화에어로/한에어로|064350.KS=Hyundai Rotem/로템|003490.KS=Korean Air/대한항공우|089590.KS=Jeju Air|272450.KS=Jin Air|091810.KS=Trinity Air/티웨이항공/티웨이|011200.KS=에이치엠엠/현대상선/흠|009150.KS=Samsung Electro-Mechanics|079160.KS=cgv/씨제이씨지브이/씨지브이|352820.KS=HYBE/빅히트";
+   /* 관심종목에서 뺀 종목: 코드=이름/별명@마지막 기록일 — 값은 원장 파일에서 읽는다 */
+   const OLD = "MCD=맥도날드/McDonald's/맥날@2026-08-14|HIMS=힘스앤허스/Hims & Hers/힘스@2026-08-17|VST=비스트라/Vistra@2026-08-17|SMR=뉴스케일파워/NuScale Power/뉴스케일@2026-08-17|OKLO=오클로/Oklo@2026-08-17|MSTR=스트래티지/Strategy/MicroStrategy/마이크로스트래티지/마스트래@2026-08-17|RCAT=레드캣홀딩스/Red Cat/레드캣@2026-08-17|LHX=L3해리스/L3Harris@2026-08-17|ETHU=이더리움 2x ETF/Ether 2x ETF@2026-08-17|RDDT=레딧/Reddit@2026-08-17|LUNR=인튜이티브머신즈/Intuitive Machines/인튜이티브머신@2026-08-17|POET=포엣테크놀로지스/POET Technologies/포엣@2026-12-09|COIN=코인베이스/Coinbase@2026-12-09|CRCL=서클/Circle Internet@2026-12-09|BITO=비트코인 ETF/Bitcoin ETF@2026-12-09|497570.KS=TIGER 미국필라델피아AI반도체나스닥@2026-08-27|0127R0.KS=RISE 미국AI클라우드인프라@2026-08-27|453630.KS=KODEX 미국S&P500필수소비재@2026-08-27|474800.KS=KIWOOM 미국원유에너지기업@2026-08-27|494840.KS=TIGER 미국방산TOP10@2026-08-27|458730.KS=TIGER 미국배당다우존스/타이거 미국배당다우존스@2026-08-27|0144M0.KS=KODEX 미국드론UAM TOP10/미국드론UAM@2026-09-02|950160.KQ=코오롱티슈진/Kolon TissueGene/티슈진@2026-12-08|123330.KQ=제닉/Genic@2026-12-09|090430.KS=아모레퍼시픽/Amorepacific/아모레@2026-12-09|267260.KS=HD현대일렉트릭/HD Hyundai Electric/현대일렉트릭@2026-12-09|000880.KS=한화/Hanwha@2026-12-09|042660.KS=한화오션/Hanwha Ocean/대우조선해양@2026-12-09|010950.KS=S-Oil/에쓰오일/에스오일@2026-12-09|347850.KQ=디앤디파마텍/D&D Pharmatech@2026-12-09|005490.KS=포스코홀딩스/POSCO홀딩스/POSCO Holdings/포스코/posco@2026-12-09|373220.KS=LG에너지솔루션/LG Energy Solution/엔솔/LG엔솔@2026-12-09|267250.KS=HD현대/HD Hyundai@2026-12-09|035720.KS=카카오/Kakao@2026-12-09|181710.KS=NHN/엔에이치엔@2026-12-09|192820.KS=코스맥스/Cosmax@2026-12-09|005360.KS=모나미/Monami@2026-12-09";
+   /* 사이트에 한 번도 없던 이름 가운데 자주 묻는 것 — 비슷한 종목으로 잘못 알아듣지 않게 하려고 둔다 */
+diff --git a/i18n-en.js b/i18n-en.js
+index 44d15a5..ebc4efd 100644
+--- a/i18n-en.js
++++ b/i18n-en.js
+@@ -25,7 +25,7 @@
+     '테슬라': 'Tesla', '포니AI': 'Pony AI', '컨스텔레이션에너지': 'Constellation Energy', '블룸에너지': 'Bloom Energy', 'GE버노바': 'GE Vernova',
+     '이오스에너지': 'Eos Energy', 'AI전력인프라 ETF': 'AI Power Infrastructure ETF', 'TIGER 미국AI전력SMR': 'TIGER US AI Power SMR', '금광주 3x': 'Gold Miners 3x', '금 현물 ETF': 'Gold ETF',
+     '퍼스트마제스틱실버': 'First Majestic Silver', '엑슨모빌': 'ExxonMobil', '셰브론': 'Chevron', '미국 원유 ETF': 'US Oil ETF',
+-    '농산물 ETF': 'Agriculture ETF', 'MP머티리얼즈': 'MP Materials', '에너지퓨얼스': 'Energy Fuels', 'USA레어어스': 'USA Rare Earth', '서던코퍼': 'Southern Copper', '프리포트맥모란': 'Freeport-McMoRan', '비트마인': 'BitMine',
++    '농산물 ETF': 'Agriculture ETF', 'MP머티리얼즈': 'MP Materials', '에너지퓨얼스': 'Energy Fuels', 'USA레어어스': 'USA Rare Earth', '서던코퍼': 'Southern Copper', '프리포트맥모란': 'Freeport-McMoRan', '구리 원자재 ETF': 'Copper ETF', '구리 광산 ETF': 'Copper Miners ETF', '중소형 구리 광산 ETF': 'Junior Copper Miners ETF', '비트마인': 'BitMine',
+     '사이퍼마이닝': 'Cipher Mining', '테라울프': 'TeraWulf', '허트8': 'Hut 8', '웰타워(헬스케어 리츠)': 'Welltower (healthcare REIT)',
+     '아이온큐': 'IonQ', '디웨이브': 'D-Wave', '인플렉션': 'Infleqtion', '리게티컴퓨팅': 'Rigetti Computing', '퀀티넘': 'Quantinuum',
+     '로켓랩': 'Rocket Lab', '스페이스X': 'SpaceX', '플래닛랩스': 'Planet Labs', '조비에비에이션': 'Joby Aviation', '레드와이어': 'Redwire',
+diff --git a/index.html b/index.html
+index 046a899..38842a9 100644
+--- a/index.html
++++ b/index.html
+@@ -2053,7 +2053,7 @@ const NAME_MAP = {
+   CRDO:"크레도테크놀로지", COHR:"코히런트",
+   TSLA:"테슬라", PONY:"포니AI",
+   CEG:"컨스텔레이션에너지", BE:"블룸에너지", GEV:"GE버노바", EOSE:"이오스에너지", AIPO:"AI전력인프라 ETF",
+-  GDXU:"금광주 3x", GLD:"금 현물 ETF", AG:"퍼스트마제스틱실버", XOM:"엑슨모빌", CVX:"셰브론", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스", USAR:"USA레어어스", SCCO:"서던코퍼", FCX:"프리포트맥모란",
++  GDXU:"금광주 3x", GLD:"금 현물 ETF", AG:"퍼스트마제스틱실버", XOM:"엑슨모빌", CVX:"셰브론", USO:"미국 원유 ETF", MP:"MP머티리얼즈", UUUU:"에너지퓨얼스", USAR:"USA레어어스", SCCO:"서던코퍼", FCX:"프리포트맥모란", CPER:"구리 원자재 ETF", COPX:"구리 광산 ETF", COPJ:"중소형 구리 광산 ETF",
+   MA:"마스터카드",
+   BMNR:"비트마인", CIFR:"사이퍼마이닝", WULF:"테라울프", HUT:"허트8",
+   WELL:"웰타워(헬스케어 리츠)",
+@@ -2090,7 +2090,7 @@ const CAT_MAP = {
+   TSLA:"전기차·자율주행", PONY:"전기차·자율주행",
+   CEG:"에너지·원전", BE:"에너지·원전", GEV:"에너지·원전", EOSE:"에너지·원전", AIPO:"에너지·원전", "0123G0.KS":"에너지·원전",
+   GDXU:"원자재·금", GLD:"원자재·금", AG:"원자재·금",
+-  XOM:"원자재·유가", CVX:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류", USAR:"원자재·희토류", SCCO:"원자재·구리", FCX:"원자재·구리",
++  XOM:"원자재·유가", CVX:"원자재·유가", USO:"원자재·유가", DBA:"원자재·농산물", MP:"원자재·희토류", UUUU:"원자재·희토류", USAR:"원자재·희토류", SCCO:"원자재·구리", FCX:"원자재·구리", CPER:"원자재·구리", COPX:"원자재·구리", COPJ:"원자재·구리",
+   BMNR:"암호화폐", CIFR:"암호화폐", WULF:"암호화폐", HUT:"암호화폐",
+   WELL:"리츠",
+   NANC:"정치·의회 거래", GOP:"정치·의회 거래", MAGA:"정치·의회 거래",
+diff --git a/main.py b/main.py
+index a0d3f36..be9eba6 100644
+--- a/main.py
++++ b/main.py
+@@ -897,7 +897,9 @@ WATCHLIST = {
+     #      야후 확인 lab-quick run 52995531044(12/31 장중까지): 일봉 7,923개(1995-07-10~), 최근 1년 분할 없음(분기 배당 $0.15만), 거래량 0인 날 없음.
+     #      1년 일간 수익률 상관 SCCO 0.90 · COPX 0.90 · TECK 0.81 · CPER 0.79 · QQQ 0.62 → SCCO와 같은 칸.
+     #      52주 고점 $80.24(8/26) · 저점 $45.39(11/25). 확정된 날 중 하루 최대 하락 −12.6%(4/23).
+-    "원자재·구리":   {"SCCO":"서던코퍼", "FCX":"프리포트맥모란"},
++    # CPER·COPX·COPJ: 2027-01-02 사용자 요청 — 구리 ETF 세 종(레버리지 아님).
++    "원자재·구리":   {"SCCO":"서던코퍼", "FCX":"프리포트맥모란",
++                      "CPER":"구리 원자재 ETF", "COPX":"구리 광산 ETF", "COPJ":"중소형 구리 광산 ETF"},
+     # USAR: 2026-12-28 사용자 요청 "uuuu usar 추가해줘"(UUUU는 이미 이 묶음에 있어 그대로) — USA Rare Earth, Inc.(나스닥, 희토류 광산·영구자석).
+     #       야후 확인 lab-quick run 52226409084(12/24까지): 일봉 866개(2023-07-17~), 분할·배당 없음, 최근 1년 거래량 0인 날 없음.
+     #       1년 일간 수익률 상관 MP 0.80 · UUUU 0.72 · 희토류 ETF(REMX) 0.67 · QQQ 0.55 → 같은 희토류 묶음.
+@@ -1237,6 +1239,7 @@ LEV_X = {"UYG": 2}   # 배수(없으면 3배) — 고점판독기 이격 조건
+ NO_EARNINGS_TICKERS = {
+     "SOXL", "GDXU", "GLD", "USO", "ITB", "NAIL",
+     "UYG", "FXO", "HQH", "DBA", "DUSL", "SCHD", "SPY", "DRAM", "AIPO",
++    "CPER", "COPX", "COPJ",
+     "NANC", "GOP", "MAGA", "FNGU", "BULZ", "KORU",
+     "069500.KS", "229200.KS", "0173Y0.KS", "0123G0.KS",
+     "453650.KS", "0183J0.KS",
+diff --git a/tools/opex-study.py b/tools/opex-study.py
+index 0c721ac..3236a4a 100644
+--- a/tools/opex-study.py
++++ b/tools/opex-study.py
+@@ -1603,7 +1603,7 @@ def main():
+     # 기존 순위(사이트 앞설 테마) 대응
+     SITE = {"반도체·GPU": "ai_semi", "반도체·메모리": "hbm", "광통신": "optical", "데이터센터": "datacenter", "빅테크": "bigtech",
+             "소프트웨어": "software", "양자컴퓨팅": "quantum", "에너지·원전": "nuclear", "우주·UAM": "space", "암호화폐": "crypto",
+-            "금융": "financials", "원자재·금": "gold", "원자재·유가": "oil", "경기방어": "staples", "헬스케어": "healthcare", "산업재": "industrials"}
++            "금융": "financials", "원자재·금": "gold", "원자재·구리": "copper", "원자재·유가": "oil", "경기방어": "staples", "헬스케어": "healthcare", "산업재": "industrials"}
+     audit = None
+     if a.audit and os.path.exists(a.audit):
+         audit = json.load(open(a.audit))
+diff --git a/weekly.js b/weekly.js
+index 99e654c..9ffc7bb 100644
+--- a/weekly.js
++++ b/weekly.js
+@@ -16,7 +16,7 @@
+ 
+   /* 테마 고유 색 — 모든 주차·모든 화면에서 같다(라이트, 다크) */
+   const HUE = {"ai_infra":["#851ca9","#964bb4"],"ai_semi":["#f84e3a","#f26b59"],"autonomous":["#f74867","#f16779"],"bigtech":["#05ac7d","#13b685"],"biotech":["#0da995","#16b49e"],"copper":["#01a4b9","#0bafc3"],"critical_min":["#b738b0","#bd5ab6"],"crypto":["#3692fe","#4e9dfd"],"cyber":["#0475e1","#3186e9"],"datacenter":["#9f0373","#b23e88"],"defense":["#702abc","#8254c4"],"discretionary":["#5737c8","#6b5dcf"],"drone":["#d556ce","#d470cd"],"ess":["#a86bfd","#ad7ff4"],"financials":["#c52d93","#ca549d"],"fintech":["#098d66","#029e72"],"gold":["#e2b003","#c19710"],"grid":["#8d4dde","#9769dc"],"hbm":["#0159ae","#1570d1"],"healthcare":["#950891","#a644a0"],"homebuilder":["#0b8f42","#03a14a"],"humanoid":["#069ce4","#00a6f2"],"industrials":["#6988fe","#7593ff"],"network":["#a60156","#bb3a6d"],"nuclear":["#a442ca","#ac61cb"],"obesity":["#d6224e","#d85164"],"oil":["#056190","#0079b3"],"optical":["#e54eaf","#e26ab3"],"quantum":["#aa0437","#c03a51"],"rare_earth":["#d57703","#e07f10"],"reit":["#0a84a6","#1394ba"],"robotics":["#4b66f1","#5f7ceb"],"semi_equip":["#c160e8","#c277e3"],"silver":["#3345ce","#4c66d3"],"smallcap":["#027fbb","#008fd2"],"smr":["#59aa0a","#6ab138"],"software":["#ea6309","#ee7233"],"solar":["#13a1ca","#05abd7"],"space":["#d02572","#d35182"],"stablecoin":["#096d31","#05893e"],"staples":["#8a7cfd","#9388ff"],"uranium":["#12a7a7","#19b1b1"],"utilities":["#f1498d","#ec6797"]};
+-  const CAT = { "소프트웨어": "software", "빅테크": "bigtech", "헬스케어": "healthcare", "반도체·GPU": "ai_semi", "반도체·메모리": "hbm", "데이터센터": "datacenter", "에너지·원전": "nuclear", "광통신": "optical", "암호화폐": "crypto", "양자컴퓨팅": "quantum", "원자재·희토류": "rare_earth", "원자재·유가": "oil", "원자재·금": "gold", "금융": "financials", "경기방어": "staples", "산업재": "industrials", "우주·UAM": "space" };
++  const CAT = { "소프트웨어": "software", "빅테크": "bigtech", "헬스케어": "healthcare", "반도체·GPU": "ai_semi", "반도체·메모리": "hbm", "데이터센터": "datacenter", "에너지·원전": "nuclear", "광통신": "optical", "암호화폐": "crypto", "양자컴퓨팅": "quantum", "원자재·희토류": "rare_earth", "원자재·유가": "oil", "원자재·금": "gold", "원자재·구리": "copper", "금융": "financials", "경기방어": "staples", "산업재": "industrials", "우주·UAM": "space" };
+   const hue = k => HUE[CAT[k] || k] || ["#6b7684", "#9aa5b4"];
+   const TYPES = ["ai", "up", "reb", "opt", "econ", "liq"];
+   const TN = { ai: ["AI 종합 예측", "AI composite"], up: ["기술적 상승 주도", "Technical leaders"], reb: ["기술적 반등", "Technical rebound"], opt: ["옵션 수급 선행", "Options lead"], econ: ["실물경제 선행", "Economy lead"], liq: ["유동성 선행", "Liquidity lead"] };
