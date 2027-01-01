@@ -44,7 +44,7 @@
     ".mu-h>span{font-size:12.5px;color:var(--mu-t3);text-align:right;min-width:0}",
     ".mu-big{font-size:26px;font-weight:700;line-height:1.35;letter-spacing:-.035em;word-break:keep-all}",
     ".mu-mid{font-size:18px;font-weight:600;line-height:1.5;letter-spacing:-.03em;word-break:keep-all}",
-    ".mu-bs{display:flex;align-items:baseline;gap:4px}.mu-bs .fv-b{padding-left:4px}.mu-gc,.mu-sub{position:relative}.mu-gc .gh .fv-b{position:absolute;top:-6px;right:16px;margin:0;padding:8px 0 0}.mu-sub .fv-b{letter-spacing:-.2px}@media (max-width:460px){.mu-sub .fv-b{position:absolute;right:0;top:-22px;margin:0;padding:4px 0}}@media (max-width:379px){.mu-sub .fv-b{top:0}}",
+    ".mu-bs{display:flex;align-items:baseline;gap:4px;letter-spacing:-.035em}.mu-bs .fv-b{padding-left:2px}.mu-sub .t{min-width:0}@media (max-width:600px){.mu-sub .t{flex:1 1 0}.mu-sub small{order:1;width:100%}}",
     ".mu-bs{font-size:13px;color:var(--mu-t3);margin-top:4px!important;word-break:keep-all}",
     ".mu-seg{flex:none;display:inline-flex;padding:2px;border-radius:9px;background:#eceff3}html[data-theme=\"dark\"] .mu-seg{background:rgba(255,255,255,.07)}html[data-theme=\"dark\"] .mu-seg button[aria-pressed=true]{background:rgba(255,255,255,.13)}",
     ".mu-seg button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:500;line-height:18px;letter-spacing:-.02em;color:var(--muted,#6b7684);padding:5px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}",
@@ -81,9 +81,9 @@
     ".mu-gd .sb-gh{font-size:13px;line-height:1.6;color:var(--mu-t2);background:none;padding:0 0 10px;border:0}.mu-gd .sb-gh b{color:var(--mu-t1);font-weight:600}.mu-gd .sb-gh small{font-size:12.5px;color:var(--mu-t2)}",
     ".mu-gd .sb-goldrow{border-top:1px solid var(--mu-goldln);padding:12px 0}.mu-gd .sb-goldrow .sb-go{border:0;background:none;color:var(--mu-t1);padding:0;font-size:14.5px;font-weight:500}.mu-gd .sb-goldrow .sb-go b{font-weight:600}",
     ".mu-gd .sb-goldl{font-size:13px;line-height:1.65;color:var(--mu-t2)}.mu-gd .sb-goldl b{font-weight:600}.mu-gd .sb-note{font-size:12.5px;line-height:1.65;color:var(--mu-t3)}.mu-gd .sb-rest>summary{font-size:13px;color:var(--mu-t2)}",
-    ".mu-sub{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;font-size:16px;font-weight:650;letter-spacing:-.03em;margin:28px 0 2px!important}",
+    ".mu-sub{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;font-size:16px;font-weight:650;letter-spacing:-.03em;margin:28px 0 2px!important}",
     "@media(min-width:760px){.mu-list{display:grid;grid-template-columns:1fr 1fr;column-gap:48px;align-items:start}}",
-    ".mu-stk{border-top:1px solid var(--mu-dv);padding:20px 0 14px;min-width:0}.mu-list>.mu-stk:first-child{border-top:0}@media(min-width:760px){.mu-list>.mu-stk:nth-child(2){border-top:0}}",
+    ".mu-stk{border-top:1px solid var(--mu-dv);padding:20px 0 14px;min-width:0}.mu-list>.mu-stk:first-child{border-top:0;padding-top:14px}@media(min-width:760px){.mu-list>.mu-stk:nth-child(2){border-top:0;padding-top:14px}}",
     ".mu-sh{display:flex;align-items:flex-start;gap:12px}.mu-sh .nm{flex:1;min-width:0;border:0;background:none;padding:0;margin:0;font:inherit;text-align:left;color:inherit;cursor:pointer}.mu-sh .nm .mu-chev.go{transform:rotate(-45deg);width:6px;height:6px;margin:1px 0 0 1px;flex:none}",
     ".mu-sh .nm b{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:650;line-height:1.4;letter-spacing:-.03em;min-width:0}.mu-sh .nm b>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-sh .nm b .mu-sp{color:var(--mu-gold)}",
     ".mu-sh small{display:block;font-size:12.5px;line-height:1.5;color:var(--mu-t3)}",
@@ -601,13 +601,13 @@
   const fvB = k => fvBtn(k, null, K("전체보기", "View all"));   /* 카드 오른쪽 위 '전체보기'(index.html fvBtn · full-ui.js) */
   const goldRows = () => { const ix = new Map((SB_GOLD.cands || []).map((c, i) => [c.s.ticker, i])), o = x => (x.on.gold.last === 0 && ix.has(x.s.ticker) ? ix.get(x.s.ticker) : 1e3 + x.on.gold.last); return sigRows().filter(x => x.S.buy === "gold").sort((a, b) => o(a) - o(b)); };
   function goldTop(G) {
-    const cd = new Map((SB_GOLD.cands || []).map(c => [c.s.ticker, c])), dt = x => x.H.ds[x.on.gold.last], ds = [...new Set(G.map(x => md(dt(x))))];
-    return `<div class="gh">${SPK(20)}<b data-noi18n>${K(`황금신호 ${G.length}종목`, `${G.length} golden signal${G.length === 1 ? "" : "s"}`)}</b><span data-noi18n>${ds.join(" · ")}</span>${fvB("gold")}</div>
+    const cd = new Map((SB_GOLD.cands || []).map(c => [c.s.ticker, c])), dt = x => x.H.ds[x.on.gold.last];
+    return `<div class="gh">${SPK(20)}<b data-noi18n>${K(`황금신호 ${G.length}종목`, `${G.length} golden signal${G.length === 1 ? "" : "s"}`)}</b>${fvB("gold")}</div>
       <div class="gl">${G.map(x => {
         const s = x.s, S = x.S, t = s.ticker, c = x.on.gold.last === 0 ? cd.get(t) : null, open = MU.gs === t, I = intraday(s), idm = idMain(x, I), auto = !!(idm && xState(S) === "ok" && I.rows.length), k = c ? tierKey(c.tier) : ["strict", "multi", "strong"].find(q => x.on[q]), R = xRows(S);
         let price = ""; try { price = `<b>${fmtPrice(s)}</b>${wonH(s, s.price)}<small class="${chgCls(s.change_1d)}">${fmtChg(s.change_1d)}</small>`; } catch (e) {}
         /* 기본: 이름·티커·현재가·등락률·교차 여부와 핵심 근거(+위험 신호). 나머지는 화살표를 눌렀을 때 전부 */
-        return `<article class="mu-gs g2" data-t="${E(t)}"><div class="gn"><button type="button" class="nm" data-rankgoto="${E(t)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || t)}</span>${CV(" go")}</b><small data-noi18n>${E(t)}${x.on.gold.last > 0 ? K(` · ${md(dt(x))} 발생`, ` · fired ${md(dt(x))}`) : ""}</small></button><div class="pr" data-noi18n>${price}</div></div>
+        return `<article class="mu-gs g2" data-t="${E(t)}"><div class="gn"><button type="button" class="nm" data-rankgoto="${E(t)}" data-rank-sort="overall" title="${E(K("전체순위 상세 카드로 이동", "Open the full card in Ranking"))}"><b><span>${E(s.name || t)}</span>${CV(" go")}</b><small data-noi18n>${E(t)}${K(` · ${md(dt(x))} 발생`, ` · fired ${md(dt(x))}`)}</small></button><div class="pr" data-noi18n>${price}</div></div>
         <button type="button" class="gx mu-x" data-mu-gs="${E(t)}" aria-expanded="${open}" title="${E(K("오늘의 신호·과거 성적·일봉 펼치기", "Show today's signal, past results and daily chart"))}">${xLine(S, true)}</button>
         ${c && c.red && !R.dn.length && !S.cRisk ? `<p class="mu-xr" data-noi18n>${dot("r")}${K("위험 패턴도 함께 떴어요", "A risk pattern is also on")}</p>` : ""}${xRisk(x, S)}
         ${open ? `<div class="mu-gb">${k ? `<p class="mu-line" data-noi18n>${K("일봉 ", "Daily ") + L(k)}</p>` : ""}<div class="mu-x mu-bx ok">${xBody(x, S)}</div>${recHtml(x)}${idm ? idLine(I) : ""}${auto ? chartBox(s, I, "auto") : ""}${tlHtml(x)}${detHtml(x, x.C, I, auto)}</div>` : ""}</article>`; }).join("")}</div>`;
@@ -644,7 +644,7 @@
       ${has1.length ? `<div class="mu-bar" role="img" data-noi18n aria-label="${E(has1.map(k => K(KD[k][0], KD[k][1]) + " " + cnt(k)).join(" · "))}">${has1.map(k => `<i class="k-${k}" style="flex-grow:${cnt(k)}"></i>`).join("")}</div>
       <div class="mu-c3">${has1.map(line3).join("")}</div>` : ""}
       <p class="mu-new f" data-noi18n>${zero.map(k => `<span class="z0" data-k="${k}">${tn(k)} <em>0</em> ${K("오늘 ", "today ")}${now(k)}</span>`).concat(rows.length ? [`<span>${K("교차 충족 ", "Overlap met on ")}<em>${nA}</em>${K("종목", "")}</span>`] : [], fr ? [`<span>${K("오늘 새로 켜짐 ", "New today ")}${fr}</span>`] : []).join("")}</p>`,
-      `${rest.length ? `<p class="mu-sub" data-noi18n>${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}<small>${mix}</small>${fvB("rest")}</p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
+      `${rest.length ? `<p class="mu-sub" data-noi18n><span class="t">${K(`종목별 보기 · ${nG ? "나머지 " : ""}${rest.length}종목`, `By stock · ${nG ? "other " : ""}${rest.length}`)}</span><small>${mix}</small>${fvB("rest")}</p><div class="mu-list">${show.map(stockHtml).join("")}</div>${rest.length > NV() ? `<button class="mu-more-btn" data-mu-all data-noi18n>${MU.all ? K("접기", "Show less") : K(`${rest.length - NV()}종목 더 보기`, `Show ${rest.length - NV()} more`)}</button>` : ""}` : ""}
       <details class="mu-how" data-h="sig"${MU.how.has("sig") ? " open" : ""}><summary><span data-noi18n>${K("숫자 읽는 법", "How to read the numbers")}</span><span class="mu-chev"></span></summary><ul data-noi18n>
         <li>${K("종목마다 최근 3거래일에 켜진 신호 중 가장 높은 것 하나로만 세요(황금신호 > 기회신호 > 정밀신호 > 매수신호). 네 신호의 종목 수를 더하면 전체 종목 수와 같아요. 함께 켜진 아래 단계 신호는 ‘자세히’에 있어요.", "Each stock is counted once, at its highest signal of the last 3 trading days (Golden > Opportunity signal > Precision signal > Buy signal), so the four counts add up to the number of stocks. Lower signals that were also on are under “Details”.")}</li>
         <li>${K("황금신호는 확정된 것만 세요.", "Only confirmed golden signals are counted.")}${nUn ? K(` 장중 자료가 없어 확정하지 못한 날이 있는 ${nUn}종목은 뺐어요.`, ` ${nUn} stock(s) with an unconfirmed day (no intraday data) are left out.`) : ""}</li>
