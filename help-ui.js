@@ -112,7 +112,10 @@ html[data-theme="dark"] .hx-ic{--ib:rgba(255,255,255,.09)}html[data-theme="dark"
 .hx-go{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin:18px 0 0;padding:12px 0;border:0;border-top:1px solid var(--oe-divider);background:none;color:var(--oe-text-primary);text-align:left;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hx-go::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 0 auto;border:solid var(--oe-text-tertiary);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
 .hx-go span{min-width:0}.hx-go b{display:block;font-size:15px;font-weight:600}.hx-go small{display:block;font-size:12px;line-height:1.5;color:var(--oe-text-secondary)}
-.hx-go:active{opacity:.6}.hx-go+.hx-f,.hx-pyw+.hx-go{margin-top:0}
+.hx-go:active{opacity:.6}
+.hx-wk{margin:14px 0 18px;padding:16px;border:1px solid rgba(49,130,246,.28);border-radius:18px;background:rgba(49,130,246,.05)}.hx-wk .h{display:flex;align-items:center;gap:12px}.hx-wk .h span{min-width:0}.hx-wk b{display:block;font-weight:600}.hx-wk .h b{font-size:17px;font-weight:700;letter-spacing:-.03em}.hx-wk small{display:block;font-size:13px;line-height:1.5;color:var(--oe-text-secondary)}.hx-wk .t{margin:10px 0 0;font-size:14.5px;line-height:1.55}
+.hx-wk button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 14px;border:1px solid var(--oe-divider);border-radius:13px;background:var(--surface);color:var(--oe-text-primary);font:inherit;font-size:14.5px;font-weight:600;letter-spacing:-.02em;cursor:pointer;-webkit-tap-highlight-color:transparent}.hx-wk button i{font-style:normal;opacity:.7}.hx-wk button:active{opacity:.65}.hx-wk .b{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin-top:14px}.hx-wk .b .p{border-color:transparent;background:#2f6fed;color:#fff}.hx-wk .b .p i{opacity:1}
+.hx-wk ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hx-wk li button{width:100%;justify-content:space-between;text-align:left;padding:8px 14px}.hx-wk li b{font-size:14.5px}.hx-wk [hidden]{display:none}html[data-theme="dark"] .hx-wk{border-color:rgba(91,157,255,.35);background:rgba(91,157,255,.09)}@media (max-width:359px){.hx-wk{padding:14px}.hx-wk .b{grid-template-columns:1fr}}.hx-go+.hx-f,.hx-pyw+.hx-go{margin-top:0}
 .hx-key{font-style:normal;font-size:12px;font-weight:700;line-height:1.6;border-radius:999px;padding:0 9px;background:rgba(250,204,21,.22);color:#8a6508;white-space:nowrap}
 .hx-n>summary>span{flex:1}
 .hx-rt{flex:none;font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--oe-text-primary);white-space:nowrap}
@@ -410,10 +413,21 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     return `<button type="button" class="hx-go" data-hx-reco aria-haspopup="dialog" data-noi18n><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.2c.9 4.2 2.6 5.9 6.8 6.8-4.2.9-5.9 2.6-6.8 6.8-.9-4.2-2.6-5.9-6.8-6.8 4.2-.9 5.9-2.6 6.8-6.8Z"/><path d="M18.2 14.6c.4 2 1.2 2.8 3.2 3.2-2 .4-2.8 1.2-3.2 3.2-.4-2-1.2-2.8-3.2-3.2 2-.4 2.8-1.2 3.2-3.2ZM18 2.8c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></svg></i><span><b>${en ? "Recommended features" : "추천기능"}</b><small>${en ? "Worth trying first if you're new here" : "처음 왔다면 꼭 써볼 기능"}</small></span></button>`; };
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-reco]")) { const b = document.getElementById("recoGuideBtn"); if (b) b.click(); } });
 
-  /* 주간 리포트 — 목록 맨 끝. 새 리포트가 있든 없든 항상 보이고, 누르면 월별 보관함이 열린다 */
-  const weekRow = () => { const en = window.__LANG === "en";
-    return `<button type="button" class="hx-go" data-hx-week aria-haspopup="dialog" data-noi18n><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5c5 0 5-9 10-9h3"/><path d="M3.5 7.5c5 0 5 9 10 9h3"/><circle cx="19" cy="7.5" r="1.8"/><circle cx="19" cy="16.5" r="1.8"/></svg></i><span><b>${en ? "Weekly Report" : "주간 리포트"}</b><small>${en ? "Every Saturday · Past reports by month" : "매주 토요일 발행 · 과거 리포트 월별 모아보기"}</small></span></button>`; };
-  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-hx-week]")) weeklyLoad().then(W => W.archive()).catch(() => { if (typeof toast === "function") toast(window.__LANG === "en" ? "Could not load the weekly report" : "주간 리포트를 불러오지 못했어요"); }); });
+  /* 주간 브리핑 — 요일과 관계없이 늘 보이는 카드. 최신 브리핑은 한 번에, 지난 리포트는 최근 것부터 바로 열린다.
+     제목·발행일은 실제 발행 기록에서만 채우고, 기록을 못 받으면 단추만 남는다(지어낸 날짜를 적지 않는다) */
+  const weekCard = () => { const en = window.__LANG === "en"; setTimeout(weekFill, 0);
+    return `<section class="hx-wk" data-noi18n aria-label="${en ? "Weekly Briefing" : "주간 브리핑"}"><div class="h"><i class="hx-ic hx-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h12.5v13H6a2 2 0 0 1-2-2z"/><path d="M16.5 9H20v7.5a2 2 0 0 1-2 2h-1.5"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/></svg></i><span><b>${en ? "Weekly Briefing" : "주간 브리핑"}</b><small id="hxWkS">${en ? "Every Saturday at 9 AM KST" : "매주 토요일 오전 9시 발행"}</small></span></div><p class="t" id="hxWkT" hidden></p><div class="b"><button type="button" class="p" data-hx-week="new">${en ? "Read the latest" : "최신 브리핑 읽기"}<i aria-hidden="true">→</i></button><button type="button" data-hx-week="list">${en ? "Past reports" : "지난 리포트"}<i aria-hidden="true">→</i></button></div><ul id="hxWkL" hidden></ul></section>`; };
+  const weekFill = () => { if (typeof weekIdx !== "function") return; weekIdx().then(J => {
+    const en = window.__LANG === "en", s = document.getElementById("hxWkS"); if (!s) return;
+    const L = (J.issues || []).filter(i => Date.parse(i.publish_at) <= Date.now()).sort((a, b) => (a.id < b.id ? 1 : -1)); if (!L.length) return;
+    const lab = i => { const m = /^(\d+)년 (\d+)월 (\d)주$/.exec(i.label); return en && m ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m[2] - 1]} ${m[1]}, week ${m[3]}` : i.label; };
+    const day = i => { const d = String(i.publish_at).slice(0, 10), w = new Date(d + "T00:00:00Z").getUTCDay(); return en ? `published ${+d.slice(5, 7)}/${+d.slice(8)}` : `${+d.slice(5, 7)}월 ${+d.slice(8)}일(${"일월화수목금토"[w]}) 발행`; };
+    const head = i => String((i.head || {})[en ? "e" : "t"] || "").replace(/[{}]/g, "");
+    s.textContent = `${lab(L[0])} · ${day(L[0])}`; const t = document.getElementById("hxWkT"); t.textContent = (en ? "AI ranking · " : "AI 순위 · ") + head(L[0]); t.hidden = !head(L[0]);
+    const u = document.getElementById("hxWkL"), P = L.slice(1, 4); u.hidden = !P.length; u.innerHTML = P.map(i => `<li><button type="button" data-hx-week="${E(i.id)}"><span><b>${E(lab(i))}</b><small>${E(day(i))}</small></span><i aria-hidden="true">→</i></button></li>`).join("");
+  }).catch(() => {}); };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hx-week]"); if (!b) return; const v = b.dataset.hxWeek;
+    weeklyLoad().then(W => v === "list" ? W.archive() : W.open(v === "new" ? undefined : v)).catch(() => { if (typeof toast === "function") toast(window.__LANG === "en" ? "Could not load the weekly briefing" : "주간 브리핑을 불러오지 못했어요"); }); });
 
   window.hxHelp = function (origHtml) {
     const box = document.createElement("div"); box.innerHTML = origHtml;
@@ -424,7 +438,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     css();
     const en = window.__LANG === "en", py = `<div class="hx-pyw" data-noi18n>${row("pyr", en ? "The 4 signals at a glance" : "신호 4단계 한눈에 보기", "", en ? "Tap a layer for its meaning and past record" : "층을 누르면 뜻과 과거 기록이 나와요", `<div id="hxPyr"></div>`, "hx-py", "", pyOpen)}</div>`;
     if (pyOpen) setTimeout(pyMount, 0);
-    let rows = py + recoRow(), sHtml = "", sN = 0;
+    let rows = py + recoRow() + weekCard(), sHtml = "", sN = 0;
     if (window.__robotUi) { rows += row("robot", "모의매매봇 · 나의 모의주문", "", "자동 매매 기록과 내가 만든 모의주문 결과를 봐요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
@@ -453,7 +467,6 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     /* 펼친 안쪽 첫 제목이 바깥 줄 이름과 똑같으면 한 번만 보인다(설명 단추가 붙은 제목은 그대로 둔다) */
     if (rest.length) rows += `<p class="hx-g">상세 도움말</p>` + rest.map(k => { const h = k.querySelector("h3"), t = own(h) || "상세 설명"; if (h && !h.children.length) h.remove();
       const p = window.__LANG === "en" ? [noEmo(t)] : noEmo(t).split(" — "); return row("d", E(p[0]), "", E(p.slice(1).join(" — ")), `<div class="hx-inner hx-raw">${k.outerHTML}</div>`, "", icD(t)); }).join("");
-    rows += weekRow();
     return `<div class="hx-wrap"><section class="hx-sh" aria-label="도움말"><h2 class="hx-hl">데이터로 증명하는 지금이니</h2>${rows}</section>${guest ? guest.outerHTML : ""}</div>`;
   };
 })();

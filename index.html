@@ -340,6 +340,11 @@ html[data-theme="dark"] .rkitem.top b{color:#a9c6ff}
 .fab-ai{display:flex;height:46px;padding:0 16px;font-size:14px;gap:6px;
   right:14px;bottom:18px;background:linear-gradient(135deg,var(--navy),#2f4a7a);z-index:51}
 .fab-ai .fab-ai-ico{font-size:19px;line-height:1}
+/* 주간 브리핑 바로가기 — 첫 화면 왼쪽 아래. AI 비서(오른쪽 아래)·▲와 자리가 겹치지 않는다. 한국시간 토·일에만 보인다 */
+.fab-wk{position:fixed;left:14px;bottom:21px;z-index:50;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 11px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:13.5px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;box-shadow:0 4px 14px rgba(16,24,40,.14);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fab-wk svg{width:18px;height:18px;flex:none;color:#3182f6}.fab-wk::after{content:"";flex:none;width:6px;height:6px;margin:0 3px 0 1px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);opacity:.55}
+.fab-wk:active{transform:scale(.97)}.fab-wk[hidden],html[data-sub="1"] .fab-wk{display:none}
+html[data-theme="dark"] .fab-wk{box-shadow:0 4px 16px rgba(0,0,0,.45)}html[data-theme="dark"] .fab-wk svg{color:#5b9dff}
 @media (min-width:641px){ .fab-top{display:flex} }
 .sheet{position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:60;opacity:0;pointer-events:none;transition:opacity .22s}
 .sheet.on{opacity:1;pointer-events:auto}
@@ -1894,6 +1899,7 @@ button.ix-g{cursor:pointer;padding-right:32px}.ix-g>.cx-i{position:absolute;righ
 
 <button class="fab fab-top hidden" id="fabTop" title="맨 위로">▲</button>
 <button class="fab fab-ai" id="fabAi" title="AI 투자 비서 — 평단 평가·오늘의 추천·매도 타이밍" aria-label="AI 투자 비서"><span class="fab-ai-ico">🤖</span>AI 비서</button>
+<button type="button" class="fab-wk" id="fabWeek" data-noi18n hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h12.5v13H6a2 2 0 0 1-2-2z"/><path d="M16.5 9H20v7.5a2 2 0 0 1-2 2h-1.5"/><path d="M7 9h6.5M7 12h6.5M7 15h4"/></svg><span></span></button>
 
 <div class="sheet" id="sheet">
   <div class="sheet-in">
@@ -2041,7 +2047,7 @@ const NAME_MAP = {
   AMAT:"어플라이드머티어리얼즈", INTC:"인텔", DELL:"델", AVGO:"브로드컴", MRVL:"마벨테크놀로지", SNPS:"시놉시스", ARM:"암홀딩스", SMCI:"슈퍼마이크로컴퓨터", ENTG:"엔테그리스", LRCX:"램리서치",
   TSM:"TSMC",
   APLD:"어플라이드디지털", NBIS:"네비우스", CRWV:"코어위브", IREN:"아이렌", ANET:"아리스타네트웍스", CSCO:"시스코",
-  MSFT:"마이크로소프트", NOW:"서비스나우", PLTR:"팔란티어", CRWD:"크라우드스트라이크", SNOW:"스노우플레이크", NET:"클라우드플레어", ANT:"앤트로픽", IBM:"IBM", PANW:"팔로알토네트웍스",
+  MSFT:"마이크로소프트", NOW:"서비스나우", PLTR:"팔란티어", CRWD:"크라우드스트라이크", SNOW:"스노우플레이크", NET:"클라우드플레어", ANT:"앤트로픽", IBM:"IBM", PANW:"팔로알토네트웍스", FTNT:"포티넷",
   AAOI:"어플라이드옵토", GLW:"코닝", LITE:"루멘텀", CIEN:"시에나",
   CRDO:"크레도테크놀로지", COHR:"코히런트",
   TSLA:"테슬라", PONY:"포니AI",
@@ -2078,7 +2084,7 @@ const CAT_MAP = {
   NVDA:GPU, AMD:GPU, CBRS:GPU, SOXL:GPU, ALAB:GPU, AMAT:GPU, DELL:GPU, AVGO:GPU, MRVL:GPU, SNPS:GPU, ARM:GPU, SMCI:GPU, ENTG:GPU, LRCX:GPU,
   TSM:"반도체·파운드리", INTC:"반도체·파운드리",
   APLD:"데이터센터", NBIS:"데이터센터", CRWV:"데이터센터", IREN:"데이터센터", ANET:"데이터센터", CSCO:"데이터센터",
-  MSFT:"소프트웨어", NOW:"소프트웨어", PLTR:"소프트웨어", CRWD:"소프트웨어", SNOW:"소프트웨어", NET:"소프트웨어", ANT:"소프트웨어", IBM:"소프트웨어", PANW:"소프트웨어",
+  MSFT:"소프트웨어", NOW:"소프트웨어", PLTR:"소프트웨어", CRWD:"소프트웨어", SNOW:"소프트웨어", NET:"소프트웨어", ANT:"소프트웨어", IBM:"소프트웨어", PANW:"소프트웨어", FTNT:"소프트웨어",
   AAOI:"광통신", GLW:"광통신", LITE:"광통신", CIEN:"광통신", CRDO:"광통신", COHR:"광통신", "0173Y0.KS":"광통신",
   TSLA:"전기차·자율주행", PONY:"전기차·자율주행",
   CEG:"에너지·원전", BE:"에너지·원전", GEV:"에너지·원전", EOSE:"에너지·원전", AIPO:"에너지·원전", "0123G0.KS":"에너지·원전",
@@ -11815,6 +11821,34 @@ load();
 applyTheme();
 render();
 boot();
+/* 주간 발행 기록(1KB 미만) — 아래 바로가기 단추와 도움말 카드가 같이 쓴다. 10분 안에는 다시 받지 않는다. */
+let WEEK_IX = null, WEEK_AT = 0;
+function weekIdx(){
+  if (!WEEK_IX || Date.now() - WEEK_AT > 6e5) {
+    WEEK_AT = Date.now();
+    const p = WEEK_IX = fetch("https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/weekly/index.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject(new Error("week " + r.status)));
+    p.catch(() => { if (WEEK_IX === p) WEEK_IX = null; });
+  }
+  return WEEK_IX;
+}
+/* 주간 브리핑 바로가기(2027-01-01) — 한국시간 토·일에만 첫 화면에 뜬다. 이번 주 발행본이 발행 기록에 실제로 있을 때만 보이고,
+   아직 발행 전이면 지난주 것을 대신 보이지 않는다. 월~금에는 받는 것도 그리는 것도 없다(도움말에서는 늘 열 수 있다). */
+(() => {
+  const b = document.getElementById("fabWeek"); if (!b || !b.lastElementChild) return;   // 계산 도구(_harness.js loadPage)에는 화면이 없다
+  let id = "", timer = 0, tried = 0;
+  const kst = () => new Date(Date.now() + 324e5), en = () => window.__LANG === "en";
+  const week = () => { const d = kst(), w = d.getUTCDay(); if (w !== 6 && w !== 0) return ""; if (w === 0) d.setUTCDate(d.getUTCDate() - 1); return "wr-" + d.toISOString().slice(0, 10); };
+  const put = v => { id = v; b.hidden = !v; b.lastElementChild.textContent = en() ? "Weekly Briefing" : "주간 브리핑"; };
+  const run = async () => {
+    clearTimeout(timer); const w = week(), left = 864e5 - kst().getTime() % 864e5 + 1000;
+    timer = setTimeout(run, w && id !== w ? Math.min(left, 6e5) : left);
+    if (!w) return put(""); if (id === w) return put(w); put("");
+    if (document.hidden || Date.now() - tried < 5e4) return; tried = Date.now();
+    try { const J = await weekIdx(); if (week() === w && (J.issues || []).some(x => x.id === w && Date.parse(x.publish_at) <= Date.now())) put(w); } catch (e) {}
+  };
+  b.onclick = () => { const v = id; weeklyLoad().then(W => W.open(v)).catch(() => toast(en() ? "Could not load the weekly briefing" : "주간 브리핑을 불러오지 못했어요")); };
+  document.addEventListener("visibilitychange", () => document.hidden || run()); run();
+})();
 /* 새 주간 리포트 알림(2026-12-31) — 이번 주 발행본이 실제로 있고 아직 안 봤을 때만 첫 화면에 3초 뜬다.
    발행 전·생성 실패·수집 실패·이미 본 주차면 아무것도 그리지 않는다. 황금신호가 켜져 있으면 그것을 먼저 보이고 뒤이어 뜬다. */
 (() => {
