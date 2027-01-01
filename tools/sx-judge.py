@@ -9,6 +9,7 @@ import math
 import multiprocessing as mp
 import os
 import pickle
+import re
 import sys
 import time
 import zipfile
@@ -167,7 +168,10 @@ def account(E, S, ix, icd, M, div, seeds=50, jobs=4):
 # ══ 사라진 종목 몫(미국) ══
 def frread(txt, title):
     """French 자료실 CSV에서 제목 아래 월별 표 하나만 읽는다."""
-    ln = txt.splitlines(); a = next(i for i, s in enumerate(ln) if title.lower() in s.lower()); h = next(i for i in range(a + 1, len(ln)) if ln[i].startswith(",")); col = [c.strip() for c in ln[h].split(",")[1:]]; D = {}
+    ln = txt.splitlines(); pat = re.compile(re.sub(r"\\?\s+", r"\\s+", re.sub(r"weight\b", "weight(ed)?", title.lower())))      # 같은 표를 Weight·Weighted 두 가지로 적는다
+    a = next((i for i, s in enumerate(ln) if pat.search(s.lower())), None)
+    if a is None: raise ValueError("표 제목 없음 — 파일의 제목 줄: " + " | ".join(s.strip()[:60] for s in ln if "--" in s or "Returns" in s)[:600])
+    h = next(i for i in range(a + 1, len(ln)) if ln[i].startswith(",")); col = [c.strip() for c in ln[h].split(",")[1:]]; D = {}
     for s in ln[h + 1:]:
         p = [c.strip() for c in s.split(",")]
         if len(p[0]) != 6 or not p[0].isdigit(): break
