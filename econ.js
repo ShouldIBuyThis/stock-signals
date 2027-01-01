@@ -42,6 +42,8 @@
     if (!TKN) { try { const st = typeof state !== "undefined" && state && state.data && state.data.stocks; if (st && st.length) { TKN = {}; st.forEach(x => { if (x && x.ticker && x.name) TKN[x.ticker] = x.name; }); } } catch (e) { /* 자료 전 */ } }
     return TKN && /\.(KS|KQ)$/.test(t) && TKN[t] ? TKN[t] : t; };
   const reps = a => (a || []).length ? `<span class="ec-rep">${(a || []).map(t => { const n = tkName(t); return n === t ? esc(t) : `<span title="${esc(t)}">${esc(n)}</span>`; }).join(" · ")}</span>` : "";
+  /* 옵션 자료를 새로 받지 못한 날 — 보여 주는 값이 며칠 것인지 함께 적는다(tools/econ-daily.py keep_options) */
+  const optFail = o => { const f = ((o || {}).meta || {}).fail; return f ? `${md(f.session)} 갱신 실패 · ${md(o.meta.session)} 자료` : ""; };
   const md = s => { const t = String(s || ""); return t.length >= 10 ? `${+t.slice(5, 7)}/${+t.slice(8, 10)}` : t; };
   /* 다음 발표 추정(감사 D, 2026-12-16) — 예전 release_est는 '이미 받은 달'의 발표 추정일이라 지난 날짜(10/20 등)가 '다음 발표'로 보였다.
      다음 달 = (관측 달 + 1)의 말일 + 같은 지연. 새 파일은 release_next를 직접 준다. 예정일이 지났는데 아직 없으면 지연으로 적는다. */
@@ -634,7 +636,7 @@
     const cards = ids => `<h4 class="oe-h4">보조 순위</h4><div class="oe-cards">${ids.map(sc).join("")}</div><h4 class="oe-h4">상세 자료</h4>`;
     return `<section class="oe-s oe-det" aria-label="상세 분석"><h3 class="oe-h">상세 분석</h3><div class="oe-ms">
       ${menu("o1", ph.active ? "옵션만기일 구간" : "", "옵션 수급 · 감마", "기관 수급과 옵션 포지셔닝", () => cards(["s2"])
-        + acc("a3", "", "일일 옵션 상세 추적", opt ? `기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))} · 지수 옵션 표·개선/악화/변동성 위험 순위` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))
+        + acc("a3", "", "일일 옵션 상세 추적", opt ? `${optFail(opt) ? `<b class="ec-warn">${optFail(opt)}</b> · ` : ""}기준 ${esc(md(opt.meta && opt.meta.session))} · 미결제약정 ${esc(md(opt.meta && opt.meta.oi_asof))} · 지수 옵션 표·개선/악화/변동성 위험 순위` : "불러오는 중", () => need("opt") ? a3(S.data.opt) : wait("opt"))
         + acc("a2", "", "옵션만기일 직전 주가흐름", esc(ph.label || ""),
             () => typeof window.opexSectionHtml === "function" ? window.opexSectionHtml({ embed: true }) : `<div class="ec-note">옵션만기일 직전 주가흐름을 불러오지 못했어요.</div>`, ph.active))}
       ${menu("o2", "", "선행 발굴 · 악재 선반영", "바닥권 및 선행 신호 탐색", () => acc("a9", "", "경기 바닥·악재 선반영 발굴", S.data.tl ? `기준 ${esc(md((S.data.tl.screen || {}).asof))} · 연구 후보 · 검증 미통과는 참고용 · 주택건설 시차` : "실물경제 하위권에서 주가가 먼저 바닥을 만드는지 · 주택건설 시차 · 펼치면 불러와요", () => need("tl") ? a9(S.data.tl) : wait("tl"))
@@ -2134,7 +2136,7 @@
     : `<div class="ec-note">지금은 순위를 낼 수 없어요(자료 부족·누적 중).</div>`;
   const names = (rows, n) => (rows || []).slice(0, n || 3).map(r => `<b>${esc(r.name)}</b>`).join(" · ");
   const dataWarn = (...ds) => [ds.some(x => x && x.meta && x.meta.intraday) ? "옵션 자료가 장중에 수집돼 마감값과 다를 수 있어요." : "",
-    ds.some(x => x && x.meta && x.meta.stale) ? "일부 자료는 이번 갱신에 실패해 이전 값을 보여 줘요." : ""];
+    (ds.map(optFail).find(Boolean) || "") && `<b>${ds.map(optFail).find(Boolean)}</b>예요. 다음 갱신 때 자동으로 다시 받아요.`, ds.some(x => x && x.meta && x.meta.stale && !x.meta.fail) ? "일부 자료는 이번 갱신에 실패해 이전 값을 보여 줘요." : ""];
   const OBSN = () => `여기 순위는 지금 상태를 줄 세운 ${T("obs", "관찰 순위")}예요 — 앞으로 오를 확률이 아니고, 예측력은 '교집합 및 과거 검증'에서 따로 검증해요.`;
   const ACC = { "가속": "빨라지는 중", "둔화": "느려지는 중", "보합": "비슷한 속도" };
   const lagEz = rows => {
@@ -3051,12 +3053,12 @@ html[data-theme="dark"] .oe{--xq0t:#7fabee;--xq1t:#5cc796;--xq2t:#b59bee;--xq3t:
       <line x1="8" x2="${W - 62}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="gl-ax"/>${lines}
       ${ends.map(e => `<text x="${W - 58}" y="${(e.y + 3.5).toFixed(1)}" class="gl-t">${esc(e.lab)}</text>`).join("")}
       <text x="8" y="${H - 4}" class="gl-t gl-tm">${esc(d0 || "")}</text><text x="${W - 62}" y="${H - 4}" text-anchor="end" class="gl-t gl-tm">${esc(d1 || "")}</text></svg>
-      <div class="gl-key"><span><i class="gl-k tl-kp"></i>주가(${mkt === "kr" ? "코스피200" : "S&P500"} 대비)</span>${mkt === "us" ? `<span><i class="gl-k tl-ke"></i>실물경제</span>` : ""}<span><i class="gl-k tl-kl"></i>순유동성(점선)</span><span><i class="gl-k tl-ko"></i>변동성 지수(긴 점선)</span></div>
+      <div class="gl-key"><span><i class="gl-k tl-kp"></i>주가(${mkt === "kr" ? "KODEX 200" : "S&P500"} 대비)</span>${mkt === "us" ? `<span><i class="gl-k tl-ke"></i>실물경제</span>` : ""}<span><i class="gl-k tl-kl"></i>순유동성(점선)</span><span><i class="gl-k tl-ko"></i>변동성 지수(긴 점선)</span></div>
       <p class="gl-mut">최근 3년 · 2주 간격 · 넷을 같은 눈금(표준점수, 0 = 3년 평균)으로 맞췄어요${clipped ? " · ±3을 넘는 값은 위·아래 끝에 붙여 그렸어요" : ""}. 선이 같이 오르내리면 '동행', 한쪽이 먼저 꺾이면 '선행'이에요. 그림만으로 선행을 판단하지 말고 아래 검증 결과를 보세요.</p>`;
   }
   /* 지금 지표(연구 자료의 snap)를 좋은 쪽·나쁜 쪽으로 나누고, 그 테마의 검증된 선후 관계로 엇갈림을 해석한다 */
   const ivName = s => String(s.iv || "변동성 지수").replace(/^\^/, "");
-  const benchName = t => t.mkt === "kr" ? "코스피200" : "S&P500";
+  const benchName = t => t.mkt === "kr" ? "KODEX 200" : "S&P500";
   function tlSide(t) {
     const s = t.snap || {}, pos = [], neg = [];
     if (ok(s.r20)) (s.r20 >= 0 ? pos : neg).push(`주가 20일 ${s.r20 >= 0 ? "+" : ""}${s.r20}%p(${benchName(t)} 대비)`);

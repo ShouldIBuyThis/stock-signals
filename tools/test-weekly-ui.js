@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|sec|top|brief|bwide|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|sec|top|brief|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -206,6 +206,34 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     ok(`${t} 신호 빈도 — 월평균·간격·대기·실제 횟수`, pop.in && (en ? /average|avg/i : /월평균/).test(pop.t) && !/undefined|NaN/.test(pop.t) && (!en || !/[가-힣]/.test(pop.t)), pop.t.slice(0, 120)); await p.keyboard.press('Escape');
     ok(`${t} 백테스트 기록이 주 단위로 저장됨`, (S.weeks || []).length > 100 || S.weeks > 100, '');
     ok(`${t} 가로 넘침 없음`, await wide(p)); await done(p, t);
+  }
+  /* 2-4. 휴장 주 조기 발행 · 발행 뒤 소식 · 빠진 자료는 그 항목만 미갱신 */
+  if (on('miss')) {
+    const E1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))), old = '2026-12-30';
+    const go = async o => { const p = await open({ ls: SEEN, ...o }); await p.route(/backtest\/weekly\/(wr-[\d-]+|updates)\.json/, r => { const n = path.basename(r.request().url().split('?')[0]), H = { 'access-control-allow-origin': '*' };
+        if (n === 'updates.json') return r.fulfill({ body: JSON.stringify({ v: 1, items: o.upd || {} }), headers: H, contentType: 'application/json' });
+        const I = JSON.parse(fs.readFileSync(path.join(FX, n))); if (o.patch) o.patch(I); return r.fulfill({ body: JSON.stringify(I), headers: H, contentType: 'application/json' }); });
+      await econ(p); await p.waitForSelector('#wrSec .wr-hl', { timeout: 30000 }); await p.waitForTimeout(600); return p; }, tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q);
+    const N = { n: '시험 소식', x: 2.1, c: 90, u: 43, t: 'Test headline', url: 'https://example.org/a' };
+    let p = await go({ now: '2027-01-02T08:30:00+09:00', upd: { [E1.id]: [{ d: '2027-01-01', at: '2027-01-02T07:40+09:00', m: [N], g: [{ ...N, n: '국제 소식' }] }] } }), a = await tx(p, '#wrSec .wr-hd');
+    ok('조기 발행 · 실제 자료 기준일 표시', E1.sched.early && a.includes('조기 발행') && a.includes(`${+E1.asof.slice(5, 7)}.${+E1.asof.slice(8)} 미국장 마감 기준`), a);
+    a = await tx(p, '#wrSec .wr-af'); ok('발행 뒤 소식은 따로 · 날짜·기사 링크·배수', /발행 뒤 소식/.test(a) && /1\.1/.test(a) && a.includes('시험 소식') && a.includes('국제 소식') && /2\.1배/.test(a) && await p.evaluate(() => document.querySelector('#wrSec .wr-af a').href === 'https://example.org/a'), a.slice(0, 120));
+    ok('아직 발행 전이라는 말이 없음 · 가로 넘침 없음', !/발행 전이에요/.test(await tx(p)) && await wide(p)); await done(p, '조기 발행');
+    p = await go({ now: '2027-01-16T10:00:00+09:00' }); a = await tx(p); ok('보통 주에는 조기 발행·미갱신·발행 뒤 소식이 없음', !/조기 발행|미갱신|발행 뒤 소식/.test(await tx(p, '#wrSec .wr-hd,#wrSec .wr-t,#wrSec .wr-h4'))); await done(p, '보통 주');
+    const M = (...ks) => I => { I.miss = Object.fromEntries(ks.map(k => [k, old])); for (const k of ks) if (I.types[k]) Object.assign(I.types[k], { miss: true, stale: old, order: [], n: 0, score: {} }); if (ks.includes('cross')) I.cross = []; if (ks.includes('ai')) I.signal = { ...I.signal, na: true, sig: false, picks: [], s1: null, thr: null }; if (ks.includes('lab')) I.brief.lab = null; };
+    for (const en of [false, true]) {
+      p = await go({ en, patch: M('opt', 'ai', 'cross', 'lab') }); const t = en ? 'EN' : '한국어'; await p.waitForTimeout(en ? 2500 : 0);
+      a = await tx(p); ok(`${t} 빠진 항목 — 첫 칸에 이름과 마지막 자료 날짜`, en ? /Not updated.*Options.*12\.30/.test(a) : /미갱신.*옵션 수급 12\.30 자료/.test(a) && /AI 종합 예측 12\.30 자료/.test(a), a.slice(0, 260));
+      ok(`${t} 빠진 AI 예측을 관망으로 적지 않음`, !await p.evaluate(() => document.querySelector('#wrSec .wb-ai')));
+      await p.click('#wrSec [data-wr="tab:bot"]'); await p.waitForTimeout(150); ok(`${t} 연구 사례가 없어도 로봇 칸은 그대로`, (await tx(p, '#wrSec .wb-in')).length > 60);
+      await p.click('#wrSec [data-wr="tab:next"]'); await p.waitForTimeout(200); a = await tx(p, '#wrSec .wb-in');
+      ok(`${t} 다음 주 칸 — 옛 순위는 날짜와 함께 · 신호 숫자 없음`, (en ? /Not updated this week Ranks as of 12\.30/ : /이번 주 미갱신 12\.30 기준 순위예요/).test(a) && !/관망|선정 기준/.test(a), a.slice(0, 200));
+      await p.click('#wrSec [data-wr="type:up"]').catch(() => {}); await p.waitForTimeout(200); ok(`${t} 들어온 유형은 그래프 그대로`, await p.evaluate(() => !!document.querySelector('#wrSec .wr-bump')));
+      for (const f of ['x', 'why']) { await p.click(`#wrSec details[data-wrf="${f}"]>summary`); await p.waitForTimeout(150); }
+      a = await tx(p, '#wrSec .wr-fb'); ok(`${t} 교차 신호표·근거에도 미갱신`, (en ? /Not updated this week/ : /이번 주에는 갱신되지 않았어요.*이번 주 미갱신/).test(a) && !/undefined|NaN|null/.test(a) && (!en || !/[가-힣]/.test(a)), a.slice(0, 160));
+      ok(`${t} 가로 넘침 없음`, await wide(p)); await done(p, `${t} 미갱신`);
+    }
+    p = await go({ patch: I => { M('brief')(I); I.brief = null; } }); a = await tx(p); ok('시장 일지를 못 만들어도 순위 리포트는 보임', /미갱신.*시장 일지/.test(a) && await p.evaluate(() => !!document.querySelector('#wrSec .wr-bump')), a.slice(0, 200)); await done(p, '일지 없음');
   }
   /* 5. 문구 — 예전 말이 화면에 남지 않고, 사실(0회·미충족 이유)은 그대로 공개 */
   if (on('text')) {

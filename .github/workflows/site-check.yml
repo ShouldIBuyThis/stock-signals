@@ -66,6 +66,7 @@ on:
       - 'tools/test-robot-ui.js'
       - 'tools/test-weekly-ui.js'
       - 'tools/test-weekly-report.py'
+      - 'tools/test-options-recover.py'
       - 'tools/test-weekly-journal.py'
       - 'tools/weekly-*.py'
       - 'tools/weekly-cases.js'
@@ -196,6 +197,9 @@ jobs:
           BROWSER=webkit node tools/test-robot-ui.js
           node tools/test-alloc-ui.js
           BROWSER=webkit node tools/test-alloc-ui.js
+      - name: 옵션 받기 자동 복구(429 대기 · 토큰 새로 받기 · 0건은 실패 · 정상 자료 보존)
+        if: ${{ !cancelled() }}
+        run: python tools/test-options-recover.py
       - name: 주간 리포트(발행 조건 · 원본 보존 · 그래프 · 알림 3초 · 보관함 · 배지 말풍선 · 신호 빈도 · 영어)
         if: ${{ !cancelled() }}
         run: |
@@ -203,7 +207,7 @@ jobs:
           python tools/test-weekly-journal.py
           python tools/weekly-report.py check --repo .
           export BROWSER; for BROWSER in chromium webkit; do echo "== $BROWSER"
-            for k in alert,text sec,top,ai,narrow ko,en brief bwide; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
+            for k in alert,text sec,top,ai,narrow ko,en brief bwide miss; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
             cat "$RUNNER_TEMP"/wk-*.log; [ $f = 0 ]
           done
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
