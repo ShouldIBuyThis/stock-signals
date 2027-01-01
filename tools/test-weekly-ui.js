@@ -78,9 +78,15 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       ok('금액을 넣으면 나눈 금액이 나옴 · 합이 정확히 맞음', s.v === '10,000,000' && s.won.length > 1 && s.won[0] === 5000000 && s.won.reduce((x, y) => x + y, 0) === 1e7, s.won.join('+'));
       ok('근거 — 기준일·발행 시각·점수는 확률이 아니라는 설명·60거래일 뒤 결과', /기준일/.test(f[2]) && /2027-01-16 09:00/.test(f[2]) && /수익률이나 확률이 아니에요/.test(f[2]) && /60거래일/.test(f[2]), f[2].slice(0, 80));
       const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#wrSec [data-wr="png"]')]); const q = await dl.path(), B = fs.readFileSync(q); ok('이미지로 저장 — PNG 파일', /^weekly-report-\d{4}-\d{2}-\d{2}\.png$/.test(dl.suggestedFilename()) && B.slice(1, 4).toString() === 'PNG' && B.length > 20000, `${dl.suggestedFilename()} ${B.length}B`);
-      /* 보관함: 월별 → 주차 → 원본 */
-      await p.click('#wrSec [data-wr="arch"]'); await p.waitForSelector('#wrDlg .wr-li', { timeout: 8000 }); const ar = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-li [data-wr]')].map(x => x.dataset.wr.slice(5))); ok('보관함 — 실제 발행분만 최신순', ar.join() === 'wr-2027-01-16,wr-2027-01-09,wr-2027-01-02', ar.join());
-      await p.click('#wrDlg [data-wr="open:wr-2027-01-02"]'); await p.waitForSelector('#wrDlg .wr-hl', { timeout: 8000 }); await next(p, '#wrDlg'); const F1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))); ok('보관함 — 누르면 당시 원본', await p.evaluate(t => document.querySelector('#wrDlg .wr-hl').innerText.trim() === t, F1.brief.week.say.k) && await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-bump .lb')].length >= 5));
+      /* 발행 목록: 들어오면 카드가 바로 보이고, 카드 어디를 눌러도 원본이 열린다 */
+      await p.click('#wrSec [data-wr="arch"]'); await p.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 }); const ar = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-ar [data-wr]')].map(x => x.dataset.wr.slice(5))); ok('보관함 — 실제 발행분만 최신순', ar.join() === 'wr-2027-01-16,wr-2027-01-09,wr-2027-01-02', ar.join());
+      const cd = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-ac')].map(c => ({ t: c.innerText.replace(/\s+/g, ' '), b: c.querySelectorAll('button').length, h: c.querySelector('button').offsetHeight, w: c.offsetWidth }))), HD = ['wr-2027-01-16', 'wr-2027-01-09', 'wr-2027-01-02'].map(i => JSON.parse(fs.readFileSync(path.join(FX, i + '.json'))).brief.week.say.k);
+      ok('목록 — 카드마다 발행일·주차·그 주 한 줄·브리핑 읽기 →', cd.length === 3 && cd.every((c, i) => /\d+월 \d+일\([일월화수목금토]\) 발행/.test(c.t) && /\d{4}년 \d+월 \d주/.test(c.t) && c.t.includes(HD[i]) && /브리핑 읽기 →$/.test(c.t) && c.b === 1 && c.h >= 44), cd.map(c => c.t.slice(0, 60)).join(' | '));
+      ok('목록 — 최신 표시는 맨 앞 하나만', cd.map(c => /^최신/.test(c.t)).join() === 'true,false,false' && await p.evaluate(() => document.querySelectorAll('#wrDlg .wr-ac.top').length === 1));
+      const ls = await p.evaluate(() => { const d = document.querySelector('#wrDlg .wr-bd'), c = [...d.querySelectorAll('.wr-ac')].pop().getBoundingClientRect(), s = d.querySelector('.wr-aih').getBoundingClientRect(); return { mon: d.querySelectorAll('.wr-mo').length, sel: d.querySelectorAll('select').length, gap: Math.round(s.top - c.bottom), full: Math.round(s.width) === d.clientWidth, in: !d.querySelector('.wr-ar .wr-pt'), tb: !!d.querySelector('.wr-aih table'), over: d.scrollWidth - d.clientWidth }; });
+      ok('목록 — 빈 달 단추 없음 · 한 달뿐이면 기간 고르기도 없음 · 성과 추적은 아래 따로', !ls.mon && !ls.sel && ls.gap >= 24 && ls.full && ls.in && ls.tb && ls.over <= 0, JSON.stringify(ls));
+      await p.click('#wrDlg .wr-ac.top .r'); await p.waitForFunction(() => document.querySelector('#wrDlg .wr-bd').dataset.wrid === 'wr-2027-01-16', null, { timeout: 8000 }); ok('목록 — 최신 카드의 단추를 누르면 열림', true); await p.click('#wrDlg .wr-bk'); await p.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 });
+      await p.click('#wrDlg [data-wr="open:wr-2027-01-02"] .h'); await p.waitForSelector('#wrDlg .wr-hl', { timeout: 8000 }); await next(p, '#wrDlg'); const F1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))); ok('보관함 — 누르면 당시 원본', await p.evaluate(t => document.querySelector('#wrDlg .wr-hl').innerText.trim() === t, F1.brief.week.say.k) && await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-bump .lb')].length >= 5));
       await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok('Esc로 닫힘', await p.evaluate(() => !document.getElementById('wrDlg') && !document.documentElement.classList.contains('wr-lock')));
     }
     await done(p, t);
@@ -191,7 +197,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     r = await ask('8월 주간 리포트 보여줘'); ok('비서 — 기록 없는 달은 없다고 안내', !r.li.some(x => /-08-/.test(x)) && /없/.test(r.t), r.t.slice(0, 80));
     await done(p, '비서');
     const h = await open({ ls: SEEN }); await h.click('#tabs [data-tab="help"]'); await h.waitForSelector('[data-hx-week]', { timeout: 15000 }); ok('도움말 — 맨 마지막 줄', await h.evaluate(() => { const k = [...document.querySelector('.hx-sh').children]; return k[k.length - 1].hasAttribute('data-hx-week') && /매주 토요일 발행/.test(k[k.length - 1].innerText); }));
-    await h.click('[data-hx-week]'); await h.waitForSelector('#wrDlg .wr-li', { timeout: 8000 }); ok('도움말 — 누르면 월별 보관함', true); await done(h, '도움말');
+    await h.click('[data-hx-week]'); await h.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 }); ok('도움말 — 누르면 발행 목록', true); await done(h, '도움말');
   }
 
   /* 4. 배지 말풍선 — 실제 값, 하나만, 화면 안, 3초, 바깥 누름 */
