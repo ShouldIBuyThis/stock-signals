@@ -25,7 +25,10 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
       const pos = await p.evaluate(() => { const y = s => { const e = document.querySelector('#ecTab ' + s); return e ? e.getBoundingClientRect().top + scrollY : -1; }; return [y('.ep-br'), y('.ep-o'), y('xv-view[part=top]'), y('#ec-a4'), y('xv-view[part=rec]'), y('.oe-heat, #ec-a4 ~ section')]; });
       ok('순서: 브리핑 → 요약 숫자 → 핵심 순위 → 데이터 터미널 → 괴리 분석 → 테마 종합 순위', pos.every((v, i) => v >= 0 && (!i || v > pos[i - 1])), pos);
       const V = await p.evaluate(() => [...T('top').querySelectorAll('.sl')].map(e => ({ b: [...e.querySelectorAll('.st1 b')].map(x => x.textContent), s: [...e.querySelectorAll('.bs .vb')].map(x => x.textContent), r: [...e.querySelectorAll('.rk')].map(x => [+x.querySelector('.no').textContent, !!x.querySelector('.pk'), x.querySelector('small').textContent, x.querySelector('.cg').textContent, x.querySelector('.n b').textContent]) })));
-      ['c3', 'c1', 'c2', 'c4'].forEach((id, k) => { const c = DASH.core.find(x => x.id === id), v = V[k], np = c.rows.slice(0, 10).filter(r => r.pick).length;
+      /* 그 주에 조건을 채운 테마가 0개인 모델은 화면이 카드를 만들지 않는다 — 장수도 자료로 센다 */
+      const IDS = ['c3', 'c1', 'c2', 'c4'].filter(id => ((DASH.core.find(x => x.id === id) || {}).rows || []).length);
+      ok('순위가 있는 모델만 카드로 나옴', V.length === IDS.length, [V.length, IDS]);
+      IDS.forEach((id, k) => { const c = DASH.core.find(x => x.id === id), v = V[k], np = c.rows.slice(0, 10).filter(r => r.pick).length;
         ok(`${id} 적중률·기준선·표본·검증 여부가 저장 자료 그대로`, v.b[0] === c.ind.win.toFixed(1) + '%' && v.b[1] === c.ind.base.toFixed(1) + '%' && v.b[2] === c.ind.n + '건' && v.s[0] === (c.adopted ? '검증 통과' : '검증 미통과') && v.s[1] === (np ? `실제 픽 ${np}개` : c.adopted ? '매수 타이밍 탐색 중' : '관망'), v);
         ok(`${id} 순위·픽·대표 종목·변동 그대로`, v.r.length === Math.max(5, np) && v.r.every(r => { const o = c.rows.find(x => x.rank === r[0]); return o && o.pick === r[1] && o.reps.join(' · ') === r[2] && o.name.startsWith(r[4].slice(0, 2)) && r[3] === (o.prev == null ? '신규' : o.prev === o.rank ? '유지' : `${o.prev}→${o.rank}위`); }), v.r); });
       /* 판정과 다섯 상태를 자료에서 따로 세어 맞춰 본다 */
@@ -46,10 +49,11 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
       const c0 = {}; for (const t of Object.values(ENV.th)) c0[t.st] = (c0[t.st] || 0) + 1; ok(`펼침과 팝업 ${R[0]}개가 모두 열리고 빈 값·넘침 없음`, !R[1].length && R[4] === '', R[1].slice(0, 6)); ok('네 줄의 테마 수가 판정과 같고 모든 테마가 열림', Object.keys(R[2]).every(g => R[2][g][0] === (c0[g] || 0) && R[2][g][1] === (c0[g] || 0)) && R[3] === Object.keys(ENV.th).length, R[2]);
       ok('자료 화면 오류 없음', !p.er.length, p.er); await p.context().close(); },
     async 넘기기() {
-      const p = await open(); await lib(p); const s0 = await p.evaluate(() => st()); ok('처음은 AI 종합 분석 v2이고 카드 높이가 맞음', s0.i === 0 && s0.nm === 'AI 종합 분석 v2' && Math.abs(s0.h - s0.sh) <= 1, s0);
+      const p = await open(); await lib(p); const s0 = await p.evaluate(() => st()), N = DASH.core.filter(c => (c.rows || []).length).length, E = N - 1, M = N > 3 ? 2 : 0;   /* 순위가 있는 카드 수 · 끝 카드 · 메뉴로 갈 카드 */
+      ok('처음은 AI 종합 분석 v2이고 카드 높이가 맞음', s0.i === 0 && s0.nm === 'AI 종합 분석 v2' && Math.abs(s0.h - s0.sh) <= 1, s0);
       const go = async f => { await p.evaluate(f); await p.waitForTimeout(900); return p.evaluate(() => st()); }; let s = s0; await p.waitForTimeout(4000); ok('4초 동안 스스로 넘어가지 않음', (await p.evaluate(() => st())).i === 0);
-      s = await go(() => $1('[data-go="1"]').click()); ok('화살표로 다음 모델, 높이도 맞춤', s.i === 1 && s.x === 1 && s.inert === '1011' && Math.abs(s.h - s.sh) <= 1, s); s = await go(() => $1('.dt [data-to="3"]').click()); ok('점으로 이동', s.i === 3 && s.x === 3, s);
-      ok('양 끝에서 화살표 꺼짐', await p.evaluate(() => $1('[data-go="1"]').disabled && !$1('[data-go="-1"]').disabled)); s = await go(() => { $1('.mn').click(); $1('.mu [data-to="2"]').click(); }); ok('메뉴로 이동하고 메뉴는 닫힘', s.i === 2 && await p.evaluate(() => $1('.mu').hidden), s);
+      s = await go(() => $1('[data-go="1"]').click()); ok('화살표로 다음 모델, 높이도 맞춤', s.i === 1 && s.x === 1 && s.inert === '10' + '1'.repeat(N - 2) && Math.abs(s.h - s.sh) <= 1, s); s = await go(`$1('.dt [data-to="${E}"]').click()`); ok('점으로 이동', s.i === E && s.x === E, s);
+      ok('양 끝에서 화살표 꺼짐', await p.evaluate(() => $1('[data-go="1"]').disabled && !$1('[data-go="-1"]').disabled)); s = await go(`$1('.mn').click(); $1('.mu [data-to="${M}"]').click()`); ok('메뉴로 이동하고 메뉴는 닫힘', s.i === M && await p.evaluate(() => $1('.mu').hidden), s);
       const y = await p.evaluate(() => scrollY); s = await go(() => { const t = $1('.tr'); t.scrollLeft = t.clientWidth; }); ok('밀어서 이동해도 페이지는 제자리', s.i === 1 && await p.evaluate(() => scrollY) === y, s);
       s = await go(() => $1('[data-all="c1"]').click()); ok('10위까지 펼침', await p.evaluate(() => T('top').querySelectorAll('.sl[data-i="1"] .rk').length) === Math.min(10, DASH.core.find(c => c.id === 'c1').rows.length) && Math.abs(s.h - s.sh) <= 1, s);
       /* 데이터 터미널을 펼치면 탭 전체가 다시 그려진다 — 고른 모델과 펼침이 남아야 한다 */
