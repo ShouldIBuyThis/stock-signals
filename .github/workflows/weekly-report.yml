@@ -98,6 +98,8 @@ jobs:
             python tools/weekly-report.py build --raw "$O" --repo .
             # 테마·종목 보충 자료 — 실패해도 발행은 그대로 나가고 화면은 그 두 칸만 빼고 보여 준다
             X="backtest/weekly/wx-${ID#wr-}.json"; node tools/weekly-extra.js --issue "backtest/weekly/$ID.json" --out "$X" && python tools/test-weekly-extra.py "$X" || { echo "::warning::테마·종목 보충 자료 실패"; rm -f "$X"; }
+            # 손절 이후 추적(발행본은 그대로 · stops.json만) — 실패하면 지난 기록을 그대로 둔다
+            node tools/weekly-stops.js --repo . || { echo "::warning::손절 이후 추적 실패"; git checkout -q -- backtest/weekly/stops.json; }
             python tools/weekly-report.py check --repo .
             git add backtest/econ_dash.json backtest/econ_models.json backtest/econ_rank_log.json backtest/weekly
             git diff --cached --stat
