@@ -2032,8 +2032,6 @@ function toast(msg){
 }
 
 /* ══════════ 이름·테마 맵 ══════════ */
-/* 지수 ETF는 지수 이름이 아니라 실제 종목 이름으로 보여 준다(저장된 자료에는 예전 이름이 남아 있다) */
-const ETF_NAME = { "069500.KS": "KODEX 200", "229200.KS": "KODEX 코스닥150" };
 const NAME_MAP = {
   KO:"코카콜라", "BRK-B":"버크셔해서웨이B", WMT:"월마트", LLY:"일라이릴리", UNH:"유나이티드헬스", MRNA:"모더나",
   HQH:"헬스케어 펀드",
@@ -2246,7 +2244,7 @@ function normalize(raw, opts){
     if (!cross){ const m = it.macd; cross = (m==="golden"||m==="dead") ? m : "none"; }
     return {
       ticker,
-      name: ETF_NAME[ticker] || (it.name && it.name !== ticker ? it.name : (NAME_MAP[ticker] || ticker)),
+      name: it.name && it.name !== ticker && !/^코스[피닥]$/.test(it.name) ? it.name : (NAME_MAP[ticker] || ticker),   /* 지수 ETF는 지수 이름 대신 실제 종목 이름(NAME_MAP) */
       category: CAT_MAP[ticker] || it.category || "기타",
       currency: it.currency || (isKR(ticker) ? "KRW" : "USD"),
       price: num(it.price), change_1d: num(it.change_1d ?? it.day),
@@ -11332,7 +11330,7 @@ const qEl = document.getElementById("q"), qRes = document.getElementById("qres")
 function runSearch(){
   const v = qEl.value.trim().toLowerCase();
   if (!v){ qRes.classList.add("hidden"); return; }
-  const match = s => s.ticker.toLowerCase().includes(v) || (s.name||"").toLowerCase().includes(v);
+  const match = s => s.ticker.toLowerCase().includes(v) || (s.name||"").toLowerCase().includes(v) || (GOLD_KR_LABEL[s.ticker]||"").toLowerCase().includes(v);   /* '코스피'·'코스닥'으로도 지수 ETF가 찾아진다 */
   const hits = allStocks().filter(match).slice(0,8);
   /* QQQ는 랭킹 유니버스 밖의 시장 기준카드라 allStocks()에 없다 — 2026-12-07 "Qqq 검색이 안 되는 것 같아".
      검색 결과에만 따로 붙인다. 누르면 gotoStock("QQQ")가 테마 탭의 QQQ 기준카드를 연다. 랭킹·산식은 그대로다. */
@@ -11907,7 +11905,7 @@ function idResolve(v){
   const lo = v.toLowerCase();
   let list = []; try { list = allStocks(); } catch(e){}
   const hit = list.find(s => s.ticker.toLowerCase() === lo) || list.find(s => (s.name||"").toLowerCase() === lo)
-           || list.find(s => (s.name||"").toLowerCase().includes(lo));
+           || list.find(s => ((s.name||"") + " " + (GOLD_KR_LABEL[s.ticker]||"")).toLowerCase().includes(lo));
   if (hit) return { t: hit.ticker.toUpperCase(), name: hit.name || "" };
   const t = v.toUpperCase();
   return /^[A-Z0-9.\-^=]{1,15}$/.test(t) ? { t, name: "" } : null;
