@@ -61,6 +61,7 @@ async function refresh(force) {
       }
     }
   } catch (e) { st.fail = Date.now(); st.why = String((e && e.message) || e); if (st.why !== "앱에서 받기" && !config.runsInWidget) delete st.busy; }
+  const u = load(); for (const k of ["long", "type"]) if (u[k] === undefined) delete st[k]; else st[k] = u[k];   // 받는 사이에 앱에서 고른 설정을 지우지 않는다
   return save(st);
 }
 /** 사이트 자료가 바뀌는 때(한국시간) — 미국장 뒤 화~토 아침, 한국장 뒤 월~금 오후 */
@@ -72,7 +73,7 @@ function next(now) {
 }
 
 // ── 색과 글자: 갤럭시 위젯의 색표(values·values-night/colors.xml)를 그대로 쓴다. 앞 = 라이트, 뒤 = 다크
-const PAL = { box: ["#E9EFF8", "#111823"], tile: ["#FFFFFF", "#1F2937"], well: ["#F3F6FB", "#273347"], ink: ["#191F28", "#F4F7FB"], sub: ["#6B7684", "#A3ADBE"], faint: ["#6E7885", "#95A1B4"], line: ["#E3E8F0", "#364357"], blue: ["#2F74E6", "#7FB2FF"],
+const PAL = { box: ["#E9EFF8", "#111823"], tile: ["#FFFFFF", "#1F2937"], well: ["#F3F6FB", "#273347"], ink: ["#191F28", "#F4F7FB"], sub: ["#6B7684", "#A3ADBE"], faint: ["#6E7885", "#95A1B4"], sub2: ["#434E5C", "#CBD3E0"], sub3: ["#525D6B", "#B7C1D1"], line: ["#E3E8F0", "#364357"], blue: ["#2F74E6", "#7FB2FF"],
   gold: ["#8A6A00", "#EBC02B"], strict: ["#7D52CB", "#B497F0"], multi: ["#2A68CB", "#7EB0F5"], strong: ["#13815D", "#50C69D"], gb: ["#EBC02B", "#EBC02B"], sb: ["#9067D8", "#9067D8"], mb: ["#397BDF", "#397BDF"], rb: ["#13815D", "#13815D"], ib: ["#5B9BF0", "#6F9EE8"],
   up: ["#E5484D", "#FF7A7A"], dn: ["#2F6FED", "#7FAAFF"], cau: ["#C9502F", "#F59A82"], pos: ["#1B7F55", "#5CCB98"], track: ["#E4E9F1", "#35425A"], cb: ["#E5825F", "#F08A74"], nb: ["#A9B4C4", "#6C7A90"], pb: ["#4FB388", "#4CC38A"], white: ["#FFFFFF", "#0F1622"] };
 const HERO = ["#1D2B4B", "#2A4F94"], HC = { ink: "#FFFFFF", time: "#C3D3EE", side: "#D5E1F6", old: "#FFC3B0" };   // 머리 칸은 라이트·다크 같은 색
@@ -80,13 +81,26 @@ const C = k => HC[k.slice(2)] && k.startsWith("h_") ? new Color(HC[k.slice(2)]) 
 const FONT = { 4: "regularSystemFont", 5: "mediumSystemFont", 6: "semiboldSystemFont", 7: "boldSystemFont" };
 const G = [["gold", "황금", "황금신호", "gb"], ["strict", "기회", "기회신호", "sb"], ["multi", "정밀", "정밀신호", "mb"], ["strong", "매수", "매수신호", "rb"]];
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
+/** 종합 위젯의 글씨 모양 세 가지(앱 메뉴에서 고르고 저장한다). txt 글 · name 종목명과 제목 · num 숫자의 크기 배율, b 굵기 단계, nb 종목명 굵기 단계, face 글꼴, deep 회색 글씨를 진하게, px 카드 안쪽 여백.
+ *  다른 위젯을 그릴 때는 T가 비어 있어 예전 모양 그대로다 */
+const TYPE = {
+  base: { n: "기본형", s: "부드럽고 여유 있게", txt: .93, name: .93, num: 1, b: -1, nb: -1, px: 14 },
+  clear: { n: "가독성형", s: "또렷한 글꼴 · 진한 글씨", txt: .97, name: .97, num: 1, b: 0, nb: 0, px: 14, face: "AppleSDGothicNeo-", deep: 1 },
+  big: { n: "큰 글씨형", s: "종목명과 숫자를 크게", txt: .95, name: 1.12, num: 1.12, b: 0, nb: 1, px: 12, big: 1 } };
+const DEEP = { sub: "sub2", faint: "sub3", h_time: "h_side" };
+let T = null;
+const isNum = (s, z) => /^[+−-]?[\d.,]+[%배]?$/.test(s) && (z >= 15 || String(s).length > 1);   // 순위 번호 1 · 2 · 3은 이름과 같은 크기
+const isName = z => z >= 16 || (z >= 12 && z < 14.5);
+const fz = (s, z) => { if (!T) return z; const k = isNum(s, z) ? (z < 12 ? 1 : T.num) : isName(z) ? T.name : T.txt; return Math.max(Math.min(z, 10.5), Math.round(z * k * 10) / 10); };
+/** 글꼴: 가독성형만 아이폰에 들어 있는 애플 산돌고딕을 직접 쓴다 */
+function face(w, z) { if (T && T.face) try { return new Font(T.face + { 4: "Regular", 5: "Medium", 6: "SemiBold", 7: "Bold" }[w], z); } catch (e) {} return Font[FONT[w]](z); }
 /** 글자 폭 어림(실제 아이폰 화면에서 잰 폭보다 조금 넉넉하게) */
-const len = (s, z) => { let n = 0; for (const c of String(s)) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7ff]/.test(c) ? .9 : /[A-Z%₩$+−&]/.test(c) ? .7 : /[0-9a-z–]/.test(c) ? .6 : .3; return n * z; };
+const len = (s, z) => { let n = 0; z = fz(s, z); for (const c of String(s)) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7ff]/.test(c) ? .9 : /[A-Z%₩$+−&]/.test(c) ? .7 : /[0-9a-z–]/.test(c) ? .6 : .3; return n * z; };
 const pct = (v, d = 2) => v == null ? "–" : Math.abs(v) < .5 * 10 ** -d ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(d) + "%";
 const dir = v => v == null || Math.abs(v) < .005 ? "sub" : v > 0 ? "up" : "dn";
 const sign = p => p[0] === "+" ? "up" : /^[−-]/.test(p) ? "dn" : "sub";
-const hi = z => Math.round(z * 1.28);   // 글자 한 줄이 차지하는 높이
-function text(box, s, z, k, w, min) { const t = box.addText(String(s)); t.font = Font[FONT[w || 5]](z); t.textColor = C(k || "ink"); t.lineLimit = 1; t.minimumScaleFactor = min || .75; return t; }
+const hi = z => Math.round(z * (T && T.big && z >= 12 ? 1.12 : 1) * 1.28);   // 글자 한 줄이 차지하는 높이
+function text(box, s, z, k, w, min) { const t = box.addText(String(s)); w = w || 5; if (T && !isNum(s, z)) w = Math.max(4, Math.min(7, w + (w > 4 ? isName(z) ? T.nb : T.b : 0))); t.font = face(w, fz(s, z)); k = k || "ink"; t.textColor = C((T && T.deep && DEEP[k]) || k); t.lineLimit = 1; t.minimumScaleFactor = min || .75; return t; }
 function link(go, tk) { const u = URLScheme.forRunningScript(); return u + (u.includes("?") ? "&" : "?") + "go=" + go + (tk ? "&tk=" + encodeURIComponent(tk) : ""); }
 /* 폭은 정해 두지 않는다(0). 안에 늘어나는 여백이 하나 있으면 위젯의 실제 폭에 맞춰진다 — 그래서 기종을 잘못 짐작해도 가장자리가 잘리지 않는다 */
 function row(box, h, w, go, tk) { const r = box.addStack(); r.layoutHorizontally(); r.centerAlignContent(); if (h || w) r.size = new Size(w || 0, h || 0); if (go) r.url = link(go, tk); return r; }
@@ -94,7 +108,7 @@ function col(box, w, h, go) { const r = box.addStack(); r.layoutVertically(); if
 function chip(box, w, h, k) { const b = box.addStack(); b.size = new Size(Math.max(w, 1), h); b.cornerRadius = Math.min(w, h) / 2; b.backgroundColor = C(k); b.addSpacer(); return b; }
 function meter(box, w, h, share, k) { const b = box.addStack(); b.layoutHorizontally(); b.size = new Size(w, h); b.cornerRadius = h / 2; b.backgroundColor = C("track"); const n = Math.round(w * Math.max(0, Math.min(1, share))); if (n > 0) chip(b, Math.max(n, h), h, k); b.addSpacer(); }
 /** 둥근 카드 하나 */
-function tile(box, h, go, x = 13, y = 0, k = "tile") { const c = col(box, 0, h, go); c.backgroundColor = C(k); c.cornerRadius = k === "tile" ? 16 : 11; c.setPadding(y, x, y, x); return c; }
+function tile(box, h, go, x = T ? T.px : 13, y = 0, k = "tile") { const c = col(box, 0, h, go); c.backgroundColor = C(k); c.cornerRadius = k === "tile" ? (T ? 19 : 16) : T ? 14 : 11; c.setPadding(y, x, y, x); return c; }
 /** 오른쪽 끝에 맞춘 글자 칸 */
 function end(box, h, w, s, z, k, b) { const c = row(box, h, w); c.addSpacer(); text(c, s, z, k, b); return c; }
 /** 좁은 자리: 이름 뒤의 괄호 설명을 뺀다(다른 종목과 헷갈리면 그대로) */
@@ -143,7 +157,7 @@ function again(r, z) { const b = row(r, z, z, "get"); b.cornerRadius = z / 2; b.
 /** 파란 머리 칸. o = { h 높이, x 좌우 안여백, rows: [칸을 채우는 함수…], bar 비율 막대, W 안쪽 폭 } */
 function hero(box, st, o) {
   const c = col(box, 0, o.h, o.go), g = new LinearGradient(); g.colors = HERO.map(x => new Color(x)); g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1);
-  c.backgroundGradient = g; c.cornerRadius = 16; c.setPadding(0, o.x || 13, 0, o.x || 13); c.addSpacer();
+  c.backgroundGradient = g; c.cornerRadius = T ? 19 : 16; const px = o.x || (T ? T.px : 13); c.setPadding(0, px, 0, px); c.addSpacer();
   o.rows.forEach((x, i) => { if (i) c.addSpacer(o.gap || 2); const r = row(c, x[0]); x[1](r); });
   if (o.bar && st.snap.n.all) { c.addSpacer(o.gap ? o.gap + 2 : 4); const r = row(c, 8); r.addImage(ratio(st.snap, o.W)); r.addSpacer(0); }
   c.addSpacer(); return c;
@@ -178,7 +192,7 @@ function watch(box, E, h, lines, why, k = "well", w = 120) {
     const t = [E.up, E.dn].map(o => { const a = o && o.n || []; return a.length ? a[0] + (a.length > 1 ? " 외 " + (a.length - 1) : "") : "지금은 없어요"; }), n = t.map(x => len(x, 12) + 46), all = 2 * w + 26, a = Math.round(Math.max(76, Math.min(all - 76, n[0] + (all - n[0] - n[1]) / 2)));
     [["긍정", "pos"], ["주의", "cau"]].forEach((o, i) => { if (i) r.addSpacer(6); const c = tile(r, h, null, 9, 0, k); if (!i) c.size = new Size(a, h); c.addSpacer(); const x = row(c, hi(12)); text(x, o[0], 11, o[1], 7); x.addSpacer(6); text(x, t[i], 12, "ink", 6, .7); x.addSpacer(); c.addSpacer(); }); return;
   }
-  [["긍정적 관찰", E.up, "pos"], ["주의 관찰", E.dn, "cau"]].forEach((o, i) => { if (i) r.addSpacer(k === "well" ? 7 : 5); const c = tile(r, h, null, k === "well" ? 10 : 13, 0, k), a = o[1] && o[1].n || []; c.addSpacer();
+  [["긍정적 관찰", E.up, "pos"], ["주의 관찰", E.dn, "cau"]].forEach((o, i) => { if (i) r.addSpacer(k === "well" ? 7 : 5); const c = tile(r, h, null, k === "well" ? (T ? T.px - 2 : 10) : 13, 0, k), a = o[1] && o[1].n || []; c.addSpacer();
     const x = row(c, hi(11)); text(x, o[0], 11, o[2], 7); x.addSpacer();
     if (!a.length) { const y = row(c, hi(12)); text(y, "지금은 없어요", 12, "sub"); y.addSpacer(); }
     else if (lines > 1) a.slice(0, 2).forEach(s => { const y = row(c, hi(12.5)); text(y, s, 12.5, "ink", 6); y.addSpacer(); });
@@ -227,12 +241,12 @@ function list(w, S, W, H, mid) {
 }
 
 // ── 머리 칸 크기별. 돌려주는 값 = 쓴 높이
-function smallHero(w, st, B, name) { hero(w, st, { h: 56, x: 11, W: B.W - 22, bar: !name, rows: name ? [[16, title(st, name, 12.5)]] : [[14, title(st, "지금이니?", 11.5)], [19, r => { text(r, st.snap.n.all ? count(st.snap) : "신호 없음", 16, "h_ink", 7); r.addSpacer(); }]] }); return 56; }
+function smallHero(w, st, B, name) { hero(w, st, { h: 56, x: 11, W: B.W - 22, bar: !name, rows: name ? [[16, title(st, name, 12.5)]] : [[14, title(st, "지금이니?", 11.5)], [T && T.big ? 23 : 19, r => { text(r, st.snap.n.all ? count(st.snap) : "신호 없음", 16, "h_ink", 7); r.addSpacer(); }]] }); return 56; }
 function mediumHero(w, st, B) {
-  const S = st.snap, h = B.H < 138 ? 38 : 42; hero(w, st, { h, W: B.R, bar: true, go: "signals", rows: [[19, r => { text(r, count(S), 16, "h_ink", 7); if (!st.fail) { r.addSpacer(8); text(r, regime(S), 11, "h_side", 5); } r.addSpacer(); text(r, stamp(st), 11, st.fail ? "h_old" : "h_time", 5); r.addSpacer(7); again(r, 19); }]] }); return h;
+  const S = st.snap, h = B.H < 138 ? 38 : 42; hero(w, st, { h, W: B.R, bar: true, go: "signals", rows: [[T && T.big ? 23 : 19, r => { text(r, count(S), 16, "h_ink", 7); if (!st.fail) { r.addSpacer(8); text(r, regime(S), 11, "h_side", 5); } r.addSpacer(); text(r, stamp(st), 11, st.fail ? "h_old" : "h_time", 5); r.addSpacer(7); again(r, 19); }]] }); return h;
 }
 function bigHero(w, st, B, rich, h = rich ? 74 : 60) {
-  const S = st.snap; hero(w, st, { h, W: B.R, bar: true, go: "signals", gap: rich && h > 70 ? 3 : 0, rows: [[rich ? 23 : 19, title(st, "지금이니?", rich ? 13.5 : 13, true, rich ? 23 : 19)], [rich ? 21 : 18, r => { text(r, count(S), rich ? 18 : 16, "h_ink", 7); r.addSpacer(); text(r, regime(S), rich ? 12.5 : 12, "h_side", 5); }]] }); return h;
+  const S = st.snap; hero(w, st, { h, W: B.R, bar: true, go: "signals", gap: rich && h > 70 ? 3 : 0, rows: [[rich ? 23 : 19, title(st, "지금이니?", rich ? 13.5 : 13, true, rich ? 23 : 19)], [(rich ? 21 : 18) + (T && T.big ? 4 : 0), r => { text(r, count(S), rich ? 18 : 16, "h_ink", 7); r.addSpacer(); text(r, regime(S), rich ? 12.5 : 12, "h_side", 5); }]] }); return h;
 }
 
 // ── 옵션·경제 집중
@@ -300,7 +314,7 @@ const aiRest = a => !a || a.rest || !(a.picks || []).length;
 function whole(w, st, B) {
   const S = st.snap, { W, H, f } = B, E = S.eco, b = S.rb, O = S.old || {};
   if (f === "small") {
-    smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), R = W - 20, z = W < 130 ? 11 : 11.5, p = 14.5, n = Math.floor((H - 61 - 8) / p), need = Math.min(lines(S, R, z), n), g = Math.max(G.filter(x => S.n[x[0]]).length, Math.min(need, n - 2)); t.addSpacer();
+    smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), R = W - 20, z = W < 130 ? 11.5 : 12, p = T.big ? 17.5 : 14.5, n = Math.floor((H - 61 - 8) / p), need = Math.min(lines(S, R, z), n), g = Math.max(G.filter(x => S.n[x[0]]).length, Math.min(need, n - 2)); t.addSpacer();
     if (!S.n.all) { const r = row(t, p); text(r, "지금 켜진 신호가 없어요", z, "sub"); r.addSpacer(); } else names(t, S, R, z, Math.min(g, need), p);
     // 남는 줄: 나스닥 공포·탐욕 → 대표 로봇 → 미국 주도 테마
     let left = n - (S.n.all ? Math.min(g, need) : 1); const line = (k, s, v, c) => { if (left-- <= 0) return; const r = row(t, p), a = row(r, p, tagw(z)); text(a, k, z - .5, "sub", 6); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(); text(r, v, z, c, 6); };
@@ -308,11 +322,11 @@ function whole(w, st, B) {
     if (x) line("공탐", "나스닥 " + val(x), x.s || "확인 필요", tone(x)[0]); if (q) line("로봇", len(q.n + pct(q.live), z) > R - tagw(z) - 4 ? q.n.replace(/ ETF$/, "") : q.n, pct(q.live), dir(q.live)); if (u) line("주도", u[0], u[1], sign(u[1])); t.addSpacer(); return;
   }
   if (f === "medium") {
-    const hh = mediumHero(w, st, B); w.addSpacer(B.gap); const h = H - hh - B.gap, r = row(w, h), G2 = E ? Math.round(W * .455) : 0, t = tile(r, h, "signals", 11), R = W - G2 - (E ? 5 : 0) - 22, z = 12, p = 15.5; t.addSpacer();
+    const hh = mediumHero(w, st, B); w.addSpacer(B.gap); const h = H - hh - B.gap, r = row(w, h), G2 = E ? Math.round(W * .455) : 0, t = tile(r, h, "signals", 11), R = W - G2 - (E ? 5 : 0) - 22, z = 12, p = T.big ? 17.5 : 15.5, lh = T.big ? 17 : 14.5; t.addSpacer();
     const n = Math.floor((h - 8) / p), need = lines(S, R, z), g = Math.min(need, Math.max(n - 1, 1)); let left = h - 8 - (S.n.all ? g : 1) * p;
     if (!S.n.all) { const q = row(t, p); text(q, "켜진 신호 없음", z, "sub"); q.addSpacer(); } else names(t, S, R, z, g, p);
-    const line = (k, s, v, c, go) => { if (left < 14.5) return; left -= 14.5; const r = row(t, 14.5, 0, go), a = row(r, 14.5, tagw(z)); text(a, k, z - .5, "sub", 6); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(4); r.addSpacer(); text(r, v, z, c, 6); };
-    const q = b && b.list && b.list[0], u = S.th && S.th.us && S.th.us[0]; if (q) line("로봇", q.n, pct(q.live), dir(q.live), "robot"); if (u) line("주도", u[0], u[1], sign(u[1]), "theme"); t.addSpacer();
+    const line = (k, s, v, c, go) => { if (left < lh) return; left -= lh; const r = row(t, lh, 0, go), a = row(r, lh, tagw(z)); text(a, k, z - .5, "sub", 6); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(4); r.addSpacer(); text(r, v, z, c, 6); };
+    const q = b && b.list && b.list[0], u = S.th && S.th.us && S.th.us[0]; if (q) line("로봇", len(q.n + pct(q.live), z) * .78 > R - tagw(z) - 4 ? q.n.replace(/ ETF$/, "") : q.n, pct(q.live), dir(q.live), "robot"); if (u) line("주도", u[0], u[1], sign(u[1]), "theme"); t.addSpacer();
     if (E) { r.addSpacer(5); const c = tile(r, h, "econ", 11); c.size = new Size(G2, h); c.addSpacer();
       if (h >= 92) gauges(c, E, G2 - 22, Math.min(43, Math.floor((h - 7) / 2)), 2, 15.5);
       else E.g.slice(0, 4).forEach(g => { const p = Math.floor((h - 8) / 4), q = row(c, p), s = g.s || "확인 필요", late = g.d && g.d !== E.d && len(s + g.d, 10) < G2 - 90 ? " " + g.d : ""; text(q, g.n, 10.5, "sub", 5); q.addSpacer(); text(q, val(g), 13, g.c === "l" ? "sub" : "ink", 7); q.addSpacer(4); text(q, s + late, 10, tone(g)[0], 6, .7); });
@@ -323,18 +337,20 @@ function whole(w, st, B) {
 /** 대형·긴 위젯: 갤럭시 종합 위젯과 같은 순서. 모든 칸의 높이를 먼저 재고, 모자라면 덧붙인 설명부터 줄인다 */
 function full(w, st, B) {
   const S = st.snap, { W, H, R } = B, E = S.eco, A = S.ai, b = S.rb, O = S.old || {};
-  const need = S.n.all ? lines(S, R, B.tall ? 12.5 : 12) : 1, say = E ? E.h.join(" ") : "", nw = E && E.nw && ((E.nw.g || []).length || (E.nw.m || []).length) ? E.nw : null, th = S.th || {};
+  const need = S.n.all ? lines(S, R, B.tall || T.big ? 12.5 : 12) : 1, say = E ? E.h.join(" ") : "", nw = E && E.nw && ((E.nw.g || []).length || (E.nw.m || []).length) ? E.nw : null, th = S.th || {};
   const wl = E ? Math.max(1, ...[E.up, E.dn].map(o => o && o.n ? Math.min(2, o.n.length) : 1)) : 0, sl = E && E.p ? wrap(E.p, 11.5, R, 2).length : 0, short = E && E.p ? (E.p.match(/^[^.]+\./) || [E.p])[0] : "";
   // d = 촘촘한 정도(0·1·2) · sub 설명 줄 · why 관찰 이유 줄 · ob 관찰 이름 줄(0 = 이름표와 한 줄) · nw 뉴스 줄 · th 주도 테마(2 두 줄, 1 한 줄) · tw AI·로봇 줄
   const L = [{ d: 0, sub: sl, why: 2, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, why: 2, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, why: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 0, sub: sl, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, ob: wl, nw: 2, th: 2, tw: 3 },
     { d: 1, sub: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, ob: wl, nw: 2, th: 1, tw: 3 }, { d: 1, ob: 1, nw: 2, th: 1, tw: 3 }, { d: 2, ob: wl, nw: 2, th: 1, tw: 3 }, { d: 2, ob: 1, nw: 1, th: 1, tw: 3 }, { d: 2, ob: 1, nw: 1, th: 1, tw: 2 }, { d: 2, ob: 0, nw: 1, th: 1, tw: 2 }, { d: 2, ob: 0, th: 1, tw: 2 }, { d: 2, th: 1, tw: 2 }, { d: 2, th: 1, tw: 1 }];
-  const M = [{ hero: 74, z: 12.5, p: 17.5, sp: 11, g: 45, hl: 19, top: 16, gap: 7, ep: 16, np: 13, nr: 16, th: 47, cp: 13, ct: 15, cr: 17, g0: 6 }, { hero: 67, z: 12.5, p: 16.5, sp: 9, g: 43, hl: 19, top: 15, gap: 6, ep: 12, np: 10, nr: 16, th: 45, cp: 10, ct: 15, cr: 16, g0: 5 }, { hero: 58, z: 12, p: 15.5, sp: 8, g: 41, hl: 17, top: 14, gap: 5, ep: 10, np: 9, nr: 15, th: 45, cp: 9, ct: 14, cr: 15, g0: 4 }];
+  const M = T.big ? [{ hero: 76, z: 12.5, p: 20, sp: 14, g: 49, hl: 19, top: 15, gap: 6, ep: 15, np: 13, nr: 18, th: 52, cp: 14, ct: 15, cr: 19, g0: 6 }, { hero: 70, z: 12.5, p: 18.5, sp: 11, g: 48, hl: 18, top: 14, gap: 5, ep: 11, np: 10, nr: 17, th: 49, cp: 10, ct: 14, cr: 18, g0: 5 }, { hero: 63, z: 12.5, p: 17.5, sp: 9, g: 47, hl: 17, top: 14, gap: 4, ep: 8, np: 8, nr: 17, th: 47, cp: 8, ct: 14, cr: 17, g0: 4 }]
+    : [{ hero: 70, z: 12.5, p: 17.5, sp: 15, g: 44, hl: 19, top: 15, gap: 7, ep: 18, np: 15, nr: 17, th: 48, cp: 16, ct: 15, cr: 17.5, g0: 6 }, { hero: 62, z: 12.5, p: 16, sp: 10, g: 41, hl: 18, top: 14, gap: 6, ep: 12, np: 10, nr: 15.5, th: 43, cp: 11, ct: 14, cr: 15.5, g0: 5 }, { hero: 56, z: 12, p: 15, sp: 11, g: 40, hl: 16, top: 13, gap: 5, ep: 12, np: 10, nr: 14.5, th: 44, cp: 11, ct: 13, cr: 14.5, g0: 4 }];
+  const one = E && [E.up, E.dn].every(o => !o || !o.w || len(o.w, 10.5) * .8 <= (R - 51) / 2);   // 이유 한 줄은 잘리지 않을 때만
   const size = p => { const m = M[p.d], x = Object.assign({}, m); x.sig = n => n * m.p + m.sp; x.ob = p.ob == null ? 0 : !p.ob ? 22 : 12 + hi(11) + p.ob * hi(12.5) + (p.why ? 1 + p.why * 13 : 0);
     x.eco = !E ? 42 : m.ep + m.top + m.hl + (p.sub ? p.sub * 14 + 2 : 0) + (x.ob ? x.ob + m.gap : 0) + m.g + m.gap;
     x.nw = !nw || !p.nw ? 0 : p.nw > 1 ? m.np + 15 + 2 * m.nr : 26; x.th = p.th > 1 ? m.th : 27; x.tw = m.cp + m.ct + p.tw * m.cr;
     x.fix = m.hero + x.eco + x.nw + x.th + x.tw + m.g0 * (4 + (x.nw ? 1 : 0)); return x; };
   const cap = Math.min(need, B.tall ? 7 : 5); let P, x, n = cap;
-  for (n = cap; n > 0 && !P; n -= 1) P = L.find(p => { x = size(p); return x.fix + x.sig(n) <= H; }); n += 1; if (!P) { P = L[L.length - 1]; x = size(P); n = Math.max(1, Math.floor((H - x.fix - 8) / x.p)); }
+  for (n = cap; n > 0 && !P; n -= 1) P = L.find(p => { x = size(p); return x.fix + x.sig(n) <= H && (p.why !== 1 || one); }); n += 1; if (!P) { P = L[L.length - 1]; x = size(P); n = Math.max(1, Math.floor((H - x.fix - 8) / x.p)); }
   // 남는 자리는 칸마다 조금씩 나누고, 어림이 어긋난 만큼만 신호 칸이 늘어난다
   const spare = Math.max(0, H - x.fix - x.sig(n)), cards = 4 + (x.nw ? 1 : 0), more = Math.min(5, spare * .7 / cards), pitch = x.p + Math.min(2, (spare - more * cards) * .6 / n);
   const g0 = x.g0, tight = P.d > 1; bigHero(w, st, B, !tight, x.hero); w.addSpacer(g0);
@@ -344,9 +360,9 @@ function full(w, st, B) {
   if (!E) { const r = row(e, 20); text(r, "옵션·경제 요약을 아직 받지 못했어요", 12, "sub"); r.addSpacer(); }
   else {
     const a = row(e, x.top); text(a, "옵션·경제" + (E.d ? " · " + E.d + " 미국 마감" : ""), tight ? 11 : 11.5, "sub", 5); a.addSpacer(); phase(E, O.eco)(a);
-    const z = Math.max(12, Math.min(15, 15 * (R - 1) / len(say, 15))), q = row(e, x.hl); text(q, say, tight ? Math.min(z, 13.5) : z, "ink", 7, .8); q.addSpacer();
+    const z = [15, 14.5, 14, 13.5, 13, 12.5, 12].find(v => len(say, v) <= R - 1) || 12, q = row(e, x.hl); text(q, say, tight ? Math.min(z, 13.5) : z, "ink", 7, .8); q.addSpacer();
     if (P.sub) { e.addSpacer(2); wrap(P.sub < sl ? short : E.p, 11.5, R, P.sub).forEach(t => { const v = row(e, 14); text(v, t, 11.5, "sub", 5); v.addSpacer(); }); }
-    if (x.ob) { e.addSpacer(x.gap); watch(e, E, x.ob, P.ob, P.why || 0, "well", (R - 47) / 2); } e.addSpacer(x.gap); gauges(e, E, R, x.g, 4, tight ? 15 : 16);
+    if (x.ob) { e.addSpacer(x.gap); watch(e, E, x.ob, P.ob, P.why || 0, "well", (R - 51) / 2); } e.addSpacer(x.gap); gauges(e, E, R, x.g, 4, tight ? 15 : 16);
   }
   e.addSpacer(); w.addSpacer(g0);
   // 뉴스
@@ -355,20 +371,20 @@ function full(w, st, B) {
     else { const r = row(t, 16); text(r, "늘어난 뉴스", 11, "sub", 5); r.addSpacer(7); text(r, many((nw.g || []).concat((nw.m || []).filter(y => !(nw.g || []).some(v => v[0] === y[0]))), R - len("늘어난 뉴스", 11) - 42, 12), 12, "ink", 5); r.addSpacer(); text(r, md(nw.d), 10.5, "faint", 5); }
     t.addSpacer(); w.addSpacer(g0); }
   // 미국·한국 주도 테마 좌우
-  const h = row(w, x.th + more, 0, "theme"), rw = (W - g0) / 2 - 20, fit = (z, t) => [th.us, th.kr].every(k => !k || !k[0] || (len("미국" + t, z - 1.5) + len(k[0][0], z) + len(k[0][1], z)) * .97 + 9 <= rw), zt = [12.5, 12, 11.5].find(z => fit(z, " 주도")) || [12.5, 12, 11.5, 11].find(z => fit(z, "")) || 11, long = fit(zt, " 주도");
-  [["미국", th.us], ["한국", th.kr]].forEach((k, i) => { if (i) h.addSpacer(g0); const t = tile(h, x.th + more, null, P.th > 1 ? 12 : 10), y = k[1] && k[1][0]; t.addSpacer();
-    if (P.th > 1) { const a = row(t, 15); text(a, k[0] + " 주도 테마", 11.5, "sub", 5); a.addSpacer(); const c = row(t, 18); text(c, y ? y[0] : "자료 없음", 13.5, y ? "ink" : "sub", 6, .7); c.addSpacer(4); c.addSpacer(); if (y) text(c, y[1], 13.5, sign(y[1]), 7, .9); }
+  const h = row(w, x.th + more, 0, "theme"), rw = (W - g0) / 2 - 24, fit = (z, t) => [th.us, th.kr].every(k => !k || !k[0] || (len("미국" + t, z - 1.5) + len(k[0][0], z) + len(k[0][1], z)) * .97 + 9 <= rw), zt = [12.5, 12, 11.5].find(z => fit(z, " 주도")) || [12.5, 12, 11.5, 11].find(z => fit(z, "")) || 11, long = fit(zt, " 주도");
+  [["미국", th.us], ["한국", th.kr]].forEach((k, i) => { if (i) h.addSpacer(g0); const t = tile(h, x.th + more, null, P.th > 1 ? T.px : 12), y = k[1] && k[1][0]; t.addSpacer();
+    if (P.th > 1) { const a = row(t, 15); text(a, k[0] + " 주도 테마", 11.5, "sub", 5); a.addSpacer(); const c = row(t, T.big ? 21 : 18); text(c, y ? y[0] : "자료 없음", 13.5, y ? "ink" : "sub", 6, .7); c.addSpacer(4); c.addSpacer(); if (y) text(c, y[1], 13.5, sign(y[1]), 7, .9); }
     else { const c = row(t, 17); text(c, k[0] + (long ? " 주도" : ""), zt - 1.5, "sub", 5); c.addSpacer(5); text(c, y ? y[0] : "자료 없음", zt, y ? "ink" : "sub", 6, .7); c.addSpacer(4); c.addSpacer(); if (y) text(c, y[1], zt, sign(y[1]), 7, .9); }
     t.addSpacer(); });
   w.addSpacer(g0);
   // AI 관찰 테마 | 모의 로봇(운영 · 백테스트)
-  const c = tile(w, x.tw + more), zz = x.z, ph = x.cr, top = x.ct, lw = Math.round((R - 21) / 2.3), rest = aiRest(A), pick = A ? (rest ? A.top : A.picks) || [] : []; c.addSpacer();
+  const c = tile(w, x.tw + more), cw = R < 270 ? 43 : T.big ? 51 : 46, zz = x.z, ph = x.cr, top = x.ct, lw = Math.round((R - 21) / (R < 270 ? 2.38 : 2.3)), rest = aiRest(A), pick = A ? (rest ? A.top : A.picks) || [] : []; c.addSpacer();
   const d = row(c, top + P.tw * ph), l = col(d, lw, top + P.tw * ph, "ai"); d.addSpacer(10); const bar = d.addStack(); bar.size = new Size(1, top + P.tw * ph); bar.backgroundColor = C("line"); bar.addSpacer(); d.addSpacer(10); const r = col(d, 0, top + P.tw * ph, "robot");
   const t1 = row(l, top); text(t1, rest ? "AI 관찰 테마" : "AI 이번 주 픽", 11.5, "sub", 5); t1.addSpacer(); text(t1, !A ? "자료 없음" : O.ai ? "이전 자료" : rest ? "관망" : pick.length + "개", 11, O.ai ? "cau" : rest ? "sub" : "blue", 6);
   for (let i = 0; i < P.tw; i++) { const q = row(l, ph); if (pick[i]) { const k = row(q, ph, 15); text(k, i + 1, zz, "blue", 7); k.addSpacer(); text(q, pick[i], zz, "ink", 5, .7); } q.addSpacer(); }
-  const t2 = row(r, top); text(t2, O.rb ? "로봇 · 이전 자료" : "모의 로봇", 11.5, O.rb ? "cau" : "sub", 5); t2.addSpacer(); if (b) { end(t2, top, 46, "운영", 10.5, "faint", 5); end(t2, top, 46, "백테스트", 10.5, "faint", 5); } else text(t2, "자료 없음", 11, "sub", 6);
-  const rb = b ? (b.list || []).slice(0, P.tw > 2 ? 2 : P.tw > 1 ? 1 : 1).map(q => [q.n, q.live, q.back]) : []; if (b && P.tw > 1) rb.push(["나스닥100", b.qlive, b.qback, 1]);
-  for (let i = 0; i < P.tw; i++) { const q = row(r, ph), k = rb[i]; if (k) text(q, k[0], zz, k[3] ? "sub" : "ink", 5, .7); q.addSpacer(); if (k) { end(q, ph, 46, pct(k[1]), 12, dir(k[1]), 6); end(q, ph, 46, pct(k[2], 0), 12, dir(k[2]), 6); } }
+  const t2 = row(r, top); text(t2, O.rb ? "로봇 · 이전 자료" : "모의 로봇", 11.5, O.rb ? "cau" : "sub", 5); t2.addSpacer(); if (b) { end(t2, top, cw, "운영", 10.5, "faint", 5); end(t2, top, cw, "백테스트", 10.5, "faint", 5); } else text(t2, "자료 없음", 11, "sub", 6);
+  const rb = b ? (b.list || []).slice(0, P.tw > 2 ? 2 : P.tw > 1 ? 1 : 1).map(q => [len(q.n, x.z) * .66 > R - 21 - lw - 2 * cw ? q.n.replace(/ ETF$/, "") : q.n, q.live, q.back]) : []; if (b && P.tw > 1) rb.push(["나스닥100", b.qlive, b.qback, 1]);
+  for (let i = 0; i < P.tw; i++) { const q = row(r, ph), k = rb[i]; if (k) text(q, k[0], zz, k[3] ? "sub" : "ink", 5, .7); q.addSpacer(); if (k) { end(q, ph, cw, pct(k[1]), 12, dir(k[1]), 6); end(q, ph, cw, pct(k[2], 0), 12, dir(k[2]), 6); } }
   c.addSpacer();
 }
 
@@ -388,7 +404,7 @@ function widget(st, k, f) {
   if (/^accessory/.test(f || "")) return lock(w, st, f);
   const z = size(f, st), P = 7, W = z.w - 2 * P; w.backgroundColor = C("box"); w.setPadding(P, P, P, P);
   if (!S) { w.url = link("get"); hero(w, st, { h: 40, rows: [[20, r => { text(r, "지금이니?", 14, "h_ink", 7); r.addSpacer(); }]] }); w.addSpacer(5); const c = tile(w, 0), r = row(c, 50), t = text(r, st.why && st.why !== "앱에서 받기" ? "자료를 받지 못했어요. 눌러서 다시 받기" : "눌러서 첫 자료 받기", 12.5, "sub"); t.lineLimit = 3; r.addSpacer(); }
-  else KINDS[k][0](w, st, { W, H: z.h - 2 * P, R: W - 26, f, tall: z.tall, gap: z.tall ? 6 : f === "small" || f === "medium" ? 5 : 4 });
+  else { T = k === "종합" ? TYPE[st.type] || TYPE.base : null; KINDS[k][0](w, st, { W, H: z.h - 2 * P, R: W - 2 * (T ? T.px : 13), f, tall: z.tall, gap: z.tall ? 6 : f === "small" || f === "medium" ? 5 : 4 }); T = null; }
   w.refreshAfterDate = new Date(st.fail ? Date.now() + 20 * 6e4 : Math.min(next(Date.now()), Date.now() + 3 * HOUR));
   return w;
 }
@@ -419,6 +435,14 @@ async function fit(st) {
   const e = st.seen, c = st.long == null ? 0 : st.long ? 2 : 1, i = await say("큰 위젯 크기 고르기", "지금: " + BIG[c] + (e ? "\n아이폰이 알려 준 크기: " + e : ""), BIG);
   if (i < 0) return; const s = load(); if (i) s.long = i === 2; else delete s.long; save(s); await say("저장했어요", "위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", []);
 }
+/** 종합 위젯의 글씨를 고른다. 위젯을 다시 붙이지 않고 글씨만 바뀐다 */
+async function letters(st) {
+  const k = Object.keys(TYPE), c = TYPE[st.type] ? st.type : "base", i = await say("종합 위젯 글씨 고르기", "지금: " + TYPE[c].n + "\n종합 위젯에만 적용돼요.", k.map(x => TYPE[x].n + " · " + TYPE[x].s));
+  if (i < 0) return; const s = load(); if (i) s.type = k[i]; else delete s.type; save(s);
+  if (await say("저장했어요", "홈 화면 위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", ["미리 보기"]) === 0) await show(s, "종합");
+}
+/** 앱 안의 미리보기는 늘 정사각형이라 모양도 일반 대형으로 맞춘다 */
+const show = (st, k) => widget(Object.assign({}, st, { long: false }), k, "large").presentLarge();
 async function shape(st) {
   if (st.long != null || st.sized || !/^large/.test(st.seen || "")) return;
   const i = await say("큰 위젯 크기를 골라 주세요", "아이폰이 정확한 크기를 알려 주지 않아요. 한 번만 물어봐요.", BIG.slice(1));
@@ -428,8 +452,8 @@ async function app() {
   const q = args.queryParameters || {}; if (!q.go || q.go === "get") await shape(load()); const st = load();
   if (q.go === "get" || (!q.go && !st.snap)) { if (!st.snap && !q.go && await say("지금이니? 위젯", "처음 한 번 자료를 받아요. 10초쯤 걸려요.", ["자료 받기"]) < 0) return; return void await get(true); }
   if (q.go) { await Promise.all([site(q.go, q.tk), refresh(false)]); return; }
-  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 가운데 하나를 적으세요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기"]));
-  if (i >= 0 && i < k.length) await widget(await refresh(false), k[i], "large").presentLarge(); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st);
+  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 가운데 하나를 적으세요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기", "종합 위젯 글씨 고르기"]));
+  if (i >= 0 && i < k.length) await show(await refresh(false), k[i]); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st); else if (i === k.length + 4) await letters(st);
 }
 if (config.runsInWidget) {
   const st = await refresh(false), f = config.widgetFamily || "long", z = Device.screenSize(), seen = (config.widgetFamily || "이름 없음") + " · " + Math.round(z.width) + "×" + Math.round(z.height);
