@@ -1603,7 +1603,7 @@ def main():
     # 기존 순위(사이트 앞설 테마) 대응
     SITE = {"반도체·GPU": "ai_semi", "반도체·메모리": "hbm", "광통신": "optical", "데이터센터": "datacenter", "빅테크": "bigtech",
             "소프트웨어": "software", "양자컴퓨팅": "quantum", "에너지·원전": "nuclear", "우주·UAM": "space", "암호화폐": "crypto",
-            "금융": "financials", "원자재·금": "gold", "원자재·유가": "oil", "경기방어": "staples", "헬스케어": "healthcare", "산업재": "industrials"}
+            "금융": "financials", "원자재·금": "gold", "원자재·구리": "copper", "원자재·유가": "oil", "경기방어": "staples", "헬스케어": "healthcare", "산업재": "industrials"}
     audit = None
     if a.audit and os.path.exists(a.audit):
         audit = json.load(open(a.audit))
