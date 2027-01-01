@@ -79,11 +79,13 @@ def rate(rows):
     a = [x for x in rows if x["r20"] is not None]; c = [x for x in rows if x["r60"] is not None]; pc = lambda n, m: round(100 * n / m, 1) if m else None
     return {"n20": len(a), "up20": pc(sum(x["r20"] > 0 for x in a), len(a)), "n60": len(c), "up60": pc(sum(x["r60"] > 0 for x in c), len(c)), "fall5": pc(sum(x["dd60"] < -5 for x in c), len(c)), "med60": round(float(np.median([x["r60"] for x in c])), 2) if c else None}
 
+def vins(old): return {x["k"]: x["vin"] for x in old.get("events", []) if x.get("vin")}
+
 def pack(J, sp, px, out):
     """화면용으로 줄인다. 제공처는 옛 공개본을 오래 두지 않으므로 한 번 확인한 '당시 값'은 지우지 않고 이어 간다."""
     import os
     old = json.load(open(out, encoding="utf-8")) if out and os.path.exists(out) else {}
-    keep = {x["k"]: x.get("vin") for x in old.get("events", [])}
+    keep = vins(old)
     for x in J["events"]: x["vin"] = keep.get(x["k"]) or x["vin"]
     seen = {(a["d"], a["p"]) for a in old.get("site", [])}; site = list(old.get("site", J["site"])); b = "backtest/market_banner.json"
     if old and os.path.exists(b):                                      # 사이트가 실제로 보여 준 값을 날짜와 함께 덧붙인다(고치지 않는다)
@@ -107,6 +109,7 @@ def today(): return str((D.datetime.now(D.timezone.utc) + D.timedelta(hours=9)).
 def main(out):
     import os, yfinance as yf
     first = not (out and os.path.exists(out))      # 옛 공개본은 처음 만들 때만 찾는다(다음부터는 저장해 둔 값을 이어 간다)
+    kept = {} if first else vins(json.load(open(out, encoding="utf-8")))
     cur = read(http(B + "gpr_files/data_gpr_daily_recent.xls")); q = gauges(cur); print("자료", cur.index[0].date(), cur.index[-1].date(), "게이지", q.index[0].date(), len(q))
     px = {k: yf.download(t, start="1994-01-01", auto_adjust=False, progress=False)["Close"].squeeze().dropna() for k, t in PX.items()}
     for k in px: px[k].index = pd.DatetimeIndex(px[k].index).tz_localize(None); px[k] = closed(px[k])
@@ -114,8 +117,8 @@ def main(out):
     ev = []
     for day, k, n in EV:
         pre = str(D.date.fromisoformat(day) - D.timedelta(days=1)); vd, vs = vintage(day) if first and day >= "2018" else (None, None)
-        x = {"day": day, "k": k, "n": n, "re": gauge(cur, pre), "vin": ({"pub": vd, **gauge(vs)} if vs is not None else None)}
-        if x["vin"]: x["re_same"] = gauge(cur, x["vin"]["d"])
+        x = {"day": day, "k": k, "n": n, "re": gauge(cur, pre), "vin": kept.get(k) or ({"pub": vd, **gauge(vs)} if vs is not None else None)}
+        if x["vin"]: x["re_same"] = gauge(cur, x["vin"]["d"])        # 이어 온 '당시 값'도 매번 같은 날로 다시 계산한다
         g = q[(q.index >= pd.Timestamp(day) - pd.Timedelta(days=60)) & (q.index <= pd.Timestamp(day) + pd.Timedelta(days=60))]; x["g"] = [[int((d - pd.Timestamp(day)).days), int(v)] for d, v in g.iloc[::3].items()]
         x["m"] = {a: react(s, day) for a, s in px.items()}; ev.append(x)
     sp = px["sp"]; ep = episodes(q, sp); mon = [after(sp, d) for d in pd.date_range(q.index[0], sp.index[-1], freq="W-MON")]
@@ -139,7 +142,7 @@ def selftest():
     s = pd.Series(np.arange(100.0, 100.0 + len(pd.bdate_range("2002-01-01", "2003-12-31"))), index=pd.bdate_range("2002-01-01", "2003-12-31"))
     r = react(s, "2003-01-04"); assert r["base"] == "2003-01-03" and r["r"][0] == round(100 / float(s["2003-01-03"]), 2) and r["path"][r["o"]] == 0 and r["dd"] == 0; assert react(s, "2003-12-31")["r"][1] is None
     e = [x for x in episodes(q, s) if x["d"].startswith("2003")]; assert e and pd.Timestamp(e[0]["known"]).weekday() == 0 and e[0]["known"] > e[0]["d"]
-    t = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-12-30", "2026-12-31"])); assert len(closed(t, "2026-12-31 07:20")) == 1 and len(closed(t, "2026-12-31 17:31")) == 2 and len(closed(t, "2027-01-01 02:00")) == 2; print("자체 시험 통과")
+    t = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-12-30", "2026-12-31"])); assert len(closed(t, "2026-12-31 07:20")) == 1 and len(closed(t, "2026-12-31 17:31")) == 2 and len(closed(t, "2027-01-01 02:00")) == 2; assert vins({"events": [{"k": "a", "vin": {"d": "x"}}, {"k": "b", "vin": None}, {"k": "c"}]}) == {"a": {"d": "x"}} and vins({}) == {}; print("자체 시험 통과")
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]

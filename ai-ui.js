@@ -137,7 +137,8 @@ html[data-theme="dark"] .ai-p{--ai-bg:var(--surface);--ai-sf:var(--surface2);--a
       if (!tipOn() || AI.open) return;
       if (document.body.classList.contains("fab-away")) return;
       if (typing() || Date.now() - busy < 900 || document.hidden || modal.classList.contains("on")) { if ((tries || 0) < 5) hint(key, (tries || 0) + 1); return; }
-      const k = typeof key === "function" ? key() : key; if (!k || Date.now() - (seen()[k] || 0) < AGAIN) return;
+      const k = typeof key === "function" ? key() : key; if (k === "econ" && document.querySelector("#wrSec .wb-in")) return;   /* 주간 브리핑 위에는 말풍선을 띄우지 않는다 */
+      if (!k || Date.now() - (seen()[k] || 0) < AGAIN) return;
       if (TIPS[k]) tipShow(k, K(TIPS[k][0], TIPS[k][1]), true, k); else { const q = ASK[k] && Qs[ASK[k][0]]; if (q) tipShow(k, K(q[0], q[1]), false, ASK[k][0]); }
     }, tries ? 900 : 550);
   }

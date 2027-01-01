@@ -18,6 +18,7 @@ on:
       - 'hint-ui.js'
       - 'weekly.js'
       - 'weekly-brief.js'
+      - 'weekly-more.js'
       - 'backtest/weekly/*.json'
       - 'backtest/theme_rel*.json'
       - 'help-ui.js'
@@ -70,6 +71,8 @@ on:
       - 'tools/test-weekly-journal.py'
       - 'tools/weekly-*.py'
       - 'tools/weekly-cases.js'
+      - 'tools/weekly-extra.js'
+      - 'tools/test-weekly-extra.py'
       - 'tools/test-alloc-ui.js'
       - 'tools/test-cart-ui.js'
       - 'tools/test-peak-ui.js'
@@ -206,8 +209,9 @@ jobs:
           python tools/test-weekly-report.py
           python tools/test-weekly-journal.py
           python tools/weekly-report.py check --repo .
+          python tools/test-weekly-extra.py
           export BROWSER; for BROWSER in chromium webkit; do echo "== $BROWSER"
-            for k in alert,text sec,top,ai,narrow ko,en brief bwide miss; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
+            for k in alert,text sec,top,ai,narrow ko,en brief,more bwide miss; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
             cat "$RUNNER_TEMP"/wk-*.log; [ $f = 0 ]
           done
       - name: 장바구니(하나만 펼침 · 메뉴 · 모의 계산 · 저장값 · 영어)
