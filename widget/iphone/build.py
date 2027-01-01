@@ -2,7 +2,7 @@
 """src.js + 갤럭시 위젯과 같은 읽기 코드(assets/head·read·go.js) → jigeumini.js(본체) · install.js(붙여 넣는 짧은 설치 코드) · 지금이니.scriptable(열면 바로 등록되는 파일)"""
 import json, os, re
 D = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(D, '../app/src/main/assets')
-V = '1.3.0'
+V = '1.3.1'
 UP = 'https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/claude/bear-market-winrate-analysis-2ysjph/widget/iphone/jigeumini.js'
 rd = lambda n: open(os.path.join(A, n), encoding='utf8').read()
 s = open(os.path.join(D, 'src.js'), encoding='utf8').read().replace('@@V@@', V).replace('@@UPDATE@@', UP)

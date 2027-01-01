@@ -1,10 +1,10 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: chart-line;
-/* 지금이니? 아이폰 위젯 1.3.0 — 무료 앱 Scriptable에서 돌아간다.
+/* 지금이니? 아이폰 위젯 1.3.1 — 무료 앱 Scriptable에서 돌아간다.
    사이트를 읽기만 한다. 신호를 여기서 다시 계산하지 않고, 사이트 코드가 계산한 값을 그대로 옮긴다. 보내는 것은 없다.
    위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) */
-const VERSION = "1.3.0", HOUR = 36e5;
+const VERSION = "1.3.1", HOUR = 36e5;
 const SITE = "https://shouldibuythis.github.io/stock-signals/", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/";
 const SMALL = RAW + "backtest/widget.json";   // 이 작은 파일이 있으면 이것만 받는다. 없으면 사이트를 숨은 창에서 연다
 const UPDATE = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/claude/bear-market-winrate-analysis-2ysjph/widget/iphone/jigeumini.js";
@@ -185,18 +185,20 @@ function gauges(box, E, W, h, n, big = 16) {
       const s = row(c, hi(10.5)); text(s, (g.s || "확인 필요") + (late && !fits ? " " + late : ""), 10.5, t[0], 6, .7); s.addSpacer(); c.addSpacer(); });
   }
 }
+/** 관찰 이름이 여럿이면 첫 이름과 나머지 수. 사이트 카드는 이름을 둘만 적고 나머지는 이유 글의 '외 N개'로 알려주므로 그 수도 더한다 */
+function firstOf(o) { const a = o.n, r = a.length - 1 + +((/외 (\d+)개/.exec(o.w || "") || [])[1] || 0); return a[0] + (r > 0 ? " 외 " + r : ""); }
 /** 긍정적·주의 관찰 카드 두 장. lines = 테마 이름 줄 수, why = 이유 줄 수 */
 function watch(box, E, h, lines, why, k = "well", w = 120) {
   const r = row(box, h, 0, "econ");
   if (!lines) {   // 글 길이에 맞춰 두 칸의 폭을 나눈다
-    const t = [E.up, E.dn].map(o => { const a = o && o.n || []; return a.length ? a[0] + (a.length > 1 ? " 외 " + (a.length - 1) : "") : "지금은 없어요"; }), n = t.map(x => len(x, 12) + 46), all = 2 * w + 26, a = Math.round(Math.max(76, Math.min(all - 76, n[0] + (all - n[0] - n[1]) / 2)));
+    const t = [E.up, E.dn].map(o => { const a = o && o.n || []; return a.length ? firstOf(o) : "지금은 없어요"; }), n = t.map(x => len(x, 12) + 46), all = 2 * w + 26, a = Math.round(Math.max(76, Math.min(all - 76, n[0] + (all - n[0] - n[1]) / 2)));
     [["긍정", "pos"], ["주의", "cau"]].forEach((o, i) => { if (i) r.addSpacer(6); const c = tile(r, h, null, 9, 0, k); if (!i) c.size = new Size(a, h); c.addSpacer(); const x = row(c, hi(12)); text(x, o[0], 11, o[1], 7); x.addSpacer(6); text(x, t[i], 12, "ink", 6, .7); x.addSpacer(); c.addSpacer(); }); return;
   }
   [["긍정적 관찰", E.up, "pos"], ["주의 관찰", E.dn, "cau"]].forEach((o, i) => { if (i) r.addSpacer(k === "well" ? 7 : 5); const c = tile(r, h, null, k === "well" ? (T ? T.px - 2 : 10) : 13, 0, k), a = o[1] && o[1].n || []; c.addSpacer();
     const x = row(c, hi(11)); text(x, o[0], 11, o[2], 7); x.addSpacer();
     if (!a.length) { const y = row(c, hi(12)); text(y, "지금은 없어요", 12, "sub"); y.addSpacer(); }
     else if (lines > 1) a.slice(0, 2).forEach(s => { const y = row(c, hi(12.5)); text(y, s, 12.5, "ink", 6); y.addSpacer(); });
-    else { const y = row(c, hi(12.5)); text(y, a[0] + (a.length > 1 ? " 외 " + (a.length - 1) : ""), 12.5, "ink", 6); y.addSpacer(); }
+    else { const y = row(c, hi(12.5)); text(y, firstOf(o[1]), 12.5, "ink", 6); y.addSpacer(); }
     if (why && o[1] && o[1].w) { c.addSpacer(1); wrap(o[1].w, 10.5, w, why).forEach(t => { const y = row(c, 13); text(y, t, 10.5, "faint", 4); y.addSpacer(); }); }
     c.addSpacer(); });
 }
