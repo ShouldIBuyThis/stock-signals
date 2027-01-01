@@ -20,7 +20,7 @@
     '네비우스': 'Nebius', '코어위브': 'CoreWeave', '아이렌': 'IREN', '아리스타네트웍스': 'Arista Networks', '시스코': 'Cisco',
     '마이크로소프트': 'Microsoft', '서비스나우': 'ServiceNow', '팔란티어': 'Palantir', '크라우드스트라이크': 'CrowdStrike',
     '스노우플레이크': 'Snowflake', '데이터독': 'Datadog', '클라우드플레어': 'Cloudflare', '앤트로픽': 'Anthropic',
-    '팔로알토네트웍스': 'Palo Alto Networks', '어플라이드옵토': 'Applied Optoelectronics', '코닝': 'Corning', '루멘텀': 'Lumentum',
+    '팔로알토네트웍스': 'Palo Alto Networks', '포티넷': 'Fortinet', '어플라이드옵토': 'Applied Optoelectronics', '코닝': 'Corning', '루멘텀': 'Lumentum',
     '시에나': 'Ciena', '크레도테크놀로지': 'Credo Technology', '코히런트': 'Coherent', 'KODEX 미국AI광통신네트워크': 'KODEX US AI Optical Network',
     '테슬라': 'Tesla', '포니AI': 'Pony AI', '컨스텔레이션에너지': 'Constellation Energy', '블룸에너지': 'Bloom Energy', 'GE버노바': 'GE Vernova',
     '이오스에너지': 'Eos Energy', 'AI전력인프라 ETF': 'AI Power Infrastructure ETF', 'TIGER 미국AI전력SMR': 'TIGER US AI Power SMR', '금광주 3x': 'Gold Miners 3x', '금 현물 ETF': 'Gold ETF',

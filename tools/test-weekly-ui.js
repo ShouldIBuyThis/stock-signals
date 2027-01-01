@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|sec|top|brief|more|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|fab|sec|top|brief|more|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -19,7 +19,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
   /* mode: fx=시험 발행본 · none=발행본 0건 · fail=목록 수신 실패 · part=목록에는 있는데 본문 수신 실패 */
   const open = async (o = {}) => {
-    const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, acceptDownloads: true, timezoneId: 'Asia/Seoul' }), p = await c.newPage(); p.er = []; p.rq = []; p.mode = o.mode || 'fx';
+    const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, acceptDownloads: true, timezoneId: o.tz || 'Asia/Seoul' }), p = await c.newPage(); p.er = []; p.rq = []; p.mode = o.mode || 'fx';
     p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });
     await p.route('**/*', r => {
       const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; p.rq.push(u); if (o.fg !== undefined && /fear_greed\.json/.test(u)) return o.fg ? r.fulfill({ json: { made: '', items: {}, cnn_days: o.fg }, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' }); const m = u.match(/(?:\/main\/|localhost:\d+\/)(backtest\/weekly\/[^?]*)/);
@@ -54,7 +54,26 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     p = await open(); await p.waitForSelector('#wrNew', { timeout: 20000 }); await p.mouse.click(12, 300); await p.waitForTimeout(80); ok('알림 — 다른 곳을 누르면 바로 사라짐', await p.evaluate(() => !document.getElementById('wrNew') && __n[1] - __n[0] < 2700)); await p.context().close();
     p = await open(); await p.waitForSelector('#wrNew', { timeout: 20000 }); await p.click('#wrNew'); await p.waitForSelector('#wrSec .wr-hl', { timeout: 30000 }); await p.waitForTimeout(2500);
     const g2 = await p.evaluate(() => ({ tab: state.tab, top: Math.round(document.getElementById('wrSec').getBoundingClientRect().top), h: innerHeight })); ok('알림 — 누르면 주간 리포트 자리로', g2.tab === 'econ' && g2.top > -40 && g2.top < g2.h * .6, JSON.stringify(g2)); await done(p, '알림 이동');
-    for (const [n, o] of [['발행본 없음', { mode: 'none' }], ['수신 실패', { mode: 'fail' }], ['이번 주 발행 전', { now: '2027-01-23T09:05:00+09:00' }], ['이미 봄', { ls: SEEN }]]) { p = await open(o); await p.waitForTimeout(6000); ok(`알림 — ${n}이면 아무것도 그리지 않음`, await p.evaluate(() => __n.length === 0 && !document.getElementById('wrNew')) && (n !== '이미 봄' || !p.rq.some(u => /weekly/.test(u)))); await p.context().close(); }
+    for (const [n, o] of [['발행본 없음', { mode: 'none' }], ['수신 실패', { mode: 'fail' }], ['이번 주 발행 전', { now: '2027-01-23T09:05:00+09:00' }], ['이미 봄', { ls: SEEN }]]) { p = await open(o); await p.waitForTimeout(6000); ok(`알림 — ${n}이면 아무것도 그리지 않음`, await p.evaluate(() => __n.length === 0 && !document.getElementById('wrNew')) && (n !== '이미 봄' || !p.rq.some(u => /weekly/.test(u) && !/weekly\/index\.json/.test(u)))); await p.context().close(); }
+  }
+
+  /* 1-2. 첫 화면 '주간 브리핑' 단추 — 한국시간 토·일에만, 이번 주 발행본이 기록에 있을 때만. 도움말 카드는 요일과 관계없이 */
+  if (on('fab')) {
+    const at = (p, w) => p.waitForFunction(v => document.getElementById('fabWeek').hidden !== v, w, { timeout: 6000 }).then(() => true, () => false), box = p => p.evaluate(() => { const q = s => { const e = document.querySelector(s), r = e && e.getBoundingClientRect(); return r && r.width ? [r.left, r.top, r.right, r.bottom] : null; }, a = q('#fabWeek'), hit = b => !!(a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]); return { a, t: document.getElementById('fabWeek').innerText.trim(), ai: hit(q('#fabAi')), top: hit(q('#fabTop')), tip: hit(q('.ai-tip')), in: a && a[0] >= 0 && a[2] <= innerWidth && a[3] <= innerHeight }; });
+    for (const w of [344, 390, 884, 1280]) { const p = await open({ ls: SEEN, w }); const v = await at(p, true); await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(300); const r = await box(p); ok(`단추 ${w}px — 토요일에 보임 · 화면 안 · AI 비서/▲와 안 겹침 · 작게(높이 44px 이하)`, v && r.in && !r.ai && !r.top && !r.tip && r.t === '주간 브리핑' && r.a[3] - r.a[1] <= 44 && r.a[2] - r.a[0] <= 150, JSON.stringify(r)); await done(p, `단추 ${w}`); }
+    let p = await open({ ls: SEEN }); await at(p, true); await p.click('#tabs [data-tab="all"]'); await p.waitForTimeout(300); const o1 = await p.evaluate(() => !document.getElementById('fabWeek').offsetWidth); await p.click('#tabs [data-tab="theme"]'); await p.waitForTimeout(300); ok('단추 — 첫 화면에서만', o1 && await p.evaluate(() => !!document.getElementById('fabWeek').offsetWidth));
+    await p.click('#fabWeek'); ok('단추 — 한 번 누르면 최신 브리핑', await p.waitForFunction(i => { const d = document.querySelector('#wrDlg .wr-bd'); return d && d.dataset.wrid === i; }, ID, { timeout: 8000 }).then(() => true, () => false)); await done(p, '단추 누름');
+    p = await open({ ls: SEEN, now: '2027-01-17T23:58:00+09:00' }); const s1 = await at(p, true); await p.clock.fastForward(130000); ok('단추 — 일요일에 보이고 월요일 0시에 사라짐', s1 && await at(p, false)); await done(p, '단추 일→월');
+    for (const [n, o, v] of [['월요일 0시 1분', { now: '2027-01-18T00:01:00+09:00' }, 0], ['수요일', { now: '2027-01-20T12:00:00+09:00' }, 0], ['금요일 조기 발행', { now: '2027-01-15T23:50:00+09:00' }, 0], ['토요일 발행 전', { now: '2027-01-16T08:00:00+09:00' }, 0], ['이번 주 발행본이 없는 토요일(지난주 것만 있음)', { now: '2027-01-23T10:00:00+09:00' }, 0], ['발행 기록 수신 실패', { mode: 'fail' }, 0], ['기기 시계가 미국(금요일 저녁)이어도 한국 토요일', { tz: 'America/New_York' }, 1]]) {
+      p = await open({ ls: SEEN, ...o }); await p.waitForTimeout(1500); const h = await p.evaluate(() => document.getElementById('fabWeek').hidden); ok(`단추 — ${n}: ${v ? '보임' : '숨김'}`, h === !v && (v || !/요일 0시|수요일|금요일/.test(n) || !p.rq.some(u => /weekly/.test(u)))); await done(p, n); }
+    for (const [n, o, id, past] of [['수요일', { now: '2027-01-20T12:00:00+09:00' }, ID, 2], ['금요일 조기 발행', { now: '2027-01-01T12:00:00+09:00', mode: 'real' }, 'wr-2027-01-02', 0]]) {
+      p = await open({ ls: SEEN, ...o }); await p.click('#tabs [data-tab="help"]'); await p.waitForSelector('.hx-wk', { timeout: 15000 }); await p.waitForFunction(() => /발행$/.test(document.getElementById('hxWkS').textContent) && /주 · /.test(document.getElementById('hxWkS').textContent), null, { timeout: 8000 });
+      const c = await p.evaluate(() => ({ t: document.querySelector('.hx-wk').innerText.replace(/\s+/g, ' '), n: [...document.querySelectorAll('.hx-wk li button')].map(b => b.dataset.hxWeek), h: [...document.querySelectorAll('.hx-wk button')].every(b => b.offsetHeight >= 44), y: document.querySelector('.hx-wk').getBoundingClientRect().top + scrollY, w: document.documentElement.scrollWidth <= innerWidth }));
+      ok(`도움말 카드(${n}) — 발행일·단추 둘·지난 리포트 ${past}건`, /최신 브리핑 읽기 →/.test(c.t) && /지난 리포트 →/.test(c.t) && c.n.length === past && c.h && c.w && c.y < 844, JSON.stringify(c));
+      await p.click('.hx-wk [data-hx-week="new"]'); ok(`도움말 카드(${n}) — 최신이 바로 열림`, await p.waitForFunction(i => { const d = document.querySelector('#wrDlg .wr-bd'); return d && d.dataset.wrid === i; }, id, { timeout: 8000 }).then(() => true, () => false));
+      if (past) { await p.evaluate(() => WR.close()); await p.click('.hx-wk li button'); ok('도움말 카드 — 지난 리포트도 한 번에 열림', await p.waitForFunction(i => { const d = document.querySelector('#wrDlg .wr-bd'); return d && d.dataset.wrid === i; }, c.n[0], { timeout: 8000 }).then(() => true, () => false)); }
+      await done(p, `도움말 카드 ${n}`);
+    }
   }
 
   /* 2. 옵션·경제 구간 — 뒤에서 두 번째, 그래프 = 저장된 순위, 유형·기간, 접이식, 폭 */
@@ -81,7 +100,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       /* 발행 목록: 들어오면 카드가 바로 보이고, 카드 어디를 눌러도 원본이 열린다 */
       await p.click('#wrSec [data-wr="arch"]'); await p.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 }); const ar = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-ar [data-wr]')].map(x => x.dataset.wr.slice(5))); ok('보관함 — 실제 발행분만 최신순', ar.join() === 'wr-2027-01-16,wr-2027-01-09,wr-2027-01-02', ar.join());
       const cd = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-ac')].map(c => ({ t: c.innerText.replace(/\s+/g, ' ').trim(), b: c.querySelectorAll('button').length, h: c.querySelector('button').offsetHeight, w: c.offsetWidth }))), HD = ['wr-2027-01-16', 'wr-2027-01-09', 'wr-2027-01-02'].map(i => JSON.parse(fs.readFileSync(path.join(FX, i + '.json'))).brief.week.say.k);
-      ok('목록 — 카드마다 발행일·주차·그 주 한 줄·브리핑 읽기 →', cd.length === 3 && cd.every((c, i) => /\d+월 \d+일\([일월화수목금토]\) 발행/.test(c.t) && /\d{4}년 \d+월 \d주/.test(c.t) && c.t.includes(HD[i]) && /브리핑 읽기 →$/.test(c.t) && c.b === 1 && c.h >= 44), cd.map(c => `단추 ${c.b}개 ${c.h}px 끝 '${c.t.slice(-12)}'`).join(' | '));
+      ok('목록 — 카드마다 발행일·주차·그 주 한 줄·리포트 보기 →', cd.length === 3 && cd.every((c, i) => /\d+월 \d+일\([일월화수목금토]\) 발행/.test(c.t) && /\d{4}년 \d+월 \d주/.test(c.t) && c.t.includes(HD[i]) && /리포트 보기 →$/.test(c.t) && c.b === 1 && c.h >= 44), cd.map(c => `단추 ${c.b}개 ${c.h}px 끝 '${c.t.slice(-12)}'`).join(' | '));
       ok('목록 — 최신 표시는 맨 앞 하나만', cd.map(c => /^최신/.test(c.t)).join() === 'true,false,false' && await p.evaluate(() => document.querySelectorAll('#wrDlg .wr-ac.top').length === 1));
       const ls = await p.evaluate(() => { const d = document.querySelector('#wrDlg .wr-bd'), c = [...d.querySelectorAll('.wr-ac')].pop().getBoundingClientRect(), s = d.querySelector('.wr-aih').getBoundingClientRect(); return { mon: d.querySelectorAll('.wr-mo').length, sel: d.querySelectorAll('select').length, gap: Math.round(s.top - c.bottom), full: Math.round(s.width) === d.clientWidth, in: !d.querySelector('.wr-ar .wr-pt'), tb: !!d.querySelector('.wr-aih table'), over: d.scrollWidth - d.clientWidth }; });
       ok('목록 — 빈 달 단추 없음 · 한 달뿐이면 기간 고르기도 없음 · 성과 추적은 아래 따로', !ls.mon && !ls.sel && ls.gap >= 24 && ls.full && ls.in && ls.tb && ls.over <= 0, JSON.stringify(ls));
@@ -196,8 +215,8 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     r = await ask('1월 주간 리포트 보여줘'); ok('비서 — 월별 목록 최신순', r.li.join() === 'wr-2027-01-16,wr-2027-01-09,wr-2027-01-02', r.t.slice(0, 60));
     r = await ask('8월 주간 리포트 보여줘'); ok('비서 — 기록 없는 달은 없다고 안내', !r.li.some(x => /-08-/.test(x)) && /없/.test(r.t), r.t.slice(0, 80));
     await done(p, '비서');
-    const h = await open({ ls: SEEN }); await h.click('#tabs [data-tab="help"]'); await h.waitForSelector('[data-hx-week]', { timeout: 15000 }); ok('도움말 — 맨 마지막 줄', await h.evaluate(() => { const k = [...document.querySelector('.hx-sh').children]; return k[k.length - 1].hasAttribute('data-hx-week') && /매주 토요일 발행/.test(k[k.length - 1].innerText); }));
-    await h.click('[data-hx-week]'); await h.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 }); ok('도움말 — 누르면 발행 목록', true); await done(h, '도움말');
+    const h = await open({ ls: SEEN }); await h.click('#tabs [data-tab="help"]'); await h.waitForSelector('[data-hx-week]', { timeout: 15000 }); ok('도움말 — 주간 브리핑 카드', await h.evaluate(() => /주간 브리핑/.test(document.querySelector('.hx-wk').innerText)));
+    await h.click('[data-hx-week="list"]'); await h.waitForSelector('#wrDlg .wr-ar', { timeout: 8000 }); ok('도움말 — 누르면 발행 목록', true); await done(h, '도움말');
   }
 
   /* 4. 배지 말풍선 — 실제 값, 하나만, 화면 안, 3초, 바깥 누름 */
