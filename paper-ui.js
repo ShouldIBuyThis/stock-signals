@@ -427,5 +427,5 @@
     if (q("[data-po-exp]")) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(load())], { type: "application/json" })); a.download = "paper-orders" + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   }
   document.addEventListener("change", e => { if (W && W.contains(e.target)) imp(e); });
-  window.PAPER = { open: start, list: list, mount: mount, close: close, news: news, count: () => load().o.filter(o => !o.hid).length, score: score, tickOf: tickOf, down: down, costOf: costOf, isOpen: () => !!W, _db: () => load(), _view: view, _fill: fillBy };
+  window.PAPER = { open: start, list: list, mount: mount, close: close, news: news, count: () => load().o.filter(o => !o.hid).length, score: score, tickOf: tickOf, down: down, costOf: costOf, isOpen: () => !!W, _db: () => load(), _view: view, _fill: fillBy, _shelf: shelf };
 })();

@@ -30,6 +30,8 @@ on:
       - 'paper-ui.js'
       - 'cart-ui.js'
       - 'peak-ui.js'
+      - 'hold-ui.js'
+      - 'backtest/hold-table.json'
       - 'ai-ui.js'
       - 'ai-data.js'
       - 'brief-ui.js'
@@ -100,6 +102,9 @@ on:
       - 'tools/liquidity-research.py'
       - 'tools/econ-daily.py'
       - 'tools/ai-worker-test.mjs'
+      - 'tools/hold-table.py'
+      - 'tools/test-hold-table.py'
+      - 'tools/test-hold-ui.js'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
   workflow_dispatch:
@@ -245,6 +250,12 @@ jobs:
           BROWSER=webkit node tools/test-peak-ui.js
           node tools/test-opex-ui.js
           BROWSER=webkit node tools/test-opex-ui.js
+      - name: 보유 전략(종류별 자기 묶음 통계만 · 검증 통과 0 표시 · 쉬운 판단 표시 · 입력은 기기 안 · 영어 · 주간 갱신 도구)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/test-hold-table.py
+          node tools/test-hold-ui.js
+          BROWSER=webkit node tools/test-hold-ui.js
       - name: AI 비서(말풍선 · 답변 · 영어 · Gemini 동의·숫자 대조·자동 전환 · 중계 서버 한도 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |
