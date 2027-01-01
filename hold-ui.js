@@ -253,6 +253,12 @@
     if (!W || !V.avg) return; const b = W.querySelector(".hs-b"), m = W.querySelector(".hs-mn"), s = W.querySelector("#hsSim"); if (!b || !m || !s || wide()) return; const T = b.getBoundingClientRect().top, h = F.mh ? 0 : (F.mz ? 200 : 120) + 17, on = chartBox.getBoundingClientRect().bottom < T + 60 && s.getBoundingClientRect().bottom > T + 250;
     if (m.classList.contains("on") !== on) { m.classList.toggle("on", on); mini(); } s.style.setProperty("--sm", on ? h + 12 + "px" : "12px");
   }
+  /* 사파리는 초점이 갈 때 scroll-margin을 따르지 않는다 → 작은 그래프에 가린 만큼 직접 내려 준다(누른 버튼은 움직이지 않게 :focus-visible일 때만) */
+  function see(e) {
+    const i = e.target; if (!i.closest || !i.closest("#hsSim")) return; try { if (!i.matches(":focus-visible")) return; } catch (x) { }
+    const go = () => { const b = W && W.querySelector(".hs-b"), m = W && W.querySelector(".hs-mn.on>div"); if (!b || !m || !i.isConnected || document.activeElement !== i) return; const d = m.getBoundingClientRect().bottom + 12 - i.getBoundingClientRect().top; if (m.offsetHeight && d > 0 && i.getBoundingClientRect().bottom > b.getBoundingClientRect().top) { b.scrollTop -= d; pin(); } };
+    go(); requestAnimationFrame(go); setTimeout(go, 320);
+  }
   function soft(skip) { const o = W.querySelector("[data-out]"); if (o) o.innerHTML = outHtml(); [["p", inNum(F.p)], ["n", nf(F.n)]].forEach(a => { const i = W.querySelector(`[data-sn="${a[0]}"]`); if (i && skip !== a[0]) i.value = a[1]; }); const r = W.querySelector('[data-sr="n"]'); if (r) r.max = Math.max(2, maxN()); draw(); }
   function choose(k) { const c = cand().find(x => x.k === k); if (!c) return; F.p = c.v; F.src = c.k; F.n = Math.min(F.n, maxN()); soft(); }
   function hit(svg, e) {
@@ -282,7 +288,7 @@
   async function open(t) {
     try { await poLoad(); } catch (e) { toast(K("불러오지 못했어요. 잠시 뒤 다시 눌러 주세요", "Could not load. Try again shortly")); return; } V = build(t); if (!V) { toast(K("이 종목은 가격 자료가 부족해요", "Not enough price data for this stock")); return; } const p = load().p[t] || {}; V.avg = p.a || null; V.q = p.q || null; F = { h: 252, g: "수익", bud: "", risk: "", op: {}, avgT: p.a ? inNum(p.a) : "", qT: p.q ? String(p.q) : "", m: "add" }; if (V.avg) setMode("add", "low", 50); DG = diag(V); back = document.activeElement; if (W) W.remove();
     W = document.createElement("div"); W.className = "hsw cx" + (EN ? " en" : ""); W.setAttribute("role", "dialog"); W.setAttribute("aria-modal", "true"); W.setAttribute("aria-labelledby", "hsT"); W.innerHTML = `<div class="hs-h"></div><div class="hs-b"></div>`; document.body.appendChild(W); document.documentElement.style.overflow = "hidden";
-    W.addEventListener("click", click); W.addEventListener("input", input); W.querySelector(".hs-b").addEventListener("scroll", pin, { passive: true }); W.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.k) return; F.op[d.dataset.k] = d.open; if (d.open && d.dataset.k === "map") draw(); if (d.open && d.dataset.k === "diag") more(); }, true);
+    W.addEventListener("click", click); W.addEventListener("input", input); W.addEventListener("focusin", see); W.querySelector(".hs-b").addEventListener("scroll", pin, { passive: true }); W.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.k) return; F.op[d.dataset.k] = d.open; if (d.open && d.dataset.k === "map") draw(); if (d.open && d.dataset.k === "diag") more(); }, true);
     paint(); W.querySelector("#hsT").focus({ preventScroll: true }); if (!TB) table().then(j => { if (!W) return; if (!j) F.tbFail = 1; if (V.avg && !F.ed) paint(); });
   }
   /* 옵션·실물경제·긴장도·뉴스는 자세히 볼 때만 받는다 */
