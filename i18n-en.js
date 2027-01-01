@@ -412,6 +412,7 @@
     '이 테마 종목 보기': "View this theme's stocks", '🗂 테마별 종목': '🗂 Stocks by theme', '🗂 관심종목 테마별': '🗂 Watchlist by theme',
     '구성 종목': 'Constituents', '구성 자료 없음': 'No constituent data', '계산 종목 수 · 데이터 신뢰도': 'Stocks computed · data reliability',
     '9종목 · 높음': '{} stocks · high', '4종목 · 보통': '{} stocks · medium', '3종목 · 낮음': '{} stocks · low', '2종목 · 낮음': '{} stocks · low',
+    '보유 3종목 · 누르면 상세 카드로 이동': '{} holdings · tap to open the stock card',
     '3종목 · 누르면 상세보기': '{} stocks · tap for details', '테마 평균 = 미국 상장 · 레버리지 아닌 구성종목 동일가중. 데이터 신뢰도 = 계산 종목 5개↑ 높음 · 3~4개 보통 · 2개 낮음. 테마 분류는 지금 관심종목 기준이라 과거 성적이 부풀 수 있어요. 과거 통계일 뿐 예언이 아니에요 · 종목 점수·등급에는 쓰지 않아요 · 투자 권유가 아닙니다.': 'Theme average = US-listed, non-leveraged constituents, equal-weighted. Data reliability = {}+ stocks high · {}–{} medium · {} low. Themes are classified by the current watchlist, so past results may be inflated. Past statistics, not a prophecy · not used for stock scores or grades · not investment advice.',
     '— 2025-12-19 ~ 2026-09-09 · 180거래일 백테스트': '— {}{}{} ~ {}{}{} · {}-trading-day backtest',
     /* 52주 신고가·신저가 */

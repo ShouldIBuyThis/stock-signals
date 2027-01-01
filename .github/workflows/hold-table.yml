@@ -1,0 +1,69 @@
+name: 보유 전략 통계 주간 갱신
+
+# 내 보유종목 '보유 전략' 화면이 읽는 과거 통계(backtest/hold-table.json)를 일주일에 한 번 다시 센다. 계산은 tools/hold-table.py 하나가 한다.
+# 시각: 일요일 새벽 3시 17분(한국시간) · 못 돌았으면 같은 날 낮 12시 43분에 한 번 더. 예약이 몇 시간 늦게 와도 월요일 새벽 4시 전이면 돌고, 그 뒤면 건너뛴다.
+#   → 국장·미장 갱신(월~금 16:10 · 화~토 07:15)이나 장중과 겹치지 않는다. 같은 주의 표가 이미 있으면 첫 단계에서 끝난다.
+# 자료: 야후 일봉(무료) · 공개 저장소 러너(무료). 가격 원본은 저장하지 않고 비율만 남긴다.
+# 실패하거나 새 표가 이전 표와 너무 다르면 아무것도 올리지 않는다 → 화면은 이전 표와 그 날짜를 그대로 보여 준다.
+# 올리는 파일은 backtest/hold-table.json 하나뿐이다. signals.json·history/·산식·로봇은 읽지도 고치지도 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '예행연습 — 만들기만 하고 올리지 않음'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 3 * * 0'
+      timezone: 'Asia/Seoul'
+    - cron: '43 12 * * 0'
+      timezone: 'Asia/Seoul'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hold-table-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy exchange_calendars
+      - name: 돌려도 되는 시각인지 확인
+        id: gate
+        run: python tools/hold-table.py --gate ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      - name: 계산 도구 시험
+        if: steps.gate.outputs.go == '1'
+        run: python tools/test-hold-table.py
+      - name: 받기 · 계산 · 이전 표와 대조
+        if: steps.gate.outputs.go == '1'
+        timeout-minutes: 60
+        run: python tools/hold-table.py --old backtest/hold-table.json --out "$RUNNER_TEMP/hold-table.json"
+      - name: 표 하나만 커밋
+        if: steps.gate.outputs.go == '1' && github.event.inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"; F=backtest/hold-table.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR"
+            git switch -q -f -C hold-out "origin/$BR"
+            cp "$RUNNER_TEMP/hold-table.json" "$F"
+            git add backtest/hold-table.json
+            if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+            if [ "$(git diff --cached --name-only)" != "$F" ]; then echo "::error::예상하지 못한 파일이 바뀜 — 멈춤"; exit 1; fi
+            git commit -q -m "auto: 보유 전략 통계 갱신 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
