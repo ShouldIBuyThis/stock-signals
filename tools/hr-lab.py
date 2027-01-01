@@ -120,7 +120,7 @@ def one(t):
     with np.errstate(all="ignore"): od = np.nan_to_num((O <= pc * (1 - lm)).astype(float)).astype(bool)
     W = {"o": O[j], "h": H[j], "l": Lo[j], "c": C[j], "tv": tv[:, :M], "tk": tk[i], "cb": cb[j], "cs": cs[j], "dv": np.where(inb, dv[j], 0), "od": od[j]}
     b = np.minimum(np.searchsorted(xd, day[j], side="right") - 1, len(xd) - 1); same = xd[b] == day[j]; IX = {"o": np.where(same, ix["O"][b], ix["C"][b]), "c": ix["C"][b]}
-    D["sok"] = np.stack([(i + q < n) & (bad[np.minimum(i + q, n - 1)] == bad[i]) for q in HS], 1); hq = np.array(HS) - 1; cl = pd.Series(C); D["o1"] = O[j[:, 0]] / C0; D["c1"] = np.stack([cb[j[:, 0]], cs[j[:, 0]]], 1); D["cend"] = (C[j[:, hq]] / C0[:, None]).astype(np.float64); D["csend"] = cs[j[:, hq]]; D["dsum"] = (np.cumsum(W["dv"], 1)[:, hq] / C0[:, None])
+    D["sok"] = np.stack([(i + q < n) & (bad[np.minimum(i + q, n - 1)] == bad[i]) for q in HS], 1); hq = np.array(HS) - 1; cl = pd.Series(C); D["o1"] = O[j[:, 0]] / C0; D["c1"] = np.stack([cb[j[:, 0]], cs[j[:, 0]]], 1); D["cend"] = (C[j[:, hq]] / C0[:, None]).astype(np.float64); D["csend"] = cs[j[:, hq]]; D["d0"] = W["dv"][:, 0] / C0; D["dsum"] = (np.cumsum(W["dv"], 1)[:, hq] / C0[:, None])
     for v, w in (("", (20, 60, 120)), ("|이웃", (40, 90, 180))):
         lv = levels(z, i, V, w); bk = cl.rolling(w[1]).min().shift(1).to_numpy(); lv["brk"] = np.where(inb, bk[j], -1); D["sok" + v] = D["sok"] & np.isfinite(lv["atr"])[:, None] & np.isfinite(lv["low2"])[:, None] & np.isfinite(lv["hi120"])[:, None]
         for w_ in WAYS:

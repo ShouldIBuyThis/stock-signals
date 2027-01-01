@@ -128,8 +128,8 @@ def cvar(x): k = max(1, int(np.ceil(len(x) * .05))); return float(np.sort(x)[:k]
 
 
 def control(E, i, h, q, mult=1.):
-    """처음부터 평균 비중 q만큼만 들고 가만히 있는 계좌의 수익."""
-    a = E["cend"][i, h]; cs = E["csend"][i, h] * mult; o = E["o1"][i]; cb1, cs1 = E["c1"][i, 0] * mult, E["c1"][i, 1] * mult; g = q * (a * (1 - cs) + E["dsum"][i, h]); return (g + np.where(q < 1, (1 - q) * o * (1 - cs1), -(q - 1) * o * (1 + cb1)) + CASH) / (1 + CASH) - 1
+    """처음부터 평균 비중 q만큼만 들고 가만히 있는 계좌의 수익. 다음 날 시가에 비중을 바꾸므로 그날 배당락 몫(d0)은 비중과 상관없이 한 주치를 받는다."""
+    a = E["cend"][i, h]; cs = E["csend"][i, h] * mult; o = E["o1"][i]; cb1, cs1 = E["c1"][i, 0] * mult, E["c1"][i, 1] * mult; d0 = E["d0"][i]; g = q * (a * (1 - cs) + E["dsum"][i, h] - d0) + d0; return (g + np.where(q < 1, (1 - q) * o * (1 - cs1), -(q - 1) * o * (1 + cb1)) + CASH) / (1 + CASH) - 1
 
 
 def ways(E):
@@ -200,7 +200,10 @@ def selftest():
     r = np.random.default_rng(1); ok("묶음 재추출: 확실한 차이", boot(r.normal(1, .5, 100), 4, False) < .001); p = np.array([boot(r.normal(0, 1, 100), 4, False, 1000, k) for k in range(300)]); ok(f"묶음 재추출: 차이 없음 → 5% 안팎({(p < .05).mean():.3f})", .02 < (p < .05).mean() < .11)
     for L in (4, 13): e = r.normal(size=(3000, 119 + L)); c = np.cumsum(e, 1); q = c[:, L:] - c[:, :-L]; w = np.array([rob((x - x.mean()) / 119, x.mean(), L) for x in q]); ok(f"창이 겹쳐도 가짜 합격이 안 는다(묶음 {L}: 5% → {(w < .05).mean():.3f}, 1% → {(w < .01).mean():.3f})", (w < .05).mean() < .07 and (w < .01).mean() < .018)
     ok("빈 달은 세지 않는다", abs(boot(np.r_[r.normal(1, .1, 40), np.full(10, np.nan)], 3, True)) < .001); ok("Holm 손계산", np.allclose(holm([.01, .04, .03]), [.03, .06, .06])); ok("나쁜 5%", abs(cvar(np.arange(100.)) - 2) < 1e-9)
-    E = {"cend": np.array([[1.2]]), "csend": np.array([[.002]]), "o1": np.array([1.01]), "c1": np.array([[.001, .002]]), "dsum": np.array([[.01]])}; ok("비중 1은 그대로 보유와 같다", np.allclose(control(E, np.array([0]), 0, 1.), (1.2 * .998 + .01 + .5) / 1.5 - 1)); ok("비중 0.5", np.allclose(control(E, np.array([0]), 0, .5), (.5 * (1.2 * .998 + .01) + .5 * 1.01 * .998 + .5) / 1.5 - 1)); ok("비중 1.2", np.allclose(control(E, np.array([0]), 0, 1.2), (1.2 * (1.2 * .998 + .01) - .2 * 1.01 * 1.001 + .5) / 1.5 - 1)); print("실패", bad); return bad
+    E = {"cend": np.array([[1.2]]), "csend": np.array([[.002]]), "o1": np.array([1.01]), "c1": np.array([[.001, .002]]), "dsum": np.array([[.01]]), "d0": np.array([.004])}; ok("비중 1은 그대로 보유와 같다", np.allclose(control(E, np.array([0]), 0, 1.), (1.2 * .998 + .01 + .5) / 1.5 - 1)); ok("비중 0.5", np.allclose(control(E, np.array([0]), 0, .5), (.5 * (1.2 * .998 + .006) + .004 + .5 * 1.01 * .998 + .5) / 1.5 - 1)); ok("비중 1.2", np.allclose(control(E, np.array([0]), 0, 1.2), (1.2 * (1.2 * .998 + .006) + .004 - .2 * 1.01 * 1.001 + .5) / 1.5 - 1)); n, M = 40, 21; c = 100 * np.exp(np.cumsum(r.normal(0, .03, (n, M)), 1)); o = c * 1.001; dv = np.zeros((n, M)); dv[:, 0] = .7; dv[:, 9] = .4; W = {"o": o, "h": c * 1.01, "l": c * .99, "c": c, "tv": np.ones((n, M), bool), "tk": np.full(n, .01), "cb": np.full((n, M), .001), "cs": np.full((n, M), .002), "dv": dv, "od": np.zeros((n, M), bool)}; C0 = np.full(n, 100.)
+    lv = {k: np.full(n, x) for k, x in (("low1", 1.), ("low2", .5), ("hi20", 1e6), ("hi60", 1e6), ("hi120", 1e6), ("atr", 3.))}; lv["brk"] = np.full((n, M), 1.); E = {"cend": c[:, -1:] / 100, "csend": W["cs"][:, -1:], "o1": o[:, 0] / 100, "c1": np.stack([W["cb"][:, 0], W["cs"][:, 0]], 1), "dsum": dv.sum(1, keepdims=True) / 100, "d0": dv[:, 0] / 100}
+    for w, q in (("그대로 보유", 1.), ("절반 축소", .5), ("전량 정리", 0.)): Q, K, _ = R.account(W, C0, w, lv); ok(f"다음 날 배당락이 있어도 비교 계좌와 같다: {w}", np.allclose((Q[:, -1] * c[:, -1] * (1 - .002) + K[:, -1]) / 150 - 1, control(E, np.arange(n), 0, q)))
+    print("실패", bad); return bad
 
 
 if __name__ == "__main__":
