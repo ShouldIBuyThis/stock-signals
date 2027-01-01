@@ -81,7 +81,7 @@
 .rl .dc{margin-top:12px}.rl .dc td small{display:block;font-size:13px;color:var(--sub)}.rl .dc td small.up{color:var(--up)}.rl .dc td small.dn{color:var(--dn)}.rl .dc td,.rl .dc th{white-space:nowrap}
 .rl .yr button{padding:0 11px}.rl .cp{gap:5px}@container rl (max-width:400px){.rl .cp{justify-content:space-between}.rl .cp button{padding:0 8px}}@container rl (max-width:345px){.rl .cp button{padding:0 5px;font-size:13px}.rl .ac .k4{grid-template-columns:repeat(4,auto)}.rl .dc{font-size:13px}.rl .dc td,.rl .dc th{padding-left:5px}.rl .dc th:first-child,.rl .dc td:first-child{padding-left:0}}
 .rl .m3 dd,.rl .m3 dt{white-space:nowrap}
-.rl .kw{display:block;font-style:normal;font-size:12px;line-height:1.35;font-weight:400;color:var(--sub);white-space:nowrap;letter-spacing:-.2px}.rl .ac .a1 .kw{display:inline;font-size:13.5px}.rl td .kw,.rl th .kw{font-size:11px;letter-spacing:-.4px}.rl svg text.kw{font-size:10.5px}
+.rl .kw{display:block;font-style:normal;font-size:12px;line-height:1.35;font-weight:400;color:var(--sub);white-space:nowrap;letter-spacing:-.2px}.rl .ac .a1 .kw{display:inline;font-size:13.5px}.rl td .kw,.rl th .kw{font-size:11px;letter-spacing:-.4px}.rl svg text.kw{letter-spacing:-.05em;font-size:12px}
 /* 목록의 묶음: 장기 투자 성적 / 단타·스윙 기간 대결 / 새 교집합 로봇 */
 .rl .sec{border-top:1px solid var(--ln);margin-top:10px}.rl .sec+.sec{margin-top:0}
 .rl .sec>summary{display:flex;align-items:center;min-height:62px;padding:8px 0}

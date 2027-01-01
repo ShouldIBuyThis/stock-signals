@@ -262,9 +262,19 @@ const RobotLog = (() => {
       <div class="sg tabs" role="tablist">${ks.map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${T[k][0]}</button>`).join('')}</div><section role="tabpanel">${T[S.tab][1](b)}</section>
       <h3>AI 비서에게 물어보기</h3><div class="qs">${asks(b).map(a => `<button type="button" data-ask="${a[0]}">${esc(a[1])}</button>`).join('')}</div>`;
     }
+    /* 실험실 카드에서 부르는 조각. 내용은 모두 위의 기존 함수가 만든다 */
+    const curve = b => { const kr = b.id === 'dkr' || b.id === 'kd' || b.id === 'x3', w = kr ? '(원화)' : ''; CH.cv = { x: b.curve.map((x, i) => !i && Math.floor(x[0] / 100) % 100 === 12 ? (Math.floor(x[0] / 1e4) + 1) * 1e4 + 101 : x[0]), h: 140, right: b.cur === '$' ? 52 : 60, w: b.cur === '$' ? (v, d) => wo(v, d, 1) : null, f: v => b.cur === '$' ? v >= 1e3 ? `$${(v / 1e3).toFixed(v < 9950 ? 1 : 0)}K` : `$${Math.round(v)}` : v >= 1e4 ? `${(v / 1e4).toFixed(1)}억` : `${Math.round(v).toLocaleString()}만`, fx: (d, f) => f ? `${Math.floor(d / 1e4)}.${Math.floor(d / 100) % 100}` : `${Math.floor(d / 1e4)}`, lines: [{ n: `SPY${w}`, c: 'var(--q)', dash: '4 3', v: at(b.curve, b.s) }, { n: `QQQ${w}`, c: 'var(--q)', v: at(b.curve, b.q) }, { n: b.cmp ? '익절 재적립' : '로봇', c: 'var(--m2)', v: b.curve.map(x => x[1]), w: 2.4 }] }; return fig('cv', '계좌 전체 자산', `${b.name} 자산 흐름`); };
+    const VIEW = {
+      how: b => b.id === 'x4' ? X4.part('how', GX, opt.cross, S) : `<div data-how="${b.id}"><div>${how(b)}</div></div>${G ? `<div class="ad">${G.today(b, GX, S, GO)}${G.use(b, S, GO)}</div>` : ''}`,
+      per: b => b.id === 'x4' ? X4.part('per', GX, opt.cross, S) : b.pr ? perTab(b) : dca(b) + perf(b),
+      time: b => { if (b.id === 'x4') return X4.part('time', GX, opt.cross, S); const T = { time: ['매매 일지', time], hold: ['보유종목', hold], wait: ['대기 주문', wait] }; return `${curve(b)}<div class="sg tabs" role="tablist">${Object.keys(T).map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${T[k][0]}</button>`).join('')}</div><div role="tabpanel">${T[S.tab][1](b)}</div>`; },
+      num: b => b.id === 'x4' ? X4.part('num', GX, opt.cross, S) : (b.pr && b.pr.wr ? fold('why', `승률 ${b.win}%는 어떻게 나왔나요?`, why(b)) : '') + (b.pr ? fold('pf', '지수를 꾸준히 이겼나요?', perf(b)) : ''),
+      ask: b => `<div class="qs">${(b.id === 'x4' ? [['last', '최근 매매를 설명해 주세요']] : asks(b)).map(a => `<button type="button" data-ask="${a[0]}">${esc(a[1])}</button>`).join('')}</div>`,
+      contest: () => contest(), perf: b => perf(b), dca: b => dca(b)
+    };
     const at = (a, q) => { let j = 0; return a.map(x => { while (j < q.length - 1 && q[j + 1][0] <= x[0]) j++; return q[j][1]; }); };
     function charts() { root.querySelectorAll('[data-ch]').forEach(f => { if (f.dataset.on || !CH[f.dataset.ch]) return; f.dataset.on = 1; chart(f, CH[f.dataset.ch]); }); }
-    function draw(top) { if (opt.onView) opt.onView(S.view); const b = B[S.bot]; el.innerHTML = S.view === 'list' ? list() : bot(b); charts(); if (top) (opt.top || (() => root.scrollIntoView({ block: 'start' })))(); }
+    function draw(top) { if (opt.part) { el.innerHTML = VIEW[opt.part.k](B[S.bot]); charts(); return; } if (opt.onView) opt.onView(S.view); const b = B[S.bot]; el.innerHTML = S.view === 'list' ? list() : bot(b); charts(); if (top) (opt.top || (() => root.scrollIntoView({ block: 'start' })))(); }
     /* 규칙 답변: 기록에 있는 값만 문장에 넣는다. Gemini에 넘길 때도 이 사실 묶음만 준다 */
     function answer(k, b) {
       if (X4 && b.id === 'x4') return X4.last(opt.cross);
@@ -274,7 +284,7 @@ const RobotLog = (() => {
       if (k === 'vs') { const s = []; if (SHORT.includes(b.id)) { const keep = [S.pk, S.pg]; S.pk = 'q'; const x = tot(b, 0); S.pk = keep[0]; s.push(`3개월씩 끊어 보면 매매한 ${x.L.length}번 중 SPY에 ${x.ws}번, QQQ에 ${x.wq}번 이겼어요.`, `매매한 3개월의 평균 기간 수익률은 로봇 ${pc(x.r)}(${usedOnly(b) ? '매매에 쓴 돈 기준' : '계좌 전체 기준'}), SPY ${pc(x.s)}, QQQ ${pc(x.q)}예요.`); } else { s.push(`${b.cmp ? '15년 적립한' : `${b.frm}년부터 계좌 전체`} 결과는 로봇 ${pc(b.ret, 0)}, ${b.bm.map(v => `${v[0]} ${pc(v[1], 0)}`).join(', ')}예요.`); if (b.y3) s.push(b.y3.map(v => `${v[0]}에는 한 해 ${pc(v[1])}로 SPY(${pc(v[2])})보다 ${v[1] > v[2] ? '높고' : '낮고'} QQQ(${pc(v[3])})보다 ${v[1] > v[3] ? '높았어요' : '낮았어요'}.`).join(' ')); } s.push('왜 차이가 났는지는 기록만으로 한 가지로 잘라 말할 수 없어요.'); return ['SPY·QQQ와 비교하면 어때요?', s]; }
       return ['다음엔 언제 사요?', [n[0] + '.', n[1].map(c => `${c[1]}: ${c[2]}`).join(', ') + '.']];
     }
-    const go = id => { Object.assign(S, { view: 'bot', bot: id, tab: SHORT.includes(id) ? 'per' : 'time', year: null, n: 8, pn: 8, day: null, how: null, all: false, fd: {}, gi: 0, xm: 3, xa: 0, xt: 0 }); draw(1); }, stay = f => { const y = f.map(s => [s, root.querySelector(s)?.scrollLeft || 0]); draw(); y.forEach(v => { const o = root.querySelector(v[0]); if (o) o.scrollLeft = v[1]; }); };
+    const go = id => { if (opt.part) return (opt.onBot || (() => {}))(id); Object.assign(S, { view: 'bot', bot: id, tab: SHORT.includes(id) ? 'per' : 'time', year: null, n: 8, pn: 8, day: null, how: null, all: false, fd: {}, gi: 0, xm: 3, xa: 0, xt: 0 }); draw(1); }, stay = f => { const y = f.map(s => [s, root.querySelector(s)?.scrollLeft || 0]); draw(); y.forEach(v => { const o = root.querySelector(v[0]); if (o) o.scrollLeft = v[1]; }); };
     root.addEventListener('click', e => {
       const q = s => e.target.closest(s); let x; const b = B[S.bot] || B[q('.card')?.querySelector('[data-op]')?.dataset.op];
       if (x = q('[data-op]')) { S.open[x.dataset.op] = !S.open[x.dataset.op]; draw(); root.querySelector(`[data-op="${x.dataset.op}"]`)?.focus({ preventScroll: true }); }
@@ -302,7 +312,8 @@ const RobotLog = (() => {
       else if (x = q('[data-ask]')) { const [a, r] = answer(x.dataset.ask, b); (opt.onAsk || (() => {}))(a, r); }
     });
     root.addEventListener('toggle', e => { const h = e.target; if (h.matches?.('[data-ls]')) S.ls[h.dataset.ls] = h.open; else if (h.matches?.('[data-fd]')) S.fd[h.dataset.fd] = h.open; else if (h.matches?.('[data-how]')) { if (h.open && S.how !== h.dataset.how) { root.querySelectorAll('[data-how][open]').forEach(o => { if (o !== h) o.open = false; }); S.how = h.dataset.how; h.lastElementChild.innerHTML = how(B[S.how]); charts(); } else if (!h.open && S.how === h.dataset.how) { S.how = null; h.lastElementChild.innerHTML = ''; } } }, true);
-    draw(); return { S, draw, B, answer, open: go, one, tot };
+    if (opt.part) { S.view = 'part'; S.bot = opt.part.b; }
+    draw(); return { S, draw, B, answer, open: go, one, tot, nowOf, av, how: id => RULE[id], stat: STAT, short: SHORT };
   }
   return { mount };
 })();
