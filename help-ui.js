@@ -439,7 +439,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const en = window.__LANG === "en", py = `<div class="hx-pyw" data-noi18n>${row("pyr", en ? "The 4 signals at a glance" : "신호 4단계 한눈에 보기", "", en ? "Tap a layer for its meaning and past record" : "층을 누르면 뜻과 과거 기록이 나와요", `<div id="hxPyr"></div>`, "hx-py", "", pyOpen)}</div>`;
     if (pyOpen) setTimeout(pyMount, 0);
     let rows = py + recoRow() + weekCard(), sHtml = "", sN = 0;
-    if (window.__robotUi) { rows += row("robot", "모의매매봇 · 나의 모의주문", "", "자동 매매 기록과 내가 만든 모의주문 결과를 봐요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
+    if (window.__robotUi) { rows += row("robot", "모의투자 실험실", "", "로봇 매매 기록을 보고 모의로 사고팔아 봐요", `<div id="hxRobot"></div>`, "", "", rbOpen); if (rbOpen) setTimeout(rbMount, 0); }
     if (gold) {
       /* 제목 앞 트로피·팔 그림은 같은 모양의 선형 아이콘으로(글자·숫자는 그대로) */
       [[".gh-eyebrow", "gold"], [".gh-cases-h", "strong"]].forEach(([q, k]) => gold.querySelectorAll(q).forEach(e => { const n = e.firstChild; if (n && n.nodeType === 3 && /^\s*[🏆💪]/u.test(n.nodeValue)) { n.nodeValue = noEmo(n.nodeValue); e.insertAdjacentHTML("afterbegin", mini(k)); } }));

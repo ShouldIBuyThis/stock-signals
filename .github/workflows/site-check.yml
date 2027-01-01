@@ -39,6 +39,7 @@ on:
       - 'hv-*.js'
       - 'hv-*.mp3'
       - 'robot-*.js'
+      - 'lab-ui.js'
       - 'alloc-ui.js'
       - 'backtest/alloc_study.json'
       - 'robot-ui.css'
@@ -70,6 +71,7 @@ on:
       - 'tools/tension-cases.py'
       - 'tools/test-tension-ui.js'
       - 'tools/test-robot-ui.js'
+      - 'tools/test-lab-ui.js'
       - 'tools/test-weekly-ui.js'
       - 'tools/test-weekly-report.py'
       - 'tools/test-options-recover.py'
@@ -212,6 +214,8 @@ jobs:
         run: |
           node tools/test-robot-ui.js
           BROWSER=webkit node tools/test-robot-ui.js
+          node tools/test-lab-ui.js
+          BROWSER=webkit node tools/test-lab-ui.js
           node tools/test-alloc-ui.js
           BROWSER=webkit node tools/test-alloc-ui.js
       - name: 옵션 받기 자동 복구(429 대기 · 토큰 새로 받기 · 0건은 실패 · 정상 자료 보존)

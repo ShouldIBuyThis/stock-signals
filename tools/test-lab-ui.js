@@ -1,0 +1,57 @@
+/* 모의투자 실험실(lab-ui.js) 시험 — 세 탭 · 로봇 비교(투자 유형·수익률·승률) · 따라 하기(자동 기록/수동 나눠 사기) · 준비 중 표시.
+   사용: (저장소 루트에서) node tools/test-lab-ui.js [all|cmp|follow|auto|en]   (BROWSER=webkit 가능)
+   외부 주소는 전부 끊는다. 조건이 켜진 날은 RobotGuide.check만 바꿔 흉내 낸다(화면 시험용이며 실제 자료가 아님). */
+const http = require('http'), fs = require('fs'), path = require('path'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
+const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp' }, J = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest', f), 'utf8')), LOG = J('robot-log.json'), FWD = J('robot-forward.json'), X4 = J('robot-cross.json').res.slice(1), X4W = Math.round(X4.reduce((a, x) => a + x[2] * x[3], 0) / X4.reduce((a, x) => a + x[2], 0)), WIN = id => id === 'x4' ? X4W : LOG.bots.find(z => z.id === id).win;
+let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통과' : '실패', n, c ? '' : x); };
+(async () => {
+  const srv = http.createServer((q, r) => fs.readFile(path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(q.url.split('?')[0]).slice(1)] || 'application/octet-stream' }); r.end(b); }));
+  await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
+  const open = async (w, o = {}) => {
+    const c = await b.newContext({ viewport: { width: w, height: 844 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' }), p = await c.newPage(); p.setDefaultTimeout(20000); p.er = []; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });
+    await p.route('**/*', r => { const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (m && fs.existsSync(path.join(ROOT, m[1]))) return r.fulfill({ path: path.join(ROOT, m[1]), headers: { 'access-control-allow-origin': '*' } }); return u.startsWith('http://localhost') ? r.continue() : r.abort(); });
+    await p.goto(base + (o.en ? '?lang=en' : '')); await p.waitForFunction(() => typeof state !== 'undefined' && state.data && allStocks().length > 0 && window.hxHelp !== null, null, { timeout: 60000 }); await p.evaluate(() => document.querySelector('#tabs [data-tab="help"]').click()); await p.waitForSelector('.hx-sh'); if (o.en) return p;
+    await p.evaluate(() => document.querySelector('[data-hx=robot]>summary').click()); await p.waitForFunction(() => { const h = document.querySelector('.rb-lab rb-box'); return h && h.shadowRoot && h.shadowRoot.querySelector('.bc'); }, null, { timeout: 30000 });
+    p.R = s => p.locator('.rb-lab rb-box').first().locator(s); p.A = s => p.locator('.rb-lab rb-box').nth(1).locator(s); p.orders = () => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('ss-paper')).o || []; } catch (e) { return []; } }); return p;
+  };
+  const over = p => p.evaluate(() => { const W = innerWidth, r = []; if (document.documentElement.scrollWidth > W) r.push('문서'); document.querySelectorAll('.rb-lab rb-box').forEach(b => { if (b.hidden || !b.shadowRoot) return; b.shadowRoot.querySelectorAll('.lb *').forEach(e => { const q = e.getBoundingClientRect(), t = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()); if (t && q.width && q.right > W + 1 && !e.closest('.fl')) r.push(e.textContent.trim().slice(0, 16)); }); }); return r; });
+  const part = {
+    async cmp(w) {
+      const t = `${w}px`, p = await open(w); const tabs = await p.$$eval('.rb-lab .rb-t button', a => a.map(x => x.textContent.trim())); ok(`${t} 탭 이름 셋`, tabs.join('|') === '로봇 목록|수동모의주문|자동모의매매', tabs.join('|'));
+      const ids = await p.R('.bl').evaluate(e => [...e.querySelectorAll('.bc')].map(x => x.dataset.id)); ok(`${t} 기록이 있는 로봇이 모두 카드로 있음`, LOG.bots.every(x => ids.includes(x.id)) && new Set(ids).size === ids.length, ids.join());
+      const ov = [...await over(p)]; await p.R('[data-by="r"]').click(); if (await p.R('[data-all]').count()) await p.R('[data-all]').click(); ov.push(...await over(p));
+      const R = await p.R('.cm').evaluate(e => [...e.querySelectorAll('[data-to]')].map(x => [x.dataset.to, x.textContent])); const val = R.map(x => parseFloat((x[1].match(/([+−-]\d+\.\d)%$/) || [])[1].replace('−', '-')));
+      ok(`${t} 수익률 순서가 큰 값부터`, val.length > 5 && val.every((v, i) => !i || v <= val[i - 1]), val.join()); ok(`${t} 기간이 다른 로봇은 수익률 비교에서 뺌`, R.every(x => LOG.bots.find(z => z.id === x[0]).y3), R.map(x => x[0]).join());
+      ok(`${t} 비교 기간과 과거 백테스트라는 것을 적음`, /과거 백테스트에서 2021~2026년/.test(await p.R('.cm').innerText()) && /QQQ 지수/.test(await p.R('.cm').innerText()));
+      const c1 = await p.R('.bl').evaluate(e => [...e.querySelectorAll('.bc')].map(x => x.dataset.id)); ok(`${t} 카드도 같은 순서 · 빠진 로봇 없음`, c1.length === ids.length && R.every((x, i) => c1[i] === x[0]), c1.join());
+      await p.R('[data-by="w"]').click(); if (await p.R('[data-all]').count()) await p.R('[data-all]').click(); ov.push(...await over(p)); const W = await p.R('.cm').evaluate(e => [...e.querySelectorAll('[data-to]')].map(x => [x.dataset.to, parseFloat((x.textContent.match(/(\d+)%$/) || [])[1])]));
+      ok(`${t} 승률이 기록 파일 값과 같고 큰 값부터`, W.length > 8 && W.every((x, i) => WIN(x[0]) === x[1] && (!i || x[1] <= W[i - 1][1])), JSON.stringify(W)); ok(`${t} 승률이 높아도 수익은 낮을 수 있다고 적음`, /승률이 높아도 수익은 낮을 수 있어요/.test(await p.R('.cm').innerText()));
+      const live = Object.keys(FWD.bots || {}), card = await p.R('.bl').evaluate(e => [...e.querySelectorAll('.bc')].map(x => [x.dataset.id, x.innerText])); ok(`${t} 실제 모의운영과 연구 중인 로봇을 구분`, card.every(x => /실제 운영 중/.test(x[1]) !== /연구 중/.test(x[1])) && card.filter(x => /실제 운영 중/.test(x[1])).length === 5, live.join());
+      ok(`${t} 운영 기록이 없으면 '기록 없음'(과거 성과로 채우지 않음)`, card.filter(x => /연구 중/.test(x[1])).every(x => /실제 모의운영\s*기록 없음/.test(x[1])));
+      ok(`${t} 가로 넘침 없음`, !ov.length, ov.join()); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await p.waitForTimeout(100); const bg = await p.evaluate(() => { const h = document.querySelector('.rb-lab rb-box').shadowRoot; h.querySelector('[data-fw="r4"]').click(); return getComputedStyle(h.querySelector('.bgx.a')).backgroundColor; }); ok(`${t} 다크에서 배지도 어두운 색`, bg === 'rgb(44, 68, 53)', bg);
+      ok(`${t} 오류 없음`, !p.er.length, p.er.join(' / ')); await p.context().close();
+    },
+    async follow() {
+      const p = await open(390); await p.R('[data-fw="r4"]').click(); let x;
+      await p.evaluate(() => { const g = RobotGuide.check; window.__g = g; RobotGuide.check = (id, X, n) => { const k = g(id, X, n); k.hit = []; if (k.st === 'buy') k.st = 'wait'; return k; }; }); await p.R('[data-fw="r4"]').click(); await p.R('[data-fw="r4"]').click(); x = await p.R('[data-id="r4"]').innerText();
+      ok('신호가 없으면 매수 대기 · 주문 단추 없음', /매수 대기/.test(x) && !(await p.R('[data-fo]').count()), x.slice(0, 200)); ok('대기 중에는 주문이 생기지 않음', !(await p.orders()).length);
+      await p.R('[data-fw="x3"]').click(); ok('연구 중인 로봇의 자동 따라가기는 준비 중(눌리지 않음)', await p.R('[data-id="x3"]').evaluate(e => [...e.querySelectorAll('button')].some(z => z.textContent.trim() === '준비 중' && z.disabled) && ![...e.querySelectorAll('[data-au]')].some(z => !z.disabled)));
+      await p.evaluate(() => { RobotGuide.check = (id, X, n) => { const k = window.__g(id, X, n); if (id === 'r4') { k.hit = [['엔비디아', 'NVDA', '시험용'], ['없는종목', 'ZZZZ', '시험용']]; k.st = 'buy'; } return k; }; }); await p.R('[data-fw="r4"]').click(); x = await p.R('[data-id="r4"]').innerText();
+      ok('사이트에 없는 종목은 주문을 만들지 않음', await p.R('[data-fo]').count() === 1 && /사이트에 없는 종목/.test(x)); ok('나눠 사기는 로봇 규칙이 아니고 검증하지 않았다고 적음', /로봇 규칙이 아니라/.test(x) && /검증하지 않았어요/.test(x));
+      await p.R('[data-fa="10000000"]').click(); await p.R('[data-fn="2"]').click(); await p.R('[data-fo="NVDA"]').click(); await p.waitForSelector('.pow .po-h'); const h = await p.innerText('.pow .po-h'), won = (await p.inputValue('[data-po-in="won"]')).replace(/,/g, '');
+      ok('1,000만원 · 한 종목 20% · 2번이면 한 번에 100만원', won === '1000000', won); ok('몇 번째 주문인지 보임', /2번 중 1번째/.test(h), h); ok('창을 여는 것만으로는 주문이 생기지 않음', !(await p.orders()).length);
+      await p.click('[data-po-ask]'); await p.waitForSelector('[data-po-save]'); ok('확인 화면에서도 아직 0건', !(await p.orders()).length); await p.click('[data-po-save]'); await p.waitForTimeout(250); let o = await p.orders(); ok('직접 저장한 뒤에만 1건', o.length === 1 && o[0].sp && o[0].sp.i === 1 && o[0].sp.n === 2, JSON.stringify(o).slice(0, 200));
+      await p.click('.pow [data-po-o]'); await p.click('.pow [data-po-sp]'); await p.waitForTimeout(250); ok('두 번째 주문도 여는 것만으로는 생기지 않음', (await p.orders()).length === 1); await p.click('[data-po-ask]'); await p.click('[data-po-save]'); await p.waitForTimeout(250); o = await p.orders(); const o2 = o.find(z => z.sp.i === 2), o1 = o.find(z => z.sp.i === 1); ok('두 번째 주문은 더 낮은 가격 · 같은 묶음', o.length === 2 && o2 && o2.buy < o1.buy && o2.sp.g === o1.sp.g, JSON.stringify(o.map(z => [z.buy, z.sp]))); ok('두 번을 다 쓰면 더 쓰기 단추가 없음', !(await p.$$('.pow [data-po-sp]')).length);
+      ok('자동 따라가기 기록은 생기지 않음', !(await p.evaluate(() => localStorage.getItem('ss-auto')))); ok('따라 하기 오류 없음', !p.er.length, p.er.join(' / ')); await p.context().close();
+    },
+    async auto(w) {
+      const t = `${w}px`, p = await open(w); await p.R('[data-fw="r4"]').click(); await p.R('[data-au="r4"]').click(); await p.waitForFunction(() => { const h = document.querySelectorAll('.rb-lab rb-box')[1]; return h.shadowRoot && h.shadowRoot.querySelector('[data-start]'); });
+      let x = await p.A('.lb').innerText(); ok(`${t} 내 계좌에서 따로 사고팔지 않는다고 적음`, /내 계좌에서 따로 사고팔지는 않아요/.test(x.replace(/\s+/g, ' '))); const S = await p.A('.sn').innerText(); ok(`${t} 미구현 기능 셋을 준비 중으로 구분`, ['내 계좌만의 자동 체결', '장중 익절·손절', '휴대폰 알림'].every(k => S.includes(k)) && (S.match(/준비 중/g) || []).length === 4 && !(await p.A('.sn button, .sn input').count()), S);
+      ok(`${t} 확인 전에는 시작할 수 없음`, await p.A('[data-start]').isDisabled()); await p.A('[data-ok]').check(); await p.A('[data-start]').click(); await p.waitForTimeout(250); const d = await p.evaluate(() => JSON.parse(localStorage.getItem('ss-auto')).a); ok(`${t} 시작하면 따라간 기록 1건 · 모의주문은 0건`, d.length === 1 && d[0].b === 'r4' && !(await p.orders()).length); ok(`${t} 시작 뒤에도 준비 중 표시가 남음`, /준비 중/.test(await p.A('.sn').innerText()));
+      const ov = await over(p); ok(`${t} 자동 탭 가로 넘침 없음`, !ov.length, ov.join()); await p.A('[data-ask0]').first().click(); ok(`${t} 중단은 한 번 더 묻고 기록은 지우지 않음`, /따라가기를 중단할까요/.test(await p.A('.lb').innerText())); ok(`${t} 자동 탭 오류 없음`, !p.er.length, p.er.join(' / ')); await p.context().close();
+    },
+    async en() { const p = await open(390, { en: 1 }); await p.waitForTimeout(2500); ok('영어 화면에는 한국어 전용 실험실을 띄우지 않음', !(await p.$('.rb-lab')) && !(await p.evaluate(() => !!window.LabUI))); ok('영어 화면 오류 없음', !p.er.length, p.er.join(' / ')); await p.context().close(); }
+  };
+  const k = process.argv[2] || 'all', jobs = [['cmp', 344], ['cmp', 390], ['cmp', 884], ['cmp', 1280], ['follow'], ['auto', 344], ['auto', 1280], ['en']].filter(j => k === 'all' || j[0] === k).map(j => () => part[j[0]](j[1]).catch(e => ok(`${j.join(' ')} 시험이 끝까지 돎`, false, String(e).slice(0, 300)))), go = async () => { for (let j; (j = jobs.shift());) await j(); };
+  await Promise.all([go(), go()]); console.log(bad ? `실패 ${bad}` : '모두 통과'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+})();

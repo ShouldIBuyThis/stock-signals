@@ -3,7 +3,7 @@
 const RobotCross = (() => {
   const G = RobotGuide, esc = G.esc, svg = G.svg, IC = G.IC, ms = d => `${Math.floor(d / 100) % 100}/${d % 100}`, TN = { 3: '기회신호', 2: '정밀신호', 1: '매수신호' };
   const pc = (v, n = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(n)}%`, cl = v => v > 0 ? 'up' : v < 0 ? 'dn' : '', cut = (d, m) => { let y = Math.floor(d / 1e4), k = Math.floor(d / 100) % 100 - m; while (k < 1) { k += 12; y--; } return y * 1e4 + k * 100 + d % 100; };
-  const b = { id: 'x4', name: '네 신호 로봇', av: 'scale', T: null, pr: null };
+  const b = { id: 'x4', name: '교차신호 로봇', av: 'scale', T: null, pr: null };
   const HOW = [['매수신호 이력', '점 세 개 중 하나라도 켜졌는지 봐요. 최근 3거래일이에요.'], ['캔들 신호', '‘교차’ 줄에 오늘 나온 상승 캔들이 있는지 봐요.'], ['오늘의 신호', '캔들 말고 다른 상승 신호가 하나 더 있는지 봐요.'], ['종목 적중률', '‘과거 최고’가 70% 이상, 10건 이상인지 봐요.']];
   G.F.x4 = { p: '첫 화면 → 시그널 브리핑 → 종목 한 줄', t: '매수신호 + 캔들 + 오늘의 신호 + 적중률', f: ['hit'], fn: '종목 한 줄에서 네 가지를 확인해요', u: HOW.map(x => `${x[0]}: ${x[1]}`), m: ['적중률은 10건 이상인 것만 쓰기', '다음 거래일 시가에 자산의 20%씩, 최대 5개', '산 날 뒤 5거래일째 종가에 팔기', '실적 발표 앞뒤와 주의 신호가 켜진 종목은 빼기'], c: 'live' };
   G.P.x4 = { w: .2, wt: '한 종목 20%, 최대 5개', lim: '다음 거래일 시가 · 지정가 없음', tp: '없음', out: '산 날 뒤 5거래일째 종가에 팔아요', rule: '최근 3거래일 매수신호 이력, 상승 캔들, 상승 오늘의 신호, 종목 적중률 70% 이상이 모두 맞을 때' };
@@ -42,8 +42,15 @@ const RobotCross = (() => {
       ${fold(S, 'res', '종목을 넓혀 보면', tab(C.res) + `<p class="s">${esc(C.note)}</p>`)}${fold(S, 'st', '신호를 많이 겹칠수록 좋을까요?', step(C))}${C.pick ? fold(S, 'pk', '더 나은 조합이 있었나요?', C.pick.map(p => `<p>${esc(p)}</p>`).join('') + tab(C.picks)) : ''}${fold(S, 'tip', '이렇게 연습해 보세요', `<ul class="gd-u">${C.use.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)}</section>
       ${past(C, S)}`;
   }
+  /* 실험실 카드에서 부르는 조각 */
+  const part = (k, X, C, S) => {
+    if (k === 'time') return past(C, S).replace('<h3>모의매매 기록</h3>', '');
+    if (k === 'per') return tab(C.res) + `<p class="s">${esc(C.note)}</p>`;
+    if (k === 'num') return fold(S, 'tip', '이렇게 연습해 보세요', `<ul class="gd-u">${C.use.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+    const T = today(X); return `<ol class="st">${[['고르기', G.P.x4.rule + ' 사요. 적중률은 10건 이상인 것만 써요.'], ['사기', '다음 거래일 시가에 한 종목 20%씩, 최대 5개를 사요.'], ['팔기', '산 날 뒤 5거래일째 종가에 팔아요. 익절·손절 주문은 없어요.']].map((x, i) => `<li data-i="${i + 1}"><b>${x[0]}</b><span>${esc(x[1])}</span></li>`).join('')}</ol>` + (T.length ? '' : '<p class="s">최근 3거래일 안에 매수신호가 켜진 종목이 없어요.</p>');
+  };
   const last = C => { const t = list(C, 12)[0]; return ['최근 매매를 보여 주세요', [`${ms(t.s)}에 ${t.n}의 네 가지가 모두 맞았어요.`, `캔들은 ${G.NM[t.c] || t.c}, 오늘의 신호는 ${t.u.map(x => G.NM[x] || x).join(', ')}, 적중률은 ${t.hr}%(${t.hc[2]}건)였어요.`, `${ms(t.d)} 시가 ${cur(t, t.p)}에 사서 ${ms(t.x)} 종가 ${cur(t, t.xp)}에 팔아 ${pc(t.r)}였어요. 같은 기간 ${t.m === 'KR' ? 'KODEX200은' : 'QQQ는'} ${pc(t.ix)}예요.`]]; };
   function click(q, S, stay, root) { let x; if (x = q('[data-xm]')) { S.xm = +x.dataset.xm; S.xa = 0; stay([]); root.querySelector(`[data-xm="${S.xm}"]`).focus({ preventScroll: true }); } else if (q('[data-xa]')) { S.xa = 1; stay([]); } else if (q('[data-xt]')) { S.xt = 1; stay([]); } else return false; return true; }
   const init = C => { b.lo = Math.min(...C.L.map(t => t.r)); return b; };
-  return { b, init, view, last, click, today, four };
+  return { b, init, view, last, click, today, four, part, tab, step, dots, HOW };
 })();
