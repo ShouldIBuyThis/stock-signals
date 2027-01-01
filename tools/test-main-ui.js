@@ -38,7 +38,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? '통�
       const nm = Object.fromEntries(U.themes.map(x => [x.key, x.name])), es = F.entries.filter(x => x.mkt === 'us' && x.fam === 'composite2').sort((a, b) => a.signal < b.signal ? -1 : 1), pk = es.filter(x => x.picks.length), lp = pk[pk.length - 1], md = d => +d.slice(5, 7) + '.' + +d.slice(8, 10), tx = q => (q ? q.textContent : '').replace(/\s+/g, ' ');
       const R = [...bx.querySelectorAll('.ag>.ar')].map(tx), B = tx(bx.querySelector('.ab')), D = bx.querySelector('details'), o = { same: c.asof === U.live_date, R, B }; if (!o.same) return o;   /* 주간 연구 직후 요약이 다시 만들어지기 전 몇 분 */
       const has = (x, a) => a.every(v => x.includes(v)), w3 = L.rows.slice(0, 3).filter(x => !x.picked);
-      o.now = en || has(R[0], ['이번 주 픽', md(U.live_date) + ' 종가 기준']) && (L.abstain ? R[0].includes('매수 타이밍 탐색 중') : has(R[0], L.live_pick.map(k => nm[k])));
+      o.now = en || has(R[0], ['이번 주 픽', md(U.live_date) + ' 종가' + (BB.late(U.live_date, 'week') ? '까지 계산' : ' 기준')]) && (L.abstain ? (BB.late(U.live_date, 'week') ? has(R[0], ['자료 갱신 대기', '종가 반영 전']) && !R[0].includes('기준 미충족') : has(R[0], ['기준 미충족', '매수 타이밍 탐색 중'])) : has(R[0], L.live_pick.map(k => nm[k])));
       o.last = en || (lp ? has(R[1], lp.picks.map(k => nm[k]).concat(md(lp.signal) + ' 선정')) : has(R[1], ['실전 신호 추적 중', `${md(es[0].signal)}부터 ${es.length}주 · 실제 신호 0회`]));
       o.obs = en || !w3.length || has(R[2], ['유망 테마', '관찰 순위'].concat(w3.map(x => x.rank + x.name)));
       o.past = has(B, [T.freq + '%', T.hit_abs + '%', T.n + (en ? '' : '건')]) && (en || has(B, ['과거 백테스트', '실제 운영 기록 아님']));

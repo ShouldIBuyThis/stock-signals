@@ -198,7 +198,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       return `<p class="hx-t" style="margin-top:0!important"><b>${E(c.title)}</b> · 검증 구간 ${E(i.lab)}${i.ci ? ` · 95% 구간 ${f1(i.ci[0])}~${f1(i.ci[1])}%` : ""}${i.halves ? ` · 앞 절반 ${f1(i.halves[0])}% / 뒤 절반 ${f1(i.halves[1])}%` : ""}<br>${E(c.def || "")}</p>`; }).join("")}${tbl}`);
     if (!pass.length) return `<div class="hx-no"><b>지금은 검증을 통과한 모델이 없어요.</b> 통과 모델이 생기면 여기에 대표 성과가 나타나요.</div>${more}`;
     return pass.map(c => { const i = c.ind, d = i.win - i.base, L = [];
-      if (c.abstain) L.push(`<b>매수 타이밍 탐색 중</b> — 이번 주 실제 선정은 없어요`);
+      if (c.abstain) { const a = window.BB && window.BB.ai ? window.BB.ai(c) : { k: "기준 미충족" }; L.push(a.late ? `<b>${a.k}</b> — 그 주 마지막 종가로 아직 계산하지 않았어요` : `<b>${a.k}</b> — 이번 주 실제 선정은 없어요`); }
       return `<div class="hx-top">${hero({ win: f1(i.win), base: f1(i.base), d, lab: "이 모델", name: `${E(c.title)}<span class="hx-b ok">검증 통과</span>`, what: `고른 테마가 ${c.h}거래일 뒤 올라 있던 비율` })}
         <div>${meta([["검증 표본", i.n + "건", E(i.grade || grade(i.n))], ["예측 기간", c.h + "거래일", "약 " + Math.round(c.h / 21) + "개월"], ["검증 구간", E(i.lab), "기준일 " + E(c.asof), 1]])}${lim(L)}</div></div>`; }).join("") + more;
   }

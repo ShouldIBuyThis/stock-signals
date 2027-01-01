@@ -19,7 +19,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, acceptDownloads: true, timezoneId: 'Asia/Seoul' }), p = await c.newPage(); p.er = []; p.rq = []; p.mode = o.mode || 'fx';
     p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });
     await p.route('**/*', r => {
-      const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; p.rq.push(u); const m = u.match(/(?:\/main\/|localhost:\d+\/)(backtest\/weekly\/[^?]*)/);
+      const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; p.rq.push(u); if (o.fg !== undefined && /fear_greed\.json/.test(u)) return o.fg ? r.fulfill({ json: { made: '', items: {}, cnn_days: o.fg }, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' }); const m = u.match(/(?:\/main\/|localhost:\d+\/)(backtest\/weekly\/[^?]*)/);
       if (m) {
         if (p.mode === 'fail' || (p.mode === 'part' && /\/wr-/.test(m[1]))) return r.abort();
         if (p.mode === 'none' && m[1] === IDX) return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: '{"v":1,"issues":[]}' });
@@ -111,9 +111,9 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   /* 2-2. 지금이니 주간 브리핑 — 시장 일지·로봇 기록·연구 사례·다음 주. 화면 숫자 = 발행본에 저장된 값, 휴장 ≠ 미갱신, 전진 기록 ≠ 연구 사례, 개인 주문은 이 기기에서만 */
   if (on('brief')) {
     const B = FI.brief, sg = (v, n = 1) => { const k = 10 ** n, r = Math.round((Math.abs(v) + 1e-9) * k) / k; return (r ? (v > 0 ? '+' : '−') : '') + r.toFixed(n) + '%'; }, wk = k => sg((B.week[k].v / B.week.d0.px[k] - 1) * 100), md = d => `${+d.slice(5, 7)}.${+d.slice(8)}`;
-    const cnn = (() => { const L = ['date,value,rating']; for (let t = Date.parse('2026-11-20'); t <= Date.parse('2027-01-15'); t += 864e5) L.push(new Date(t).toISOString().slice(0, 10) + ',' + (20 + t / 864e5 % 60) + ',fear'); return L.join('\n'); })();
-    const go = async (o = {}) => { const p = await open({ ls: SEEN, ...o }); p.cnn = o.cnn; p.patch = o.patch; p.noWB = o.noWB;
-      await p.route(/feargreedflow\.com/, r => p.cnn ? r.fulfill({ body: cnn, headers: { 'access-control-allow-origin': '*' }, contentType: 'text/csv' }) : r.abort()); if (p.noWB) await p.route(/weekly-brief\.js/, r => r.abort());
+    const cnn = {}; for (let t = Date.parse('2026-11-20'); t <= Date.parse('2027-01-15'); t += 864e5) cnn[new Date(t).toISOString().slice(0, 10)] = [20 + t / 864e5 % 60, 'fear'];   // 저장 파일(fear_greed.json)의 날짜별 값
+    const go = async (o = {}) => { const p = await open({ ls: SEEN, ...o, fg: o.cnn === 1 ? cnn : o.cnn || null }); p.patch = o.patch; p.noWB = o.noWB;
+      if (p.noWB) await p.route(/weekly-brief\.js/, r => r.abort());
       if (p.patch) await p.route(/backtest\/weekly\/wr-2027-01-16\.json/, r => { const I = JSON.parse(JSON.stringify(FI)); p.patch(I); return r.fulfill({ body: JSON.stringify(I), headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json' }); });
       p.first = p.rq.some(u => /weekly-brief\.js/.test(u)); await econ(p); await p.waitForSelector('#wrSec .wr-hl', { timeout: 30000 }); await p.waitForTimeout(500); return p; };
     const tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q), tab = async (p, k) => { await p.click(`#wrSec [data-wr="tab:${k}"]`); await p.waitForTimeout(150); };
@@ -125,7 +125,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     ok('요일을 누르면 하나만 펼쳐짐', await p.evaluate(d => document.querySelectorAll('#wrSec .wb-dd').length === 1 && document.querySelector(`#wrSec [data-wr="day:${d}"]`).getAttribute('aria-expanded') === 'true', D.d));
     const N = D.news[0], lk = await p.evaluate(() => { const x = document.querySelector('#wrSec .wb-dd a'); return [x.href, x.rel, x.innerText]; });
     ok('뉴스 1위 — 배수·건수·원문 제목·출처·날짜 보존', a.includes(N.x + '배') && a.includes(`기사 ${N.c.toLocaleString('en-US')}건`) && lk[0] === new URL(N.url).href && /noopener/.test(lk[1]) && lk[2].includes(N.t) && lk[2].includes(md(D.d)), lk[2].replace(/\s+/g, ' '));
-    const cv = x => +cnn.match(new RegExp(x + ',([\\d.]+)'))[1]; ok('심리 네 값 — CNN은 그 날짜 값 · VIX·나스닥·긴장도는 저장값', new RegExp(`CNN 공포탐욕 ${Math.round(cv(D.d))}`).test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`) && a.includes(`나스닥 공포탐욕 ${D.ndx}`) && a.includes(`세계 긴장도 ${D.gpr.p}`), a.slice(0, 140));
+    const cv = x => cnn[x][0]; ok('심리 네 값 — CNN은 그 날짜 값 · VIX·나스닥·긴장도는 저장값', new RegExp(`CNN 공포탐욕 ${Math.round(cv(D.d))}`).test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`) && a.includes(`나스닥 공포탐욕 ${D.ndx}`) && a.includes(`세계 긴장도 ${D.gpr.p}`), a.slice(0, 140));
     ok('옵션·유동성·새 경제지표·이벤트 칸', ['옵션 분위기', '시중 유동성', '새 경제지표', '시장 이벤트'].every(x => a.includes(x)) && (!D.econ.length || a.includes(D.econ[0].n)), a.slice(-160));
     ok('인과로 읽히지 않게 적음', /원인이라는 뜻은 아니에요/.test(await tx(p)) && !/때문에 (올랐|내렸)/.test(await tx(p)));
     const gv = () => p.evaluate(() => ({ n: document.querySelectorAll('#wrSec .wb-c').length, sv: document.querySelectorAll('#wrSec .wb-c svg').length, big: document.querySelector('#wrSec .wb-c.big p').innerText.replace(/\s+/g, ' '), vix: [...document.querySelectorAll('#wrSec .wb-cs .wb-c')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /VIX/.test(x)) }));
@@ -150,7 +150,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     /* 휴장 · 미갱신 · 일정 수신 실패 · CNN 수신 실패 · 거래 0건 */
     p = await go({ patch: I => { const b = I.brief, w = b.days[3], z = b.days[4]; for (const k of ['news', 'vix', 'dvix', 'ndx', 'dndx', 'opt', 'liq', 'econ', 'gpr']) delete w[k]; w.px = {}; z.us = z.kr = 'closed'; for (const k of ['news', 'vix', 'dvix', 'ndx', 'dndx', 'opt', 'liq', 'econ', 'gpr']) delete z[k]; z.px = {}; b.evok = false; Object.assign(b.robot, { n: 0, w: 0, l: 0, cases: [], open: [], no: 0, miss: [] }); I.asof = b.days[2].d; } });
     const li = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wb-tl>li')].map(n => [n.innerText.replace(/\s+/g, ' '), !!n.querySelector('button')])); ok('미갱신과 휴장을 다르게 적고 눌리지 않음', /미갱신/.test(li[3][0]) && !li[3][1] && /휴장/.test(li[4][0]) && !/미갱신/.test(li[4][0]) && !li[4][1] && li[2][1], li[3][0] + ' / ' + li[4][0]);
-    await p.click(`#wrSec [data-wr="day:${D.d}"]`); await p.waitForTimeout(150); a = await tx(p, '#wrSec .wb-dd'); ok('CNN을 못 받으면 미확인 · 나머지는 그대로', /CNN 공포탐욕 미확인/.test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`)); ok('일정을 못 받은 것과 일정이 없는 것을 구분', /일정 자료를 받지 못했어요/.test(a) && !/큰 일정 없음/.test(a));
+    await p.click(`#wrSec [data-wr="day:${D.d}"]`); await p.waitForTimeout(150); a = await tx(p, '#wrSec .wb-dd'); ok('CNN 저장 파일을 못 받으면 미확인 · 나머지는 그대로', /CNN 공포탐욕 미확인/.test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`)); { const q = await go({ cnn: { [D1.d]: [33, 'fear'] } }); await q.click(`#wrSec [data-wr="day:${D.d}"]`); await q.waitForTimeout(150); const z = await tx(q, '#wrSec .wb-dd'); ok('그날 CNN 값만 없으면 미갱신 · 제공처를 직접 부르지 않음', /CNN 공포탐욕 미갱신/.test(z) && !q.rq.some(u => /feargreedflow/.test(u)), z.slice(0, 160)); await q.context().close(); } ok('일정을 못 받은 것과 일정이 없는 것을 구분', /일정 자료를 받지 못했어요/.test(a) && !/큰 일정 없음/.test(a));
     await tab(p, 'bot'); a = await tx(p); ok('거래 0건은 0건이라고 적고 승률을 만들지 않음', /끝난 거래 0건/.test(a) && /승률 —/.test(a) && /매수 조건이 나온 로봇이 없어 모두 관망/.test(a)); await tab(p, 'next'); ok('다음 주 일정도 수신 실패라고 적음', /일정 자료를 받지 못했어요/.test(await tx(p))); await done(p, '빈 자료');
     /* 예전 발행본 · 본문 파일 수신 실패 → 기존 리포트 그대로 */
     for (const [n, o] of [['시장 일지가 없는 발행본', { patch: I => { delete I.brief; } }], ['본문 파일을 못 받으면', { noWB: 1 }]]) { p = await go(o); ok(`${n} 기존 리포트 화면`, await p.evaluate(() => !document.querySelector('#wrSec .wb-tab') && !!document.querySelector('#wrSec .wr-bump') && !!document.querySelector('#wrSec .wr-top'))); await done(p, n); }
@@ -272,7 +272,8 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   if (on('text')) {
     const p = await open({ ls: SEEN }); await p.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await p.waitForFunction(() => document.querySelector('.mu-m3'), null, { timeout: 15000 }); await p.waitForTimeout(500);
     const T = await p.evaluate(() => { document.querySelectorAll('.mu-mkt details').forEach(d => d.open = true); return document.querySelector('.mu-mkt').textContent; }), E = JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest/liquidity-research.json'))).markets.us.live.composite2;
-    if (E.abstain) ok('첫 화면 문구 — 새 말 · 옛말 없음 · 0회 공개', ['매수 타이밍 탐색 중', '실전 신호 추적 중', '유망 테마', '실제 신호 0회'].every(x => T.includes(x)) && !/이번 주 실제 픽 없음|운영 이후 선정 이력 없음|정식 픽 아님|매수 조건 미충족/.test(T), T.slice(0, 160)); await done(p, '문구');
+    const LD = JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest/liquidity-research.json'))).markets.us.live_date;
+    if (E.abstain) ok('첫 화면 문구 — 새 말 · 옛말 없음 · 0회 공개', (await p.evaluate(d => BB.late(d, 'week'), LD) ? ['자료 갱신 대기', '종가 반영 전'] : ['기준 미충족', '매수 타이밍 탐색 중']).concat('실전 신호 추적 중', '유망 테마', '실제 신호 0회').every(x => T.includes(x)) && !/이번 주 실제 픽 없음|운영 이후 선정 이력 없음|정식 픽 아님|매수 조건 미충족/.test(T), T.slice(0, 160)); await done(p, '문구');
   }
   await b.close(); srv.close(); fs.rmSync(FX, { recursive: true, force: true }); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('실패 시험이 멈춤', String(e.stack || e).slice(0, 900)); process.exit(1); });

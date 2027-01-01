@@ -6,9 +6,9 @@
 (function () {
 "use strict";
 /* ── 공포·탐욕 게이지(정보 전용) — 비트코인 → CNN → 나스닥 → 세계 긴장도를 1초마다 부드럽게 바꿔 보여 준다.
-   자료 backtest/fear_greed.json {made, items:{btc,cnn,ndx:{v,name,d,d1,w1,m1,ok}}}(tools/fear-greed.py) + 세계 긴장도(GPR)는 원래 쓰던 값.
+   자료 backtest/fear_greed.json {made, items:{btc,cnn,ndx:{v,name,d,d1,w1,m1,ok}}, cnn_days}(tools/fear-greed.py) + 세계 긴장도(GPR)는 원래 쓰던 값.
    - 네 지수는 만드는 법이 서로 다르다. 섞거나 평균내지 않고, 이름·출처·날짜를 함께 적는다. 신호·등급·순위 계산에는 쓰지 않는다.
-   - ok=false이거나 오래된 값이면 회색으로 바꾸고 마지막 날짜를 적는다. 값이 없는 지수는 빼고, 다른 지수로 채우지 않는다.
+   - ok=false(마지막 거래일 값이 아직 없음)이거나 오래된 값이면 회색으로 바꾸고 '미갱신'과 그 값의 날짜를 적는다. 값이 없는 지수는 빼고, 다른 지수로 채우지 않는다.
    - 등급 이름은 제공처가 준 이름을 먼저 쓴다. 구간 경계도 제공처 기준(Alternative.me 25·46·54·75, CNN 원값·FGScore 25·45·55·75). */
 window.__FG = (function () {
   const en = window.__LANG === 'en', STEP = window.__FG_STEP || 2000, MOVE = 900, REST = 5000, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -17,17 +17,19 @@ window.__FG = (function () {
   const A = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
   const K = {
     btc: { n: en ? 'Bitcoin' : '비트코인', B: [0, 25.5, 46.5, 54.5, 75.5, 100], old: 3, s: A('https://alternative.me/crypto/fear-and-greed-index/', 'Alternative.me') },
-    cnn: { n: en ? 'US stocks (CNN)' : '미국 증시(CNN)', m: en ? 'US (CNN)' : '미국(CNN)', b: 'CNN', B: [0, 25, 45, 55, 75, 100], old: 5, s: `CNN · ${A('https://feargreedflow.com/', 'FearGreedFlow')}` },
-    ndx: { n: en ? 'Nasdaq' : '나스닥', B: [0, 25, 45, 55, 75, 100], old: 5, s: `${A('https://fgscore.com/en/markets/nasdaq', 'FGScore')} ${en ? 'estimate' : '추정'}` },
-    gpr: { n: en ? 'World tension' : '세계 긴장도', b: en ? 'Tension' : '긴장도', B: [0, 20, 60, 80, 95, 100], s: A('https://www.matteoiacoviello.com/gpr.htm', 'GPR') } };
+    cnn: { n: en ? 'US stocks (CNN)' : '미국 증시(CNN)', m: en ? 'US (CNN)' : '미국(CNN)', b: 'CNN', B: [0, 25, 45, 55, 75, 100], s: `CNN · ${A('https://feargreedflow.com/', 'FearGreedFlow')}` },
+    ndx: { n: en ? 'Nasdaq' : '나스닥', B: [0, 25, 45, 55, 75, 100], s: `${A('https://fgscore.com/en/markets/nasdaq', 'FGScore')} ${en ? 'estimate' : '추정'}` },
+    gpr: { n: en ? 'World tension' : '세계 긴장도', b: en ? 'Tension' : '긴장도', B: [0, 20, 60, 80, 95, 100], old: 12, s: A('https://www.matteoiacoviello.com/gpr.htm', 'GPR') } };
   const num = v => typeof v === 'number' && v >= 0 && v <= 100, md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  /* 그 날짜 뒤로 지나간 평일 수(뉴욕 날짜) — 미국장 지수는 평일이 이틀 지나도록 그대로면 미갱신으로 본다(휴장 하루는 허용) */
+  const gone = d => { let n = 0; for (let t = Date.parse(d) + 864e5, e = Date.parse(new Date().toLocaleString('sv-SE', { timeZone: 'America/New_York' }).slice(0, 10)); t < e; t += 864e5) n += (new Date(t).getUTCDay() + 6) % 7 < 5; return n; };
   const list = gpr => {
     const out = [];
     for (const k of ['btc', 'cnn', 'ndx', 'gpr']) {
       const x = k === 'gpr' ? gpr && { v: gpr.p, d: gpr.date } : ((me.data || {}).items || {})[k]; if (!x || !num(x.v) || !x.d) continue;
       const age = (Date.now() - Date.parse(x.d)) / 864e5; if (k !== 'gpr' && age > 30) continue;      // 한 달 넘은 값은 보여 주지 않는다
       let q = k === 'gpr' ? -1 : NM.findIndex(n => n[0].toLowerCase() === String(x.name || '').toLowerCase()); if (q < 0) { q = 4; while (q && x.v < K[k].B[q]) q--; }
-      const late = k !== 'gpr' && (x.ok === false || age > K[k].old);
+      const late = x.ok === false || (K[k].old ? age > K[k].old : gone(x.d) > 1);
       out.push({ k, ...K[k], v: x.v, d: x.d, q, late, C: late ? FC.map(() => 'var(--f2)') : k === 'gpr' ? TC : FC, c: [x.d1, x.w1, x.m1],
         g: k === 'gpr' ? `<b>${TN[q]}</b>` : `<b>${NM[q][0]}</b>${en ? '' : ` <small>(${NM[q][1]})</small>`}`, t: late ? 'l' : k === 'gpr' ? 'g' + q : 'f' + q, say: `${K[k].n} ${Math.round(x.v)} ${k === 'gpr' ? TN[q] : NM[q][en ? 0 : 1]}` });
     }
@@ -35,7 +37,7 @@ window.__FG = (function () {
   };
   /* 겹쳐 둔 글자(지금 것만 보인다)·점·단추 — 자료가 나중에 와도 같은 함수로 다시 채운다 */
   const CW = en ? ['1d', '1w', '1mo'] : ['전일', '1주', '1개월'], CL = { n: 'n', m: 'n', g: 'g', c: 'c', s: 'src' };
-  const R = { n: x => x.n, m: x => x.m || x.n, g: x => `<span class="g4-${x.t}">${x.g}</span>`, s: x => `${x.late ? (en ? 'Last ' : '마지막 ') : ''}${x.s} ${md(x.d)}`,
+  const R = { n: x => x.n, m: x => x.m || x.n, g: x => `<span class="g4-${x.t}">${x.g}</span>`, s: x => `${x.late ? (en ? 'Delayed · ' : '미갱신 · ') : ''}${x.s} ${md(x.d)}`,
     c: x => x.k === 'gpr' ? (en ? 'Higher = tenser · 10-yr percentile' : '높을수록 긴장 · 10년 백분위') : x.c.map((v, i) => num(v) ? `${CW[i]} ${Math.round(v)}` : '').filter(Boolean).join(' · ') };
   const paint = (L, k) => k === 'dots' ? L.map(x => `<i data-g4k="${x.k}"></i>`).join('') : k === 'tabs' ? L.map(x => `<button type="button" data-g4k="${x.k}">${x.b || x.n} <b class="g4-${x.t}">${Math.round(x.v)}</b></button>`).join('')
     : L.map((x, i) => `<span${i ? '' : ' class="on"'}>${R[k](x)}</span>`).join('');
@@ -89,22 +91,11 @@ window.__FG = (function () {
   let geo = null; const fill = el => { const L = list(geo); el.hidden = !L.length; if (L.length) { el.innerHTML = me.html(L); live(el, L, 1); } };
   me.card = g => { geo = g || geo; me.ready.then(() => setTimeout(() => { for (const x of document.querySelectorAll('[data-fg]:empty')) fill(x); })); return '<div class="fg g4" data-fg></div>'; };
   const F = 'backtest/fear_greed.json', get = (u, ms, o, how) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { ...o, signal: c.signal }).then(r => { if (!r.ok) throw new Error(r.status); return r[how || 'json'](); }).finally(() => clearTimeout(t)); };
-  /* 미국 증시(CNN)만 방문자 브라우저가 제공처의 공개 CSV(약 17KB)를 직접 읽는다 — 제공처가 GitHub 서버를 막아서다(우회하지 않음).
-     제공처 안내: "CORS is open, so browser clients can call it directly". 1시간에 한 번만 받고, 실패하면 마지막 값을 회색으로 둔다. */
-  const cnnRead = (csv, now) => {
-    const A = csv.trim().split(/\r?\n/).slice(1).map(r => r.split(',')).filter(r => /^\d{4}-\d\d-\d\d$/.test(r[0]) && /^\d+(\.\d+)?$/.test(r[1]) && num(+r[1])); if (A.length < 30) throw new Error('자료 모양이 다름');
-    /* 장이 열리기 전에는 어제 값이 오늘 날짜로 한 줄 더 온다 → 뉴욕 09:30 전이면 오늘 줄은 뺀다 */
-    const et = now.toLocaleString('sv-SE', { timeZone: 'America/New_York' }), day = et.slice(0, 10), Q = A.filter(r => r[0] < day || (r[0] === day && et.slice(11, 16) >= '09:30')), z = Q[Q.length - 1], base = new Date(A[A.length - 1][0] + 'T00:00:00Z');
-    const near = d => { const k = d.toISOString().slice(0, 10), r = A.filter(x => x[0] <= k).pop(); return r && d - Date.parse(r[0]) <= 7 * 864e5 ? +r[1] : null; };
-    const y = base.getUTCFullYear(), m = base.getUTCMonth(), dd = Math.min(base.getUTCDate(), new Date(Date.UTC(y, m, 0)).getUTCDate());
-    return { v: +z[1], name: z[2], d: z[0], d1: +Q[Q.length - 2][1], w1: near(new Date(+base - 7 * 864e5)), m1: near(new Date(Date.UTC(y, m - 1, dd))), ok: true };
-  };
-  const put = x => { const I = (me.data = me.data || { items: {} }).items, o = I.cnn; if (!x || (o && (o.d > x.d || (o.d === x.d && !x.ok)))) return false; I.cnn = x; return true; };
-  let kept = null; try { kept = JSON.parse(localStorage.getItem('fg_cnn')); if (!(kept && kept.x && num(kept.x.v))) kept = null; } catch (e) { kept = null; }
-  const fresh = kept && Date.now() - kept.t < 36e5 ? Promise.resolve(null)
-    : get('https://feargreedflow.com/api/fear-greed/csv', 8000, { priority: 'low', credentials: 'omit', referrerPolicy: 'no-referrer' }, 'text').then(t => { const x = cnnRead(t, new Date()); try { localStorage.setItem('fg_cnn', JSON.stringify({ t: Date.now(), x })); } catch (e) { /* 저장소 막힘 — 이번 화면에서만 */ } return x; }).catch(() => kept && { ...kept.x, ok: false, failed: true });
-  me.ready = get('https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/' + F, 6000).catch(() => get(F, 20000)).catch(() => null).then(D => { me.data = D; if (kept) put(kept.x); return D; });
-  me.ready.then(() => fresh).then(x => { if (!x) return; if (x.failed) { const o = ((me.data || {}).items || {}).cnn; if (!o || o.d > x.d) return; me.data.items.cnn = x; } else if (!put(x)) return; for (const o of all) o.sync(); });
+  /* 네 지수 모두 저장소의 같은 파일을 읽는다 — 사이트와 갤럭시·아이폰 위젯의 값·기준일이 늘 같다(2027-01-01). 제공처를 화면에서 직접 부르지 않는다 */
+  const read = () => get('https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/' + F, 6000).catch(() => get(F, 20000));
+  let at = Date.now(); me.ready = read().catch(() => null).then(D => me.data = D);
+  /* 오래 열어 둔 화면으로 돌아오면(20분 뒤) 새 값이 있는지 한 번 본다 */
+  document.addEventListener('visibilitychange', () => { if (document.hidden || Date.now() - at < 12e5) return; at = Date.now(); read().then(D => { if (!D || (me.data && me.data.made === D.made)) return; me.data = D; for (const o of all) o.sync(); }).catch(() => {}); });
   document.addEventListener('visibilitychange', () => { for (const o of all) o.run(); });
   const st = document.createElement('style'); st.textContent = `
 :root{--f0:#e16a52;--f1:#eb9a62;--f2:#8b95a1;--f3:#63b98f;--f4:#22a06b;--f0t:#c44a33;--f1t:#b5622a;--f2t:#5b6573;--f3t:#2f8560;--f4t:#17794f}

@@ -18,6 +18,16 @@
   }
   const M = () => (window.__ED || {}).market || {}, core = id => ((window.__ED || {}).core || []).concat((window.__ED || {}).sub || []).find(c => c.id === id);
 
+  /* ── 자료가 제때 들어왔는지(2027-01-01) — 뉴욕증시 달력(index.html evSess)으로만 본다. 달력 밖의 날은 판단하지 않는다.
+        day: 마지막으로 끝난 미국 거래일(그날 뉴욕 19시부터) · week: 그 주 마지막 거래일(목요일이 마지막인 휴장 주 포함) · geo: 매주 월요일에 한 번 나와 12일까지 정상 ── */
+  const dplus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), isT = d => { try { return /^(open|early)$/.test(evSess(d) || ""); } catch (e) { return false; } };
+  const closed = hm => { const t = new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }); let d = t.slice(0, 10); if (t.slice(11, 16) < hm) d = dplus(d, -1); for (let i = 0; i < 12; i++, d = dplus(d, -1)) if (isT(d)) return d; return null; };
+  const wkOf = d => dplus(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+  function weekEnd() { let d = closed("16:20"); for (let i = 0; d && i < 14; i++, d = dplus(d, -1)) if (isT(d)) { let n = dplus(d, 1); while (!isT(n) && n < dplus(d, 9)) n = dplus(n, 1); if (wkOf(n) !== wkOf(d)) return d; } return null; }
+  function late(d, kind) { if (!/^\d{4}-\d{2}-\d{2}/.test(d || "")) return false; if (kind === "geo") return Date.now() - Date.parse(d) > 13 * 864e5; const e = kind === "week" ? weekEnd() : closed("19:00"); return !!e && d.slice(0, 10) < e; }
+  /* 픽이 없을 때 두 경우를 나눈다 — 계산은 끝났고 기준을 못 넘은 주 / 그 주 마지막 종가로 아직 계산하지 않은 상태 */
+  const ai = c => (late(c && c.asof, "week") ? { late: 1, k: "자료 갱신 대기", e: "Waiting for new data", d: weekEnd() } : { late: 0, k: "기준 미충족", e: "Bar not met" });
+
   /* ── 판정 이유 [제목, 설명, 기준] — 값이 없으면 만들지 않는다 ── */
   const vixW = p => (p >= 80 ? ["높은 편", "high"] : p <= 20 ? ["낮은 편", "low"] : ["보통", "normal"]);
   const gprW = p => (p < 20 ? ["낮음", "low"] : p < 60 ? ["보통", "normal"] : p < 80 ? ["주의", "elevated"] : p < 95 ? ["높음", "high"] : ["매우 높음", "very high"]);
@@ -53,11 +63,12 @@
       const t = L.now ? K(`순유동성이 20거래일 동안 ${usd(a)}, 60거래일 동안 ${usd(b)} ${d(a)}어요. 두 기간의 방향이 같아요.`, `Net liquidity ${d(a)} ${usd(a)} in 20 trading days and ${usd(b)} in 60. Both point the same way.`)
         : a * b < 0 ? K(`순유동성이 20거래일 동안은 ${usd(a)} ${d(a)}지만 60거래일로는 ${usd(b)} ${d(b)}어요. 방향이 엇갈려요.`, `Net liquidity ${d(a)} ${usd(a)} in 20 trading days but ${d(b)} ${usd(b)} in 60, so there is no clear direction.`)
         : K(`순유동성이 20거래일 동안 ${usd(a)} ${d(a)}는데 평소 움직임 범위 안이에요.`, `Net liquidity ${d(a)} ${usd(a)} in 20 trading days, within its usual range.`);
-      return [tr(L.word), t, K("평소보다 크게 움직이고 60거래일 방향까지 같아야 방향이 있다고 봐요", "A direction needs an unusually large move that also matches the 60-day trend")];
+      const o = L.obs || {}, src = o.walcl && o.tga && o.onrrp ? " " + K(`연준 총자산 ${md(o.walcl)} · 재무부 계좌 ${md(o.tga)} · 역레포 ${md(o.onrrp)} 자료로 계산했어요.`, `Based on Fed assets ${md(o.walcl)}, Treasury account ${md(o.tga)} and reverse repo ${md(o.onrrp)}.`) : "";
+      return [tr(L.word), t + src, K("평소보다 크게 움직이고 60거래일 방향까지 같아야 방향이 있다고 봐요", "A direction needs an unusually large move that also matches the 60-day trend")];
     },
     econ() {
-      const E = window.__EE || M().econ || {}, g = r => { const m = String(E.text || "").match(r); return m ? +m[1] : null; }, u = g(/가속\s*(\d+)/), d = g(/둔화\s*(\d+)/); if (!E.label || u == null || d == null) return null;
-      return [tr(E.label), K(`공식 통계로 본 산업 흐름이 빨라지는 테마가 ${u}개, 느려지는 테마가 ${d}개예요.`, `Official data show ${u} themes speeding up and ${d} slowing down.`), K("한쪽이 다른 쪽의 1.5배를 넘으면 우위, 아니면 혼조", "One side leads if it is more than 1.5 times the other, otherwise mixed")];
+      const E = window.__EE || M().econ || {}, g = r => { const m = String(E.text || "").match(r); return m ? +m[1] : null; }, u = g(/가속\s*(\d+)/), d = g(/둔화\s*(\d+)/), o = (M().econ || {}).obs; if (!E.label || u == null || d == null) return null;
+      return [tr(E.label), K(`공식 통계로 본 산업 흐름이 빨라지는 테마가 ${u}개, 느려지는 테마가 ${d}개예요.`, `Official data show ${u} themes speeding up and ${d} slowing down.`) + (o ? " " + K(`${+o[0].slice(5, 7)}~${+o[1].slice(5, 7)}월 통계예요.`, `Statistics for ${o[0]} to ${o[1]}.`) : ""), K("한쪽이 다른 쪽의 1.5배를 넘으면 우위, 아니면 혼조", "One side leads if it is more than 1.5 times the other, otherwise mixed")];
     },
     ok(b) {
       const c = core(b.dataset.bbk || "c3"), i = c && c.ind; if (!i || i.win == null) return null; const y = (/(\d{4})~/.exec(i.lab || "") || [])[1];
@@ -73,7 +84,8 @@
     async wait() {
       const c = core("c3") || {}; let s = null; try { const W = await weeklyLoad(); await W.loadSig(); s = W.ST.sig.weeks.find(w => w[0] === c.asof); } catch (e) {}
       const r = (c.rows || [])[0];
-      return [K("매수 타이밍 탐색 중", "Looking for an entry"), K("유망 테마는 찾았어요. 매수 조건이 충족되는 시점을 추적하고 있어요.", "Promising themes are found. We are tracking when the buy conditions are met."), s && r && !s[1] ? K(`1위 ${jo(esc(r.name), "의", "의")} 모델 점수 ${s[2].toFixed(3)} · 기준 ${s[3].toFixed(3)} 이상`, `Top theme score ${s[2].toFixed(3)} · needs ${s[3].toFixed(3)} or more`) : K("1위 점수가 최근 2년 중 상위 30% 안에 들어야 해요", "The top score must be in the top 30% of the past two years")];
+      const a = ai(c); if (a.late) return [K(a.k, a.e), K(`${md(a.d)} 종가로는 아직 계산하지 않았어요. 지금 순위는 ${md(c.asof)} 종가 기준이에요.`, `The ${md(a.d)} close has not been scored yet. This ranking uses the ${md(c.asof)} close.`), K("계산이 끝나면 이번 주에 고를지 정해져요", "This week’s decision comes after that")];
+      return [K(a.k, a.e), K(`${md(c.asof)} 종가로 계산을 마쳤어요. 1위 테마의 점수가 기준보다 낮아 고르지 않았어요.`, `Scored at the ${md(c.asof)} close. The top theme scored below the bar, so nothing was picked.`), s && r && !s[1] ? K(`1위 ${jo(esc(r.name), "의", "의")} 모델 점수 ${s[2].toFixed(3)} · 기준 ${s[3].toFixed(3)} 이상`, `Top theme score ${s[2].toFixed(3)} · needs ${s[3].toFixed(3)} or more`) : K("1위 점수가 최근 2년 중 상위 30% 안에 들어야 해요", "The top score must be in the top 30% of the past two years")];
     },
     live() {
       const L = (core("c3") || {}).live; if (!L || !L.weeks) return null;
@@ -122,7 +134,7 @@
       p.innerHTML = `<p class="lt-d"><span data-noi18n>${K(t[3][0], t[3][1])}</span>${g ? bbA(g[0], c.id, K(g[1], g[2]), g[0] === "ok" ? " ok" : "") : ""}</p>${L.length ? `<ol class="lt-l">${L.map(r => `<li><span class="tf2-rk" data-noi18n>${K(r.rank + "위", r.rank)}</span><div><b>${NM(r.name)}</b><small>${(r.why || []).slice(0, 1).map(x => NM(x)).join("")}</small></div><em data-noi18n>${r.prev == null ? "" : r.prev === r.rank ? K("유지", "same") : `${r.prev}→${r.rank}`}</em></li>`).join("")}</ol><p class="tkrec-note" data-noi18n>${K(`${md(c.asof)} 미국장 마감 기준 · 매수 신호가 아니에요`, `US close ${md(c.asof)} · Not a buy signal`)}</p>` : `<p class="tkrec-note" data-noi18n>${K("지금 조건을 만족하는 테마가 없어요", "No theme meets the conditions now")}</p>`}`;
     }));
     const c = core("c3"), pk = c ? (c.rows || []).filter(r => r.pick) : [];
-    document.querySelectorAll("[data-ltsg]").forEach(n => { n.innerHTML = c ? `<b data-noi18n>${K("정식 투자 신호", "Actual signal")}</b> ${pk.length ? pk.map(r => NM(r.name)).join(", ") : `<span data-noi18n>${K("지금은 없어요", "None right now")}</span>${bbA("wait", "", K("매수 타이밍 탐색 중", "Looking for an entry"))}`}` : ""; });
+    document.querySelectorAll("[data-ltsg]").forEach(n => { n.innerHTML = c ? `<b data-noi18n>${K("정식 투자 신호", "Actual signal")}</b> ${pk.length ? pk.map(r => NM(r.name)).join(", ") : `<span data-noi18n>${K("지금은 없어요", "None right now")}</span>${bbA("wait", "", K(ai(c).k, ai(c).e))}`}` : ""; });
   }
   let tried = false;
   function need() { if (window.__ED) { fill(); return; } if (tried) return; tried = true; css(); dash().then(() => (window.afterPress || (f => f()))(fill)).catch(() => { tried = false; document.querySelectorAll("[data-ltp]").forEach(p => { const q = p.querySelector(".tkrec-note"); if (q) q.textContent = K("자료를 불러오지 못했어요", "Could not load the data"); }); }); }
@@ -141,5 +153,14 @@
     document.head.appendChild(s);
   }
   css();
-  window.BB = { open, close, reg: R, dash }; window.LT = { ids: LT.map(t => t[0]), seg, desc, panes, signal, need, fill };
+  /* 오래 열어 둔 화면으로 돌아오면(20분 뒤) 요약 파일이 새로 나왔는지 한 번 보고, 바뀌었으면 첫 화면·옵션·경제 탭에도 알린다(ss-dash) */
+  let at = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !window.__ED || Date.now() - at < 12e5) return; at = Date.now();
+    fetch("https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/econ_dash.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!j || !j.market || j.generated_utc === window.__ED.generated_utc) return;
+      (window.afterPress || (f => f()))(() => { window.__ED = j; fill(); document.dispatchEvent(new CustomEvent("ss-dash", { detail: j })); });
+    }).catch(() => {});
+  });
+  window.BB = { open, close, reg: R, dash, late, ai }; window.LT = { ids: LT.map(t => t[0]), seg, desc, panes, signal, need, fill };
 })();
