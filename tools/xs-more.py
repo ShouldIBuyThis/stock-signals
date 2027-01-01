@@ -6,7 +6,14 @@
 import sys, pickle, json
 import numpy as np
 E = pickle.load(open(sys.argv[1], "rb"))["E"]; GN = ["미국 많이", "미국 덜", "한국 많이", "한국 덜", "일반 ETF", "레버리지"]; nm = E["names"]
-ok = E["lowok"] & np.isfinite(E["H|252"]) & E["net252ok"]; D = E["D|252"].astype(float); H = E["H|252"].astype(float); P = lambda v: round(float(v) * 100, 1)
+ok = E["lowok"] & np.isfinite(E["H|252"]) & E["net252ok"] & E["A"]; D = E["D|252"].astype(float); H = E["H|252"].astype(float); P = lambda v: round(float(v) * 100, 1)
+print("⓪ 1년 뒤에도 끝내 팔 수 없던 건(거래 정지) — 표에서 빠진 수. 전부 −100%로 쳤을 때 평균이 얼마나 내려가나")
+for hh in (20, 60, 252):
+    z = E[f"H|{hh}"].astype(float); I = E[f"I|{hh}"].astype(float); f = E["net252ok"] & E["A"] & E["lowok"]
+    for g, n in enumerate(GN):
+        for lab, bs in (("0~5", (0,)), ("0~20", (0, 1, 2)), ("20+", (3,))):
+            q = f & (E["g"] == g) & np.isin(E["bk"], bs); x = ~np.isfinite(z[q]); 
+            if q.any() and x.any(): m = z[q & np.isfinite(z)].mean(); print("NS", hh, n, lab, int(q.sum()), int(x.sum()), "평균", P(m), "→ 최악 가정", P(np.where(x, -1., z[q]).mean()), sorted({nm[i] for i in E["tid"][q][x]})[:8])
 print("① 최대 하락 — 종목군, 자리, 건수, 빈칸, 평균, 나쁜 5% 경계")
 for g, n in enumerate(GN):
     for b in range(4):
