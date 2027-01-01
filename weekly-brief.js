@@ -107,16 +107,15 @@
       ${ends.map(e => `<g class="c${e.s.c}"><path d="M${f1(e.x + 7)} ${f1(e.y)}L${f1(ex + 15)} ${f1(e.ty)}"/><text class="e" x="${f1(ex + 19)}" y="${f1(e.ty + 4)}">${esc(e.s.n)}</text></g>`).join("")}
       ${lab.map((t, i) => `<text class="x${i === sel ? " on" : ""}${i && dead(B.days[i - 1]) ? " o" : ""}" x="${f1(xs(i))}" y="${h - 4}" text-anchor="${i ? "middle" : "start"}">${t}</text>`).join("")}</svg>`;
   }
-  function graph(I, V, root) {
+  function graph(I, V, root, part) {                                        /* part: 없으면 전부, "ix" 지수만, "md" 심리 넷만 */
     const B = I.brief, P = weekPts(I), lastI = Math.max(0, ...B.days.map((d, i) => d.px && (d.px.SPY || d.px.KOSPI) || ok(d.vix) ? i + 1 : 0)); if (!lastI) return "";
     const sel = V.open.hd && V.open.hd <= 5 ? V.open.hd : lastI, W = Math.min(X.vw(root), 560), half = Math.floor((W - 12) / 2) - 24, D = sel ? B.days[sel - 1] : null, when = D ? `${wd(D.w)} ${day(D.d)}` : "";
     const hit = (w, big) => { const [a, b] = PX(w, big), st = (b - a) / 5; return `<span class="wb-hit" style="left:${f1((a + st / 2) / w * 100)}%;width:${f1(st * 5 / w * 100)}%">${B.days.map((d, i) => `<button type="button" data-wr="hd:${i + 1}" aria-label="${wd(d.w)} ${day(d.d)}" aria-pressed="${sel === i + 1}"></button>`).join("")}</span>`; };
     const val = (v, n) => { const a = v && v[sel], b = v && v.slice(0, sel).filter(ok).pop(); return ok(a) ? `${n ? a.toFixed(n) : Math.round(a)}${ok(b) ? dl(n ? a - b : Math.round(a) - Math.round(b), n || 0) : ""}` : `<span class="z">${D && shut(D, "us") ? K("휴장", "closed") : K("미갱신", "pending")}</span>`; };
     const small = (n, v, k, miss) => `<div class="wb-c"><p><span>${n}</span><b>${v ? val(v, k) : `<span class="z">${miss}</span>`}</b></p>${v ? `<div class="wb-pl">${plot([{ v, c: 0 }], half, 84, sel, B)}${hit(half)}</div>` : ""}</div>`;
-    return `<h4 class="wr-h4">${K("한 주 흐름", "The week in charts")}<small>${when}</small></h4>
-      <div class="wb-c big"><p>${P.px.map(s => `<span class="k c${s.c}"><i></i>${esc(s.n)} ${ok(s.v[sel]) ? pct(s.v[sel]) : `<em class="z">${D && shut(D, s.k === "KOSPI" ? "kr" : "us") ? K("휴장", "closed") : K("미갱신", "pending")}</em>`}</span>`).join("")}</p><div class="wb-pl b">${plot(P.px, W - 24, 132, sel, B, true)}${hit(W - 24, true)}</div></div>
-      <div class="wb-cs">${small(K("CNN 공포탐욕", "CNN mood"), P.cnn, 0, cnnNo())}${small(K("나스닥 공포탐욕", "Nasdaq mood"), P.ndx, 0)}${small("VIX", P.vix, 1)}${small(K("세계 긴장도", "World tension"), P.gpr, 0)}</div>
-      <p class="wr-hint">${K("지수는 지난주 마지막 종가 대비 누적이에요. 요일을 누르면 그 날 값이 보여요.", "Indexes are cumulative from last week’s close. Tap a day to see its values.")}</p>`;
+    const hd = `<h4 class="wr-h4">${part === "md" ? "투자 심리 변화" : K("한 주 흐름", "The week in charts")}<small>${when}</small></h4>`, hint = `<p class="wr-hint">${K("지수는 지난주 마지막 종가 대비 누적이에요. 요일을 누르면 그 날 값이 보여요.", "Indexes are cumulative from last week’s close. Tap a day to see its values.")}</p>`;
+    const big = `<div class="wb-c big"><p>${P.px.map(s => `<span class="k c${s.c}"><i></i>${esc(s.n)} ${ok(s.v[sel]) ? pct(s.v[sel]) : `<em class="z">${D && shut(D, s.k === "KOSPI" ? "kr" : "us") ? K("휴장", "closed") : K("미갱신", "pending")}</em>`}</span>`).join("")}</p><div class="wb-pl b">${plot(P.px, W - 24, 132, sel, B, true)}${hit(W - 24, true)}</div></div>`, four = `<div class="wb-cs">${small(K("CNN 공포탐욕", "CNN mood"), P.cnn, 0, cnnNo())}${small(K("나스닥 공포탐욕", "Nasdaq mood"), P.ndx, 0)}${small("VIX", P.vix, 1)}${small(K("세계 긴장도", "World tension"), P.gpr, 0)}</div>`;
+    return hd + (part === "md" ? "" : big) + (part === "ix" ? "" : four) + (part === "md" ? "" : hint);
   }
 
   /* ── 작은 캔들 차트 ── */
@@ -187,7 +186,7 @@
       ${[T, ks.slice(T.length)].filter(g => g.length).map(g => seg(on, g.map(k => [k, `${K(LK[k][0], LK[k][1])}<small>${K(`${num(cnt[k], 0)}건`, num(cnt[k], 0))}</small>`, "lab"]), "lab n" + g.length)).join("")}
       <div class="wb-case"><p class="h"><b>${nameT(t.t)}</b><span class="r">${ok(t.r) ? pct(t.r) : `<i>${K("거래 없음", "no trade")}</i>`}</span></p>${LK[on][2] ? `<p class="s">${K(LK[on][2], LK[on][3])}${t.open ? K(" · 아직 보유 중", " · still open") : ""}</p>` : ""}
       ${candle(bars, lines, ev.filter(e => ok(e.px)).map(e => ({ d: e.d, px: e.px, k: e.k === "buy" ? "b" : e.k[0] === "t" ? "s" : "o" })), w, A ? 188 : 158, !t.kr, A && A.d)}
-      <ol class="wb-ev"><li><small>${day(t.s)}</small><span>${K("신호 · 지정가 주문", "Signal, limit order")}</span><b>${money(t.buy, t.t, t.s)}</b></li>${F.map(e => `<li><small>${day(e.d)}${e.n > 1 ? `~${day(e.to)}` : ""}</small><span>${K(EK[e.k][0], EK[e.k][1])}${e.n > 1 ? K(` ${e.n}일`, ` ${e.n} days`) : e.q && e.q !== t.q ? K(` ${num(e.q, 0)}주`, ` ${num(e.q, 0)} sh`) : ""}</span><b>${ok(e.px) ? money(e.px, t.t, e.d) : "—"}</b></li>`).join("")}${on === "none" ? `<li><small>${day(t.end)}</small><span>${K("체결 안 됨 · 주문 취소", "Not filled, cancelled")}</span><b>—</b></li>` : ""}</ol>${afterBox(A, BL)}</div>
+      <ol class="wb-ev"><li><small>${day(t.s)}</small><span>${K("신호 · 지정가 주문", "Signal, limit order")}</span><b>${money(t.buy, t.t, t.s)}</b></li>${F.map(e => `<li><small>${day(e.d)}${e.n > 1 ? `~${day(e.to)}` : ""}</small><span>${K(EK[e.k][0], EK[e.k][1])}${e.n > 1 ? K(` ${e.n}일`, ` ${e.n} days`) : e.q && e.q !== t.q ? K(` ${num(e.q, 0)}주`, ` ${num(e.q, 0)} sh`) : ""}</span><b>${ok(e.px) ? money(e.px, t.t, e.d) : "—"}</b></li>`).join("")}${on === "none" ? `<li><small>${day(t.end)}</small><span>${K("체결 안 됨 · 주문 취소", "Not filled, cancelled")}</span><b>—</b></li>` : ""}</ol>${afterBox(A, BL)}</div>${window.WN ? window.WN.caseTxt(I, on) : ""}
       ${foldX(V, "lb", K("전체 결과와 규칙", "All results and the rule"), K(`${num(L.n, 0)}건 중 체결 ${num(L.filled, 0)}건`, `${num(L.filled, 0)} of ${num(L.n, 0)} filled`), () => `<dl class="wr-dl">${dd(K("기간", "Period"), `${ymd(L.from)} ~ ${ymd(L.asof)} <small>${K(`신호가 난 날 ${L.days}일`, `${L.days} signal days`)}</small>`)}${dd(K("이익으로 끝남", "Ended in profit"), `${K(`${L.win}건`, L.win)} <small>${K(`체결된 주문의 ${Math.round(L.win / L.filled * 100)}%`, `${Math.round(L.win / L.filled * 100)}% of filled`)}</small>`)}${dd(K("한 건 평균", "Average"), `${pct(L.avg, 2)} <small>${K("비용 뺀 값", "net of costs")}</small>`)}${dd(K("규칙", "Rule"), K(`신호 난 날 종가에서 하루 변동폭의 ${L.rule.below * 100}%만큼 아래에 지정가를 두고 ${L.rule.valid}거래일만 기다려요. 절반씩 두 번 익절하고 최대 ${L.rule.hold}거래일 들고 있어요.`, `A limit order ${L.rule.below * 100}% of a daily range below the signal close, valid ${L.rule.valid} session. Half sold at each of two targets, held at most ${L.rule.hold} sessions.`))}</dl><p class="wr-t">${K("이 규칙은 과거 검증에서 합격선을 넘지 못해 추천 가격으로 쓰지 않아요. 같은 날 신호가 몰리는 일이 많아 건수만큼 서로 다른 사례는 아니에요.", "The rule did not pass our past-data test, so it is not used as a recommended price. Many signals fall on the same days, so the cases are not independent.")}</p>`)}`;
   }
   /* ── 나의 모의주문 — 이 기기에서만 ── */
@@ -222,6 +221,7 @@
   const TB = [["th", "테마", "Themes"], ["st", "종목", "Stocks"], ["day", "일지", "Diary"], ["bot", "로봇", "Robots"], ["next", "다음 주", "Next"]];
   const span = B => `${md(B.days[0].d)}~${md(B.days[4].d)}`;
   function body(I, V, root, P) {
+    if (window.WN && window.WN.on(I)) { css(); return window.WN.body(I, V, root, P); }
     css(); const B = I.brief, WX = window.WX, has = !!(WX && WX.D(I)), tab = TB.some(t => t[0] === V.tab) ? V.tab : has ? "th" : "day", m = I.market || {};
     cnnLoad(() => X.redraw(root));
     const inner = tab === "th" ? WX ? WX.themes(I, V) : "" : tab === "st" ? WX ? WX.stocks(I, V) : ""
@@ -252,6 +252,7 @@
 
   /* ── 누름 ── */
   function act(a, v, V, I, root) {
+    if (window.WN && window.WN.act(a, v, V, I, root)) return true;
     if (window.WX && a !== "tab" && window.WX.act(a, v, V, I, root)) return true;
     if (a === "tab") {                                                       /* 누른 칸이 화면에서 움직이지 않게 자리를 맞춘다 */
       const at = () => { const e = document.querySelector(`${root === "dlg" ? "#wrDlg" : "#wrSec"} .wb-tab`); return e ? e.getBoundingClientRect().top : null; }, y0 = at(); V.tab = v; X.redraw(root);
@@ -311,5 +312,5 @@
 @media (min-width:860px){#wrSec .wb-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;align-items:start}#wrSec .wb-m{grid-template-columns:repeat(2,minmax(0,1fr))}#wrSec .wb-tab{width:min(100%,460px)}}`;
     document.head.appendChild(s);
   }
-  window.WB = { body, act, lines, cnnOf, detail };
+  window.WB = { body, act, lines, cnnOf, detail, _: { graph, mood4, robotBox, labBox, mine, leadBox, nextBox, crossTop, trackMini, srcBox, cnnLoad, wkP, weekPts, pct, sg, rd, cl, day, wd, dd, na, dead, wait, pxRow, evTxt, LVN, nlT, nlD } };
 })();

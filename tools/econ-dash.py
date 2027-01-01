@@ -401,6 +401,37 @@ def heat_say(rows, TH, mk):
     return say[:3]
 
 
+# 주간 순위 카드의 '지난주' 순위는 그때 저장해 둔 순위에서 읽는다. 연구 파일의 prev는 지금 자료로 지난주를 다시 계산한 값이라
+# 그 주 화면·주간 브리핑에 실제로 적혔던 순위와 다를 수 있다. 순위·점수·픽은 건드리지 않는다.
+WEEKLY = {"c1": "econ", "c3": "ai", "s1": "liq"}          # 카드 → 주간 브리핑 순위 기록(backtest/weekly/ranks.json)의 유형. 나머지 카드는 econ_rank_log.json의 cards에 남긴다
+
+
+def stored_prev(bt, cards, LG, keep=60):
+    """카드마다 바로 앞 주에 저장된 순위로 prev를 바꿔 적는다. 기록이 있는데 목록에 없으면 None(신규 · 상위만 저장된 주는 prev_cut위 밖), 기록 자체가 없으면 원래 값을 둔다."""
+    W = (J(bt, os.path.join("weekly", "ranks.json")) or {}).get("weeks") or []
+    K = LG.setdefault("cards", {})
+    for c in cards:
+        cid, asof = c.get("id"), c.get("asof")
+        if c.get("obs") or not asof or "rows" not in c:          # 매일 바뀌는 관찰 순위는 전날 저장본과 이미 비교한다
+            continue
+        t = WEEKLY.get(cid)
+        if t:
+            past = {w["asof"]: [k for k in w["r"][t]] for w in W if w.get("asof") and w["asof"] < asof and (w.get("r") or {}).get(t)}
+        else:
+            past = {d: v for d, v in (K.get(cid) or {}).items() if d < asof}
+            K.setdefault(cid, {})[asof] = [r["key"] for r in c["rows"]]
+            for d in sorted(K[cid])[:-keep]:
+                K[cid].pop(d)
+        if not past:
+            continue
+        d = max(past)
+        c["prev_asof"], c["prev_keys"] = d, past[d]           # 상세 표도 같은 기록을 보게 목록을 함께 남긴다
+        if t in ("ai", "liq") and len(past[d]) < 30:          # 전체 테마를 줄 세우는 두 순위가 상위만 저장돼 있던 주 → 목록에 없으면 '신규'가 아니라 'N위 밖'
+            c["prev_cut"] = len(past[d])
+        for r in c["rows"]:
+            r["prev"] = past[d].index(r["key"]) + 1 if r["key"] in past[d] else None
+
+
 def movers(core, sub, k=4):
     """주요 순위 변화 — 핵심·보조 순위 카드 안 이전 기록 대비 가장 크게 오른/내린 테마(과거 변화, 예측 아님)."""
     L = []
@@ -432,14 +463,16 @@ def updates(bt, repo, mkt):
     return [{"k": k, "d": v} for k, v in U if v]
 
 
-def rank_log(bt, H, keep=400):
-    """히트맵 순위를 날짜별로 쌓는다(backtest/econ_rank_log.json · 연구 자료, 원장 아님) — 다음 날 히트맵의 '직전 대비' 변화에 쓴다."""
-    p = os.path.join(bt, "econ_rank_log.json")
+def load_log(bt):
     try:
-        with open(p, encoding="utf-8") as f:
-            LG = json.load(f)
+        with open(os.path.join(bt, "econ_rank_log.json"), encoding="utf-8") as f:
+            return json.load(f)
     except (OSError, ValueError):
-        LG = {}
+        return {}
+
+
+def rank_log(H, LG, keep=400):
+    """히트맵 순위를 날짜별로 쌓는다(backtest/econ_rank_log.json · 연구 자료, 원장 아님) — 다음 날 히트맵의 '직전 대비' 변화에 쓴다."""
     LG.setdefault("note", "옵션·경제 종합 히트맵 순위 기록 — [기술, 옵션, 실물경제, 유동성, AI 종합] · 0 = 10위 밖 · null = 자료 없음 · 연구 자료(원장 아님)")
     D = LG.setdefault("days", {})
     for mk in ("us", "kr"):
@@ -618,10 +651,12 @@ def main():
     note = "각 연구 결과 파일에서 그대로 복사(새 계산 없음) · 연구 자료, 원장 아님 · 운영 판정과 무관"
     gen = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     mkt = market(bt, repo)
+    LG = load_log(bt)
+    stored_prev(bt, core + sub, LG)
     mkt["movers"] = movers(core, sub)
     mkt["updates"] = updates(bt, repo, mkt)
     H = heat(bt, core, sub)
-    LG = rank_log(bt, H)
+    LG = rank_log(H, LG)
     d = {"note": "옵션·경제 탭 첫 화면용 요약 — " + note, "generated_utc": gen, "market": mkt, "heat": H, "core": core, "sub": sub}
     m = {"note": "분석 모델별 예측력·활용도 비교표 — " + note, "generated_utc": gen, "models": models(bt)}
     out = a.out or bt
