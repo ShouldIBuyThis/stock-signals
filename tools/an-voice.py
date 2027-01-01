@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""주간 브리핑 해설 — 저장된 숫자와 기사 제목 근거만으로 아나운서 문장을 만든다(연구·시안용, 사이트 미반영).
+"""주간 브리핑 해설 — 저장된 숫자와 기사 제목 근거만으로 아나운서 문장을 만든다(표시 전용 · 순위·점수·신호는 바꾸지 않는다).
 
 입력  발행본 wr-<날짜>.json(숫자) · wx-<날짜>.json(테마·종목 집계) · an-news.py 결과(기사 제목 근거)
 출력  wv-<날짜>.json(문장 + 근거 목록). 발행본은 고치지 않는다.
@@ -13,7 +13,7 @@
   - 돈이 실제로 옮겨 간 기록은 없으므로 '순환매 가능성'·'상대강도 변화'라고만 쓴다.
 사용: python3 tools/an-voice.py --issue wr.json --extra wx.json --news ev.json --out wv.json [--stops backtest/weekly/stops.json]
 """
-import argparse, datetime as dt, json, re, zlib
+import argparse, datetime as dt, json, os, re, sys, zlib
 
 # 이유마다 짧은 이름과 초보자용 풀이(일반 상식 설명 — 이번 주에 일어난 일이라고 주장하지 않는다)
 WHAT = {
@@ -419,14 +419,28 @@ class V:
         return R
 
 
-def main():
-    ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=True) for k in ("issue", "extra", "news", "out")]; [ap.add_argument("--" + k, default=v) for k, v in (("signals", "signals.json"), ("stops", "backtest/weekly/stops.json"), ("dash", "backtest/econ_dash.json"))]; A = ap.parse_args()
-    I, W, E = (json.load(open(f, encoding="utf8")) for f in (A.issue, A.extra, A.news)); SJ = json.load(open(A.signals, encoding="utf8")); SS = SJ["stocks"]; nm = {x["ticker"]: x["name"] for x in SS}
-    try: stops = json.load(open(A.stops, encoding="utf8"))
-    except OSError: stops = None
-    try: core = next((c["rows"] for c in json.load(open(A.dash, encoding="utf8"))["core"] if c["id"] == "c3" and c["asof"] == I["asof"]), [])   # 같은 날 기준일 때만 점수를 쓴다
+def missing(dr, now=None, days=3):
+    """가장 최근 발행본에 해설이 없고 발행한 지 3일 안이면 그 번호. 지난 주차는 거슬러 채우지 않는다(보충 자료가 없으면 만들 수 없다)."""
+    L = sorted(f for f in os.listdir(dr) if re.fullmatch(r"wr-\d{4}-\d{2}-\d{2}\.json", f)); now = now or dt.datetime.now(dt.timezone.utc)
+    if not L: return ""
+    d = L[-1][3:-5]; I = json.load(open(os.path.join(dr, L[-1]), encoding="utf8"))
+    if os.path.exists(os.path.join(dr, f"wv-{d}.json")) or not os.path.exists(os.path.join(dr, f"wx-{d}.json")): return ""
+    return I["id"] if dt.timedelta() <= now - dt.datetime.fromisoformat(I["publish_at"]) <= dt.timedelta(days=days) else ""
+
+
+def make(issue, extra, ev, signals="signals.json", stops="backtest/weekly/stops.json", dash="backtest/econ_dash.json"):
+    I, W, E = (json.load(open(f, encoding="utf8")) for f in (issue, extra, ev)); SJ = json.load(open(signals, encoding="utf8")); SS = SJ["stocks"]; nm = {x["ticker"]: x["name"] for x in SS}
+    try: st = json.load(open(stops, encoding="utf8"))
+    except OSError: st = None
+    try: core = next((c["rows"] for c in json.load(open(dash, encoding="utf8"))["core"] if c["id"] == "c3" and c["asof"] == I["asof"]), [])   # 같은 날 기준일 때만 점수를 쓴다
     except (OSError, KeyError): core = []
-    R = V(I, W, E, stops, core).build(nm, {**{x["ticker"]: x.get("ohlc60") or [] for x in SS}, "QQQ": (SJ.get("qqq_card") or {}).get("ohlc60") or []}); json.dump(R, open(A.out, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    return V(I, W, E, st, core).build(nm, {**{x["ticker"]: x.get("ohlc60") or [] for x in SS}, "QQQ": (SJ.get("qqq_card") or {}).get("ohlc60") or []})
+
+
+def main():
+    if "--missing" in sys.argv: return print(missing(sys.argv[sys.argv.index("--missing") + 1]))
+    ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=True) for k in ("issue", "extra", "news", "out")]; [ap.add_argument("--" + k, default=v) for k, v in (("signals", "signals.json"), ("stops", "backtest/weekly/stops.json"), ("dash", "backtest/econ_dash.json"))]; A = ap.parse_args()
+    json.dump(make(A.issue, A.extra, A.news, A.signals, A.stops, A.dash), open(A.out, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__": main()

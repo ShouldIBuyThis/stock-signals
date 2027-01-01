@@ -17,8 +17,8 @@
 """
 import argparse, glob, os, re, shutil, sys
 
-PAGES = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "nb-detail.js", "themeflow.js", "theme-env.js", "hint-ui.js", "weekly.js", "weekly-brief.js", "weekly-more.js", "expert-view.js", "help-ui.js", "sig-pyramid.js", "tension-ui.js", "main-ui.js", "full-ui.js", "paper-ui.js", "cart-ui.js", "peak-ui.js", "hold-ui.js", "brief-ui.js", "ai-data.js", "ai-ui.js", "head-ui.js", "hv-list.js", "hv-player.js", "hv-s01.js", "hv-s01.mp3", "hv-s02.js", "hv-s02.mp3", "hv-s03.js", "hv-s03.mp3", "hv-s04.js", "hv-s04.mp3", "hv-s05.js", "hv-s05.mp3", "hv-s06.js", "hv-s06.mp3", "hv-s07.js", "hv-s07.mp3", "i18n.js", "i18n-en.js", "i18n-en2.js", "terms.html", "signals.json", ".nojekyll", "robot-ui.js", "lab-ui.js", "robot-log.js", "robot-guide.js", "robot-cross.js", "alloc-ui.js", "robot-ui.css", "robot-img/ai.webp", "robot-img/ai_d.webp", "robot-img/bulz.webp", "robot-img/bulz_d.webp", "robot-img/card.webp", "robot-img/card_d.webp", "robot-img/flow.webp", "robot-img/flow_d.webp", "robot-img/gold.webp", "robot-img/gold_d.webp", "robot-img/qqq.webp", "robot-img/qqq_d.webp", "robot-img/row.webp", "robot-img/row_d.webp", "robot-img/sum.webp", "robot-img/sum_d.webp"]
-CODE = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "nb-detail.js", "themeflow.js", "theme-env.js", "hint-ui.js", "weekly.js", "weekly-brief.js", "weekly-more.js", "expert-view.js", "help-ui.js", "sig-pyramid.js", "tension-ui.js", "main-ui.js", "full-ui.js", "paper-ui.js", "cart-ui.js", "peak-ui.js", "hold-ui.js", "brief-ui.js", "ai-data.js", "ai-ui.js", "robot-ui.js", "lab-ui.js"]
+PAGES = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "nb-detail.js", "themeflow.js", "theme-env.js", "hint-ui.js", "weekly.js", "weekly-brief.js", "weekly-more.js", "weekly-voice.js", "expert-view.js", "help-ui.js", "sig-pyramid.js", "tension-ui.js", "main-ui.js", "full-ui.js", "paper-ui.js", "cart-ui.js", "peak-ui.js", "hold-ui.js", "brief-ui.js", "ai-data.js", "ai-ui.js", "head-ui.js", "hv-list.js", "hv-player.js", "hv-s01.js", "hv-s01.mp3", "hv-s02.js", "hv-s02.mp3", "hv-s03.js", "hv-s03.mp3", "hv-s04.js", "hv-s04.mp3", "hv-s05.js", "hv-s05.mp3", "hv-s06.js", "hv-s06.mp3", "hv-s07.js", "hv-s07.mp3", "i18n.js", "i18n-en.js", "i18n-en2.js", "terms.html", "signals.json", ".nojekyll", "robot-ui.js", "lab-ui.js", "robot-log.js", "robot-guide.js", "robot-cross.js", "alloc-ui.js", "robot-ui.css", "robot-img/ai.webp", "robot-img/ai_d.webp", "robot-img/bulz.webp", "robot-img/bulz_d.webp", "robot-img/card.webp", "robot-img/card_d.webp", "robot-img/flow.webp", "robot-img/flow_d.webp", "robot-img/gold.webp", "robot-img/gold_d.webp", "robot-img/qqq.webp", "robot-img/qqq_d.webp", "robot-img/row.webp", "robot-img/row_d.webp", "robot-img/sum.webp", "robot-img/sum_d.webp"]
+CODE = ["index.html", "econ.js", "opex.js", "gloss.js", "capture.js", "newsbanner.js", "nb-detail.js", "themeflow.js", "theme-env.js", "hint-ui.js", "weekly.js", "weekly-brief.js", "weekly-more.js", "weekly-voice.js", "expert-view.js", "help-ui.js", "sig-pyramid.js", "tension-ui.js", "main-ui.js", "full-ui.js", "paper-ui.js", "cart-ui.js", "peak-ui.js", "hold-ui.js", "brief-ui.js", "ai-data.js", "ai-ui.js", "robot-ui.js", "lab-ui.js"]
 OPTIONAL = {"capacity.json"}   # 배포 때 tools/capacity.py가 _site 안에 만든다(저장소에는 없음). 그 밖의 자료는 전부 있어야 한다
 JSON_RE = re.compile(r"""["'`]((?:\./)?[A-Za-z0-9_\-/]+\.json)["'`?]""")
 
@@ -56,7 +56,7 @@ def plan(root):
         elif n not in OPTIONAL:
             missing.append(n)
     # 발행된 주간 리포트 원본 — 화면이 목록(index.json)을 보고 부르므로 이름이 코드에 없다
-    files += sorted(os.path.relpath(f, root).replace(os.sep, "/") for f in glob.glob(os.path.join(root, "backtest", "weekly", "w[rx]-*.json")))
+    files += sorted(os.path.relpath(f, root).replace(os.sep, "/") for f in glob.glob(os.path.join(root, "backtest", "weekly", "w[rvx]-*.json")))
     return files, missing
 
 

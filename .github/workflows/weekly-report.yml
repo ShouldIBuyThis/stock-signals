@@ -3,6 +3,8 @@ name: 주간 리포트 발행
 # 주간 리포트 1건을 만든다. 기본은 토요일 오전 9시(한국시간) — 한국·미국의 그 주 거래가 먼저 끝나면 앞당긴다(tools/weekly-report.py plan · 거래소 달력이 휴장·조기 폐장·서머타임 처리).
 #   예: 금요일 한미 동시 휴장 → 금요일 09:00 · 미국만 금요일 휴장 → 한국장 마감 뒤 금요일 18:00. 기준 = 그 주 마지막 미국 거래일 종가.
 # 순서: ① 발행할 주·시간인지 확인(발행 30분 전까지는 덜 들어온 자료를 5분마다 다시 본다) → ② 공식 주간 연구 두 개를 그대로 실행(모델·문턱·관망 규칙 불변) → ③ 리포트 생성 → ④ 한 번에 커밋.
+# 쉬운 해설(wv-<날짜>.json): ②와 나란히 그 주 기사 제목 목록(무료 공개 자료, 한 주 약 0.6~0.8GB · 저장소에 남기지 않음)을 받아 ③ 다음에 만들고 검사한다.
+#   검사를 통과한 것만 같은 커밋에 넣는다. 실패해도 발행은 그대로 나가고 화면은 해설 없는 기존 화면을 보여 준다. 그 주 안에 이어 도는 실행이 빠진 해설만 한 번 더 만든다.
 # 자료 일부가 끝내 안 들어오면 그 항목만 '미갱신'(마지막 정상 자료의 날짜)으로 적고 낸다. 연구가 실패하면 저장소의 정상 자료를 그대로 둔다.
 # 같은 주는 두 번 발행하지 않고, 이미 발행한 리포트(backtest/weekly/wr-*.json)는 고치지 않는다. 조기 발행한 뒤 주말까지 나온 뉴스는 updates.json에만 덧붙인다.
 # signals.json·history/·index.html·산식은 건드리지 않는다. 전진 기록은 이미 있는 주를 건너뛰므로 두 번 적히지 않는다.
@@ -72,11 +74,16 @@ jobs:
         run: pip install -q yfinance pandas numpy scipy "scikit-learn==1.9.1" exchange_calendars requests lxml xlrd openpyxl
       - name: 공식 주간 연구 실행 (유동성·AI 종합 분석 · 교집합)
         if: steps.gate.outputs.go == '1'
+        env:
+          ID: ${{ steps.gate.outputs.id }}
         run: |
           O="$RUNNER_TEMP/wr"; mkdir -p "$O"
+          # 해설 근거용 기사 제목 목록 — 연구가 도는 동안 나란히 받는다(보통 1~2분)
+          (timeout 15m python tools/an-news.py get --id "$ID" --out "$RUNNER_TEMP/gal" > "$RUNNER_TEMP/gal.log" 2>&1 || { echo "::warning::해설용 기사 제목 목록 받기 실패"; rm -rf "$RUNNER_TEMP/gal"; }) &
           # 하나가 실패해도 발행은 이어 간다 — 그 유형만 '미갱신'으로 적힌다
           timeout 40m python tools/weekly-official.py --repo . --out "$O" || { echo "::warning::유동성·AI 종합 연구 실패"; rm -f "$O/weekly-raw.json"; }
           timeout 40m python tools/lead-intersect.py --repo . --out "$O/lead-intersect.json" --forward-out "$O/lead-intersect-forward.json" || { echo "::warning::교집합 연구 실패"; rm -f "$O/lead-intersect.json"; }
+          wait; cat "$RUNNER_TEMP/gal.log" || true
       - name: 리포트 생성 · 커밋 (한 번에)
         if: steps.gate.outputs.go == '1'
         shell: bash
@@ -100,6 +107,8 @@ jobs:
             X="backtest/weekly/wx-${ID#wr-}.json"; node tools/weekly-extra.js --issue "backtest/weekly/$ID.json" --out "$X" && python tools/test-weekly-extra.py "$X" || { echo "::warning::테마·종목 보충 자료 실패"; rm -f "$X"; }
             # 손절 이후 추적(발행본은 그대로 · stops.json만) — 실패하면 지난 기록을 그대로 둔다
             node tools/weekly-stops.js --repo . || { echo "::warning::손절 이후 추적 실패"; git checkout -q -- backtest/weekly/stops.json; }
+            # 쉬운 해설 — 실패하거나 검사를 통과하지 못하면 해설 없이 발행한다
+            bash tools/weekly-voice.sh "$ID" "$RUNNER_TEMP/gal" || echo "::warning::쉬운 해설 없이 발행"
             python tools/weekly-report.py check --repo .
             git add backtest/econ_dash.json backtest/econ_models.json backtest/econ_rank_log.json backtest/weekly
             git diff --cached --stat
@@ -111,6 +120,29 @@ jobs:
             sleep $((i * 7))
           done
           echo "::error::푸시 4회 실패"; exit 1
+      - name: 빠진 해설 채우기 (발행 때 만들지 못한 경우만 · 발행본은 그대로)
+        if: steps.gate.outcome == 'success' && steps.gate.outputs.go != '1' && github.event.inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set +e; set -uo pipefail
+          BR="${GITHUB_REF_NAME}"
+          git fetch -q origin "$BR" && git switch -q -f -C wr-voice "origin/$BR" || exit 0
+          # 가장 최근 발행본에 해설이 없고, 발행한 지 3일이 지나지 않았을 때만. 이미 있는 해설은 다시 만들지 않는다
+          ID="$(python tools/an-voice.py --missing backtest/weekly)"; [ -n "$ID" ] || { echo "채울 해설 없음"; exit 0; }
+          F="backtest/weekly/wv-${ID#wr-}.json"
+          timeout 15m python tools/an-news.py get --id "$ID" --out "$RUNNER_TEMP/gal" && bash tools/weekly-voice.sh "$ID" "$RUNNER_TEMP/gal" || { echo "::warning::$ID 해설을 만들지 못함 — 다음 실행에서 다시 시도"; exit 0; }
+          cp "$F" "$RUNNER_TEMP/wv.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR" && git switch -q -f -C wr-voice "origin/$BR"
+            git cat-file -e "HEAD:$F" 2>/dev/null && exit 0
+            cp "$RUNNER_TEMP/wv.json" "$F"; git add "$F"
+            git commit -q -m "auto: 주간 브리핑 해설 $ID [skip ci]"
+            git push origin HEAD:"$BR" && exit 0
+            sleep $((i * 7))
+          done
+          echo "::warning::해설 푸시 4회 실패 — 다음 실행에서 다시 시도"
       - name: 조기 발행 뒤 나온 소식 덧붙이기 (발행본은 그대로)
         if: steps.gate.outputs.news == '1' && github.event.inputs.dry_run != 'true'
         shell: bash

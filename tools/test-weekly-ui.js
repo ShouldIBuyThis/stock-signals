@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|fab|sec|top|brief|more|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|fab|sec|top|brief|more|voice|vwide|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -17,6 +17,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   fs.writeFileSync(path.join(FX, 'stops.json'), JSON.stringify({ v: 1, lab: { [`${LS.t}|${LS.s}`]: { ...AF, d: LS.end } }, bot: RL ? { [`${RL.no}|${RL.k}|${RL.d}`]: { ...AF, d: RL.x, r: { 1: 7.7 }, n: 1 } } : {}, bal: {} }));
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
+  /* 쉬운 해설(wv-)은 voice·vwide 묶음에서만 준다. 나머지 묶음은 해설 파일이 없는 주(만들기 실패·예전 리포트)에 나오는 화면을 본다 */
   /* mode: fx=시험 발행본 · none=발행본 0건 · fail=목록 수신 실패 · part=목록에는 있는데 본문 수신 실패 */
   const open = async (o = {}) => {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, acceptDownloads: true, timezoneId: o.tz || 'Asia/Seoul' }), p = await c.newPage(); p.er = []; p.rq = []; p.mode = o.mode || 'fx';
@@ -26,7 +27,8 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       if (m) {
         if (p.mode === 'fail' || (p.mode === 'part' && /\/wr-/.test(m[1]))) return r.abort();
         if (p.mode === 'none' && m[1] === IDX) return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: '{"v":1,"issues":[]}' });
-        const f = path.join(p.mode === 'real' ? path.join(ROOT, 'backtest/weekly') : FX, path.basename(m[1])); if (o.noWX && /\/wx-/.test(m[1])) return r.fulfill({ status: 404, headers: H, body: '' }); return fs.existsSync(f) ? r.fulfill({ path: f, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' });
+        if (o.upto && m[1] === IDX) { const j = JSON.parse(fs.readFileSync(path.join(ROOT, IDX))); j.issues = j.issues.filter(i => i.id <= o.upto); return r.fulfill({ json: j, headers: H }); }   // 해설이 있는 가장 최근 주를 본다(더 새 호의 해설이 아직 없어도 시험이 흔들리지 않게)
+        const f = path.join(p.mode === 'real' ? path.join(ROOT, 'backtest/weekly') : FX, path.basename(m[1])); if ((o.noWX && /\/wx-/.test(m[1])) || (!o.wv && /\/wv-/.test(m[1]))) return r.fulfill({ status: 404, headers: H, body: '' }); return fs.existsSync(f) ? r.fulfill({ path: f, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' });
       }
       const k = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (k && fs.existsSync(path.join(ROOT, k[1]))) return r.fulfill({ path: path.join(ROOT, k[1]), headers: H });
       return /^http:\/\/localhost/.test(u) ? r.continue() : r.abort();
@@ -274,6 +276,45 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     }
     let p = await go({ noWX: true }); ok('보충 자료가 없어도 브리핑은 열리고 일지부터 보임', await p.evaluate(() => document.querySelector('#wrSec [data-wr="tab:day"]').getAttribute('aria-pressed') === 'true' || document.querySelector('#wrSec [data-wr="tab:day"]').classList.contains('on') || !!document.querySelector('#wrSec .wb-tl')), await p.evaluate(() => document.querySelector('#wrSec [data-wr="tab:day"]').outerHTML)); ok('발행 때 결론 문장 그대로', (await tx(p, '#wrSec .wr-hl')).includes(I.brief.week.say.k)); await tab(p, 'th'); ok('테마 집계가 없다고 적음', /집계가 아직/.test(await tx(p, '#wrSec .wr-none'))); await done(p, '보충 없음');
     p = await go({ ls: { 'ss-wr-seen': 'wr-' + XID, 'ss-lang': 'en' } }); for (const k of ['th', 'st', 'day', 'bot', 'next']) { await tab(p, k); const h = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('#wrSec'), 4), o = []; while (w.nextNode()) if (/[가-힣]/.test(w.currentNode.data) && w.currentNode.parentElement.offsetHeight) o.push(w.currentNode.data.trim().slice(0, 30)); return o; }); ok(`영어 ${k} 한글 없음`, !h.length, h.slice(0, 5).join(' | ')); } await done(p, '영어');
+  }
+  /* 쉬운 해설판 — 그래프 → 해설 → 관전 포인트 순서, 해설 파일의 문장 그대로, 출처와 날짜, 저장된 지난주 순위, 이미지 저장, 영어 화면 */
+  if (on('voice') || on('vwide')) {
+    const DR = path.join(ROOT, 'backtest/weekly'), XID = fs.readdirSync(DR).filter(f => /^wv-.*json$/.test(f)).sort().pop().slice(3, -5), rd = k => JSON.parse(fs.readFileSync(path.join(DR, `${k}-${XID}.json`))), G = rd('wv'), W = rd('wx'), I = rd('wr'), RK = JSON.parse(fs.readFileSync(path.join(DR, 'ranks.json'))).weeks;
+    const now = new Date(Date.parse(I.publish_at) + 36e5).toISOString(), sg = v => { const a = Math.round((Math.abs(v) + 1e-9) * 10) / 10; return (a ? (v > 0 ? '+' : '−') : '') + a.toFixed(1); }, sh = n => n.replace(/^원자재·/, ''), bare = t => t.replace(/\*\*/g, ''), md = d => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
+    const go = async (o = {}) => { const p = await open({ mode: 'real', wv: 1, upto: 'wr-' + XID, now, ls: { 'ss-wr-seen': 'wr-' + XID }, ...o }); await econ(p); await p.waitForSelector(o.en ? '#wrSec .wr-hl' : '#wrSec .wv-say', { timeout: 30000 }); await p.waitForTimeout(700); return p; };
+    const tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].filter(n => n.offsetHeight).map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q), tab = async (p, k) => { await p.click(`#wrSec [data-wr="tab:${k}"]`); await p.waitForTimeout(250); };
+    for (const w of [...(on('voice') ? [390, 344] : []), ...(on('vwide') ? [720, 884, 1280] : [])]) {
+      const p = await go({ w }), T = `해설 ${w}px`; let a = await tx(p);
+      ok(`${T} 맨 위 — 지수 셋과 해설 문장`, [[W.bench.us.r], [W.qqq.r], [W.bench.kr.r]].every(([v]) => a.includes(sg(v) + '%')) && G.lead.filter(x => x.p === 0).slice(1).every(x => a.includes(bare(x.s)) || bare(x.s) === bare(G.see.ix)), a.slice(0, 400));
+      ok(`${T} 다음 주 관전 포인트`, a.includes(bare(G.see.ix)));
+      const S = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wv-rf a')].map(n => [n.textContent, n.href, n.target, n.rel])), src = new Set(G.src.map(s => `${s.s} ${md(s.d)}`)); ok(`${T} 출처 — 매체와 날짜, 새 창`, S.length > 0 && S.every(x => src.has(x[0]) && /^https?:/.test(x[1]) && x[2] === '_blank' && /noopener/.test(x[3])), JSON.stringify(S.slice(0, 3)));
+      { const z = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wv-ix b,#wrSec .wb-md b,#wrSec .wb-md em,#wrSec .wv-ix small,#wrSec .wb-md small')].filter(n => n.offsetHeight && (n.offsetHeight > parseFloat(getComputedStyle(n).fontSize) * 1.9 || n.scrollWidth > n.clientWidth + 2)).filter(n => !(innerWidth < 380 && n.matches('.wv-ix small'))).map(n => n.textContent)); ok(`${T} 맨 위 숫자가 줄바꿈되거나 옆 칸에 겹치지 않음`, !z.length, JSON.stringify(z)); }
+      /* 지난주 대비는 그 주 화면에 실제로 저장된 순위로 */
+      const past = RK.filter(x => x.asof < I.asof && x.r.ai).sort((x, y) => x.asof < y.asof ? 1 : -1)[0].r.ai, cur = I.types.ai.rows.slice(0, 4).map(r => { const q = past.indexOf(r.k) + 1; return !q ? '신규' : q === r.r ? '유지' : (q > r.r ? '▲' : '▼') + Math.abs(q - r.r); }), got = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wv-ai .m')].map(n => n.textContent.trim())); ok(`${T} AI 관찰 테마 — 지난주 대비 = 저장된 기록`, JSON.stringify(cur) === JSON.stringify(got), cur + ' / ' + got);
+      for (const k of ['th', 'st', 'day', 'md', 'bot', 'next']) {
+        await tab(p, k);
+        for (const m of ['th', 'st'].includes(k) ? ['us', 'kr'] : ['']) {
+          if (m) { const b = p.locator(`#wrSec .wb-in [data-wr="wm:${m}"]`); if (await b.count() && await b.first().isVisible()) { await b.first().click(); await p.waitForTimeout(200); } }
+          const z = await p.evaluate(() => { const V = n => n.offsetHeight > 0, q = [...document.querySelectorAll('#wrSec .wv-say')].filter(V), G = n => n && (n.matches('.wv-v,svg,table') || n.querySelector('.wv-v,svg,table')), bad = q.filter(n => { const l = n.querySelector('.l'), w = n.querySelector('.w'), v = n.previousElementSibling || (n.parentElement.matches('.wv-top>div') && n.parentElement.previousElementSibling); return !(G(v) || G(v && v.previousElementSibling) || n.closest('.wv-v')) || (l && w && !(l.compareDocumentPosition(w) & 4)); });   // 해설 바로 앞(사이에 한 줄까지)에 그래프나 표가 있어야 한다
+           
+            return { n: q.length, bad: bad.map(n => n.textContent.slice(0, 40)), o: document.documentElement.scrollWidth - innerWidth, s: [...document.querySelectorAll('#wrSec *')].filter(n => V(n) && !n.closest('svg') && [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(n).fontSize) < 12).map(n => n.className + ':' + n.textContent.slice(0, 20)) }; });
+          ok(`${T} ${k}${m ? ' ' + m : ''} 그래프 다음에 해설, 그다음 관전 포인트 · 넘침과 작은 글씨 없음`, z.n > 1 && !z.bad.length && z.o <= 0 && !z.s.length, JSON.stringify(z));
+          a = await tx(p);
+          if (k === 'th') ok(`${T} ${m} 강한 3·약한 3 — 이름·수익률·해설`, ['up', 'down'].every(u => G.themes[m][u].every(c => { const r = W.themes[m].rows.find(r => r.n === c.n); return a.includes(`${r.rk}위 ${sh(c.n)} ${sg(r.r)}%`); })) && G.charts['br_' + m].every(x => a.includes(bare(typeof x === 'string' ? x : x.s))), a.slice(0, 200));
+          if (k === 'st') ok(`${T} ${m} 강세 3·약세 3 — 이름·수익률·이유 표시`, ['up', 'down'].every(u => W.stocks[m][u].slice(0, 3).every((r, i) => { const c = G.stocks[m][u][i], t = { said: '언론이 꼽은 이유', near: '가능한 해석', late: '가능한 해석', none: '이유 확인 안 됨' }[c.k]; return c.t === r.t && a.includes(`${r.n} ${sg(r.r)}%` + (t ? ` ${t}` : '')); })), a.slice(0, 200));
+        }
+        if (k === 'day') { await p.evaluate(d => { const b = document.querySelector(`#wrSec [data-wr="day:${d}"][aria-expanded="false"]`); if (b) b.click(); }, G.days[0].d); await p.waitForTimeout(250); a = await tx(p); ok(`${T} 요일을 누르면 그날 해설`, G.days[0].s.every(x => a.includes(bare(x.s))), a.slice(-300)); }
+        if (k === 'bot') ok(`${T} 실제 모의운영과 과거 시험을 나눠 적음`, /실제 모의운영/.test(a) && /과거 시험/.test(a));
+      }
+      if (w === 390) {
+        const d = p.waitForEvent('download', { timeout: 20000 }); await p.evaluate(() => [...document.querySelectorAll('#wrSec button')].find(n => /이미지로 저장/.test(n.textContent)).click()); const f = await (await d).path(), b = fs.readFileSync(f); ok('해설 이미지 저장 — 가로 1000 이상 PNG', b.slice(1, 4).toString() === 'PNG' && b.readUInt32BE(16) >= 1000 && b.length > 6e4, `${b.readUInt32BE(16)}x${b.readUInt32BE(20)} ${b.length}`);
+      }
+      await done(p, T);
+    }
+    if (on('voice')) {
+      const p = await go({ en: true }); ok('영어 — 기존 영어 화면 그대로(한국어 해설을 받지도 보이지도 않음)', !p.rq.some(u => /\/wv-/.test(u)) && await p.evaluate(() => !document.querySelector('.wv-say,.wv-ai')));
+      for (const k of ['th', 'st', 'day', 'bot', 'next']) { await tab(p, k); const h = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('#wrSec'), 4), o = []; while (w.nextNode()) if (/[가-힣]/.test(w.currentNode.data) && w.currentNode.parentElement.offsetHeight) o.push(w.currentNode.data.trim().slice(0, 30)); return o; }); ok(`영어(해설 있는 주) ${k} 한글 없음`, !h.length, h.slice(0, 5).join(' | ')); } await done(p, '영어 해설');
+    }
   }
   if (on('miss')) {
     const E1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))), old = '2026-12-30';

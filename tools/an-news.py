@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""주간 브리핑 해설용 근거 찾기 — 기사 제목에서 '그날 왜 움직였다고 했는지'만 뽑는다(시안 · 읽기 전용).
+"""주간 브리핑 해설용 근거 찾기 — 기사 제목에서 '그날 왜 움직였다고 했는지'만 뽑는다(읽기 전용).
 
-사용: python3 tools/an-news.py --gal <제목 폴더> --issue wr.json --extra wx.json --out ev.json [--signals signals.json]
+사용: python3 tools/an-news.py get --id wr-2027-01-09 --out <제목 폴더>                       제목 목록 받기(한 주 약 0.6~0.8GB · 저장소에 남기지 않음)
+      python3 tools/an-news.py --gal <제목 폴더> --issue wr.json --extra wx.json --out ev.json [--signals signals.json]
 
 원칙
   - 제목·매체·시각·주소만 쓴다(GDELT Article List, 무료·출처 표시). 본문은 읽지 않는다.
@@ -11,8 +12,55 @@
       near  : 움직이기 직전~그날 나온 소식이지만 주가와 잇지는 않음              → 가능한 해석
       late  : 장이 끝난 뒤 나온 소식                                            → 이유로 쓰지 않음
   - 기사가 많이 나온 것은 이유로 세지 않는다. 방향이 맞고 이유가 적힌 제목만 센다.
+  - 발행 시각(publish_at) 뒤에 나온 기사는 쓰지 않는다. 나중에 다시 만들어도 발행 때와 같은 근거만 본다.
+
+받는 범위: 그 주 월요일 30시간 전(토 18시 UTC)부터 발행 시각까지, 15분마다 나오는 목록 두 개씩. 그 앞 기사는 근거 창에 들지 않아 받지 않는다.
+  더 성기게 받으면(절반) 이유가 확인되는 항목이 4분의 1쯤 사라져서 줄이지 않았다(2026-12-28 주로 확인).
 """
-import argparse, collections, datetime as dt, gzip, json, os, re, sys
+import argparse, collections, concurrent.futures as cf, datetime as dt, gzip, json, os, re, sys, time, urllib.error, urllib.request
+
+GAL = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv3/gal/"
+
+
+def fetch(stamp):
+    """목록 하나 — 없는 시각(404)은 None, 못 받으면 b""."""
+    for k in range(3):
+        try: return urllib.request.urlopen(urllib.request.Request(GAL + stamp + ".gal.json.gz", headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404: return None
+        except OSError: pass
+        time.sleep(2 * (k + 1))
+    return b""
+
+
+def get(sat, out, now=None, fetch=fetch):
+    """한 주치 기사 제목·매체·시각·주소(영어·한국어)를 UTC 날짜별 파일로 모은다. 많이 비면 멈춘다 — 덜 본 채로 '이유 확인 안 됨'이라고 쓰지 않는다."""
+    now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None); mon = dt.datetime.combine(dt.date.fromisoformat(sat) - dt.timedelta(days=5), dt.time()); a = mon - dt.timedelta(hours=30); b = min(now, mon + dt.timedelta(days=5, hours=14))
+    T, lo, hi = [], a.isoformat()[:16], b.isoformat()[:16]
+    while a < b: T += [(a + dt.timedelta(minutes=k)).strftime("%Y%m%d%H%M00") for k in (1, 2)]; a += dt.timedelta(minutes=15)
+    G, size, bad, have = {}, 0, 0, collections.Counter()
+    with cf.ThreadPoolExecutor(12) as ex:
+        for i in range(0, len(T), 48):                                          # 한꺼번에 쌓아 두지 않는다
+            for s, raw in zip(T[i:i + 48], ex.map(fetch, T[i:i + 48])):
+                if raw is None: continue
+                if not raw: bad += 1; continue
+                size += len(raw)
+                try: L = gzip.decompress(raw).decode("utf8", "replace").splitlines()
+                except (OSError, EOFError): bad += 1; continue
+                have[s[:8]] += 1
+                for l in L:
+                    try: x = json.loads(l)
+                    except ValueError: continue
+                    if x.get("lang") not in ("en", "ko"): continue
+                    t = re.sub(r"\s+", " ", x.get("title") or "").strip()
+                    if len(t) < 10 or not x.get("domain") or not lo <= (x.get("date") or "")[:16] <= hi: continue      # 날짜가 이 주를 벗어난 기사(오래된 기사가 늦게 잡힌 것)는 버린다
+                    g = G.setdefault(x["date"][:10], {}).setdefault((x["lang"], t), [t, x["lang"], [], x["date"][:16], x.get("url") or ""])
+                    if x["domain"] not in g[2]: g[2].append(x["domain"])
+    want = collections.Counter(s[:8] for s in T); thin = [d for d in want if want[d] >= 16 and have[d] < .5 * want[d]]; os.makedirs(out, exist_ok=True)
+    print(f"기사 제목 {sum(map(len, G.values())):,}개 · 내려받음 {size / 1e6:,.0f}MB · 목록 {sum(have.values())}/{len(T)}개 · 실패 {bad}개")
+    if bad > .05 * len(T) or thin or not G: raise SystemExit(f"기사 제목이 덜 받아짐(실패 {bad}개 · 비는 날 {thin})")
+    for d, v in G.items():
+        with gzip.open(os.path.join(out, d + ".json.gz"), "wt", encoding="utf8", compresslevel=4) as f: json.dump(list(v.values()), f, ensure_ascii=False)
 
 UP = r"surg|jump|soar|rall(?:y|ie)|climb|\bris(?:e|es|ing)\b|\brose\b|\bgain|\bpops?\b|spik|higher|\bup \d|crushed it|skyrocket|leap|advanc|급등|상승|강세|신고가|상한가|반등|오름|뛰|치솟|↑|회복"
 DN = r"\bfall|\bfell\b|\bdrop|\bslid|slump|\bsink|\bsank\b|tumbl|plung|declin|lower|crash|sell-?off|\bdown \d|\bwilt|\bdiv(?:e|es|ing)\b|retreat|\bslip|losses|pullback|급락|하락|약세|폭락|내림|밀려|신저가|하한가|↓|후퇴|하회|아래로"
@@ -201,9 +249,12 @@ def fork(fn, J, n=4):
 
 
 def main():
+    if sys.argv[1:2] == ["get"]: ap = argparse.ArgumentParser(); ap.add_argument("--id", required=True); ap.add_argument("--out", required=True); A = ap.parse_args(sys.argv[2:]); return get(A.id[-10:], A.out)
     ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=k != "signals") for k in ("gal", "issue", "extra", "out")]; ap.add_argument("--signals", default="signals.json"); A = ap.parse_args()
     I, W, S = (json.load(open(f, encoding="utf8")) for f in (A.issue, A.extra, A.signals)); mon = I["week"][0]; fri = (dt.date.fromisoformat(mon) + dt.timedelta(days=4)).isoformat()
-    R = load(A.gal, (dt.date.fromisoformat(mon) - dt.timedelta(days=3)).isoformat(), (dt.date.fromisoformat(fri) + dt.timedelta(days=1)).isoformat()); print("제목", len(R), file=sys.stderr)
+    R = load(A.gal, (dt.date.fromisoformat(mon) - dt.timedelta(days=3)).isoformat(), (dt.date.fromisoformat(fri) + dt.timedelta(days=1)).isoformat()); end = dt.datetime.fromisoformat(I["publish_at"]).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M") if I.get("publish_at") else "9"
+    R = [r for r in R if r[0] <= end]; print("제목", len(R), file=sys.stderr)
+    if not R: raise SystemExit("기사 제목이 없음")
     F = S["hist_fields"]; iD, iP, iC, iV = (F.index(k) for k in ("date", "price", "change_1d", "vol_ratio")); by = {s["ticker"]: s for s in S["stocks"]}
     days = [d["d"] for d in I["brief"]["days"]]; here = os.path.dirname(os.path.abspath(__file__)); en = "".join(open(os.path.join(here, "..", f), encoding="utf8").read() for f in ("i18n-en.js", "i18n-en2.js"))
 

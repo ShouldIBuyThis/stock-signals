@@ -26,7 +26,7 @@
   const tn = t => K(TN[t][0], TN[t][1]);
 
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/weekly/", SAME = "backtest/weekly/";
-  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, stp: null, st: {}, iss: {}, wx: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
+  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, stp: null, st: {}, iss: {}, wx: {}, wv: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
   async function get(f) {
     for (const b of [RAW, SAME]) {
       const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
@@ -46,9 +46,9 @@
   /* 시장 일지가 있는 발행본을 처음 열 때만 본문 파일을 받는다(첫 화면 알림에서는 받지 않는다). 못 받으면 순위 리포트만 보인다 */
   let WBP = null; const VQ = ((document.currentScript || {}).src || "").split("?")[1] || "";
   const addJs = f => new Promise(r => { const s = document.createElement("script"); s.src = f + (VQ ? "?" + VQ : ""); s.onload = () => r(true); s.onerror = () => { s.remove(); r(false); }; document.head.appendChild(s); });
-  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = addJs("weekly-brief.js").then(k => k ? addJs("weekly-more.js") : WBP = null));
+  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = addJs("weekly-brief.js").then(k => k ? addJs("weekly-more.js").then(() => addJs("weekly-voice.js")) : WBP = null));
   const NAME = () => K("지금이니 주간 브리핑", "Weekly Briefing");
-  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("stp", "stops.json", d => ST.stp = d), opt1("upd", "updates.json", d => ST.upd = d), opt1("wx" + i.id, i.id.replace(/^wr-/, "wx-") + ".json", d => { if (d && d.id === i.id && d.themes && d.stocks) ST.wx[i.id] = d; })]); return ST.iss[i.id]; };
+  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("stp", "stops.json", d => ST.stp = d), opt1("upd", "updates.json", d => ST.upd = d), opt1("wx" + i.id, i.id.replace(/^wr-/, "wx-") + ".json", d => { if (d && d.id === i.id && d.themes && d.stocks) ST.wx[i.id] = d; }), EN() ? null : opt1("wv" + i.id, i.id.replace(/^wr-/, "wv-") + ".json", d => { if (d && d.id === i.id && d.lead && d.themes) ST.wv[i.id] = d; })]); return ST.iss[i.id]; };
 
   /* 다음 발행 시각 = 다가오는 토요일 오전 9시(한국시간) */
   function sat(prev) {
@@ -368,7 +368,18 @@
   }
 
   /* ── 이미지로 저장 — 화면과 같은 자리·같은 색으로 캔버스에 그린다(흰 배경) ── */
+  /* 순위 곡선을 캔버스에 — 기존 이미지와 새 브리핑 이미지가 같이 쓴다 */
+  function art(x, g, T, tr) {
+    g.W.forEach((w, i) => { const t = colLab(g, i); if (t) T(t, g.xs[i] + (i === 0 ? -5 : i === g.W.length - 1 ? 5 : 0), 13, 12, i === g.W.length - 1 ? 600 : 400, i === g.W.length - 1 ? "#191f28" : "#6b7684", i === 0 ? "left" : i === g.W.length - 1 ? "right" : "center"); });
+    const lane = r => { if (g.y[r] == null) return; x.strokeStyle = "#ecedf0"; x.lineWidth = 1; x.beginPath(); x.moveTo(g.x0, g.y[r]); x.lineTo(g.x1, g.y[r]); x.stroke(); T(r ? (EN() ? String(r) : r + "위") : g.outTxt, g.x0 - 13, g.y[r] + 4, 11.5, 400, "#6b7684", "right"); };
+    [1, 2, 3, 4, 5].concat(g.outs, g.zero ? [0] : []).forEach(lane);
+    if (g.sepY) { x.strokeStyle = "#c5ccd6"; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(g.x0 + 4, g.sepY); x.lineTo(g.x1, g.sepY); x.stroke(); x.setLineDash([]); T(K("TOP 5 밖", "Below 5"), g.x0 - 4, g.sepY + 4, 10, 400, "#8b95a1", "right"); }
+    g.L.forEach(l => { x.strokeStyle = l.c[0]; x.lineWidth = 2.4; x.lineCap = "round"; segs(g, l).forEach(q => { const c = (q[2] - q[0]) * .48; x.setLineDash(q[4] ? [4, 5] : []); x.beginPath(); x.moveTo(q[0], q[1]); x.bezierCurveTo(q[0] + c, q[1], q[2] - c, q[3], q[2], q[3]); x.stroke(); }); x.setLineDash([]); });
+    g.L.forEach(l => l.p.forEach((v, i) => { const n = l.p.length; if (v == null || !(i === 0 || i === n - 1 || n <= 4 || l.p[i - 1] == null || l.p[i + 1] == null)) return; x.beginPath(); x.arc(g.xs[i], g.y[v], 6.5, 0, 7); x.fillStyle = "#fff"; x.fill(); x.beginPath(); x.arc(g.xs[i], g.y[v], n > 5 && i !== n - 1 ? 3.6 : 5, 0, 7); x.fillStyle = l.c[0]; x.fill(); }));
+    g.L.forEach(l => { const n = l.p.length, r = l.p[n - 1]; if (r == null) return; T(tr(l.name), g.x1 + 15, g.y[r] + (n >= 2 ? -1 : 4), 13.5, 600, "#191f28"); if (n >= 2) { const pv = l.p[n - 2], d = pv > 0 && r > 0 ? pv - r : 0; T(moveTxt(pv, r, g.W[n - 2]) + (d ? ` ${d > 0 ? "▲" : "▼"}${Math.abs(d)}` : ""), g.x1 + 15, g.y[r] + 14, 11, 400, "#6b7684"); } });
+  }
   function paint(I, V) {
+    if (!V.solo && window.WN && window.WN.on(I)) return window.WN.paint(I, V, { geom, art });
     const W = 1080, pad = 64, s = 2.1, cw = (W - pad * 2) / s, pr = periods(I, V.type), g = geom(I, V.type, V.solo ? V.per : pr.o.includes(V.per) ? V.per : pr.o[0] || 1, cw, V.keys);
     const cv = document.createElement("canvas"), x = cv.getContext("2d"), F = getComputedStyle(document.body).fontFamily, tr = t => (EN() && window.__i18n ? window.__i18n.tr(t) : t);
     const plain = o => (EN() ? String(o.e).replace(/\{\{(.+?)\}\}/g, (_, n) => tr(n)) : o.t), font = (z, w) => { x.font = `${w || 400} ${z}px ${F}`; };
@@ -386,13 +397,7 @@
     }
     T(V.keys ? `${tr(nameOf(I, V.keys[0]))} · ${tn(V.type)} ${K("순위 추이", "rank trend")}` : `${tn(V.type)} TOP 5`, pad, hy, 32, 600, "#191f28");
     x.save(); x.translate(pad, hy + 40); x.scale(s, s);
-    g.W.forEach((w, i) => { const t = colLab(g, i); if (t) T(t, g.xs[i] + (i === 0 ? -5 : i === g.W.length - 1 ? 5 : 0), 13, 12, i === g.W.length - 1 ? 600 : 400, i === g.W.length - 1 ? "#191f28" : "#6b7684", i === 0 ? "left" : i === g.W.length - 1 ? "right" : "center"); });
-    const lane = r => { if (g.y[r] == null) return; x.strokeStyle = "#ecedf0"; x.lineWidth = 1; x.beginPath(); x.moveTo(g.x0, g.y[r]); x.lineTo(g.x1, g.y[r]); x.stroke(); T(r ? (EN() ? String(r) : r + "위") : g.outTxt, g.x0 - 13, g.y[r] + 4, 11.5, 400, "#6b7684", "right"); };
-    [1, 2, 3, 4, 5].concat(g.outs, g.zero ? [0] : []).forEach(lane);
-    if (g.sepY) { x.strokeStyle = "#c5ccd6"; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(g.x0 + 4, g.sepY); x.lineTo(g.x1, g.sepY); x.stroke(); x.setLineDash([]); T(K("TOP 5 밖", "Below 5"), g.x0 - 4, g.sepY + 4, 10, 400, "#8b95a1", "right"); }
-    g.L.forEach(l => { x.strokeStyle = l.c[0]; x.lineWidth = 2.4; x.lineCap = "round"; segs(g, l).forEach(q => { const c = (q[2] - q[0]) * .48; x.setLineDash(q[4] ? [4, 5] : []); x.beginPath(); x.moveTo(q[0], q[1]); x.bezierCurveTo(q[0] + c, q[1], q[2] - c, q[3], q[2], q[3]); x.stroke(); }); x.setLineDash([]); });
-    g.L.forEach(l => l.p.forEach((v, i) => { const n = l.p.length; if (v == null || !(i === 0 || i === n - 1 || n <= 4 || l.p[i - 1] == null || l.p[i + 1] == null)) return; x.beginPath(); x.arc(g.xs[i], g.y[v], 6.5, 0, 7); x.fillStyle = "#fff"; x.fill(); x.beginPath(); x.arc(g.xs[i], g.y[v], n > 5 && i !== n - 1 ? 3.6 : 5, 0, 7); x.fillStyle = l.c[0]; x.fill(); }));
-    g.L.forEach(l => { const n = l.p.length, r = l.p[n - 1]; if (r == null) return; T(tr(l.name), g.x1 + 15, g.y[r] + (n >= 2 ? -1 : 4), 13.5, 600, "#191f28"); if (n >= 2) { const pv = l.p[n - 2], d = pv > 0 && r > 0 ? pv - r : 0; T(moveTxt(pv, r, g.W[n - 2]) + (d ? ` ${d > 0 ? "▲" : "▼"}${Math.abs(d)}` : ""), g.x1 + 15, g.y[r] + 14, 11, 400, "#6b7684"); } });
+    art(x, g, T, tr);
     x.restore();
     let y = hy + 40 + gh + 60;
     ps.forEach(p => { T(p[0], pad, y, 30, 600, "#6b7684"); y += 50; p[1].forEach(t => { T(t, pad, y, 34, 400, "#191f28"); y += 50; }); y += 26; });
@@ -640,5 +645,5 @@ html[data-theme="dark"] #wrNew{background:#232016;color:#f4f6f9;box-shadow:0 10p
   }
 
   window.WR = { ST, freq, freqCalc, trust, notice, answer, parse, cmd, section, open, archive, go, close, issues, full, loadIdx, loadRk, loadIss, loadSig, chart, periods, weeksOf, rankIn, outLab, nameOf, topOf, tn, TYPES, hue, css, nextTxt, lastId, paint, md, ymOf, ymTxt, itemHtml, say,
-    _: { K, EN, esc, ok, md, mdS, seg, foldX, mark, dotK, nameOf, topOf, tn, ST, moveTxt, rankIn, weeksOf, ymd, vw, stockOf, chips, redraw, late } };
+    _: { K, EN, esc, ok, md, mdS, seg, foldX, mark, dotK, nameOf, topOf, tn, ST, moveTxt, rankIn, weeksOf, ymd, vw, stockOf, chips, redraw, late, lab } };
 })();
