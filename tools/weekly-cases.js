@@ -6,6 +6,7 @@
  *   · 채점기·가격 계산·비용 = paper-ui.js의 score()·_fill()·costOf() 그대로. 여기서 다시 짜지 않는다.
  *   · 규칙은 하나로 고정: 종가에서 변동폭(ATR 14일)의 절반 아래에 지정가, 다음 거래일 하루만 유효, 익절·손절은 변동폭 기준, 최대 20거래일.
  *   · 대표 사례는 결과 종류마다 '가장 최근 주문' 하나. 잘된 것을 골라 넣지 않는다. 전체 건수와 비율을 같이 적는다.
+ *   · bal = 손절 뒤 20거래일이 지난 주문을 반등·비슷·추가 하락으로 나눈 건수와 사례(tools/weekly-stops.js).
  * 실제 주문도, 로봇의 전진 기록도 아니다. 검증을 통과한 가격이 아니다(docs/2026-12-31-paper-order-result.md).
  * 사용: node tools/weekly-cases.js --asof 2026-12-31 [--signals signals.json] [--out cases.json] */
 const fs = require("fs"), path = require("path");
@@ -44,7 +45,8 @@ const R = JSON.parse(c.runInPage(`(() => {
     const s = allStocks().find(x => x.ticker === e.t), D = s.ohlc60.filter(r => r && r[4] > 0 && r[0] <= asof), i = k === "fill" ? D.length - 1 : D.findIndex(r => r[0] === e.end); C[k] = Object.assign({}, e, { r: e.r == null ? null : r2(e.r), bars: D.slice(Math.max(0, e.k - 9), Math.min(D.length, i + 3)).map(r => r.slice(0, 5)) }); delete C[k].k; delete C[k].kd; });
   const f = done.filter(e => e.r != null), N = {}; L.forEach(e => { N[e.kind] = (N[e.kind] || 0) + 1; });
   return JSON.stringify({ asof: L.reduce((a, e) => e.s > a ? e.s : a, ""), from: L.reduce((a, e) => e.s < a ? e.s : a, "9999"), n: L.length, done: done.length, days: new Set(L.map(e => e.s)).size, by: N, filled: f.length, win: f.filter(e => e.r > 0).length, avg: f.length ? r2(f.reduce((a, e) => a + e.r, 0) / f.length) : null,
-    rule: { below: .5, valid: VALID, hold: HOLD, half: 1 }, cases: C });
+    rule: { below: .5, valid: VALID, hold: HOLD, half: 1 }, stops: L.filter(e => e.kind === "stop").map(e => { const v = e.ev[e.ev.length - 1], c = Object.assign({}, e, { r: r2(e.r) }); delete c.k; delete c.kd; return { t: e.t, s: e.s, end: e.end, k: e.k, px: v.px, bp: e.bp, c: v.k === "stop" ? c : null, D: allStocks().find(x => x.ticker === e.t).ohlc60.filter(r => r && r[4] > 0 && r[0] <= asof) }; }), cases: C });
 })()`));
+R.bal = require("./weekly-stops").balance(R.stops); delete R.stops;      /* 손절 뒤 20거래일 — 반등·비슷·추가 하락 건수와 갈래마다 가장 최근 사례 하나 */
 const txt = JSON.stringify(R);
 if (out) fs.writeFileSync(out, txt); else process.stdout.write(txt + "\n");
