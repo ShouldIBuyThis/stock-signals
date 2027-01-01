@@ -150,6 +150,7 @@
     if (el) el.outerHTML = tab();
     try { tlRefresh(); } catch (e) { /* 팝업 갱신 실패는 화면에 영향 없음 */ }
   }
+  document.addEventListener("ss-dash", () => { if (S.data.dash && S.st.dash === "ok") { delete S.st.dash; load("dash"); } });   // 오래 열어 둔 화면에 새 요약이 왔을 때(hint-ui.js)
   if (window.GL && window.GL.ms) window.GL.ms.on("ec", rerender);   // 테마 여러 개 고르기 단추(gloss.js)가 누르면 다시 그린다
 
   /* ── 아코디언 ── */
@@ -449,7 +450,7 @@
   /* ── A. 헤더 ── */
   function oeHead(D) {
     const m = (D && D.market) || {}, d = ((m.opt || {}).session) || ((m.regime || {}).date), pro = PRO();
-    return `<div class="oe-hd xq-hd"><div><h2>옵션·경제</h2><span class="oe-d">${d ? `${esc(md(d))} 미국 마감 기준` : ""}</span></div>
+    return `<div class="oe-hd xq-hd"><div><h2>옵션·경제</h2><span class="oe-d">${d ? `${esc(md(d))} 미국 마감 기준` : ""}${lateD(d) ? ` <span data-noi18n>· ${LQ()}</span>` : ""}</span></div>
       <div class="oe-seg" role="group" aria-label="보기 방식">${btn("lqm:easy", "초보자", !pro, "쉬운 말로 핵심만")}${btn("lqm:pro", "전문가", pro, "표·산식·통계 전부")}</div></div><div class="xq-tm">${termStrip()}</div>`;
   }
 
@@ -510,11 +511,17 @@
   }
 
   /* ── D. 시장 건전성 ── */
+  /* 지표 값의 실제 날짜 — 들어왔어야 할 미국 거래일이 지났으면 '미갱신'(판단은 hint-ui.js BB.late) */
+  const lateD = (d, k) => !!(d && window.BB && window.BB.late && window.BB.late(d, k)), LQ = () => KE("미갱신", "Delayed");
+  const asof = (d, k, w) => { const q = lateD(d, k); return d ? `<em class="dt${q ? " q" : ""}" data-noi18n>${q ? LQ() + " " : ""}${esc(w || md(d))}</em>` : ""; };
+  /* 실물경제는 월간 통계라 '모은 날'이 아니라 통계가 가리키는 달을 적는다(econ-dash.py econ.obs) */
+  const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const obsM = E => { const [a, b] = ((E || {}).obs || []).map(x => +String(x).slice(5, 7)); return b ? KE(`${a === b ? "" : a + "~"}${b}월 통계`, `${a === b ? "" : MON[a - 1] + "–"}${MON[b - 1]} data`) : (E || {}).updated ? KE(`${md(E.updated)} 수집`, `collected ${md(E.updated)}`) : ""; };
   const oeBar = (p, cls) => { if (!ok(p)) return ""; const x = Math.max(0, Math.min(100, p)); return `<u></u><i class="${cls}" style="width:${x}%"></i><i class="d ${cls}" style="left:${x}%"></i>`; };
   function oeHealth(D) {
     const m = D.market || {}, L = m.liq || {}, O = m.opt || {}, E = m.econ || {}, G = m.geo || {}, R = m.regime || {}, spy = O.spy || {}, vp = spy.vix_pctl, gp = G.pctl10y, ch = L.chg || {}, pro = PRO();
     const n = (rx) => { const x = String(E.text || "").match(rx); return x ? +x[1] : null; }, up = n(/가속\s*(\d+)/), dn = n(/둔화\s*(\d+)/);
-    const cell = (k, v, bar, st, cls, note, w) => `<div class="oe-c"><span class="k">${k}</span><div class="v"${w && !st ? bb(w) : ""}>${v}</div>${bar ? `<div class="oe-bw">${bar}</div>` : ""}<div class="s"><b class="${cls}"${w && st ? bb(w) : ""}>${st}</b>${note ? ` <span>${note}</span>` : ""}</div></div>`;
+    const cell = (k, v, bar, st, cls, note, w, d, kd, dw) => `<div class="oe-c"><div class="kh"><span class="k">${k}</span>${asof(d, kd, dw)}</div><div class="v"${w && !st ? bb(w) : ""}>${v}</div>${bar ? `<div class="oe-bw">${bar}</div>` : ""}<div class="s"><b class="${cls}"${w && st ? bb(w) : ""}>${st}</b>${note ? ` <span>${note}</span>` : ""}</div></div>`;
     const lw = REGKO[String(L.now)] || "—", vb = vixB(vp);
     const ek = envK(), ec4 = ek ? envN(ek) : null;
     const split = ec4 ? envBar(ec4) : ok(up) && ok(dn) && up + dn ? `<div class="oe-sp" role="img" aria-label="가속 ${up}개, 둔화 ${dn}개"><i class="p" style="flex:${up}"></i><i class="c" style="flex:${dn}"></i></div>` : "";
@@ -529,10 +536,10 @@
       ${row("순유동성", `${esc(L.word || "—")}${L.since ? ` · ${esc(md(L.since))}부터` : ""}<br><span class="oe-chs">${["1", "5", "20", "60"].map(h => `<span>${h}일 ${sUsd(ch[h])}</span>`).join("")}</span>${drv ? `<br>주요 원인 ${drv}` : ""}<br><span class="ec-mut">기준 ${esc(md(L.asof))} · 연준 총자산 − 재무부 계좌 − 역레포 · 과거 변화(예측 아님)</span>`)}
       ${row("실물경제", `${plain(E.text || "")}<br>강세 ${esc((E.strong || []).join(", ") || "—")}<br>가속 ${esc((E.accel || []).join(", ") || "—")}<br><span class="ec-mut">갱신 ${esc(md(E.updated))} · 지표마다 발표가 몇 주~두 달 늦어요</span>`)}</dl>`;
     return `<section class="oe-s oe-health" aria-label="시장 건전성"><h3 class="oe-h">시장 건전성</h3>${window.__FG ? window.__FG.card(ok(gp) && G.last ? { p: Math.round(gp), date: G.last } : null) : ""}<div class="oe-g">
-      ${cell(`시장 변동성 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb === 2 ? "c" : "p"), vb < 0 ? "" : `${VIXW[vb][0]}${window.__LANG === "en" ? "" : ` <small>(${VIXW[vb][1]})</small>`}`, vb === 2 ? "c" : vb === 0 ? "p" : "", `${ok(vp) ? `최근 1년 중 ${Math.round(vp)}백분위` : ""}`, ok(vp) ? "vix" : "")}
-      ${cell(`세계 긴장도${window.__TN ? window.__TN(ok(gp) ? gp : null, G.last) : ""}`, ok(gp) ? `<span class="num">${Math.round(gp)}</span><small>/ 100</small>` : "—", oeBar(gp, gp >= 60 ? "c" : "p"), gprW(gp), gp >= 60 ? "c" : gp < 20 ? "p" : "", "10년 백분위", ok(gp) ? "gpr" : "")}
-      ${cell(T("liq", "순유동성"), `<span class="w">${lw}</span>`, "", esc(L.word || "—"), L.now === 1 ? "p" : L.now === -1 ? "c" : "", ok(ch["20"]) ? `20일 ${sUsd(ch["20"])}` : "", L.word ? "liq" : "")}
-      ${cell(T("econind", "실물경제"), `<span class="w"${E.label ? bb("econ") : ""}>${plain(E.label || "—")}</span>`, split, ec4 ? ec4.map(x => `${x[0]} ${x[2].length}`).join(" · ") : ok(up) && ok(dn) ? `가속 ${up} · 둔화 ${dn}` : esc(E.text || ""), "", "")}</div>
+      ${cell(`시장 변동성 ${T("vix", "VIX")}`, ok(spy.vix) ? `<span class="num">${spy.vix.toFixed(1)}</span>` : plain((O.vol || {}).label || "—"), oeBar(vp, vb === 2 ? "c" : "p"), vb < 0 ? "" : `${VIXW[vb][0]}${window.__LANG === "en" ? "" : ` <small>(${VIXW[vb][1]})</small>`}`, vb === 2 ? "c" : vb === 0 ? "p" : "", `${ok(vp) ? `최근 1년 중 ${Math.round(vp)}백분위` : ""}`, ok(vp) ? "vix" : "", (O.vol || {}).asof || O.session)}
+      ${cell(`세계 긴장도${window.__TN ? window.__TN(ok(gp) ? gp : null, G.last) : ""}`, ok(gp) ? `<span class="num">${Math.round(gp)}</span><small>/ 100</small>` : "—", oeBar(gp, gp >= 60 ? "c" : "p"), gprW(gp), gp >= 60 ? "c" : gp < 20 ? "p" : "", "10년 백분위", ok(gp) ? "gpr" : "", G.last, "geo")}
+      ${cell(T("liq", "순유동성"), `<span class="w">${lw}</span>`, "", esc(L.word || "—"), L.now === 1 ? "p" : L.now === -1 ? "c" : "", ok(ch["20"]) ? `20일 ${sUsd(ch["20"])}` : "", L.word ? "liq" : "", L.asof)}
+      ${cell(T("econind", "실물경제"), `<span class="w"${E.label ? bb("econ") : ""}>${plain(E.label || "—")}</span>`, split, ec4 ? ec4.map(x => `${x[0]} ${x[2].length}`).join(" · ") : ok(up) && ok(dn) ? `가속 ${up} · 둔화 ${dn}` : esc(E.text || ""), "", "", "", E.updated, "", obsM(E))}</div>
       <p class="oe-env"><span>시장 수급 환경</span> <b${R.ko ? bb("regime") : ""}>${esc(R.ko || "—")}</b> · 옵션 <span class="oe-bbt"${(O.flow || {}).label ? bb("opt") : ""} data-noi18n>${(O.flow || {}).label ? window.__LANG === "en" && window.__i18n ? esc(window.__i18n.tr(O.flow.label)) : plain(O.flow.label) : "—"}</span></p>
       ${fold("oeMk", "수치 자세히", "", more)}</section>`;
   }
@@ -553,7 +560,8 @@
     const obs = !!c.obs, w = obs ? (c.prev_w || "직전") : "지난주";
     const hz = ok(c.h) ? `앞으로 ${c.h}거래일(${hzKo(c.h)}) 기준` : "지금 상태 관찰(예측 기간 없음)";
     const st = obs ? `<span class="oe-b"${bb("ob")}>관찰 순위 · 예측력 미검증</span>` : c.adopted ? `<span class="oe-b ok"${bb("ok", c.id)}>검증 통과</span>` : `<span class="oe-b"${bb("no", c.id)}>미채택 · 예측 확정 아님</span>`;
-    const ab = !obs && c.abstain && c.adopted ? `<span class="oe-ab"${bb("wait")} data-noi18n>${window.__LANG === "en" ? "Looking for an entry" : "매수 타이밍 탐색 중"}</span>${c.id === "c3" && window.WR ? ` <button type="button" class="oe-fq" data-glp="freq" data-noi18n>${window.__LANG === "en" ? "Signal frequency" : "신호 빈도"}</button>` : ""}`
+    const wk = /^(liquidity-research|lead-intersect)/.test(c.src || ""), A = window.BB && window.BB.ai ? window.BB.ai(c) : { k: "기준 미충족", e: "Bar not met" };   // 매주 마지막 거래일에 계산하는 모델
+    const ab = !obs && c.abstain && c.adopted ? `<span class="oe-ab"${bb("wait")} data-noi18n>${KE(A.k, A.e)}</span>${c.id === "c3" && window.WR ? ` <button type="button" class="oe-fq" data-glp="freq" data-noi18n>${window.__LANG === "en" ? "Signal frequency" : "신호 빈도"}</button>` : ""}`
       : !obs && c.abstain ? `<span class="oe-ab" title="이 모형의 관망 규칙: 1위 점수가 문턱 아래면 그 주는 고르지 않는다">관망 — 이번 주 실제 픽 없음</span>` : !obs && c.picks ? `<span class="oe-ab on">이번 주 실제 픽 ${c.picks}개</span>` : "";
     const s = c.ind || c.wf;
     const stat = !s ? "" : `<dl class="oe-v3"><div><dt>적중</dt><dd class="num">${pctS(s.win)}</dd></div><div><dt>${T("base", "기준선")}</dt><dd class="num">${pctS(s.base)}</dd></div><div><dt>표본</dt><dd class="num" title="표본 등급(방법론 §5-1): 50+ 사용 가능 · 30~50 방향만 · 15~30 참고 · 15 미만 신뢰 불가">${s.n}<small>${esc(s.grade || "")}</small></dd></div></dl>`;
@@ -572,7 +580,7 @@
       : `<ol class="oe-l">${rows.slice(0, n).map(r => `<li><b class="r num">${r.rank}</b><div class="n"><span class="nm">${esc(r.name)}</span>${tlI(r)}${pick(r)}</div>${chg(r.prev, r.rank, w)}
           <div class="y">${(r.reps || []).length ? `<span class="tk">${reps(r.reps).replace(/^<span class="ec-rep">|<\/span>$/g, "")}</span>` : ""}${[why(r), pro && !obs ? (r.risk || []).map(x => "<i>위험</i> " + plain(x)).join("") : "", val(r)].filter(Boolean).map(x => `<span>${x}</span>`).join(" · ")}</div></li>`).join("")}</ol>`;
     return `<article class="oe-card${c.adopted ? " ok" : ""}" id="${esc(id)}"><div class="oe-ct"><h4>${tip(c.id, esc(c.title))}</h4>${st}</div>
-      <p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${ab ? `${!obs && c.adopted && c.abstain ? "<br>" : " · "}${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
+      <p class="oe-meta">${hz} · 기준 ${esc(md(c.asof))}${lateD(c.asof, wk ? "week" : "") ? ` <span data-noi18n>· ${LQ()}</span>` : ""}${ab ? `${!obs && c.adopted && c.abstain ? "<br>" : " · "}${ab}` : ""}${pro ? `<br>${esc(c.src)}${c.model ? " · " + esc(c.model) : ""}` : ""}</p>
       ${list}${all > 5 ? `<button type="button" class="oe-more" data-ec="more:${esc(id)}">${S.more[id] ? "TOP5만 보기" : `TOP${all} 모두 보기`}</button>` : ""}
       ${obs ? (go ? `<p class="oe-use">${go}</p>` : "") : fold("dkv-" + c.id, "과거 검증 결과", "", valid)}</article>`;
   }
@@ -709,7 +717,7 @@
 
   function oeFoot(D) {
     const U = ((D && D.market) || {}).updates || [];
-    return `<div class="oe-ft"><p class="a">자료 기준일 ${U.map(u => `${esc(u.k)} ${esc(md(u.d))}`).join(" · ")}${D && D.generated_utc ? ` · 요약 생성 ${esc(String(D.generated_utc).replace("T", " ").replace("Z", " UTC"))}` : ""}</p>
+    return `<div class="oe-ft"><p class="a">자료 기준일 ${U.map(u => `${esc(u.k)} ${u.k === "실물경제" ? `<span data-noi18n>${esc(obsM(D.market.econ))}</span>` : esc(md(u.d))}${lateD(u.d, /순위/.test(u.k) ? "week" : "") ? ` <span data-noi18n>(${LQ()})</span>` : ""}`).join(" · ")}${D && D.generated_utc ? ` · 요약 생성 ${esc(String(D.generated_utc).replace("T", " ").replace("Z", " UTC"))}` : ""}</p>
       <p>순위 변화는 지난 기록 대비(과거)이고, '앞으로 N거래일'은 그 모형이 보는 기간이에요. 모형 전체 승률과 테마별 승률은 따로 잰 값이에요. 지금 구성 종목으로 과거를 잰 값이라 생존 편향이 있어요.</p>
       <p>관찰·연구 자료(원장 아님) · 사이트 매수/매도 판정·테마 점수·전체순위·과거 승률과 무관 · 상관은 인과가 아닙니다 · 과거 통계는 미래 수익을 보장하지 않습니다 · 미국 거래일마다 미장 마감 뒤 갱신</p></div>`;
   }
@@ -2793,7 +2801,7 @@ html[data-theme="dark"] .oe{--oe-bg:var(--surface);--oe-surface:var(--surface2);
 .oe-h{font-size:19px;font-weight:650;line-height:1.4;margin:0 0 14px}.oe-h small{display:block;font-size:12px;font-weight:400;color:var(--oe-text-secondary);margin-top:2px}
 .oe-g{display:grid;grid-template-columns:1fr 1fr;gap:22px 20px}
 .oe-c{min-width:0;display:flex;flex-direction:column}
-.oe-c .k{font-size:13px;color:var(--oe-text-secondary)}
+.oe-c .k{font-size:13px;color:var(--oe-text-secondary)}.oe-c .kh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px}.oe .dt{font-style:normal;font-size:12px;color:var(--oe-text-tertiary);white-space:nowrap}.oe .dt.q{font-weight:600;color:var(--oe-text-secondary)}
 .oe-c .v{font-size:30px;font-weight:700;line-height:1.3;min-height:40px;display:flex;align-items:baseline;gap:5px}
 .oe-c .v small{font-size:13px;font-weight:400;color:var(--oe-text-tertiary)}.oe-c .v .w{font-size:22px;font-weight:650;line-height:40px}
 .oe-bw{position:relative;margin:6px 0 4px;height:8px}

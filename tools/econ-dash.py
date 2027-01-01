@@ -100,7 +100,7 @@ def market(bt, repo):
         drv.sort(key=lambda x: -abs(x["a"]))
         out["liq"] = {"now": R.get("now"), "word": LQ_WORD.get(R.get("now"), "—"), "since": R.get("since"), "z20": R.get("z20"), "pct20": R.get("pct20"),
                       "nl": nl.get("v"), "chg": {k: (nl.get("chg") or {}).get(k) for k in ("1", "5", "20", "60")}, "drivers": drv,
-                      "asof": g(lq, "meta", "asof")}
+                      "asof": g(lq, "meta", "asof"), "obs": {k: g(lq, "obs", k) for k in ("walcl", "tga", "onrrp") if g(lq, "obs", k)}}   # 구성 자료별 실제 기준일
         c20 = num((nl.get("chg") or {}).get("20"))
         big = [d for d in drv if abs(d["a"]) >= 5][:1]
         liq_s = (f"미국 유동성은 {out['liq']['word']}이에요"
@@ -118,6 +118,10 @@ def market(bt, repo):
     A, Bx = (L.get("A") or {}).get("rows") or [], (L.get("B") or {}).get("rows") or []
     out["econ"] = {"label": g(summ, "econ", "label"), "text": g(summ, "econ", "text"), "updated": g(alt, "meta", "updated"),
                    "strong": [r.get("name") for r in A[:3]], "accel": [r.get("name") for r in Bx[:3]]}
+    # 통계가 가리키는 달(가장 이른 달·늦은 달). updated 는 모은 날짜라 자료 기준일이 아니다.
+    mo = sorted(str(x["obs"])[:7] for x in (g(alt, "indicators") or {}).values() if isinstance(x, dict) and x.get("status") == "ok" and re.match(r"\d{4}-\d{2}", str(x.get("obs") or "")))
+    if mo:
+        out["econ"]["obs"] = [mo[0], mo[-1]]
     geo = (alt or {}).get("geo") or {}
     gp = g(geo, "state", "gpr") or {}
     sh = g(geo, "lists", "safehaven") or {}

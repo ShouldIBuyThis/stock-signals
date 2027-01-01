@@ -1,7 +1,7 @@
 /* weekly-brief.js — '지금이니 주간 브리핑' 본문 (2026-12-31 · 표시 전용)
    weekly.js가 발행본에 brief(시장 일지·로봇 기록·연구 사례·다음 주 일정)가 있을 때만 받는다. 못 받아도 기존 리포트는 그대로 보인다.
    - 숫자는 발행본에 저장된 값만 쓴다. 여기서 새로 판정하지 않는다. 휴장과 '아직 안 들어온 자료'는 따로 적는다.
-   - CNN 공포탐욕만 방문자 브라우저가 제공처의 공개 CSV를 직접 읽는다(newsbanner.js와 같은 방식 · 저장소에 옮기지 않음).
+   - CNN 공포탐욕은 첫 화면 게이지·위젯과 같은 저장 파일(backtest/fear_greed.json)의 날짜별 값이다(2027-01-01).
    - 로봇 칸은 실제 전진 기록만, 모의주문 칸은 지난 가격으로 시험한 사례만 쓴다. 둘을 합쳐 세지 않는다.
    - '나의 모의주문'은 이 기기(localStorage)에서만 읽고 이미지 저장·발행본 어디에도 넣지 않는다. */
 (function () {
@@ -17,19 +17,11 @@
   /* '세계에서 많이 나온 뉴스' 이름 */
   const newsN = n => EN() ? `<span data-noi18n>${esc(HAN.test(n.t || "") ? "(Korean headline)" : n.t || "—")}</span>` : `<span>${esc(n.n)}</span>`;
 
-  /* ── CNN 공포탐욕 — 날짜별 값. 지난 발행본의 값은 더 바뀌지 않으니 이 기기에 남겨 다시 받지 않는다 ── */
-  const CK = "ss-wb-cnn"; let cnn = null, cnnSt = "";
-  const cnnKeep = () => { try { return JSON.parse(localStorage.getItem(CK)) || {}; } catch (e) { return {}; } };
-  function cnnRead(csv) {
-    const o = {}; let n = 0;
-    csv.trim().split(/\r?\n/).slice(1).forEach(r => { const a = r.split(","); if (/^\d{4}-\d\d-\d\d$/.test(a[0]) && /^\d+(\.\d+)?$/.test(a[1]) && +a[1] <= 100) { o[a[0]] = [+a[1], a[2] || ""]; n++; } });
-    if (n < 30) throw new Error("shape"); return o;
-  }
-  function cnnLoad(I, redo) {
-    if (cnn || cnnSt === "wait") return; const c = new AbortController(), t = setTimeout(() => c.abort(), 8000); cnnSt = "wait";
-    fetch("https://feargreedflow.com/api/fear-greed/csv", { signal: c.signal, priority: "low", credentials: "omit", referrerPolicy: "no-referrer" }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(x => { cnn = cnnRead(x); cnnSt = "ok"; const w = cnnWeek(I); if (w && w.days.some(Boolean)) { const k = cnnKeep(); k[I.id] = w; const ids = Object.keys(k).sort().slice(-12); try { localStorage.setItem(CK, JSON.stringify(Object.fromEntries(ids.map(i => [i, k[i]])))); } catch (e) { /* 저장소 막힘 */ } } })
-      .catch(() => { cnnSt = "err"; }).finally(() => { clearTimeout(t); redo(); });
+  /* ── CNN 공포탐욕 — 날짜별 값. 첫 화면 게이지(newsbanner.js)가 이미 받은 파일(backtest/fear_greed.json)의 cnn_days를 같이 쓴다. 새로 받지 않는다 ── */
+  let cnn = null, cnnSt = "";
+  function cnnLoad(redo) {
+    const F = window.__FG, D = F && F.data, o = D && D.cnn_days; if (F && D === undefined) { if (cnnSt !== "wait") { cnnSt = "wait"; F.ready.then(redo, redo); } return; }
+    cnn = o && Object.values(o).every(v => Array.isArray(v) && v[0] >= 0 && v[0] <= 100) && Object.keys(o).length ? o : null; cnnSt = cnn ? "ok" : "err";
   }
   /* 그 주에 미국장이 끝나 자료가 저장된 날의 값만 */
   const usOn = d => d.us !== "closed" && !!((d.px || {}).SPY || ok(d.vix));
@@ -37,8 +29,7 @@
     if (!cnn) return null; const B = I.brief, prev = d => { const k = Object.keys(cnn).filter(x => x < d).sort().pop(); return k && Date.parse(d) - Date.parse(k) <= 7 * 864e5 ? cnn[k] : null; };
     return { d0: prev(B.days[0].d), days: B.days.map(d => usOn(d) ? cnn[d.d] || null : null) };
   }
-  const cnnOf = I => cnnWeek(I) || cnnKeep()[I.id] || null;
-  const full = I => { const w = cnnOf(I), n = I.brief.days.filter(usOn).length; return !!w && w.days.filter(Boolean).length >= n; };
+  const cnnOf = I => cnnWeek(I), cnnNo = () => cnnSt === "wait" ? K("확인 중", "loading") : cnnSt === "err" ? K("미확인", "n/a") : K("미갱신", "pending");
 
   /* 주간 등락률 — 저장된 두 종가로 바로 계산해 한 번만 반올림한다(위 숫자와 그래프 숫자가 같게) */
   const wkP = (W, k) => { const w = W[k], a = (W.d0.px || {})[k]; return !w ? null : a && w.v ? (w.v / a - 1) * 100 : w.p; };
@@ -61,7 +52,7 @@
   function mood(I, d, i) {
     const w = cnnOf(I), c = w && w.days[i], c0 = w && (w.days.slice(0, i).filter(Boolean).pop() || w.d0), g = d.gpr, g0 = prevOf(I.brief, i, x => x.gpr && x.gpr.p) ?? I.brief.week.d0.gpr;
     const cell = (a, v, s) => `<div><small>${a}</small><b>${v}</b><small class="s">${s || "&nbsp;"}</small></div>`;
-    return `<div class="wb-m">${cell(K("CNN 공포탐욕", "CNN Fear & Greed"), c ? `${Math.round(c[0])}${c0 ? dl(Math.round(c[0]) - Math.round(c0[0]), 0) : ""}` : na(cnnSt === "wait" ? K("확인 중", "loading") : K("미확인", "n/a")), c ? fgN(c[1]) : "")}
+    return `<div class="wb-m">${cell(K("CNN 공포탐욕", "CNN Fear & Greed"), c ? `${Math.round(c[0])}${c0 ? dl(Math.round(c[0]) - Math.round(c0[0]), 0) : ""}` : na(cnnNo()), c ? fgN(c[1]) : "")}
       ${cell(K("나스닥 공포탐욕", "Nasdaq mood"), ok(d.ndx) ? `${d.ndx}${dl(d.dndx, 0)}` : na(), ok(d.ndx) ? K("0 공포 · 100 탐욕", "0 fear · 100 greed") : "")}
       ${cell("VIX", ok(d.vix) ? `${d.vix.toFixed(1)}${dl(d.dvix, 1)}` : na(), ok(d.vix) ? K("높을수록 불안", "higher = nervous") : "")}
       ${cell(K("세계 긴장도", "World tension"), g && ok(g.p) ? `${g.p}${g.new ? dl(g.p - g0, 0) : ""}` : na(), g ? (g.new ? K(`${day(g.d)} 자료 · 잠정치`, `${day(g.d)} data, provisional`) : K("새 자료 없음", "no new data")) : "")}</div>`;
@@ -124,7 +115,7 @@
     const small = (n, v, k, miss) => `<div class="wb-c"><p><span>${n}</span><b>${v ? val(v, k) : `<span class="z">${miss}</span>`}</b></p>${v ? `<div class="wb-pl">${plot([{ v, c: 0 }], half, 84, sel, B)}${hit(half)}</div>` : ""}</div>`;
     return `<h4 class="wr-h4">${K("한 주 흐름", "The week in charts")}<small>${when}</small></h4>
       <div class="wb-c big"><p>${P.px.map(s => `<span class="k c${s.c}"><i></i>${esc(s.n)} ${ok(s.v[sel]) ? pct(s.v[sel]) : `<em class="z">${D && shut(D, s.k === "KOSPI" ? "kr" : "us") ? K("휴장", "closed") : K("미갱신", "pending")}</em>`}</span>`).join("")}</p><div class="wb-pl b">${plot(P.px, W - 24, 132, sel, B, true)}${hit(W - 24, true)}</div></div>
-      <div class="wb-cs">${small(K("CNN 공포탐욕", "CNN mood"), P.cnn, 0, cnnSt === "err" ? K("미확인", "n/a") : K("확인 중", "loading"))}${small(K("나스닥 공포탐욕", "Nasdaq mood"), P.ndx, 0)}${small("VIX", P.vix, 1)}${small(K("세계 긴장도", "World tension"), P.gpr, 0)}</div>
+      <div class="wb-cs">${small(K("CNN 공포탐욕", "CNN mood"), P.cnn, 0, cnnNo())}${small(K("나스닥 공포탐욕", "Nasdaq mood"), P.ndx, 0)}${small("VIX", P.vix, 1)}${small(K("세계 긴장도", "World tension"), P.gpr, 0)}</div>
       <p class="wr-hint">${K("지수는 지난주 마지막 종가 대비 누적이에요. 요일을 누르면 그 날 값이 보여요.", "Indexes are cumulative from last week’s close. Tap a day to see its values.")}</p>`;
   }
 
@@ -210,7 +201,7 @@
   function mood4(I) {
     const B = I.brief, W = B.week, L = f => [...B.days].reverse().map(f).find(ok), w = cnnOf(I), cz = w && w.days.filter(Boolean).pop(), c0 = w && w.d0, g = L(d => d.gpr && d.gpr.p), gd = [...B.days].reverse().find(d => d.gpr && ok(d.gpr.p)), vp = (I.market || {}).vix_pctl, n = L(d => d.ndx), v = L(d => d.vix);
     const cell = (a, now, was, lo, hi, dgt, st, miss) => { const f = x => Math.max(2, Math.min(98, (x - lo) / (hi - lo) * 100)).toFixed(1), d = ok(now) && ok(was) ? (dgt ? now - was : Math.round(now) - Math.round(was)) : null; return `<div><small>${a}</small>${ok(now) ? `<b>${dgt ? now.toFixed(dgt) : Math.round(now)}</b>${ok(d) ? `<em class="${rd(d, dgt) ? cl(d) : ""}">${rd(d, dgt) ? (d > 0 ? "▲" : "▼") + rd(d, dgt).toFixed(dgt) : K("그대로", "same")}</em>` : ""}<span class="tr" aria-hidden="true">${ok(was) ? `<i class="w" style="left:${f(was)}%"></i>` : ""}<i style="left:${f(now)}%"></i></span><small class="s">${st}</small>` : `<b class="z">${miss || K("미갱신", "pending")}</b>`}</div>`; };
-    return `<div class="wb-md">${cell(K("CNN 공포탐욕", "CNN F&amp;G"), cz && cz[0], c0 && c0[0], 0, 100, 0, cz ? fgN(cz[1]) || zone(ZN, cz[0]) : "", cnnSt === "err" ? K("미확인", "n/a") : K("확인 중", "loading"))}${cell(K("나스닥 심리", "NDX mood"), n, W.d0.ndx, 0, 100, 0, ok(n) ? zone(ZN, n) : "")}${cell("VIX", v, W.d0.vix, 10, 40, 1, ok(vp) ? (vp < 30 ? K("낮은 편", "Low") : vp < 70 ? K("보통", "Normal") : vp < 90 ? K("높은 편", "High") : K("매우 높음", "Very high")) : "")}${cell(K("세계 긴장도", "Tension"), g, W.d0.gpr, 0, 100, 0, ok(g) ? zone(GZ, g) : "")}</div>${gd ? `<p class="wb-mn">${K(`○ 지난주 ● 이번 주 · 세계 긴장도는 ${day(gd.gpr.d)} 자료`, `○ last week ● now · tension as of ${day(gd.gpr.d)}`)}</p>` : ""}`;
+    return `<div class="wb-md">${cell(K("CNN 공포탐욕", "CNN F&amp;G"), cz && cz[0], c0 && c0[0], 0, 100, 0, cz ? fgN(cz[1]) || zone(ZN, cz[0]) : "", cnnNo())}${cell(K("나스닥 심리", "NDX mood"), n, W.d0.ndx, 0, 100, 0, ok(n) ? zone(ZN, n) : "")}${cell("VIX", v, W.d0.vix, 10, 40, 1, ok(vp) ? (vp < 30 ? K("낮은 편", "Low") : vp < 70 ? K("보통", "Normal") : vp < 90 ? K("높은 편", "High") : K("매우 높음", "Very high")) : "")}${cell(K("세계 긴장도", "Tension"), g, W.d0.gpr, 0, 100, 0, ok(g) ? zone(GZ, g) : "")}</div>${gd ? `<p class="wb-mn">${K(`○ 지난주 ● 이번 주 · 세계 긴장도는 ${day(gd.gpr.d)} 자료`, `○ last week ● now · tension as of ${day(gd.gpr.d)}`)}</p>` : ""}`;
   }
   const LVN = { strong: ["상승장", "Bull market"], neutral: ["중립장", "Neutral market"], caution: ["주의장", "Caution"], weak: ["하락장", "Bear market"] };
   function topRow(I) {
@@ -221,7 +212,7 @@
   const span = B => `${md(B.days[0].d)}~${md(B.days[4].d)}`;
   function body(I, V, root, P) {
     css(); const B = I.brief, WX = window.WX, has = !!(WX && WX.D(I)), tab = TB.some(t => t[0] === V.tab) ? V.tab : has ? "th" : "day", m = I.market || {};
-    if (!full(I) && !cnn && cnnSt !== "err") cnnLoad(I, () => X.redraw(root));
+    cnnLoad(() => X.redraw(root));
     const inner = tab === "th" ? WX ? WX.themes(I, V) : "" : tab === "st" ? WX ? WX.stocks(I, V) : ""
       : tab === "day" ? `<div class="wb-g2"><div>${graph(I, V, root)}</div><div>${dayList(I, V)}${P.after(I)}</div></div><p class="wr-t wb-end">${K("뉴스와 지수는 같은 날 일을 나란히 적은 것이고, 원인이라는 뜻은 아니에요.", "News and prices are listed side by side. It does not mean one caused the other.")}</p>${foldX(V, "src", K("자료 출처와 기준", "Sources"), "", srcBox)}`
       : tab === "bot" ? `<div class="wb-g2"><div>${robotBox(I, V, root)}</div><div>${labBox(I, V, root)}</div></div>${mine()}`
@@ -245,7 +236,7 @@
     return `${hd}<ul class="wb-tk2">${L.map(r => `<li><span class="d">${day(r.as)}<small>${r.done ? K("확정", "final") : K(`${r.n}일째`, `day ${r.n}`)}</small></span><span class="m"><b>${esc(nameOf(I, r.a.key))}</b><i class="${cl(r.a.exc)}" style="width:${(Math.abs(r.a.exc) / mx * 100).toFixed(1)}%"></i></span><span class="v"><b class="${cl(r.a.exc)}">${sg(r.a.exc)}%p</b></span></li>`).join("")}</ul><p class="wr-t">${dn.length ? K(`확정 ${dn.length}건 중 ${dn.filter(r => r.a.exc > 0).length}건이 시장을 이겼어요.`, `${dn.filter(r => r.a.exc > 0).length} of ${dn.length} final results beat the market.`) : K("60거래일이 지나야 맞았는지 확정해요. 아직 확정된 결과는 없어요.", "Results are final only after 60 sessions. None yet.")}</p>`;
   }
   function srcBox() {
-    return `<dl class="wr-dl">${dd(K("지수", "Indexes"), K("S&amp;P500은 SPY, 나스닥100은 QQQ의 종가 등락률이에요. 한국은 코스피 지수가 아니라 코스피200을 따라가는 ETF인 KODEX 200의 종가예요.", "S&amp;P 500 = SPY, Nasdaq 100 = QQQ, close to close. Korea uses the KODEX 200 ETF, which tracks the KOSPI 200, not the KOSPI index itself."))}${dd(K("뉴스", "News"), K("GDELT가 센 전 세계 온라인 기사 수예요. 배수는 최근 평소 건수와 비교한 값이고 제목은 원문 그대로예요.", "Worldwide online stories counted by GDELT. The multiple compares with the recent norm. Headlines are the originals."))}${dd(K("심리 지수", "Mood gauges"), K("CNN 공포탐욕은 이 화면이 공개 자료에서 날짜별로 바로 읽어요. 나스닥 공포탐욕은 이 사이트가 저장한 그날 값이에요.", "CNN Fear & Greed is read by this page from a public file, by date. The Nasdaq mood is this site’s value saved that day."))}${dd(K("세계 긴장도", "World tension"), K("지정학 위험 지수(GPR)를 최근 10년과 비교한 위치예요. 처음 나온 값은 잠정치라 나중에 달라질 수 있어요.", "Where the geopolitical risk index (GPR) stands against the past 10 years. First values are provisional."))}${dd(K("옵션·유동성", "Options, liquidity"), K("그날 미국장이 끝난 뒤 저장한 값이에요. 유동성은 연준 자산에서 재무부 현금과 역레포를 뺀 값이에요.", "Saved after each US close. Liquidity = Fed assets minus Treasury cash and reverse repo."))}${dd(K("휴장·미갱신", "Closed vs pending"), K("휴장은 시장이 쉰 날, 미갱신은 자료가 아직 들어오지 않은 값이에요. 비어 있는 값은 채워 넣지 않아요.", "Closed = the market was shut. Pending = data not in yet. Missing values are never filled in."))}</dl>`;
+    return `<dl class="wr-dl">${dd(K("지수", "Indexes"), K("S&amp;P500은 SPY, 나스닥100은 QQQ의 종가 등락률이에요. 한국은 코스피 지수가 아니라 코스피200을 따라가는 ETF인 KODEX 200의 종가예요.", "S&amp;P 500 = SPY, Nasdaq 100 = QQQ, close to close. Korea uses the KODEX 200 ETF, which tracks the KOSPI 200, not the KOSPI index itself."))}${dd(K("뉴스", "News"), K("GDELT가 센 전 세계 온라인 기사 수예요. 배수는 최근 평소 건수와 비교한 값이고 제목은 원문 그대로예요.", "Worldwide online stories counted by GDELT. The multiple compares with the recent norm. Headlines are the originals."))}${dd(K("심리 지수", "Mood gauges"), K("CNN과 나스닥 공포탐욕 모두 이 사이트가 저장한 그날 종가 기준 값이에요. 첫 화면과 위젯에도 같은 값을 써요.", "Both gauges are this site’s saved values at each day’s close. The home screen and widgets use the same values."))}${dd(K("세계 긴장도", "World tension"), K("지정학 위험 지수(GPR)를 최근 10년과 비교한 위치예요. 처음 나온 값은 잠정치라 나중에 달라질 수 있어요.", "Where the geopolitical risk index (GPR) stands against the past 10 years. First values are provisional."))}${dd(K("옵션·유동성", "Options, liquidity"), K("그날 미국장이 끝난 뒤 저장한 값이에요. 유동성은 연준 자산에서 재무부 현금과 역레포를 뺀 값이에요.", "Saved after each US close. Liquidity = Fed assets minus Treasury cash and reverse repo."))}${dd(K("휴장·미갱신", "Closed vs pending"), K("휴장은 시장이 쉰 날, 미갱신은 자료가 아직 들어오지 않은 값이에요. 비어 있는 값은 채워 넣지 않아요.", "Closed = the market was shut. Pending = data not in yet. Missing values are never filled in."))}</dl>`;
   }
 
   /* ── 누름 ── */
@@ -309,5 +300,5 @@
 @media (min-width:860px){#wrSec .wb-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;align-items:start}#wrSec .wb-m{grid-template-columns:repeat(2,minmax(0,1fr))}#wrSec .wb-tab{width:min(100%,460px)}}`;
     document.head.appendChild(s);
   }
-  window.WB = { body, act, lines, cnnOf, detail, _cnnRead: cnnRead };
+  window.WB = { body, act, lines, cnnOf, detail };
 })();
