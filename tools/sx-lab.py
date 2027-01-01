@@ -185,11 +185,13 @@ def one(t):
         v = ((got - hp) * (1 - cs[s]) + hp * (1 - cs[s2])) / buy / (1 + cb[e]) - 1; y = (np.where(hd >= 0, .5, 1) * cdv[r, np.maximum(d, 0)] + np.where(hd >= 0, .5, 0) * cdv[r, np.maximum(hd, 0)]) * tx / buy / (1 + cb[e])
         D[f"r|{name}|{hh}"] = np.where(ok, v, np.nan).astype(np.float32); D[f"y|{name}|{hh}"] = np.where(ok, y, np.nan).astype(np.float32); D[f"w|{name}|{hh}"] = wd.astype(np.float32)
         if "|" in name: return
-        b = np.searchsorted(ix["day"], day[s], side="right") - 1; ip = np.where(opn & (ix["day"][b] == day[s]), ix["O"][b], ix["C"][b]); iv = (ip + (icd[b] - icd[a0]) * tx) / ix["O"][a0] * (1 - X.IXC) / (1 + X.IXC) - 1
-        D[f"x|{name}|{hh}"] = np.where(ok & okx, iv, np.nan).astype(np.float32); D[f"d|{name}|{hh}"] = d.astype(np.int16); D[f"k|{name}|{hh}"] = how.astype(np.int8); D[f"g|{name}|{hh}"] = gd.astype(np.int16)
+        b = np.searchsorted(ix["day"], day[s], side="right") - 1; ip = np.where(opn & (ix["day"][b] == day[s]), ix["O"][b], ix["C"][b]); iw = ix["O"][a0] * (1 + X.IXC) / (1 - X.IXC)
+        D[f"x|{name}|{hh}"] = np.where(ok & okx, (ip + (icd[b] - icd[a0]) * tx) / iw - 1, np.nan).astype(np.float32); D[f"x0|{name}|{hh}"] = np.where(ok & okx, ip / iw - 1, np.nan).astype(np.float32)
+        D[f"a|{name}|{hh}"] = np.where((d >= 0) & ((bad[s] - bad[i]) == 0), 1 + v + y, np.nan).astype(np.float32)          # 계좌용: 기간을 다 못 채운 최근 신호도 남긴다
+        D[f"q|{name}|{hh}"] = np.where(ok & (gd >= 0) & (how == 1), W["o"][r, np.maximum(d, 0)] / W["c"][r, np.maximum(gd, 0)] - 1, np.nan).astype(np.float32); D[f"d|{name}|{hh}"] = d.astype(np.int16); D[f"k|{name}|{hh}"] = how.astype(np.int8); D[f"g|{name}|{hh}"] = gd.astype(np.int16)
         if name == "반씩": D[f"hd|{name}|{hh}"] = hd.astype(np.int16); D[f"hv|{name}|{hh}"] = (hp * (1 - cs[s2]) / buy / (1 + cb[e])).astype(np.float32)
     rules(W, buy, atr, l20, zn, gp, HS, put); T = np.arange(M)[None]
-    halt = (~W["tv"]) & inb; D["halt60"] = halt[:, 1:61].sum(1).astype(np.int16); D["halt252"] = halt[:, 1:253].sum(1).astype(np.int16)
+    halt = (~W["tv"]) & inb; D["halt60"] = halt[:, 1:61].sum(1).astype(np.int16); D["halt252"] = halt[:, 1:253].sum(1).astype(np.int16); last = np.minimum(e + 253, n - 1); D["aok"] = (bad[last] - bad[i]) == 0
     # 닿은 날 · 깨진 날 (산 뒤 60거래일 안 처음)
     R = []; zl = np.where(np.isfinite(zn), zn, np.nan); full81 = (e + 82 < n) & ((bad[np.minimum(e + 82, n - 1)] - bad[i]) == 0)
     for li, v in enumerate((l20 - .5 * atr, zl - .5 * atr)):
@@ -198,7 +200,7 @@ def one(t):
         dm, lv, a = d[m], v[m], e[m] + d[m]; c, tv = W["c"], W["tv"]; br = c[m, dm] < lv; above = np.stack([(c[m, dm + k] >= lv) & tv[m, dm + k] for k in (1, 2, 3)], 1); rec = np.stack([above[:, :k].any(1) for k in (1, 2, 3)], 1); blw = np.stack([(c[m, dm + k] < lv) & tv[m, dm + k] for k in (1, 2, 3)], 1).any(1); b = np.searchsorted(ix["day"], day[a]); b = np.minimum(b, len(ix["day"]) - 22); same = ix["day"][b] == day[a]; good = W["tv"][m, dm + 1]
         F = [C[a + 1 + k - 1] / O[a + 1] - 1 for k in (1, 3, 5, 10, 20)]; I = [ix["C"][np.minimum(b + k, len(ix["C"]) - 1)] / ix["O"][np.minimum(b + 1, len(ix["O"]) - 1)] - 1 for k in (1, 3, 5, 10, 20)]
         K = good & same; R.append(np.c_[day[a], g[i[m]], np.full(len(m), li), br, np.where(vok[a], W["vr"][m, dm], np.nan), ix["C"][b] / ix["C"][np.maximum(b - 1, 0)] - 1, rec, blw, (lv - c[m, dm]) / atr[m], np.stack(F, 1), np.stack(I, 1)][K])
-    return t, D, np.concatenate(R).astype(np.float32) if R else None
+    return t, D, np.concatenate(R).astype(np.float64) if R else None
 
 
 def idxdiv(ix, div):
@@ -220,10 +222,24 @@ def build(tabs, vols, divs, out, jobs=4):
             if c % 800 == 0: print(" ", c, round(time.time() - t0), "초", flush=True)
     R.sort(key=lambda v: v[0]); E = {k: np.concatenate([d[k] for _, d in R]) for k in R[0][1]}; E["tid"] = np.concatenate([np.full(len(d["day"]), a, np.int32) for a, (_, d) in enumerate(R)]); E["names"] = [t for t, _ in R]
     pickle.dump({"E": E, "B": np.concatenate(B)}, open(os.path.join(out, "sx.pkl"), "wb"), protocol=4); print("신호", len(E["day"]), "종목", len(R), {GN[a]: int((E["g"] == a).sum()) for a in range(7)}, "· 걸린 날", sum(len(b) for b in B), round(time.time() - t0), "초")
+    same(E["names"])
     for t in ("SPY", "069500.KS"):                             # 지수를 지수로 견주면 비용 차이만 남아야 한다
         if t in E["names"]:
             q = E["tid"] == E["names"].index(t)
             for hh in HS: d = (E[f"r|손절 없음|{hh}"] + E[f"y|손절 없음|{hh}"] - E[f"x|손절 없음|{hh}"])[q]; d = d[np.isfinite(d)]; print("  지수끼리 차이", t, hh, len(d), np.round([d.min(), d.max()], 4) if len(d) else "")
+
+
+def same(names, k=90):
+    """앞 연구 도구와 겹치는 방식은 배당을 빼면 같은 값이어야 한다."""
+    L.G.update(S=G["S"], tab=G["tab"], bulb=G["bulb"], ix=G["ix"], med=G["med"], vol=G["vol"]); M = {"지금 규칙": "S0", "20일 선 장중": "S1", "매물대 장중": "S5", "3배 장중": "S6", "지지선 종가": "S7", "지지선 3일": "S8", "손절 없음": "S9"}; c = {a: [0, 0, 0.] for a in M}
+    for t in names[::max(1, len(names) // k)]:
+        a, b = L.one(t), one(t)
+        if a is None or b is None or "ev" not in a[1]: continue
+        a, b = a[1]["ev"], b[1]; u, v = (pd.Series(np.arange(len(x["day"])), index=x["day"]) for x in (a, b)); d = u.index.intersection(v.index); i, j = u[d].to_numpy(), v[d].to_numpy()
+        for p, q in M.items():
+            for hh in (20, 60):
+                x, y = a[f"r|{q}|{hh}"][i], b[f"r|{p}|{hh}"][j]; w = np.isfinite(x) & np.isfinite(y); c[p][0] += int(w.sum()); c[p][1] += int((np.abs(x[w] - y[w]) < 1e-5).sum()); c[p][2] = max(c[p][2], float(np.abs(x[w] - y[w]).max(initial=0)))
+    print("앞 연구와 같은 값", {p: f"{v[1]}/{v[0]} (가장 큰 차이 {v[2]:.1e})" for p, v in c.items()}, flush=True)
 
 
 # ══ 시험 ══
