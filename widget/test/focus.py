@@ -339,14 +339,15 @@ if '2' in PART:
 
 c = sh('logcat -d -b crash | head -40').strip()
 ok('앱 멈춤 없음', 'jigeumini' not in c, c[:900] if 'jigeumini' in c else '')
+# 화면 읽기 도구가 남기는 칸 정보에는 '; error: null'(오류 없음)이 늘 들어 있다 → 그 글자만 지우고 찾는다(줄은 버리지 않는다)
 # 'AppWidgetManager' 줄은 위젯을 만든 앱 쪽이 남긴다 → 어느 앱인지 번호(uid)로 가려 우리 것만 본다. 바탕화면이 남기는 줄은 모두 본다
 me = re.findall(r'uid:(\d+)', sh(f'pm list packages -U {PK}'))[:1]
-rows = [x.split() for x in sh('logcat -d -v uid | grep -E "AppWidgetHostView|RemoteViews" | grep -iE "error|exception|fail|fillin" | tail -20').strip().split('\n') if x.strip()]
+rows = [x.split() for x in sh('logcat -d -v uid | grep -E "AppWidgetHostView|RemoteViews" | sed "s/; error: null//g" | grep -iE "error|exception|fail|fillin" | tail -20').strip().split('\n') if x.strip()]
 uid = lambda u: str(10000 + int(u.split('_a')[1])) if '_a' in u else u
 e = [' '.join(x) for x in rows if not ('AppWidgetManager:' in x and me and uid(x[2]) != me[0])]
 rest = sorted({uid(x[2]) for x in rows if 'AppWidgetManager:' in x and me and uid(x[2]) != me[0]})
 print('UID', me, '다른 앱', rest, [sh(f'pm list packages --uid {u}').strip() for u in rest], flush=True)
-ok('위젯 그리기 오류 없음', bool(me) and not e, '\n'.join(e)[-600:])
+ok('위젯 그리기 오류 없음', bool(me) and not e, ' // '.join(x[:300] + ' … ' + x[-200:] for x in e)[-1500:])
 print('RESULT', 'ALL OK' if not bad else 'BAD ' + ' / '.join(bad), f'{time.time() - t0:.0f}초')
 srv.kill()
 sys.exit(1 if bad else 0)
