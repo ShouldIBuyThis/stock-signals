@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""주간 브리핑 해설용 근거 찾기 — 기사 제목에서 '그날 왜 움직였다고 했는지'만 뽑는다(시안 · 읽기 전용).
+
+사용: python3 tools/an-news.py --gal <제목 폴더> --issue wr.json --extra wx.json --out ev.json [--signals signals.json]
+
+원칙
+  - 제목·매체·시각·주소만 쓴다(GDELT Article List, 무료·출처 표시). 본문은 읽지 않는다.
+  - 원인은 미리 정한 낱말표(CAUSE)에 있는 것만 적는다. 표에 없는 이유는 지어내지 않고 제목 원문만 보여 준다.
+  - 근거의 세기를 셋으로 나눈다.
+      said  : 제목이 '그 종목(지수)이 그 방향으로 움직였다'와 이유를 함께 적음  → 보도가 꼽은 이유
+      near  : 움직이기 직전~그날 나온 소식이지만 주가와 잇지는 않음              → 가능한 해석
+      late  : 장이 끝난 뒤 나온 소식                                            → 이유로 쓰지 않음
+  - 기사가 많이 나온 것은 이유로 세지 않는다. 방향이 맞고 이유가 적힌 제목만 센다.
+"""
+import argparse, collections, datetime as dt, gzip, json, os, re, sys
+
+UP = r"surg|jump|soar|rall(?:y|ie)|climb|\bris(?:e|es|ing)\b|\brose\b|\bgain|\bpops?\b|spik|higher|\bup \d|crushed it|skyrocket|leap|advanc|급등|상승|강세|신고가|상한가|반등|오름|뛰|치솟|↑|회복"
+DN = r"\bfall|\bfell\b|\bdrop|\bslid|slump|\bsink|\bsank\b|tumbl|plung|declin|lower|crash|sell-?off|\bdown \d|\bwilt|\bdiv(?:e|es|ing)\b|retreat|\bslip|losses|pullback|급락|하락|약세|폭락|내림|밀려|신저가|하한가|↓|후퇴|하회|아래로"
+RU, RD = re.compile(UP, re.I), re.compile(DN, re.I)
+
+# (이름, 방향, 정규식, 아나운서가 읽을 말) — 방향: +1 호재로 읽히는 말, -1 악재, 0 중립
+CAUSE = [
+    ("copper_tariff", 0, r"copper[^|]{0,40}tariff|tariff[^|]{0,40}copper|구리[^|]{0,12}관세|관세[^|]{0,12}구리", "미국의 구리 관세"),
+    ("rare_limit", 0, r"(china|beijing)[^|]{0,45}(export|restrict|curb)[^|]{0,40}(rare earth|mineral)|(rare earth|mineral)[^|]{0,45}(export|restrict|curb|suppl|fears)|china export fears|희토류[^|]{0,14}(통제|수출|규제)", "중국의 희토류 수출 제한 우려"),
+    ("chip_rule", 0, r"chips?\b[^|]{0,22}(curb|export|bill|ban\b|\blaw\b|control|restrict)|(export|curb)[^|]{0,25}\bchips?\b|반도체[^|]{0,10}(수출 ?규제|규제|통제)|칩통법|칩 수출", "미국의 대중 반도체 수출 규제"),
+    ("tariff", 0, r"\btariff|관세", "관세"),
+    ("cuba", 0, r"\bcuba|쿠바", "미국의 쿠바 공습"),
+    ("oil_up", 0, r"(oil|crude)( prices?)?[^|]{0,18}(surg|jump|soar|ris(e|es|ing)|climb|spik|rall|higher)|(surg|jump|soar|rising|higher)[^|]{0,12}(oil|crude)|유가[^|]{0,8}(급등|상승|↑|뛰|치솟)", "국제유가 급등"),
+    ("oil_dn", 0, r"(oil|crude)( prices?)?[^|]{0,18}(fall|drop|slid|slump|tumbl|plung|lower|eas)|유가[^|]{0,8}(급락|하락|↓)", "국제유가 하락"),
+    ("iran", 0, r"\biran|hormuz|이란|호르무즈", "이란을 둘러싼 긴장"),
+    ("ukraine", 0, r"ukrain|우크라", "우크라이나 전쟁"),
+    ("yield", 0, r"(treasury|bond) (yield|sell)|yields?\b[^|]{0,14}(ris|jump|surg|climb|higher)|(국채|장기) ?금리|금리[^|]{0,5}(급등|상승|↑)", "국채 금리 상승"),
+    ("fed", 0, r"\bfed\b|fomc|federal reserve|rate (hike|cut)|연준|기준금리|금리 ?(인상|인하)|매파|비둘기", "연준의 금리 방향"),
+    ("inflation", 0, r"inflation|\bcpi\b|\bpce\b|물가", "물가 지표"),
+    ("jobs", 0, r"jobs? (report|data|growth)|payroll|unemployment|jobless|고용", "고용 지표"),
+    ("ai_sell", -1, r"(\bai\b|tech|technology|chip|semiconductor|nvidia|big tech)[^|]{0,30}(sell-?off|slump|retreat|pullback|drop|slid|fall|declin|weigh|drag|wilt|lower|lead|fears|worr|bubble)|sell-?off in (ai|tech)|(반도체|기술주|ai|빅테크|엔비디아)[^|]{0,16}(약세|하락|급락|발목|위축|부진|거품|우려)", "기술주·반도체주 약세"),
+    ("ai_buy", 1, r"(\bai\b|tech|technology|chip|semiconductor|nvidia|big tech)[^|]{0,30}(rall|rebound|recover|gain|surg|jump|boost|lift|higher|strength)|(반도체|기술주|ai|빅테크|엔비디아)[^|]{0,16}(강세|상승|급등|반등|훈풍)", "기술주·반도체주 강세"),
+    ("dip_buy", 1, r"dip[- ]?buy|buy(ing|ers)? the dip|bargain|저가 ?매수", "저가 매수세"),
+    ("profit_take", -1, r"profit[- ]?taking|차익 ?실현", "차익 실현"),
+    ("foreign_sell", -1, r"외국인[^|]{0,12}(매도|팔|이탈)|foreign[^|]{0,15}sell", "외국인 매도"),
+    ("foreign_buy", 1, r"외국인[^|]{0,12}(매수|담|사들)|담은 외국인|foreign[^|]{0,15}buy", "외국인 매수"),
+    ("inst_buy", 1, r"기관[^|]{0,14}(순매수|매수)", "기관 매수"),
+    ("exdiv", 0, r"배당락|ex-dividend", "배당락"),
+    ("rotation", 0, r"순환매|rotation|rotat(e|ing) (into|out)", "업종 순환매"),
+    ("index_add", 1, r"(\badds?\b|added|addition|join|inclusion|index buying)[^|]{0,45}(s&p|nasdaq.?100|midcap|smallcap|index)|(s&p|midcap|index)[^|]{0,30}(addition|inclusion|adds)|지수 ?편입", "주요 지수 편입"),
+    ("class_action", -1, r"class action|sued|lawsuit|sues\b|securities fraud|집단 ?소송|피소|소송", "투자자 소송"),
+    ("probe", -1, r"\bprobe\b|investigat|subpoena|압수수색|당국 조사", "당국 조사"),
+    ("debt_fear", -1, r"debt[^|]{0,22}(fear|worr|concern|load|burden)|record coupon|부채[^|]{0,8}(우려|부담)|빚 ?부담", "빚 부담 우려"),
+    ("offering", -1, r"(stock|share|equity|convertible|notes?) (offering|sale)\b|dilut|유상증자|전환사채|cb 발행", "주식·채권 발행"),
+    ("downgrade", -1, r"downgrad|(cut|slash|lower|trim)[^|]{0,18}(price )?targets?|목표가[^|]{0,4}(↓|하향|낮)|투자의견 하향", "증권사의 투자의견·목표가 하향"),
+    ("upgrade", 1, r"\bupgrad|(rais|hike|boost|lift)[^|]{0,18}price targets?|목표가[^|]{0,4}(↑|상향|높)|투자의견 상향", "증권사의 투자의견·목표가 상향"),
+    ("insider", -1, r"(ceo|cfo|chairman|insider|director|executive)[^|]{0,35}(sold|sells|selling|filed to sell)|블록딜|대주주[^|]{0,8}(매도|처분)", "경영진의 주식 매도"),
+    ("labor_ok", 1, r"(노사|임단협|임금|노조)[^|]{0,18}(타결|합의|끝낸|잠정합의|마무리)|union[^|]{0,25}(deal|agree|ratif)", "노사 협상 타결"),
+    ("labor", -1, r"파업|노사 갈등|쟁의|(workers|union)[^|]{0,15}strike|walkout", "노사 갈등"),
+    ("approval", 1, r"\bfda\b[^|]{0,25}(approv|clear)|approval|품목 ?허가|허가 (획득|승인)|판매 ?허가|국내 허가", "허가 소식"),
+    ("trial", 0, r"phase (1|2|3|i|ii|iii)\b|clinical trial|임상", "임상 소식"),
+    ("contract", 1, r"(signs?|wins?|lands?|secures?|awarded|inks?)[^|]{0,45}(contract|deal|order|agreement)|(supply|purchase) (deal|agreement|contract)|공급 ?계약|수주|위탁생산 계약|cmo 계약|계약 체결", "계약·수주"),
+    ("jv", 0, r"합작[^|]{0,16}(종료|청산|인수)|지분 (전량|100%)|joint venture", "합작 공장 정리"),
+    ("mna", 0, r"acqui(re|res|red|sition)|takeover|merger|buyout|\b인수\b|인수(한다|합병|전|를| )|합병", "인수·합병"),
+    ("earn_good", 1, r"(beat|tops?|strong|record|blowout)[^|]{0,28}(earnings|results|profit|revenue|sales|estimates)|(earnings|results|profit)[^|]{0,20}(beat|top)|어닝 ?서프라이즈|호실적|최대 실적|실적 기대", "좋은 실적"),
+    ("earn_bad", -1, r"(miss|weak|disappoint)[^|]{0,28}(earnings|results|profit|revenue|sales|estimates|outlook)|어닝 ?쇼크|실적 (부진|우려|악화)", "실적 실망"),
+    ("earn", 0, r"\bearnings\b|quarterly results|after report|실적 발표", "실적 발표"),
+    ("outlook_dn", -1, r"(tough|weak|gloomy)[^|]{0,18}(year|outlook)|oversupply|공급 과잉|업황 (둔화|하락|부진)", "업황 둔화 전망"),
+    ("outlook_up", 1, r"업황[^|]{0,6}(회복|개선|호조)|전망 ?'?맑음|수요[^|]{0,10}(증가|회복|급증)|몸값 상승", "업황 회복 기대"),
+    ("outage", -1, r"outage|data breach|hacked|cyberattack on|장애|해킹|유출", "장애·보안 사고"),
+    ("attack_demand", 1, r"(security|cyber)[^|]{0,35}(amid|after) attacks|(cyber)?attacks[^|]{0,25}security stocks", "사이버 공격 증가에 따른 보안 수요 기대"),
+    ("buyback", 1, r"buyback|repurchase|자사주|주주환원", "자사주·주주환원"),
+    ("lockup", -1, r"lock-?up|보호예수|오버행", "보호예수 해제 물량"),
+    ("btc_dn", -1, r"(bitcoin|crypto)[^|]{0,40}(" + DN + r"|below)|비트코인[^|]{0,14}(하락|급락|약세|붕괴)", "비트코인 약세"),
+    ("btc_up", 1, r"(bitcoin|crypto)[^|]{0,40}(" + UP + r"|reclaim|above)|비트코인[^|]{0,14}(상승|급등|강세|돌파)", "비트코인 강세"),
+    ("gold_up", 0, r"\bgold\b[^|]{0,18}(record|surg|ris|rall|high)|금값[^|]{0,8}(급등|상승|최고)", "금값 상승"),
+]
+CX = [(k, s, re.compile(p, re.I), n) for k, s, p, n in CAUSE]
+GENERIC = {"ai_sell", "ai_buy", "earn", "tariff", "mna"}                      # 더 자세한 이유가 같이 잡히면 뒤로
+MK = {
+    "us": re.compile(r"\b(us|u\.s\.|american) (stocks?|shares|markets?)|wall st(reet)?\b|s&p 500|\bnasdaq( composite)?\b|dow jones|\bthe dow\b|stock(s| market)( index(es)?)? (today|fall|slip|drop|slid|end|close|ris|rall|climb|trade)|뉴욕증시|뉴욕 증시|미 증시|美 ?증시", re.I),
+    "kr": re.compile(r"코스피|\bkospi\b|국내 증시|seoul shares|korean (stocks|shares)", re.I)}
+MKNOT = re.compile(r"asian (shares|stocks|markets)|europe|futures|선물|etf 시황|canada|tsx|toronto stock|sensex|nifty|ftse|\bdax\b|nikkei|hang seng|prediction|forecast|20(27|30)|내년|새해 전망|전망은|best stocks|to buy|why i|should you|dividend|bitcoin|코스닥(?!.*코스피)|이 종목|목표가|주간 전망|주식 초고수|week ahead", re.I)
+WIRE = re.compile(r"prnewswire|globenewswire|businesswire|newsfilecorp|accesswire|accessnewswire|einpresswire|einnews|openpr|prweb|prlog|newswire\.|24-7press|pr-inside|stocktitan|digbycourier|pressreleasepoint|menafn")
+SPAM = re.compile(r"(shares?|stake|position)[^|]{0,30}(bought|sold|acquired|purchased|trimmed|lowered|raised) by|\bLLC\b|\bInc\. \(|price, news & analysis|stock price & news|stock quote|contact the|lead plaintiff|deadline|shareholder alert|notifies|reminds|announces class|class action (announcement|filing)|better buy|which .* stock|should you|prediction:|where will|vs\. |horoscope|police", re.I)
+GOOD = ["reuters", "apnews", "cnbc", "bloomberg", "marketwatch", "wsj", "ft.com", "nytimes", "washingtonpost", "bbc", "cnn", "npr", "cbsnews", "nbcnews", "abcnews", "theguardian", "investors.com", "barrons", "morningstar", "finance.yahoo", "yahoo", "digitimes", "axios", "fortune", "investopedia", "livemint", "fool.com", "247wallst", "ibtimes", "seekingalpha",
+        "newspim", "fnnews", "biz.chosun", "chosun", "donga", "etnews", "etoday", "zdnet", "ddaily", "heraldcorp", "segye", "kmib", "hankookilbo", "inews24", "newstomato", "koreatimes", "hani", "busan"]
+SRC = {"newspim.com": "뉴스핌", "fnnews.com": "파이낸셜뉴스", "biz.chosun.com": "조선비즈", "chosun.com": "조선일보", "donga.com": "동아일보", "etnews.com": "전자신문", "etoday.co.kr": "이투데이", "zdnet.co.kr": "지디넷코리아", "ddaily.co.kr": "디지털데일리", "biz.heraldcorp.com": "헤럴드경제", "heraldcorp.com": "헤럴드경제",
+       "segye.com": "세계일보", "kmib.co.kr": "국민일보", "hankookilbo.com": "한국일보", "inews24.com": "아이뉴스24", "newstomato.com": "뉴스토마토", "koreatimes.com": "한국일보(미주)", "hani.co.kr": "한겨레", "busan.com": "부산일보", "newsway.co.kr": "뉴스웨이", "insight.co.kr": "인사이트", "news.mtn.co.kr": "머니투데이방송",
+       "cnbc.com": "CNBC", "apnews.com": "AP", "reuters.com": "로이터", "fool.com": "모틀리풀", "aol.com": "AOL", "247wallst.com": "24/7 월스트리트", "digitimes.com": "디지타임스", "investors.com": "IBD", "marketwatch.com": "마켓워치", "ibtimes.com.au": "IB타임스", "finance.yahoo.com": "야후파이낸스", "livemint.com": "민트", "seekingalpha.com": "시킹알파"}
+
+# 영어 이름(사이트 영어 사전에서 읽고, 없는 것·애매한 것만 여기서 보탠다)
+ALIAS = {"FCX": r"freeport", "SCCO": r"southern copper", "USAR": r"usa rare earth", "MP": r"mp materials", "CBRS": r"cerebras", "HUT": r"\bhut ?8\b", "WULF": r"terawulf", "CIFR": r"cipher (mining|digital)", "BMNR": r"bitmine", "QNT": r"quantinuum", "IREN": r"\biren\b", "NBIS": r"nebius", "CRWV": r"coreweave", "APLD": r"applied digital",
+         "TSM": r"\btsmc\b|taiwan semiconductor", "AMD": r"\bamd\b|advanced micro", "ASML": r"\basml\b", "IBM": r"\bibm\b", "META": r"\bmeta\b(?! ?(data|verse))", "AAPL": r"\bapple\b(?! (pie|cider))", "AMZN": r"\bamazon\b(?! (rainforest|river|prime))", "GOOGL": r"alphabet|google", "MSFT": r"microsoft", "V": r"\bvisa (stock|shares|inc)", "MA": r"mastercard",
+         "NET": r"cloudflare", "NOW": r"servicenow", "SNOW": r"snowflake[^|]{0,25}(stock|shares|snow\b|data|ai\b|software|outage)|(azure|software|cloud)[^|]{0,30}snowflake", "TEAM": r"atlassian", "MU": r"\bmicron\b", "STX": r"\bseagate\b", "DELL": r"\bdell\b", "ARM": r"\barm (holdings|stock|shares)", "COHR": r"\bcoherent (corp|stock|shares)", "LITE": r"lumentum", "VST": r"\bvistra\b", "CEG": r"constellation energy", "GEV": r"ge vernova", "SPCX": r"spacex",
+         "0126Z0.KS": r"삼성에피스|에피스홀딩스", "207940.KS": r"삼성바이오로직스|삼바|삼성바이오", "068270.KS": r"셀트리온", "006400.KS": r"삼성SDI", "003670.KS": r"포스코퓨처엠", "042000.KQ": r"카페24", "005930.KS": r"삼성전자(?!우)|삼전", "005935.KS": r"삼성전자우", "000660.KS": r"SK하이닉스|하이닉스|삼전·?닉스", "009150.KS": r"삼성전기", "352820.KS": r"하이브(?!리드)", "010120.KS": r"LS ?일렉트릭|LS ELECTRIC",
+         "034730.KS": r"\bSK\(주\)|SK㈜|SK 지주", "003550.KS": r"\bLG\(주\)|㈜LG|LG 지주", "035420.KS": r"네이버|NAVER", "030200.KS": r"\bKT\b(?!&G)", "005380.KS": r"현대차(?!증권)", "005387.KS": r"현대차2?우B?", "000270.KS": r"(?<![가-힣])기아(?![가-힣])|기아차"}
+NOALIAS = re.compile(r"ETF|KODEX|TIGER|3x|2x|1\.5x|Fund$|RISE|SOL ")
+
+# 테마마다 기사에서 찾을 말
+THEME = {"원자재·구리": r"\bcopper\b|구리", "원자재·유가": r"oil (stocks|prices?|giants?)|\bcrude\b|energy stocks|exxon|chevron|유가|정유주", "원자재·희토류": r"rare[- ]earth|희토류", "원자재·금": r"gold (price|stocks|miners|futures)|\bbullion\b|금값|금 ?시세", "소프트웨어": r"software stocks|cybersecurity stocks|security stocks|소프트웨어주", "광통신": r"optical (stocks|networking)|lumentum|\bcoherent stock|광통신",
+         "데이터센터": r"data[- ]?cent(er|re) (stocks|debt)|neocloud|coreweave|nebius|\biren\b|applied digital|데이터센터[^|]{0,8}주", "암호화폐": r"bitcoin|crypto (stocks|miners?)|비트코인", "우주·UAM": r"space stocks|rocket lab|우주항공주", "양자컴퓨팅": r"quantum (computing )?(stocks?|names)|\bionq\b|rigetti|d-wave|양자컴퓨터", "반도체·메모리": r"memory (stocks|chip)|\bmicron\b|sandisk|메모리[^|]{0,6}(주|株)", "반도체·GPU": r"(chip|semiconductor|ai) stocks?|chipmakers?|nvidia|반도체주|반도체株", "반도체·파운드리": r"\btsmc\b|\bintel\b",
+         "빅테크": r"big tech|magnificent seven|mag(nificent)? ?7|빅테크", "에너지·원전": r"nuclear stocks|uranium|원전주", "방산·드론": r"defen[cs]e stocks|방산주", "헬스케어": r"health ?care stocks|헬스케어주", "금융": r"bank stocks|financial stocks|은행주", "경기방어": r"defensive stocks|consumer staples|방어주", "주택": r"homebuilder", "전기차·자율주행": r"\btesla\b|ev stocks", "산업재": r"industrial stocks|caterpillar",
+         "바이오": r"바이오(주|株| ETF|·|로직스)|제약·?바이오|셀트리온", "2차전지·배터리": r"2차전지|이차전지|배터리(주|株)", "영화·엔터": r"엔터(주|株|·)|하이브|엔터 ?etf", "인터넷·소프트웨어": r"인터넷주|네이버|카카오", "반도체": r"반도체(주|株)|삼성전자|SK하이닉스|삼전·?닉", "반도체 장비": r"반도체 ?장비|소부장", "통신": r"통신주|SK텔레콤", "지주회사": r"지주사|지주회사", "전력기기·원전": r"전력기기|원전주", "은행·증권·보험": r"은행주|증권주|금융주|보험주", "자동차·로봇": r"자동차(주|株)|현대차|로봇주", "조선·방산": r"조선주|방산주", "항공": r"항공주", "정유": r"정유주|S-?Oil", "해운": r"해운주|HMM", "전자부품": r"전자부품|삼성전기"}
+
+
+def src(d): return SRC.get(d.removeprefix("www."), d.removeprefix("www."))
+def rank(d): return next((i for i, g in enumerate(GOOD) if g in d), 99)
+def clean(t): return re.sub(r"\s*[-|–]\s*(AOL(\.com)?|The Motley Fool|24/7 Wall St\.?|Stock Market News|IFR|Yahoo[^|]*|EconoTimes|CNBC|Reuters)\s*$", "", re.sub(r"\s*\|[^|]{2,28}$", "", t)).strip()
+def urlday(u):
+    m = re.search(r"/(20\d\d)[/-]?(0[1-9]|1[0-2])[/-]?(0[1-9]|[12]\d|3[01])(?!\d{0}\d{9,})", u)
+    try: return dt.date(int(m[1]), int(m[2]), int(m[3])).isoformat() if m else None
+    except ValueError: return None
+
+
+def load(gal, a, b):
+    d, R = dt.date.fromisoformat(a), []
+    while d <= dt.date.fromisoformat(b):
+        f = os.path.join(gal, d.isoformat() + ".json.gz")
+        if os.path.exists(f):
+            for t, l, o, at, u in json.load(gzip.open(f, "rt")):
+                o = [x for x in o if not WIRE.search(x)]
+                if not o or SPAM.search(t): continue
+                k = urlday(u)
+                if k and abs((dt.date.fromisoformat(k) - dt.date.fromisoformat(at[:10])).days) > 1: continue      # 오래전 기사가 늦게 잡힌 것
+                o.sort(key=rank); R.append((at, clean(t), l, o, u))
+        d += dt.timedelta(days=1)
+    return R
+
+
+def causes(t, skip=()):
+    H = [(k, s, n) for k, s, p, n in CX if k not in skip and p.search(t)]
+    return [h for h in H if h[0] not in GENERIC] or H
+
+
+def tally(L, skip=(), want=0):
+    """제목들에서 이유별로 서로 다른 제목 수를 센다. want = 실제 방향(+1/-1) — 반대 방향 말은 뺀다."""
+    G = collections.OrderedDict()
+    for r in L:
+        for k, s, n in causes(r[1], skip):
+            if want and s and s != want: continue
+            g = G.setdefault(k, {"k": k, "n": n, "s": s, "c": 0, "T": [], "seen": set()}); key = re.sub(r"\W", "", r[1].lower())[:36]
+            if key in g["seen"]: continue
+            g["seen"].add(key); g["c"] += 1; g["T"].append(r)
+    out = []
+    for g in sorted(G.values(), key=lambda g: (-g["c"], g["k"] in GENERIC)):
+        b = min(g["T"], key=lambda r: (rank(r[3][0]), r[0])); out.append({"k": g["k"], "n": g["n"], "s": g["s"], "c": g["c"], "q": quote(b)})
+    return out
+
+
+def quote(r): return {"t": r[1], "l": r[2], "s": src(r[3][0]), "at": r[0], "u": r[4]}
+
+
+def main():
+    ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=k != "signals") for k in ("gal", "issue", "extra", "out")]; ap.add_argument("--signals", default="signals.json"); A = ap.parse_args()
+    I, W, S = (json.load(open(f, encoding="utf8")) for f in (A.issue, A.extra, A.signals)); mon = I["week"][0]; fri = (dt.date.fromisoformat(mon) + dt.timedelta(days=4)).isoformat()
+    R = load(A.gal, (dt.date.fromisoformat(mon) - dt.timedelta(days=3)).isoformat(), (dt.date.fromisoformat(fri) + dt.timedelta(days=1)).isoformat()); print("제목", len(R), file=sys.stderr)
+    F = S["hist_fields"]; iD, iP, iC, iV = (F.index(k) for k in ("date", "price", "change_1d", "vol_ratio")); by = {s["ticker"]: s for s in S["stocks"]}
+    days = [d["d"] for d in I["brief"]["days"]]; here = os.path.dirname(os.path.abspath(__file__)); en = "".join(open(os.path.join(here, "..", f), encoding="utf8").read() for f in ("i18n-en.js", "i18n-en2.js"))
+
+    def T(d, h): return (dt.datetime.fromisoformat(d) + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")
+    SAID = {"us": (13.5, 38), "kr": (0, 15)}; NEAR = {"us": (-27, 21), "kr": (-17.5, 6.5)}                       # UTC 시각: 미국 장 끝 21시, 한국 장 끝 06:30
+    win = lambda d, w: (T(d, w[0]), T(d, w[1])); within = lambda L, w: [r for r in L if w[0] <= r[0] <= w[1]]
+    alias = lambda s: re.compile(ALIAS[s["ticker"]] if s["ticker"] in ALIAS else alias0(s), re.I)
+    def alias0(s):
+        n = s["name"]; m = re.search(r'["\']?' + re.escape(n) + r'["\']?\s*:\s*["\']([^"\']+)', en); e = m[1] if m else n
+        if NOALIAS.search(e) or NOALIAS.search(n): return r"(?!x)x"
+        base = re.escape(re.sub(r" (Group|Holdings|Technology|Technologies|Systems|Corp|Inc)$", "", e)) if len(e) > 3 else r"\b" + re.escape(e) + r"\b(?= (stock|shares))"
+        return (r"\b" + base + r"\b") if not s["ticker"].endswith((".KS", ".KQ")) else re.escape(n)
+
+    def moves(h, r):                                                            # 주간 방향과 같은 쪽으로 크게 움직인 날 둘까지
+        L = [(x[iD], x[iC], x[iV]) for x in h if x[iD] in days and isinstance(x[iC], (int, float)) and x[iC] * r > 0]; L.sort(key=lambda x: -abs(x[1])); return [x for i, x in enumerate(L[:2]) if i == 0 or abs(x[1]) >= abs(L[0][1]) * .5]
+
+    def explain(L, mk, MV, r, skip=(), subj=None):
+        """L = 그 종목(테마)이 나온 제목. 움직인 날마다 said/near를 찾고, 그 밖의 반대 소식·늦은 소식을 따로 둔다."""
+        want, rx, ox, O = 1 if r > 0 else -1, RU if r > 0 else RD, RD if r > 0 else RU, []
+        for d, c, v in MV:
+            a = [x for x in within(L, win(d, SAID[mk])) if rx.search(x[1])]; sd = tally(a, skip, want); b = tally(within(L, win(d, NEAR[mk])), skip, want)
+            sk = {x["k"] for x in sd}; O.append({"d": d, "r": round(c, 2), "v": v, "said": sd[:3], "near": [x for x in b if x["k"] not in sk][:3], "moved": len(a), "head": quote(min(a, key=lambda x: (rank(x[3][0]), x[0]))) if a else None})
+        used = {x["k"] for o in O for x in o["said"] + o["near"]}; last = max([d for d, _, _ in MV] or [days[0]])
+        late = [x for x in tally([x for x in L if x[0] > T(last, 21 if mk == "us" else 6.5)], skip) if x["k"] not in used and not (x["s"] and x["s"] != want)][:1]
+        con = [x for x in tally([x for x in L if x[0] >= T(days[0], -30)], skip) if x["s"] == -want and not x["k"].startswith("ai_")][:2]
+        return {"days": O, "late": late, "con": con}
+
+    out = {"v": 1, "week": [mon, fri], "n": len(R), "src": "GDELT Article List(기사 제목·매체·시각)", "market": {"us": {}, "kr": {}}, "stocks": {}, "themes": {"us": {}, "kr": {}}}
+    for d in I["brief"]["days"]:                                                # 1. 그날 지수
+        for mk, k in (("us", "SPY"), ("kr", "KOSPI")):
+            p = (d.get("px") or {}).get(k)
+            if not p or abs(p[0]) < .05: continue
+            rx, w = RU if p[0] > 0 else RD, (14.5, 38) if mk == "us" else (1, 15); L = [x for x in within(R, win(d["d"], w)) if MK[mk].search(x[1]) and not MKNOT.search(x[1]) and rx.search(x[1])]
+            out["market"][mk][d["d"]] = {"r": p[0], "n": len(L), "by": tally(L, (), 1 if p[0] > 0 else -1)[:6]}
+    seen = set()
+    for mk in ("us", "kr"):                                                     # 2. 강세·약세 종목
+        for s in [x for k in ("up", "down") for x in W["stocks"][mk][k]]:
+            if s["t"] in seen or s["t"] not in by: continue
+            seen.add(s["t"]); a = alias(by[s["t"]]); L = [x for x in R if a.search(x[1])]; h = by[s["t"]]["hist"]; out["stocks"][s["t"]] = {"n": len(L), "r": s["r"], **explain(L, mk, moves(h, s["r"]), s["r"])}
+        rows = W["themes"][mk]["rows"]
+        for t in rows[:4] + rows[-4:]:                                          # 3. 강세·약세 테마 — 테마 이름이 든 제목과 소속 종목 제목
+            tk = [by[x[0]] for x in t["tk"] if x[0] in by]; pats = [THEME.get(t["n"])] + [alias(s).pattern for s in tk]; a = re.compile("|".join(f"(?:{p})" for p in pats if p), re.I); L = [x for x in R if a.search(x[1])]; dd = {}
+            for s in tk:
+                for x in s["hist"]:
+                    if x[iD] in days and isinstance(x[iC], (int, float)): dd.setdefault(x[iD], []).append((x[iC], x[iV] or 0))
+            mv = [(d, sum(c for c, _ in v) / len(v), round(sum(z for _, z in v) / len(v), 2)) for d, v in dd.items()]; mv = sorted([m for m in mv if m[1] * t["r"] > 0], key=lambda m: -abs(m[1]))
+            out["themes"][mk][t["n"]] = {"n": len(L), "r": t["r"], **explain(L, mk, mv[:2], t["r"])}
+    json.dump(out, open(A.out, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__": main()
