@@ -31,7 +31,7 @@ jobs:
       - name: 할 일이 있는지 (같은 거래일 중복 방지)
         id: gate
         run: |
-          pip install -q pandas numpy exchange_calendars
+          pip install -q pandas numpy scipy exchange_calendars
           git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
           python tools/ar-forward.py --gate >> "$GITHUB_OUTPUT"
       - name: 가격 받기와 기록
