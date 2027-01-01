@@ -1,21 +1,28 @@
 """주간 리포트 생성기 — 이미 저장된 자료와 공식 주간 연구 결과만 읽어 한 주치 리포트를 만든다(외부 요청 없음 · 표준 라이브러리 + 거래소 달력).
 
-  python tools/weekly-report.py gate  [--now 2027-01-02T08:30+09:00] [--repo .]            발행해도 되는지 확인(되면 종료코드 0)
+  python tools/weekly-report.py plan  [--now …]                                            이번 주 발행 예정 시각(휴장 일정 반영)
+  python tools/weekly-report.py gate  [--now 2027-01-02T08:30+09:00] [--repo .]            발행해도 되는지 확인(0 = 발행 · 3 = 자료를 더 기다림 · 4 = 할 일 없음)
+  python tools/weekly-report.py take  --raw DIR [--repo .]                                  새로 계산한 주간 연구를 기준일이 맞을 때만 저장소로 옮긴다
   python tools/weekly-report.py build --raw DIR [--now …] [--repo .]                        리포트 1건 생성(이미 있으면 아무것도 안 함)
   python tools/weekly-report.py seed  [--repo .]                                            첫 발행 전 저장돼 있던 순위 기록을 한 번만 옮긴다
+  python tools/weekly-report.py news  [--repo .]                                            조기 발행한 뒤 주말 사이에 나온 뉴스를 updates.json에 덧붙인다(발행본은 그대로)
   python tools/weekly-report.py check [--repo .]                                            발행본이 바뀌지 않았는지 확인
 
 원칙
 - 발행본(backtest/weekly/wr-YYYY-MM-DD.json)은 한 번 만들면 고치지 않는다. 정정은 fixes.json에 따로 적는다. 60거래일 뒤 결과는 results.json에 한 번만 적는다.
-- 모든 자료의 기준일이 그 주 마지막 미국 거래일과 같을 때만 발행한다. 하나라도 비면 발행하지 않는다(다음 실행 때 다시 확인).
+- 발행 시각: 기본은 토요일 오전 9시. 한국·미국의 그 주 거래가 먼저 끝나면 앞당긴다(plan 참고 — 거래소 달력이 휴장·조기 폐장·서머타임을 처리).
+- 기준은 그 주 마지막 미국 거래일. 발행 30분 전까지는 덜 들어온 자료를 기다리고, 그 뒤에는 빠진 항목만 '미갱신'(마지막 정상 자료의 날짜)으로 적고 낸다.
 - 순위·신호·점수를 새로 계산하지 않는다. 기술 = 화면의 앞설 테마 함수, 옵션·실물경제 = 저장된 순위, 유동성·AI 종합 = 공식 주간 연구.
 - 없는 과거 기록은 만들지 않는다. 이전 순위를 모르면 모른다고 적는다.
 """
 import argparse
 import datetime as dt
+import functools
 import hashlib
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from zoneinfo import ZoneInfo
@@ -34,7 +41,19 @@ SITE = "https://shouldibuythis.github.io/stock-signals/"
 
 
 class NotReady(Exception):
-    pass
+    """이번에는 발행할 일이 없다."""
+
+
+class Wait(NotReady):
+    """발행할 주이지만 자료가 덜 들어왔다 — 잠시 뒤 다시 본다."""
+
+
+@functools.lru_cache(None)
+def tool(name):
+    sp = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
 
 
 def J(repo, name, default=None):
@@ -102,38 +121,89 @@ def issues(repo):
     return sorted(f[:-5] for f in (os.listdir(d) if os.path.isdir(d) else []) if f.startswith("wr-") and f.endswith(".json"))
 
 
+# ── 발행 시각 ──
+@functools.lru_cache(None)
+def plan(sat):
+    """그 주 두 시장의 마지막 거래가 끝난 때에 맞춘 발행 시각. 미국이 마지막이면 그 마감 뒤 오전 9시, 한국이 마지막이면 그날 오후 6시. 토요일 오전 9시보다 늦어지지 않는다."""
+    mon = sat - dt.timedelta(days=5)
+    C, five = tool("weekly-journal").Cal(mon, sat), [mon + dt.timedelta(days=i) for i in range(5)]
+    last = {m: max((d for d in five if C.on(m, d)), default=None) for m in ("us", "kr")}
+    if not last["us"]:
+        return None
+    end = {m: C.close(m, d).astimezone(KST) for m, d in last.items() if d}
+    fin = max(end, key=end.get)
+    base = dt.datetime.combine(sat, dt.time(9), KST)
+    pub = min(base, dt.datetime.combine(end[fin].date(), dt.time(9 if fin == "us" else 18), KST))
+    L = lambda k: {m: [d.isoformat() for d in five if C.kind(m, d) == k] for m in ("us", "kr")}
+    return {"pub": pub, "early": pub < base, "open": end[fin] + dt.timedelta(minutes=30), "shut": dt.datetime.combine(sat + dt.timedelta(days=2), dt.time(12), KST),
+            "fin": fin, "last": {m: d and d.isoformat() for m, d in last.items()}, "off": L("closed"), "half": L("half")}
+
+
+def target(now):
+    """지금 발행할 주차 — 이번 주 거래가 이미 다 끝났으면 다가오는 토요일, 아니면 지난 토요일."""
+    s = saturday(now)
+    n = s + dt.timedelta(days=7)
+    q = plan(n)
+    return n if q and now >= q["open"] else s
+
+
+def next_of(sat):
+    q = plan(sat)
+    return {"id": issue_id(sat), "at": q["pub"].isoformat(timespec="minutes"), "early": q["early"]} if q else None
+
+
 # ── 발행 조건 ──
-def gate(repo, now):
-    sat = saturday(now)
-    iid, asof = issue_id(sat), week_session(sat)
-    n = now.astimezone(KST)
-    lo = dt.datetime.combine(sat, dt.time(6, 30), KST)
-    hi = dt.datetime.combine(sat + dt.timedelta(days=2), dt.time(12, 0), KST)
-    if not (lo <= n <= hi):
-        raise NotReady("발행 시간이 아님(토요일 06:30~월요일 12:00 한국시간)")
-    if iid in issues(repo):
-        raise NotReady(f"{iid}은 이미 발행됨")
-    if not asof:
-        raise NotReady("이번 주에 미국 거래일이 없음")
-    fresh(repo, asof)
-    return iid, asof
+NAME = {"px": "주가", "kr": "한국 종가", "news": "뉴스 보도량", "opt": "옵션 수급", "cross": "교차 신호표", "ai": "AI 종합 예측", "liq": "유동성 선행", "econ": "실물경제 선행", "up": "기술적 상승 주도", "reb": "기술적 반등", "lab": "모의주문 연구 사례", "brief": "시장 일지"}
 
 
-def fresh(repo, asof):
-    """매일 갱신되는 자료가 그 주 마지막 거래일로 맞춰졌는지."""
-    S = J(repo, "signals.json") or {}
+def lacks(repo, q):
+    """매일 갱신되는 자료 중 그 주 마지막 거래일로 아직 맞춰지지 않은 것 → {항목: (설명, 마지막 정상 자료의 날짜)}"""
+    S, asof, out = J(repo, "signals.json") or {}, q["last"]["us"], {}
     us = [s for s in S.get("stocks") or [] if not str(s.get("ticker")).endswith((".KS", ".KQ", ".HK"))]
     ok = sum(1 for s in us if s.get("last_date") == asof)
-    if g(S, "market", "last_date") != asof or not us or ok < 0.95 * len(us):
-        raise NotReady(f"주가 자료가 아직 {asof}이 아님({ok}/{len(us)}종목 · 나스닥 {g(S, 'market', 'last_date')})")
-    if g(S, "market", "detail") == "조회 실패":
-        raise NotReady("시장 국면 조회 실패")
+    if g(S, "market", "last_date") != asof or not us or ok < 0.95 * len(us) or g(S, "market", "detail") == "조회 실패":
+        out["px"] = (f"주가 {ok}/{len(us)}종목 · 나스닥 {g(S, 'market', 'last_date')} · 필요 {asof}", g(S, "market", "last_date"))
+    k = next((s.get("last_date") for s in S.get("stocks") or [] if s.get("ticker") == "069500.KS"), None)
+    if q["fin"] == "kr" and (k or "") < q["last"]["kr"]:
+        out["kr"] = (f"한국 종가 {k} · 필요 {q['last']['kr']}", k)
     o = g(J(repo, "backtest/option_daily.json"), "meta", "session")
-    if o != asof:
-        raise NotReady(f"옵션 자료 기준일 {o} ≠ {asof}")
+    if (o or "") < asof:
+        out["opt"] = (f"옵션 {o} · 필요 {asof}", o)
     c = (J(repo, "backtest/cross_analysis.json") or {}).get("asof")
-    if c != asof:
-        raise NotReady(f"테마 교차 자료 기준일 {c} ≠ {asof}")
+    if (c or "") < asof:
+        out["cross"] = (f"테마 교차 {c} · 필요 {asof}", c)
+    n = g(J(repo, "backtest/market_banner.json"), "news", "date")
+    if (n or "") < asof:
+        out["news"] = (f"뉴스 {n} · 필요 {asof}", n)
+    return out
+
+
+def base_day(repo, q, w, now):
+    """리포트 기준일. 미국 종가가 끝내 안 들어오면(예정 시각 90분 뒤까지) 그 주에 저장된 마지막 거래일로 낸다."""
+    asof = q["last"]["us"]
+    if "px" not in w:
+        return asof
+    if now < q["pub"] + dt.timedelta(minutes=90):
+        raise Wait(f"{w['px'][0]} — 기다림")
+    d, mon = w["px"][1], (dt.date.fromisoformat(asof) - dt.timedelta(days=dt.date.fromisoformat(asof).weekday())).isoformat()
+    if not d or d < mon:
+        raise NotReady(f"이번 주 종가가 하나도 없음({d})")
+    return min(d, asof)
+
+
+def gate(repo, now):
+    sat = target(now)
+    iid, q = issue_id(sat), plan(sat)
+    if iid in issues(repo):
+        raise NotReady(f"{iid}은 이미 발행됨")
+    if not q:
+        raise NotReady("이번 주에 미국 거래일이 없음")
+    if not (q["open"] <= now <= q["shut"]):
+        raise NotReady(f"발행 시간이 아님({q['open']:%m-%d %H:%M}~{q['shut']:%m-%d %H:%M} 한국시간 · 예정 {q['pub']:%m-%d %H:%M})")
+    w = lacks(repo, q)
+    if w and now < q["pub"] - dt.timedelta(minutes=30):
+        raise Wait("덜 들어온 자료: " + " / ".join(x[0] for x in w.values()))
+    return iid, base_day(repo, q, w, now), w
 
 
 # ── 문장 도우미 ──
@@ -166,7 +236,7 @@ def history(repo):
         out.append(dict(w, src="seed"))
     for iid in issues(repo):
         I = J(repo, f"backtest/weekly/{iid}.json")
-        out.append({"id": iid, "label": I["label"], "asof": I["asof"], "src": "issue", "r": {t: order_of(I["types"][t]) for t in TYPES if t in I["types"]}, "cut": {}})
+        out.append({"id": iid, "label": I["label"], "asof": I["asof"], "src": "issue", "r": {t: order_of(I["types"][t]) for t in TYPES if t in I["types"] and not I["types"][t].get("miss")}, "cut": {}})
     seen, res = set(), []
     for w in sorted(out, key=lambda w: (w["id"], w["src"] == "seed")):
         if w["id"] not in seen:
@@ -197,7 +267,7 @@ def prev_txt(week, t, p, en=False):
 # ── 본문 ──
 def cells(heat_rows, raw):
     """교차 신호표 — 기술·옵션·실물경제는 저장된 전체 순위, 유동성·AI 종합은 공식 연구의 전체 순위. 색은 그 지표 안 백분위 4등분(화면 히트맵과 같은 기준)."""
-    ro = {t: raw[t]["order"] for t in ("liq", "ai")}
+    ro = {t: g(raw, t, "order", default=[]) for t in ("liq", "ai")}
 
     def cell(r, n):
         p = round(1 - (r - 1) / (n - 1), 3) if n >= 2 else None
@@ -295,7 +365,11 @@ def summary(I, H, pw, names, ko):
     wke = "last week" if wk == "지난주" else "the previous record"
     N = lambda k: names.get(k, k)
     add = lambda k, h, he, t, e: out.append({"k": k, "h": h, "he": he, "t": t, "e": e})
-    ai = order_of(T["ai"])
+    ai, md = order_of(T["ai"]), lambda d: f"{int(d[5:7])}월 {int(d[8:])}일"
+
+    def gone(k, h, he, d):
+        """이번 주에 갱신되지 않은 자료 — 옛 순위를 이번 주 결과처럼 쓰지 않는다."""
+        add(k, h, he, "이번 주 자료가 갱신되지 않았어요." + (f" 마지막 자료는 {md(d)} 기준이에요." if d else ""), "Not updated this week." + (f" The last data is from {d[5:7]}/{d[8:]}." if d else ""))
     P = lambda t, k: prev_rank(pw, t, k)
     mv = lambda t, k, r: (lambda p: f"({wk} {prev_txt(pw, t, p)})" if p is not None and p != r else "")(P(t, k))
     mve = lambda t, k, r: (lambda p: f" ({wke}: {prev_txt(pw, t, p, True)})" if p is not None and p != r else "")(P(t, k))
@@ -310,7 +384,7 @@ def summary(I, H, pw, names, ko):
         f"The US market is {LV.get(m['level'], ('', m['level']))[1]}. The Nasdaq-100 (QQQ) closed {ab(m['price'], m['ma20'])} its 20-day average and {ab(m['price'], m['ma60'])} its 60-day average.{che}")
     # 2 기술
     u, r = order_of(T["up"]), order_of(T["reb"])
-    add("tech", "기술 지표", "Price trend",
+    gone("tech", "기술 지표", "Price trend", T["up"].get("stale")) if not u or not r else add("tech", "기술 지표", "Price trend",
         f"상승 흐름은 {bat(N(u[0]), '이', '가')} 가장 강해요{mv('up', u[0], 1)}. 반등 쪽에서는 {bat(N(r[0]), '이', '가')} 맨 앞이에요{mv('reb', r[0], 1)}.",
         f"{E(N(u[0]))} has the strongest uptrend{mve('up', u[0], 1)}. {E(N(r[0]))} leads the rebound list{mve('reb', r[0], 1)}.")
     # 3 옵션
@@ -320,7 +394,7 @@ def summary(I, H, pw, names, ko):
     lv = None if vq is None else ("낮은 편이에요", "low") if vq <= 20 else ("높은 편이에요", "high") if vq >= 80 else ("보통 수준이에요", "around normal")
     vx = f" 변동성 지수(VIX)는 {m['vix']:.1f}로 최근 1년 중 {lv[0]}." if m.get("vix") is not None and lv else ""
     vxe = f" The VIX is {m['vix']:.1f}, {lv[1]} for the past year." if vx else ""
-    add("opt", "옵션 수급", "Options flow",
+    gone("opt", "옵션 수급", "Options flow", T["opt"].get("stale")) if not o else add("opt", "옵션 수급", "Options flow",
         f"옵션시장 분위기는 '{str(m['opt']).split('(')[0]}'이에요. 테마 중에서는 {bat(N(o[0]), '이', '가')} 가장 좋아요{mv('opt', o[0], 1)}.{vx}",
         f"The options mood is '{E(str(m['opt']).split('(')[0])}'. {E(N(o[0]))} looks best among themes{mve('opt', o[0], 1)}.{vxe}")
     # 4 실물경제
@@ -335,7 +409,9 @@ def summary(I, H, pw, names, ko):
         f"Net liquidity reads '{E(str(m['liq']))}'." + (f" It {'rose' if q >= 0 else 'fell'} by ${abs(q):,.1f}B over the past 20 trading days." if q is not None else ""))
     # 6 가장 높은 순위 유지
     keep = next(((i, k) for i, k in enumerate(ai[:10], 1) if P("ai", k) == i), None)
-    if not pw or not g(pw, "r", "ai"):
+    if not ai:
+        gone("keep", "AI 종합 예측", "AI composite", T["ai"].get("stale"))
+    elif not pw or not g(pw, "r", "ai"):
         add("keep", "순위 유지", "Held its rank", "비교할 지난주 기록이 없어요. 다음 리포트부터 보여 드려요.", "There is no earlier record to compare with yet.")
     elif keep:
         add("keep", "순위 유지", "Held its rank", f"{bat(N(keep[1]), '이', '가')} {wk}에 이어 AI 종합 예측 {keep[0]}위를 지켰어요. 자리를 지킨 테마 중 가장 높아요.",
@@ -343,12 +419,13 @@ def summary(I, H, pw, names, ko):
     else:
         add("keep", "순위 유지", "Held its rank", f"AI 종합 예측 상위 10개 중 {wk}와 같은 자리를 지킨 테마는 없어요.", "No theme in the AI top 10 kept the same rank.")
     # 7 연속 1위
-    n, first = streak(H, "ai", ai[0], I["id"])
-    add("streak", "연속 1위", "Weeks at No. 1",
-        f"{bat(N(ai[0]), '이', '가')} 저장된 기록으로 {n}주 연속 1위예요({first['label']}부터)." if n > 1 else f"{bat(N(ai[0]), '이', '가')} 이번 주 새로 1위에 올랐어요." if (P("ai", ai[0]) or 1) > 1 or P("ai", ai[0]) == 0 else f"이번 주 1위는 {bat(N(ai[0]), '이에', '예')}요.",
-        f"{E(N(ai[0]))} has been No. 1 for {n} weeks in a row in our records." if n > 1 else f"{E(N(ai[0]))} is No. 1 this week.")
+    n, first = streak(H, "ai", ai[0], I["id"]) if ai else (0, None)
+    if ai:
+        add("streak", "연속 1위", "Weeks at No. 1",
+            f"{bat(N(ai[0]), '이', '가')} 저장된 기록으로 {n}주 연속 1위예요({first['label']}부터)." if n > 1 else f"{bat(N(ai[0]), '이', '가')} 이번 주 새로 1위에 올랐어요." if (P("ai", ai[0]) or 1) > 1 or P("ai", ai[0]) == 0 else f"이번 주 1위는 {bat(N(ai[0]), '이에', '예')}요.",
+            f"{E(N(ai[0]))} has been No. 1 for {n} weeks in a row in our records." if n > 1 else f"{E(N(ai[0]))} is No. 1 this week.")
     # 8·9 최대 상승·하락(AI 종합 예측)
-    if g(pw, "r", "ai"):
+    if ai and g(pw, "r", "ai"):
         cut = g(pw, "cut", "ai") or len(pw["r"]["ai"])
         up = [((P("ai", k) or cut + 1) - i, k, i, P("ai", k)) for i, k in enumerate(ai[:10], 1)]
         up = max((x for x in up if x[0] > 0), key=lambda x: (x[0], -x[2]), default=None)
@@ -369,12 +446,14 @@ def summary(I, H, pw, names, ko):
     # 12 복수 지표
     top = [r for r in I["cross"] if len(r["hit"]) >= 2]
     b3 = [r for r in top if len(r["hit"]) == len(top[0]["hit"])][:3] if top else []
-    add("multi", "여러 지표가 함께 좋은 테마", "Strong on several measures",
+    gone("multi", "여러 지표가 함께 좋은 테마", "Strong on several measures", (I.get("miss") or {}).get("cross")) if not I["cross"] else add("multi", "여러 지표가 함께 좋은 테마", "Strong on several measures",
         (" · ".join(f"{N(r['k'])}({'·'.join(LAB[h][0] for h in r['hit'])})" for r in b3) + f" — {len(b3[0]['hit'])}개 지표에서 함께 상위 25%예요. AI 종합은 이 지표들을 이미 쓰기 때문에 따로 세지 않았어요.") if b3 else "이번 주에는 두 개 이상 지표가 함께 상위 25%인 테마가 없어요.",
         ("; ".join(f"{E(N(r['k']))} ({', '.join(LAB[h][1] for h in r['hit'])})" for r in b3) + f" {'are' if len(b3) > 1 else 'is'} in the top 25% on {len(b3[0]['hit'])} measures at once. The AI composite already uses these, so it is not counted again.") if b3 else "No theme is in the top 25% on two or more measures.")
     # 13 AI 예측 vs 정식 신호
     s = I["signal"]
-    if s["sig"]:
+    if s.get("na") or not ai:
+        gone("signal", "AI 예측과 정식 신호", "AI rank vs. official signal", T["ai"].get("stale"))
+    elif s["sig"]:
         add("signal", "AI 예측과 정식 신호", "AI rank vs. official signal", f"이번 주에는 매수 조건이 충족돼 {', '.join(N(k) for k in s['picks'])}에 정식 신호가 나왔어요. 순위 전체가 신호라는 뜻은 아니에요.",
             f"The buy condition was met this week: {', '.join(E(N(k)) for k in s['picks'])}. The full ranking is not a signal.")
     else:
@@ -398,74 +477,111 @@ def summary(I, H, pw, names, ko):
     return out
 
 
-def brief(repo, sat, asof, S, now):
-    import importlib.util
-    here = os.path.dirname(os.path.abspath(__file__))
-    sp = importlib.util.spec_from_file_location("weekly_journal", os.path.join(here, "weekly-journal.py"))
-    m = importlib.util.module_from_spec(sp)
-    sp.loader.exec_module(m)
-    B = m.build(repo, sat, asof, S, now.astimezone(dt.timezone.utc))
-    # 이번 주 마지막 거래일의 자료가 하나도 없으면 아직 덜 들어온 것 — 다음 예약 때 다시 만든다
+def brief(repo, sat, asof, S, now, late, miss):
+    B = tool("weekly-journal").build(repo, sat, asof, S, now.astimezone(dt.timezone.utc))
     last = next(d for d in B["days"] if d["d"] == asof)
-    # 토요일 08:30까지는 기다리고, 그 뒤에도 뉴스·옵션 자료가 없으면 '미갱신'으로 적고 제시간에 낸다. 지수 종가는 언제나 있어야 한다
-    late = now >= dt.datetime.combine(sat, dt.time(8, 30), KST)
-    if not last["px"].get("SPY") or (not late and (not last.get("news") or not last.get("opt"))):
-        raise NotReady(f"시장 일지 {asof} 자료가 아직 덜 들어옴 {sorted(last.get('at') or {})}")
-    B["lab"] = json.loads(subprocess.run(["node", os.path.join(here, "weekly-cases.js"), "--asof", asof, "--signals", os.path.abspath(os.path.join(repo, "signals.json"))], capture_output=True, text=True, check=True).stdout)
+    # 이번 주 마지막 거래일의 자료가 덜 들어왔으면 기다리고, 발행 30분 전부터는 빠진 칸만 '미갱신'으로 적는다
+    no = [k for k in ("news", "opt") if not last.get(k)]
+    if not last["px"].get("SPY") or (no and not late):
+        raise Wait(f"시장 일지 {asof} 자료가 아직 덜 들어옴 {sorted(last.get('at') or {})}")
+    for k in no:
+        miss.setdefault(k, max((d["d"] for d in B["days"] if d.get(k)), default=None))
+    try:
+        B["lab"] = json.loads(subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "weekly-cases.js"), "--asof", asof, "--signals", os.path.abspath(os.path.join(repo, "signals.json"))], capture_output=True, text=True, check=True).stdout)
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:
+        print(f"::warning::모의주문 연구 사례를 만들지 못함 — 이 칸만 비움: {str(getattr(e, 'stderr', '') or e)[-300:]}")
+        miss["lab"], B["lab"] = None, None
     return B
 
 
+def research(repo, rawdir, q):
+    """이번 주 연구 원자료 — 기준일이 이번 주 마지막 거래일일 때만 쓴다."""
+    raw = J(rawdir, "weekly-raw.json") if rawdir else None
+    if not raw or raw.get("asof") != q["last"]["us"] or not g(raw, "ai", "order") or not g(raw, "liq", "order") or g(raw, "ai", "thr") is None:
+        print(f"::warning::AI 종합·유동성 연구가 이번 주 것이 아님(기준 {g(raw, 'asof')} · 필요 {q['last']['us']}) — 미갱신으로 적음")
+        return None
+    return raw
+
+
+def take(repo, rawdir, now):
+    """새로 계산한 연구 파일을 저장소로 — 기준일이 이번 주 마지막 거래일인 것만. 실패했거나 옛날 것이면 저장소의 정상 자료를 그대로 둔다."""
+    need, done = plan(target(now))["last"]["us"], []
+    for main_, fs in (("liquidity-research", ("liquidity-research", "liquidity-forward", "ai-model-versions")), ("lead-intersect", ("lead-intersect", "lead-intersect-forward"))):
+        d = g(J(rawdir, main_ + ".json"), "markets", "us", "live_date")
+        if d != need or any(J(rawdir, f + ".json") is None for f in fs):
+            print(f"::warning::{main_} 연구를 새로 계산하지 못함(기준 {d} · 필요 {need}) — 저장된 자료를 그대로 둠")
+            continue
+        for f in fs:
+            shutil.copyfile(os.path.join(rawdir, f + ".json"), os.path.join(repo, "backtest", f + ".json"))
+        done.append(main_)
+    print("새 연구 반영:", done or "없음")
+    return done
+
+
+def orders_ok(tech, asof, t):
+    return bool(g(tech, "dates", asof, t))
+
+
 def build(repo, rawdir, now):
-    sat = saturday(now)
-    iid, asof = issue_id(sat), week_session(sat)
+    sat = target(now)
+    iid, q = issue_id(sat), plan(sat)
     if iid in issues(repo):
         print(f"{iid}은 이미 발행됨 — 아무것도 바꾸지 않음")
         return None
-    fresh(repo, asof)
-    raw = J(rawdir, "weekly-raw.json")
-    if not raw or raw.get("asof") != asof:
-        raise NotReady(f"AI 종합·유동성 연구 기준일 {g(raw, 'asof')} ≠ {asof}")
-    if not raw["ai"].get("order") or not raw["liq"].get("order") or raw["ai"].get("thr") is None:
-        raise NotReady("AI 종합·유동성 순위가 비어 있음")
+    w = lacks(repo, q)
+    asof = base_day(repo, q, w, now)
+    late = now >= q["pub"] - dt.timedelta(minutes=30)
+    if w and not late:
+        raise Wait("덜 들어온 자료: " + " / ".join(x[0] for x in w.values()))
+    miss = {k: v[1] for k, v in w.items()}                             # {빠진 항목: 마지막 정상 자료의 날짜}
+    raw = research(repo, rawdir, q)
     D, S, O = J(repo, "backtest/econ_dash.json"), J(repo, "signals.json"), J(repo, "backtest/option_daily.json")
     X = g(J(repo, "backtest/lead-intersect.json"), "markets", "us") or {}
-    if X.get("live_date") != asof:
-        raise NotReady(f"실물경제 선행 연구 기준일 {X.get('live_date')} ≠ {asof}")
     H = g(D, "heat", "us") or {}
-    if g(H, "asof", "cross") != asof:
-        raise NotReady(f"교차표 기준일 {g(H, 'asof', 'cross')} ≠ {asof}")
+    if (g(H, "asof", "cross") or "") < asof:
+        miss["cross"] = g(H, "asof", "cross")
     hist = history(repo)
     past = [w for w in hist if w["id"] < iid]
     pw = past[-1] if past else None
     last = [i for i in issues(repo) if i < iid]
     prev_issue = J(repo, f"backtest/weekly/{last[-1]}.json") if last else None
-    tech = json.loads(subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "weekly-tech.js"), "--dates", asof], capture_output=True, text=True, check=True, cwd=repo).stdout)
-    if tech["session"] != asof or not g(tech, "dates", asof, "up") or not g(tech, "dates", asof, "reb"):
-        raise NotReady("기술 순위를 낼 수 있는 테마가 모자람")
+    try:
+        tech = json.loads(subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "weekly-tech.js"), "--dates", asof], capture_output=True, text=True, check=True, cwd=repo).stdout)
+        if tech["session"] < asof or not g(tech, "dates", asof, "up") or not g(tech, "dates", asof, "reb"):
+            raise ValueError("기술 순위를 낼 수 있는 테마가 모자람")
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
+        print(f"::warning::기술 순위를 만들지 못함 — 미갱신으로 적음: {str(getattr(e, 'stderr', '') or e)[-300:]}")
+        tech = {"dates": {asof: {"up": [], "reb": []}}, "last": {}, "reps": {}}
     strong = {r["key"]: r for r in g(O, "rank", "strong", "rows") or []}
     x5 = {r["key"]: r for r in g(X, "live", "X5", "rows") or []}
     x9 = {r["key"]: r for r in g(X, "live", "X9", "rows") or []}
-    if not strong or not x5:
-        raise NotReady("옵션·실물경제 선행 순위가 비어 있음")
-    LQ = g(J(repo, "backtest/liquidity-research.json"), "markets", "us", "live") or {}
-    names = dict(raw["names"], **{x["key"]: x["name"] for x in H["rows"]})
-    reps = {x["key"]: x["reps"] for x in H["rows"]}
-    orders = {"ai": raw["ai"]["order"], "liq": raw["liq"]["order"], "opt": [k for k, _ in sorted(strong.items(), key=lambda z: z[1]["rank"])],
-              "econ": [k for k, _ in sorted(x5.items(), key=lambda z: z[1]["rank"])], "up": tech["dates"][asof]["up"], "reb": tech["dates"][asof]["reb"]}
+    LU = g(J(repo, "backtest/liquidity-research.json"), "markets", "us") or {}
+    LQ, HR = LU.get("live") or {}, H.get("rows") or []
     lq = {t: {r["key"]: r for r in g(LQ, f, "rows") or []} for t, f in (("ai", "composite2"), ("liq", "liquidity"))}
+    names = {k: v.get("name") or k for d in (strong, x5, lq["liq"], lq["ai"]) for k, v in d.items()}
+    names.update(g(raw, "names") or {})
+    names.update({x["key"]: x["name"] for x in HR})
+    reps = {x["key"]: x["reps"] for x in HR}
+    orders = {"ai": g(raw, "ai", "order") or list(lq["ai"]), "liq": g(raw, "liq", "order") or list(lq["liq"]), "opt": [k for k, _ in sorted(strong.items(), key=lambda z: z[1]["rank"])],
+              "econ": [k for k, _ in sorted(x5.items(), key=lambda z: z[1]["rank"])], "up": tech["dates"][asof]["up"], "reb": tech["dates"][asof]["reb"]}
+    # 유형별 자료의 기준일 — 이번 주 것이 아니면 순위를 그 날짜의 '마지막 정상 자료'로만 싣고, 주차별 기록·채점에는 넣지 않는다
+    day = {"ai": raw["asof"] if raw else LU.get("live_date"), "opt": g(O, "meta", "session"), "econ": X.get("live_date"), "up": asof if orders_ok(tech, asof, "up") else None, "reb": asof if orders_ok(tech, asof, "reb") else None}
+    day["liq"] = day["ai"]
     for t in ("ai", "liq"):
-        if g(LQ, {"ai": "composite2", "liq": "liquidity"}[t], "rows", default=[{}])[0].get("key") != orders[t][0]:
+        if raw and next(iter(lq[t]), None) != orders[t][0]:
             raise NotReady("화면용 순위와 원자료 1위가 다름")
     # 순위를 매긴 점수 — 테마끼리 견주는 값이지 수익률·확률이 아니다
-    score = {"ai": raw["ai"].get("score") or {}, "liq": raw["liq"].get("score") or {}, "opt": {k: v.get("val") for k, v in strong.items()}, "econ": {k: v.get("score") for k, v in x5.items()},
+    score = {"ai": g(raw, "ai", "score") or {}, "liq": g(raw, "liq", "score") or {}, "opt": {k: v.get("val") for k, v in strong.items()}, "econ": {k: v.get("score") for k, v in x5.items()},
              "up": {x["n"]: x["v"] for x in g(tech, "last", "up") or []}, "reb": {x["n"]: x["v"] for x in g(tech, "last", "reb") or []}}
     detail = {t: {x["n"]: x for x in g(tech, "last", t) or []} for t in ("up", "reb")}
     T = {}
     for t in TYPES:
         nm, desc, st, src, h = META[t]
-        rows = []
+        rows, bad = [], not orders[t] or (day[t] or "") < asof
+        if bad:
+            miss[t] = day[t]
         for i, k in enumerate(orders[t][:5], 1):
-            r = {"k": k, "r": i, "p": prev_rank(pw, t, k), "reps": (tech["reps"].get(k) if t in ("up", "reb") else reps.get(k)) or []}
+            r = {"k": k, "r": i, "p": None if bad else prev_rank(pw, t, k), "reps": (tech["reps"].get(k) if t in ("up", "reb") else reps.get(k)) or []}
             if t in ("up", "reb"):
                 r["v"] = detail[t][k]["v"]
             elif t == "opt":
@@ -475,20 +591,23 @@ def build(repo, rawdir, now):
             else:
                 r["why"] = (lq[t].get(k, {}).get("why") or [])[:2]
             rows.append(r)
-        T[t] = {"name": nm, "desc": desc, "status": st, "src": src, "h": h, "n": len(orders[t]), "rows": rows, "order": [[k, prev_rank(pw, t, k)] for k in orders[t]],
-                "score": {k: score[t][k] for k in orders[t] if score[t].get(k) is not None}}
+        T[t] = {"name": nm, "desc": desc, "status": st, "src": src, "h": h, "n": 0 if bad else len(orders[t]), "rows": rows, "order": [] if bad else [[k, prev_rank(pw, t, k)] for k in orders[t]],
+                "score": {} if bad else {k: score[t][k] for k in orders[t] if score[t].get(k) is not None}, **({"miss": True, "stale": day[t]} if bad else {})}
     fz = J(repo, "tools/ai-freeze.json") or {}
     F = [e for e in (J(repo, "backtest/liquidity-forward.json") or {}).get("entries") or [] if e.get("mkt") == "us" and e.get("fam") == "composite2"]
-    sig = {"model": "AI 종합 분석(v2)", "version": fz.get("version"), "h": raw["ai"]["h"], "rule": fz.get("rest_rule"), "s1": raw["ai"].get("s1"), "thr": raw["ai"].get("thr"), "sig": bool(raw["ai"].get("sig")),
-           "picks": raw["ai"].get("picks") or [], "live": {"from": min((e["signal"] for e in F), default=None), "weeks": len({e["signal"] for e in F}), "n": sum(1 for e in F if e.get("picks")),
+    sig = {"model": "AI 종합 분석(v2)", "version": fz.get("version"), "h": g(raw, "ai", "h") or 60, "rule": fz.get("rest_rule"), "s1": g(raw, "ai", "s1"), "thr": g(raw, "ai", "thr"), "sig": bool(g(raw, "ai", "sig")),
+           "picks": g(raw, "ai", "picks") or [], "live": {"from": min((e["signal"] for e in F), default=None), "weeks": len({e["signal"] for e in F}), "n": sum(1 for e in F if e.get("picks")),
                                                                "last": next(({"asof": e["signal"], "picks": e["picks"]} for e in sorted(F, key=lambda e: e["signal"], reverse=True) if e.get("picks")), None)}}
     # 실제 운영 전의 마지막 신호 — 과거 검증(백테스트)에서 나온 것이라 실제 픽과 나눠 적는다
-    sig["test_last"] = next((w[0] for w in reversed((J(rawdir, "ai-signals.json") or {}).get("weeks") or []) if w[1] and not (sig["live"]["from"] and w[0] >= sig["live"]["from"])), None)
-    cx = cells(H["rows"], raw)
-    pub = max(now.astimezone(KST), dt.datetime.combine(sat, dt.time(9, 0), KST))
+    if not raw:
+        sig["na"] = True
+    sig["test_last"] = next((w[0] for w in reversed(((J(rawdir, "ai-signals.json") if raw else None) or J(repo, "backtest/weekly/ai-signals.json") or {}).get("weeks") or []) if w[1] and not (sig["live"]["from"] and w[0] >= sig["live"]["from"])), None)
+    cx = [] if "cross" in miss else cells(HR, raw)
+    pub = max(now.astimezone(KST), q["pub"])
     px = {s["ticker"]: s.get("price") for s in S["stocks"]}
     used = sorted({x for t in TYPES for r in T[t]["rows"] for x in r["reps"]})
     I = {"v": 1, "id": iid, "label": label(sat), "publish_at": pub.isoformat(timespec="minutes"), "made_at": now.astimezone(KST).isoformat(timespec="minutes"), "asof": asof,
+         "sched": {"plan": q["pub"].isoformat(timespec="minutes"), "early": q["early"], "last": q["last"], "off": q["off"], "half": q["half"]}, "miss": miss,
          "week": [(sat - dt.timedelta(days=5)).isoformat(), asof], "prev": {"id": pw["id"], "label": pw["label"], "asof": pw["asof"], "src": pw["src"], "cut": pw.get("cut") or {}} if pw else None,
          "market": market_of(repo, D, S, pw["asof"] if pw else None), "types": T, "signal": sig, "cross": cx, "names": names, "reps": {k: v for k, v in reps.items() if v},
          "base": {"date": asof, "bench": {"SPY": px.get("SPY"), "QQQ": S["market"]["price"]}, "px": {x: px[x] for x in used if px.get(x) is not None},
@@ -496,24 +615,79 @@ def build(repo, rawdir, now):
     I["compare"] = compare(T, cx, x5, x9, names, prev_issue, pw)
     I["summary"] = summary(I, past, pw, names, LV)
     ai = order_of(T["ai"])
-    p1 = prev_rank(pw, "ai", ai[0])
-    I["head"] = {"t": f"{names[ai[0]]} 1위" + (" 유지" if p1 == 1 else "") + f" · 정식 신호 {'있음' if sig['sig'] else '없음'}",
+    p1 = prev_rank(pw, "ai", ai[0]) if ai else None
+    I["head"] = {"t": "AI 종합 예측은 이번 주 미갱신", "e": "The AI composite was not updated this week"} if not ai else {"t": f"{names[ai[0]]} 1위" + (" 유지" if p1 == 1 else "") + f" · 정식 신호 {'있음' if sig['sig'] else '없음'}",
                  "e": f"{E(names[ai[0]])} {'stays' if p1 == 1 else 'is'} No. 1 · {'official signal on' if sig['sig'] else 'no official signal'}"}
     # 주간 브리핑 — 월~금 시장 일지 · 다음 주 일정 · 로봇의 이번 주(전진 기록만) · 모의주문 연구 사례(지난 가격으로 시험)
-    I["brief"] = brief(repo, sat, asof, S, now)
+    try:
+        I["brief"] = brief(repo, sat, asof, S, now, late, miss)
+    except NotReady:
+        raise
+    except Exception as e:                                              # 일지를 못 만들어도 순위 리포트는 낸다(발행 30분 전부터)
+        if not late:
+            raise Wait(f"시장 일지를 만들지 못함: {type(e).__name__} {e}")
+        print(f"::warning::시장 일지를 만들지 못함 — 순위만 냄: {type(e).__name__} {e}")
+        miss["brief"] = None
     dump(os.path.join(wdir(repo), iid + ".json"), I)
     res = J(repo, "backtest/weekly/results.json") or {"note": "발행 60거래일 뒤에 한 번만 적는 실제 결과. 발행본은 고치지 않는다.", "results": {}}
-    for k, v in (raw.get("results") or {}).items():
+    for k, v in (g(raw, "results") or {}).items():
         res["results"].setdefault(k, v)
     dump(os.path.join(wdir(repo), "results.json"), res)
-    # 진행 상황(확정 아님) — 발행본과 results.json은 건드리지 않고 매주 새로 적는다
-    dump(os.path.join(wdir(repo), "track.json"), {"note": "저장된 주차별 순위의 지금까지 성과(진행 중 · 확정 아님). 60거래일이 지난 발행본의 확정 결과는 results.json.", "asof": asof, "weeks": raw.get("track") or {}})
-    sigs = J(rawdir, "ai-signals.json")
+    # 진행 상황(확정 아님) — 발행본과 results.json은 건드리지 않고 매주 새로 적는다(연구가 실패한 주에는 지난 값을 그대로 둔다)
+    if raw:
+        dump(os.path.join(wdir(repo), "track.json"), {"note": "저장된 주차별 순위의 지금까지 성과(진행 중 · 확정 아님). 60거래일이 지난 발행본의 확정 결과는 results.json.", "asof": asof, "weeks": raw.get("track") or {}})
+    sigs = J(rawdir, "ai-signals.json") if raw else None
     if sigs:
         dump(os.path.join(wdir(repo), "ai-signals.json"), sigs)
     index(repo)
-    print(f"발행: {iid} · {I['label']} · 기준 {asof} · {I['head']['t']}")
+    print(f"발행: {iid} · {I['label']} · 기준 {asof} · {pub:%m-%d %H:%M}{' 조기 발행' if q['early'] else ''} · {I['head']['t']} · 미갱신 {[NAME[k] for k in miss] or '없음'}")
     return I
+
+
+# ── 발행 뒤 소식 ──
+def news_days(repo, now):
+    """조기 발행본이 다루지 못한 주말까지의 날짜 중 하루치(한국시간 다음 날 07:00까지)가 끝났고 아직 적지 않은 날."""
+    L = issues(repo)
+    I = J(repo, f"backtest/weekly/{L[-1]}.json") if L else None
+    if not I or not g(I, "sched", "early"):
+        return None, []
+    have = {x["d"] for x in g(J(repo, "backtest/weekly/updates.json"), "items", I["id"]) or []}
+    d, sat, out = dt.date.fromisoformat(g(I, "sched", "last", "us") or I["asof"]), dt.date.fromisoformat(I["id"][3:]), []
+    if now > dt.datetime.combine(sat + dt.timedelta(days=5), dt.time(12), KST):
+        return I["id"], []
+    while d < sat + dt.timedelta(days=1):
+        d += dt.timedelta(days=1)
+        if d.isoformat() not in have and now >= dt.datetime.combine(d, dt.time(22, 30), dt.timezone.utc):
+            out.append(d)
+    return I["id"], out
+
+
+def post_news(repo, now, NT=None):
+    """발행본은 그대로 두고 updates.json에만 덧붙인다. 이미 적은 날은 고치지 않는다. 세는 방법은 첫 화면 뉴스 배너와 같다."""
+    iid, days = news_days(repo, now)
+    if not days:
+        raise NotReady("덧붙일 발행 뒤 소식이 없음")
+    NT = NT or tool("news-top3")
+    C = J(repo, "backtest/news_counts.json") or {}
+    if C.get("rules") != NT.RULE_HASH:
+        raise NotReady("뉴스 집계 기준이 저장된 것과 다름 — 배너가 다시 센 뒤에 적음")
+    p = os.path.join(wdir(repo), "updates.json")
+    U = J(repo, "backtest/weekly/updates.json") or {"v": 1, "note": "조기 발행한 뒤 그 주말까지 나온 뉴스. 발행본에는 넣지 않고 여기에만 덧붙인다.", "items": {}}
+    hist, n = dict(C["hist"]), 0
+    for d in days:
+        try:
+            r = NT.build(d, hist)
+        except Exception as e:
+            print(f"::warning::{d} 뉴스를 세지 못함 — 다음에 다시 봄: {type(e).__name__} {e}")
+            break
+        hist = r["hist"]
+        U["items"].setdefault(iid, []).append({"d": d.isoformat(), "at": now.astimezone(KST).isoformat(timespec="minutes"), **{t: [{"n": x["name"], "x": x["x"], "c": x["n"], "u": x["usual"], "t": x["title"], "url": x["url"]} for x in r["top"][t]] for t in ("g", "m")}})
+        n += 1
+    if not n:
+        raise NotReady("발행 뒤 소식을 세지 못함")
+    dump(p, U)
+    print(f"발행 뒤 소식: {iid} · {[x['d'] for x in U['items'][iid]][-n:]}")
+    return n
 
 
 def index(repo):
@@ -529,7 +703,8 @@ def index(repo):
     gone = set(old) - {x["id"] for x in L}
     if gone:
         sys.exit(f"::error::발행본이 사라짐 {sorted(gone)} — 멈춤")
-    dump(os.path.join(wdir(repo), "index.json"), {"v": 1, "issues": L})
+    N = next_of(dt.date.fromisoformat(L[-1]["id"][3:]) + dt.timedelta(days=7)) if L else None      # 다음 발행 예정 시각(휴장 일정 반영)
+    dump(os.path.join(wdir(repo), "index.json"), {"v": 1, "issues": L, **({"next": N} if N else {})})
     names = {}
     for iid in issues(repo)[-1:]:
         names = J(repo, f"backtest/weekly/{iid}.json")["names"]
@@ -590,20 +765,33 @@ def seed(repo):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["gate", "build", "seed", "check", "index"])
+    ap.add_argument("cmd", choices=["plan", "gate", "take", "build", "news", "seed", "check", "index"])
     ap.add_argument("--repo", default=".")
     ap.add_argument("--raw")
     ap.add_argument("--now")
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
     now = dt.datetime.fromisoformat(a.now) if a.now else dt.datetime.now(KST)
+
+    def put(**k):
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                f.write("".join(f"{x}={v}\n" for x, v in k.items()))
     try:
-        if a.cmd == "gate":
-            iid, asof = gate(repo, now)
-            print(f"발행 준비됨: {iid} · 기준 {asof}")
-            if os.environ.get("GITHUB_OUTPUT"):
-                with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                    f.write(f"go=1\nid={iid}\nasof={asof}\n")
+        if a.cmd == "plan":
+            for s in (saturday(now), saturday(now) + dt.timedelta(days=7)):
+                q = plan(s)
+                print(issue_id(s), "미국 거래일 없음" if not q else f"발행 {q['pub']:%Y-%m-%d %H:%M}{' (조기)' if q['early'] else ''} · 마지막 거래일 미국 {q['last']['us']} · 한국 {q['last']['kr']} · 휴장 {q['off']} · 단축 {q['half']}")
+        elif a.cmd == "gate":
+            if news_days(repo, now)[1]:
+                put(news=1)
+            iid, asof, w = gate(repo, now)
+            print(f"발행 준비됨: {iid} · 기준 {asof}" + (f" · 미갱신 {', '.join(NAME[k] for k in w)}" if w else ""))
+            put(go=1, id=iid, asof=asof)
+        elif a.cmd == "take":
+            take(repo, a.raw, now)
+        elif a.cmd == "news":
+            post_news(repo, now)
         elif a.cmd == "build":
             build(repo, a.raw, now)
         elif a.cmd == "seed":
@@ -616,12 +804,12 @@ def main():
             if bad:
                 sys.exit(f"::error::발행본이 바뀜 {bad}")
             print(f"발행본 {len(old)}건 원본 그대로")
+    except Wait as e:
+        print(f"기다림: {e}")
+        sys.exit(3)
     except NotReady as e:
         print(f"발행 안 함: {e}")
-        if a.cmd == "build":
-            sys.exit(4)
-        if a.cmd == "gate" and not os.environ.get("GITHUB_OUTPUT"):
-            sys.exit(4)
+        sys.exit(4)
 
 
 if __name__ == "__main__":

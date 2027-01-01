@@ -1,10 +1,11 @@
 name: 주간 리포트 발행
 
-# 매주 토요일 오전 9시(한국시간)에 보이는 주간 리포트 1건을 만든다. 기준 = 그 주 마지막 미국 거래일 종가(휴장·조기 폐장은 거래소 달력).
-# 순서: ① 발행해도 되는지 확인(시간·중복·자료 기준일) → ② 공식 주간 연구 두 개를 그대로 실행(모델·문턱·관망 규칙 불변) → ③ 리포트 생성 → ④ 한 번에 커밋.
-# 하나라도 실패하거나 자료가 덜 들어왔으면 아무것도 올리지 않는다(화면에는 알림도 새 리포트도 나오지 않는다). 같은 주는 두 번 발행하지 않는다.
-# 이미 발행한 리포트(backtest/weekly/wr-*.json)는 고치지 않는다. signals.json·history/·index.html·산식은 건드리지 않는다.
-# 유동성·교집합 주간 연구를 토요일 뉴욕 시간에 도는 기존 작업보다 먼저 한 번 돌리는 것뿐이고, 전진 기록은 이미 있는 주를 건너뛰므로 두 번 적히지 않는다.
+# 주간 리포트 1건을 만든다. 기본은 토요일 오전 9시(한국시간) — 한국·미국의 그 주 거래가 먼저 끝나면 앞당긴다(tools/weekly-report.py plan · 거래소 달력이 휴장·조기 폐장·서머타임 처리).
+#   예: 금요일 한미 동시 휴장 → 금요일 09:00 · 미국만 금요일 휴장 → 한국장 마감 뒤 금요일 18:00. 기준 = 그 주 마지막 미국 거래일 종가.
+# 순서: ① 발행할 주·시간인지 확인(발행 30분 전까지는 덜 들어온 자료를 5분마다 다시 본다) → ② 공식 주간 연구 두 개를 그대로 실행(모델·문턱·관망 규칙 불변) → ③ 리포트 생성 → ④ 한 번에 커밋.
+# 자료 일부가 끝내 안 들어오면 그 항목만 '미갱신'(마지막 정상 자료의 날짜)으로 적고 낸다. 연구가 실패하면 저장소의 정상 자료를 그대로 둔다.
+# 같은 주는 두 번 발행하지 않고, 이미 발행한 리포트(backtest/weekly/wr-*.json)는 고치지 않는다. 조기 발행한 뒤 주말까지 나온 뉴스는 updates.json에만 덧붙인다.
+# signals.json·history/·index.html·산식은 건드리지 않는다. 전진 기록은 이미 있는 주를 건너뛰므로 두 번 적히지 않는다.
 on:
   workflow_dispatch:
     inputs:
@@ -12,15 +13,19 @@ on:
         description: '예행연습 — 만들기만 하고 올리지 않음'
         type: boolean
         default: false
-  # 토요일 07:15 미장 갱신 → 옵션·경제 일일 갱신이 끝나면 바로 이어서 돈다(다른 요일에는 첫 단계에서 바로 끝난다)
+  # 미장 갱신 → 옵션·경제 일일 갱신이 끝나면 바로 이어서 돈다(발행할 때가 아니면 첫 단계에서 바로 끝난다)
   workflow_run:
     workflows: ["옵션·경제 일일 갱신"]
     types: [completed]
   schedule:
-    # 백업(자료가 늦게 들어온 날 다시 확인): 토 08:40·10:10·13:10·19:10, 일 09:10, 월 07:40 한국시간
-    - cron: '40 8 * * 6'
+    # 백업(자료가 늦게 들어온 날 다시 확인) — 조기 발행이 있을 수 있는 목·금과 토~월 오전, 한국시간
+    - cron: '40 8 * * 4-6'
       timezone: 'Asia/Seoul'
-    - cron: '10 10,13,19 * * 6'
+    - cron: '10 10 * * 4-6'
+      timezone: 'Asia/Seoul'
+    - cron: '40 17 * * 4,5'
+      timezone: 'Asia/Seoul'
+    - cron: '10 13,19 * * 6'
       timezone: 'Asia/Seoul'
     - cron: '10 9 * * 0'
       timezone: 'Asia/Seoul'
@@ -37,7 +42,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,19 +52,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: 토요일~월요일 오전에만 진행
-        id: day
-        run: |
-          D=$(TZ=Asia/Seoul date +%u)
-          echo "한국시간 $(TZ=Asia/Seoul date '+%F %a %H:%M')"
-          if [ "$D" = 6 ] || [ "$D" = 7 ] || [ "$D" = 1 ]; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
-      - name: 발행 조건 확인 (시간 · 중복 · 자료 기준일)
+      - name: 발행 조건 확인 (휴장 일정 · 시간 · 중복 · 자료 기준일)
         id: gate
-        if: steps.day.outputs.go == '1'
+        shell: bash
         run: |
+          set -uo pipefail
           pip install -q exchange_calendars
-          git fetch -q origin "${GITHUB_REF_NAME}" && git switch -q -C wr-work "origin/${GITHUB_REF_NAME}"
-          python tools/weekly-report.py gate
+          python tools/weekly-report.py plan
+          # 발행할 주인데 자료가 덜 들어왔으면(3) 5분마다 다시 본다 — 발행 30분 전이 되면 빠진 항목을 '미갱신'으로 적고 진행한다
+          for i in $(seq 1 40); do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git switch -q -C wr-work "origin/${GITHUB_REF_NAME}"
+            python tools/weekly-report.py gate; RC=$?
+            [ "$RC" = 3 ] || break
+            sleep 300
+          done
+          case "$RC" in 0|3|4) exit 0 ;; *) exit "$RC" ;; esac
       - name: 의존성 설치
         if: steps.gate.outputs.go == '1'
         run: pip install -q yfinance pandas numpy scipy "scikit-learn==1.9.1" exchange_calendars requests lxml xlrd openpyxl
@@ -67,35 +74,26 @@ jobs:
         if: steps.gate.outputs.go == '1'
         run: |
           O="$RUNNER_TEMP/wr"; mkdir -p "$O"
-          python tools/weekly-official.py --repo . --out "$O"
-          python tools/lead-intersect.py --repo . --out "$O/lead-intersect.json" --forward-out "$O/lead-intersect-forward.json"
+          # 하나가 실패해도 발행은 이어 간다 — 그 유형만 '미갱신'으로 적힌다
+          timeout 40m python tools/weekly-official.py --repo . --out "$O" || { echo "::warning::유동성·AI 종합 연구 실패"; rm -f "$O/weekly-raw.json"; }
+          timeout 40m python tools/lead-intersect.py --repo . --out "$O/lead-intersect.json" --forward-out "$O/lead-intersect-forward.json" || { echo "::warning::교집합 연구 실패"; rm -f "$O/lead-intersect.json"; }
       - name: 리포트 생성 · 커밋 (한 번에)
         if: steps.gate.outputs.go == '1'
         shell: bash
         env:
           DRY: ${{ github.event.inputs.dry_run }}
-          ASOF: ${{ steps.gate.outputs.asof }}
           ID: ${{ steps.gate.outputs.id }}
         run: |
           set -euo pipefail
           BR="${GITHUB_REF_NAME}"; O="$RUNNER_TEMP/wr"
-          python - "$O" "$ASOF" <<'PY'
-          import json, sys
-          o, asof = sys.argv[1:]
-          a, b = json.load(open(f"{o}/liquidity-research.json")), json.load(open(f"{o}/lead-intersect.json"))
-          d = [a["markets"]["us"].get("live_date"), b["markets"]["us"].get("live_date")]
-          print("연구 기준일:", d, "· 필요:", asof)
-          sys.exit(0 if d == [asof, asof] else "::error::연구 기준일이 이번 주 마지막 거래일과 달라 발행하지 않음")
-          PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4; do
             git fetch -q origin "$BR"
             git switch -q -f -C wr-out "origin/$BR"
             if [ -e "backtest/weekly/$ID.json" ]; then echo "$ID 은 이미 발행됨"; exit 0; fi
-            for f in liquidity-research liquidity-forward ai-model-versions lead-intersect lead-intersect-forward; do
-              if [ -s "$O/$f.json" ]; then cp "$O/$f.json" "backtest/$f.json"; git add "backtest/$f.json"; fi
-            done
+            python tools/weekly-report.py take --raw "$O" --repo .
+            git add backtest/{liquidity-research,liquidity-forward,ai-model-versions,lead-intersect,lead-intersect-forward}.json
             python tools/econ-dash.py --repo .
             python tools/weekly-report.py build --raw "$O" --repo .
             python tools/weekly-report.py check --repo .
@@ -103,9 +101,32 @@ jobs:
             git diff --cached --stat
             if git diff --cached --name-only | grep -Ev '^backtest/(liquidity-research|liquidity-forward|ai-model-versions|lead-intersect|lead-intersect-forward|econ_dash|econ_models|econ_rank_log)\.json$|^backtest/weekly/[A-Za-z0-9-]+\.json$'; then
               echo "::error::예상하지 못한 파일이 바뀜 — 멈춤"; exit 1; fi
-            if [ "${DRY:-false}" = "true" ]; then echo "예행연습 — 올리지 않음"; cat "backtest/weekly/$ID.json" | head -c 3000; exit 0; fi
+            if [ "${DRY:-false}" = "true" ]; then echo "예행연습 — 올리지 않음"; cat "backtest/weekly/$ID.json"; exit 0; fi
             git commit -q -m "auto: 주간 리포트 $ID 발행 [skip ci]"
             if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1
+      - name: 조기 발행 뒤 나온 소식 덧붙이기 (발행본은 그대로)
+        if: steps.gate.outputs.news == '1' && github.event.inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          BR="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin "$BR" && git switch -q -f -C wr-news "origin/$BR"
+          python tools/weekly-report.py news; RC=$?
+          case "$RC" in 0) ;; 4) exit 0 ;; *) exit "$RC" ;; esac
+          cp backtest/weekly/updates.json "$RUNNER_TEMP/updates.json"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR" && git switch -q -f -C wr-news "origin/$BR"
+            cp "$RUNNER_TEMP/updates.json" backtest/weekly/updates.json
+            python tools/weekly-report.py check --repo . || exit 1
+            git add backtest/weekly/updates.json
+            git diff --cached --quiet && exit 0
+            git commit -q -m "auto: 주간 브리핑 발행 뒤 소식 [skip ci]"
+            git push origin HEAD:"$BR" && exit 0
             sleep $((i * 7))
           done
           echo "::error::푸시 4회 실패"; exit 1
