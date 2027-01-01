@@ -144,7 +144,7 @@
   function afterBox(A, B) {
     if (!A || !A.n) return "";
     const say = A.back ? K(`${A.back}거래일째에 산 값을 되찾았어요`, `Back at the buy price on day ${A.back}`) : A.n >= 20 ? K("20거래일 안에 산 값을 되찾지 못했어요", "Never back at the buy price in 20 days") : K("아직 산 값을 되찾지 못했어요", "Not back at the buy price yet"), s = B && B.n ? [["up", B.up, K("반등", "Up")], ["eq", B.eq, K("비슷", "Flat")], ["dn", B.dn, K("더 하락", "Down")]] : [];
-    return `<div class="wb-af"><p><b>${K("손절 이후", "After the stop")} <small>${K("판 값 대비 종가", "close vs. sale price")}</small></b></p><ul>${[1, 3, 5, 10, 20].map(n => `<li><small>${K(`${n}거래일`, `Day ${n}`)}</small><b>${ok(A.r[n]) ? pct(A.r[n]) : `<i>${K(`${n - A.n}일 남음`, `in ${n - A.n}d`)}</i>`}</b></li>`).join("")}</ul><p class="wb-aq">${say}</p>
+    return `<div class="wb-af"><p><b>${K("손절 이후", "After the stop")} <small>${K("판 값 대비 종가 · 거래일 기준", "close vs. sale price, trading days")}</small></b></p><ul>${[1, 3, 5, 10, 20].map(n => `<li><small>${K(`${n}일`, `Day ${n}`)}</small><b>${ok(A.r[n]) ? pct(A.r[n]) : `<i>${K(`${n - A.n}일 남음`, `in ${n - A.n}d`)}</i>`}</b></li>`).join("")}</ul><p class="wb-aq">${say}</p>
       ${s.length ? `<p class="wb-at"><b>${K(`손절 ${B.n}건의 ${B.h}거래일 뒤`, `${B.n} stops, ${B.h} days later`)}</b><small>${K(`±${B.cut}% 기준`, `±${B.cut}% cut`)}</small></p><div class="wb-ab" aria-hidden="true">${s.map(([k, v]) => v ? `<i class="k-${k}" style="flex:${v}"></i>` : "").join("")}</div><p class="wb-al">${s.map(([k, v, n]) => `<span><i class="k-${k}"></i>${n} <b>${v}</b></span>`).join("")}</p>` : ""}</div>`;
   }
   /* ── 모의매매 로봇(실제 전진 기록) ── */
