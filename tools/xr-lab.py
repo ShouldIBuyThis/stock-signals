@@ -31,7 +31,10 @@ KEYS = {"엄격형": None}; P = json.load(open(os.path.join(ROOT, "tools/ix-pick
 COMBO = [("국장 전체", "KR"), ("국장 대형", "KR"), ("미장 전체", "US"), ("미장 대형", "US"), ("일반 ETF", "US"), ("일반 ETF", "KR"), ("레버리지", "US"), ("레버리지", "KR"), ("엄격형", "US"), ("엄격형", "KR")]
 
 
-def hold(g): return 20 if g == "엄격형" else X.HOLD[P[g]["q"]]
+SH = 20                                             # 엄격형 보유일. 기준 문서 §7 보충 계산은 --strict5
+
+
+def hold(g): return SH if g == "엄격형" else X.HOLD[P[g]["q"]]
 
 
 def near(h): return sorted({max(1, int(np.floor(h * .75 + .5))), int(np.floor(h * 1.25 + .5))} - {h})
@@ -249,7 +252,8 @@ def selftest(tabs):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--tab", nargs="+"); ap.add_argument("--divs"); ap.add_argument("--out"); ap.add_argument("--jobs", type=int, default=4); a = ap.parse_args(); t0 = time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--strict5", action="store_true"); ap.add_argument("--tab", nargs="+"); ap.add_argument("--divs"); ap.add_argument("--out"); ap.add_argument("--jobs", type=int, default=4); a = ap.parse_args(); t0 = time.time(); global SH, COMBO
+    if a.strict5: SH = 5; COMBO = [x for x in COMBO if x[0] == "엄격형"]
     if a.selftest: sys.exit(1 if selftest(a.tab) else 0)
     loadall(a.tab, pickle.load(open(a.divs, "rb"))["div"])
     with mp.get_context("fork").Pool(a.jobs) as p: G["R"] = [x for x in p.imap(one, sorted(G["S"]), chunksize=8) if x[1]]
