@@ -92,7 +92,7 @@ GOOD = ["reuters", "apnews", "cnbc", "bloomberg", "marketwatch", "wsj", "ft.com"
         "newspim", "fnnews", "biz.chosun", "chosun", "donga", "etnews", "etoday", "zdnet", "ddaily", "heraldcorp", "segye", "kmib", "hankookilbo", "inews24", "newstomato", "koreatimes", "hani", "busan"]
 SRC = {"newspim.com": "뉴스핌", "fnnews.com": "파이낸셜뉴스", "biz.chosun.com": "조선비즈", "chosun.com": "조선일보", "donga.com": "동아일보", "etnews.com": "전자신문", "etoday.co.kr": "이투데이", "zdnet.co.kr": "지디넷코리아", "ddaily.co.kr": "디지털데일리", "biz.heraldcorp.com": "헤럴드경제", "heraldcorp.com": "헤럴드경제",
        "segye.com": "세계일보", "kmib.co.kr": "국민일보", "hankookilbo.com": "한국일보", "inews24.com": "아이뉴스24", "newstomato.com": "뉴스토마토", "koreatimes.com": "한국일보(미주)", "hani.co.kr": "한겨레", "busan.com": "부산일보", "newsway.co.kr": "뉴스웨이", "insight.co.kr": "인사이트", "news.mtn.co.kr": "머니투데이방송",
-       "cnbc.com": "CNBC", "apnews.com": "AP", "reuters.com": "로이터", "fool.com": "모틀리풀", "aol.com": "AOL", "247wallst.com": "24/7 월스트리트", "digitimes.com": "디지타임스", "investors.com": "IBD", "marketwatch.com": "마켓워치", "ibtimes.com.au": "IB타임스", "finance.yahoo.com": "야후파이낸스", "livemint.com": "민트", "seekingalpha.com": "시킹알파"}
+       "cnbc.com": "CNBC", "apnews.com": "AP", "reuters.com": "로이터", "fool.com": "모틀리풀", "aol.com": "AOL", "247wallst.com": "24/7 월스트리트", "digitimes.com": "디지타임스", "investors.com": "IBD", "marketwatch.com": "마켓워치", "ibtimes.com.au": "IB타임스", "finance.yahoo.com": "야후파이낸스", "livemint.com": "민트", "seekingalpha.com": "시킹알파", "econotimes.com": "이코노타임스", "cointelegraph.com": "코인텔레그래프", "computerworld.com": "컴퓨터월드", "morningstar.com": "모닝스타"}
 
 # 영어 이름(사이트 영어 사전에서 읽고, 없는 것·애매한 것만 여기서 보탠다)
 ALIAS = {"FCX": r"freeport", "SCCO": r"southern copper", "USAR": r"usa rare earth", "MP": r"mp materials", "CBRS": r"cerebras", "HUT": r"\bhut ?8\b", "WULF": r"terawulf", "CIFR": r"cipher (mining|digital)", "BMNR": r"bitmine", "QNT": r"quantinuum", "IREN": r"\biren\b", "NBIS": r"nebius", "CRWV": r"coreweave", "APLD": r"applied digital",
@@ -148,12 +148,16 @@ WHY = re.compile(r"\b(as|after|on|amid|following|because|over|thanks to)\b|(에|
 def split(t): return DESPITE.sub(" ", t), " ".join(DESPITE.findall(t))
 
 
+LONG = re.compile(r"\b(1[5-9]|[2-9]\d)(\.\d+)?\s?%|\bin 20\d\d\b|this year|올해|연간", re.I)
+
+
 def causes(t, skip=()):
     H = [(k, s, n) for k, s, p, n in CX if k not in skip and p.search(t)]; ks = {h[0] for h in H}
     if "loan_ok" in ks: H = [h for h in H if h[0] != "debt_fear"]
     if ks & {"boj", "fed_up", "fed_dn"}: H = [h for h in H if h[0] != "fed" and not ("boj" in ks and h[0] in ("fed_up", "fed_dn"))]
     if "labor_ok" in ks: H = [h for h in H if h[0] != "labor"]
     if ks & {"rare_limit", "chip_rule", "copper_tariff"}: H = [h for h in H if h[0] != "tariff"]
+    if ks & {"btc_dn", "btc_up"} and LONG.search(t): H = [h for h in H if h[0] not in ("btc_dn", "btc_up")]      # '44% 내렸다'처럼 몇 달·한 해를 되짚는 말은 그날 이유가 아니다
     return [h for h in H if h[0] not in GENERIC] or H
 
 
@@ -230,12 +234,18 @@ def main():
         L = [x for x in m if lead(a, x[1]) and not re.search(r"\?|here.?s|what to|recovers from|사볼까|…$|^why|^how", x[1], re.I)]; W = [x for x in L if (lambda u, k: k and WHY.search(u[k.end():]))(x[1], rx.search(x[1])) or (re.search("[가-힣]", x[1]) and WHY.search(x[1]))]
         q = min(W or L or m, key=best) if m else None; return {"head": quote(q) if q else None, "why": bool(W)}
 
+    BT, BC = [r for r in R if re.search(r"bitcoin|비트코인", r[1], re.I)], {}
+    def btc(mk, d):                                                             # 그날 비트코인이 올랐다는 제목 수, 내렸다는 제목 수
+        if (mk, d) not in BC: K = [{k for k, _, _ in causes(r[1])} for r in within(BT, win(d, SAID[mk]))]; BC[mk, d] = sum("btc_up" in k for k in K), sum("btc_dn" in k for k in K)
+        return BC[mk, d]
+
     def explain(L, mk, MV, r, a, theme=False):
         """L = 그 종목(테마)이 나온 제목. 움직인 날마다 said/near를 찾고, 그 밖의 반대 소식·늦은 소식을 따로 둔다."""
         want, rx, ox, O = 1 if r > 0 else -1, RU if r > 0 else RD, RD if r > 0 else RU, []
         for d, c, v in MV:
             m = [x for x in within(L, win(d, SAID[mk])) if close(a, rx, x[1], not theme)]; sd = tally(m, TSKIP.get(theme, ()) + (TSKIP["*"] if theme else ()), want); b = [] if theme else tally([x for x in within(L, win(d, NEAR[mk])) if lead(a, x[1])], ("earn", "fed", "ai_sell", "ai_buy"), want)
             if theme: sd = [x for x in sd if (x["c"] > 1 or x["s"] or x["k"] == "rotation") and x["c"] * 6 >= sd[0]["c"]]                # 한 번 나온 바깥 소식은 테마의 이유로 쓰지 않는다
+            if any(x["k"].startswith("btc_") for x in sd): u, n = btc(mk, d); sd = [x for x in sd if not x["k"].startswith("btc_") or (u > 1.5 * n if x["k"] == "btc_up" else n > 1.5 * u)]      # 오르내림 보도가 엇갈린 날은 이유로 쓰지 않는다
             dp = [] if theme else sorted({n for x in m for k, _, n in causes(split(x[1])[1])})
             sk = {x["k"] for x in sd}; O.append({"d": d, "r": round(c, 2), "v": v, "said": sd[:3], "near": [x for x in b if x["k"] not in sk][:3], "despite": dp[:2], "moved": len(m), **head(m, a, rx)})
         used = {x["k"] for o in O for x in o["said"] + o["near"]}; last = max([d for d, _, _ in MV] or [days[0]])

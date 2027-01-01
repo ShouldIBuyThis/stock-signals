@@ -76,7 +76,16 @@ def pc(v): return f"{rd(v):.1f}%"
 def short(n): return re.sub(r"^원자재·", "", n)
 def wday(d): return WD[dt.date.fromisoformat(d).weekday()] + "요일"
 def b(s): return f"**{s}**"
+b_ = b
 def join(L): return L[0] if len(L) == 1 else jo(L[0], "과 ", "와 ") + ", ".join(L[1:])
+HYO = [("확인해 보시기 바랍니다", "확인해 보세요"), ("띕니다", "띄어요"), ("듭니다", "들어요"), ("집니다", "져요"), ("깁니다", "겨요"), ("아닙니다", "아니에요"), ("립니다", "려요"), ("킵니다", "켜요"), ("칩니다", "쳐요"), ("옵니다", "와요"), ("보입니다", "보여요"), ("됩니다", "돼요"), ("봅니다", "봐요"), ("갑니다", "가요"), ("납니다", "나요"), ("큽니다", "커요"), ("줍니다", "줘요"), ("민감합니다", "민감해요"), ("합니다", "해요"), ("쉽습니다", "쉬워요"), ("어렵습니다", "어려워요"), ("받습니다", "받아요"),
+       ("없습니다", "없어요"), ("않습니다", "않아요"), ("좋습니다", "좋아요"), ("높습니다", "높아요"), ("낮습니다", "낮아요"), ("같습니다", "같아요"), ("많습니다", "많아요")]
+def yo(t):
+    """'-습니다'로 쓴 문장을 '-어요'로 바꾼다. 못 바꾼 말이 남으면 시험이 잡는다."""
+    for a, c in HYO: t = t.replace(a, c)
+    t = re.sub(r"([가-힣])습니다", lambda m: m[1] + ("어요" if (ord(m[1]) - 44032) % 28 == 20 else "습니다"), t)
+    return re.sub(r"(\S+)입니다", lambda m: m[1] + ("이에요" if bat(m[1]) else "예요"), t)
+def walk(o): return yo(o) if isinstance(o, str) else [walk(x) for x in o] if isinstance(o, list) else {k: v if k in ("src", "by", "u") else walk(v) for k, v in o.items()} if isinstance(o, dict) else o
 def news(n): return n if n.endswith("소식") else n + " 소식"
 # 회사 하나의 일 — 같은 테마의 다른 종목이나 테마 전체의 이유로 넓히지 않는다
 OWN = {"earn", "earn_good", "earn_bad", "contract", "insider", "labor", "labor_ok", "offering", "debt_fear", "loan_ok", "class_action", "probe", "downgrade", "upgrade", "approval", "trial", "jv", "mna", "buyback", "outage", "index_add", "lockup", "ces", "robot"}
@@ -86,8 +95,8 @@ def md(d): return f"{int(d[5:7])}월 {int(d[8:10])}일"
 
 
 class V:
-    def __init__(s, I, W, E, stops=None):
-        s.I, s.W, s.E, s.stops = I, W, E, stops; s.B = I["brief"]; s.days = s.B["days"]; s.src = []; s.P = {k: (s.B["week"].get(k) or {}).get("p") for k in ("SPY", "QQQ", "KOSPI")}; s.T = {m: W["themes"][m]["rows"] for m in ("us", "kr")}
+    def __init__(s, I, W, E, stops=None, core=None):
+        s.I, s.W, s.E, s.stops, s.core = I, W, E, stops, core or []; s.B = I["brief"]; s.days = s.B["days"]; s.src = []; s.P = {k: (s.B["week"].get(k) or {}).get("p") for k in ("SPY", "QQQ", "KOSPI")}; s.T = {m: W["themes"][m]["rows"] for m in ("us", "kr")}
         s.nm = {x["t"]: x["n"] for m in ("us", "kr") for k in ("up", "down", "hold", "worse") for x in W["stocks"][m].get(k) or []}
 
     # ── 공통 ──
@@ -190,8 +199,8 @@ class V:
     def theme(s, m, r, side):
         n, nn, O, kr = r["n"], short(r["n"]), [], m == "kr"; pk, rk, tot = r["pk"], r["rk"], len(s.T[m]); v = s.E["themes"][m].get(n) or {"days": []}; x = s.said("t", m, n); D = x[0] if x else (v["days"] or [None])[0]
         t = jo(b(nn), "은", "는") + " "
-        if r["r"] > 0: t += f"{pc(r['r'])} 올라 " + (f"지난주 {pk}위에서 {ro(f'{rk}위')} 올라섰습니다" if side == "up" and pk and pk - rk >= 3 else "이번 주 가장 강했습니다" if rk == 1 else "강세를 이어 갔습니다" if r["st"] == "keep" else "상위권에 들었습니다" if side == "up" else "다른 테마보다 덜 올랐습니다")
-        else: t += f"{pc(r['r'])} 내" + ("려 가장 약했습니다" if rk == tot else "렸지만 지수보다는 덜 내렸습니다" if side == "up" else f"려 지난주 {pk}위에서 {ro(f'{rk}위')} 밀렸습니다" if pk and rk - pk >= 3 else "려 약세를 이어 갔습니다" if (r["p"] or 0) < 0 else "렸습니다")
+        if r["r"] > 0: t += (f"지난주 {pk}위에서 {ro(f'{rk}위')} 올라섰습니다" if side == "up" and pk and pk - rk >= 3 else "이번 주 가장 강했습니다" if rk == 1 else "강세를 이어 갔습니다" if r["st"] == "keep" else "상위권에 들었습니다" if side == "up" else "다른 테마보다 덜 올랐습니다")
+        else: t += "이번 주 가장 약했습니다" if rk == tot else "내렸지만 지수보다는 덜 내렸습니다" if side == "up" else f"지난주 {pk}위에서 {ro(f'{rk}위')} 밀렸습니다" if pk and rk - pk >= 3 else "약세를 이어 갔습니다" if (r["p"] or 0) < 0 else "내렸습니다"
         O.append(s.S(t + "."))
         if D and abs(D["r"]) >= max(2, abs(r["r"]) * .35):
             hot = (D.get("v") or 0) >= 1.5; O.append(s.S(f"{wday(D['d'])} 하루에 {pc(D['r'])} {'올랐' if D['r'] > 0 else '내렸'}" + (f"고, 거래량은 평소의 {D['v']:.1f}배였습니다." if hot else "습니다.")))
@@ -212,9 +221,10 @@ class V:
     # ── 3. 종목 ──
     def stock(s, r, m):
         v = s.E["stocks"].get(r["t"]) or {"days": [], "late": [], "con": []}; n, O, kr = r["n"], [], m == "kr"; x = s.said("s", m, r["t"]); D = x[0] if x else (v["days"] or [None])[0]; u = r["r"] > 0; k = "none"
-        t = f"{jo(b(n), '은', '는')} 한 주 동안 {pc(r['r'])} {'올랐' if u else '내렸'}"; hot = D and (D.get("v") or 0) >= 1.5
-        if D and abs(D["r"]) >= abs(r["r"]) * .4: w = f"{wday(D['d'])} 하루에 {pc(D['r'])} {'뛰었' if D['r'] >= 5 else '올랐' if u else '내렸'}"; t += f"습니다. {w}고, 거래량은 평소의 {D['v']:.1f}배였습니다." if hot else f"고, {w}습니다."
-        else: t += "습니다."
+        t = f"{jo(b(n), '은', '는')} "; hot = D and (D.get("v") or 0) >= 1.5
+        if D and abs(D["r"]) >= abs(r["r"]) * .4: w = f"{wday(D['d'])} 하루에 {pc(D['r'])} {'뛰었' if D['r'] >= 5 else '올랐' if u else '내렸'}"; t += f"{w}고, 거래량은 평소의 {D['v']:.1f}배였습니다." if hot else f"{w}습니다."
+        else: t += f"하루에 몰리지 않고 한 주에 걸쳐 {'올랐' if u else '내렸'}습니다."
+        if D and ((1 + r["r"] / 100) / (1 + D["r"] / 100) - 1) * 100 * (1 if u else -1) <= -1: t += f" 그날을 빼면 오히려 {'내린' if u else '오른'} 한 주였습니다."
         O.append(s.S(t))
         pr = (D or {}).get("peer"); tn = short(r["c"]); gen = x and x[1]["k"] in ("ai_sell", "ai_buy")
         if x and not (gen and not kr):
@@ -235,28 +245,40 @@ class V:
         L = v.get("late") or []
         if L and k != "said": O.append(s.S(f"{jo(b(L[0]['n']), '은', '는')} 주가가 움직인 뒤에 나온 소식이라 이유로 보지 않았습니다.", "late", L))
         elif v.get("con") and len(O) < 4 and v["con"][0]["k"] in CON: O.append(s.S(f"{'주가에 나쁠 수 있는' if u else '주가에 좋을 수 있는'} {b(news(v['con'][0]['n']))}도 있었지만 한 주로는 {'올랐' if u else '내렸'}습니다.", "con", v["con"][:1]))
-        return {"t": r["t"], "k": k, "s": O}
+        B = [x for x in s.bars.get(r["t"], []) if x[0] <= s.I["asof"]][-20:]; B = [[x[0]] + [float(f"{v:.5g}") for v in x[1:5]] for x in B]
+        return {"t": r["t"], "k": k, "s": O, **({"b": B} if len(B) >= 5 else {}), **({"d": [D["d"], D["r"], D.get("v")]} if D else {})}
 
     # ── 4. 순환매 ──
     def rotate(s, m):
-        R = s.T[m]; top = s.W["themes"][m]["top"]; was = [short(r["n"]) for r in sorted((r for r in R if r["pk"]), key=lambda r: r["pk"])[:3]]; new = [r for r in R[:top] if r["st"] == "new"]; fd = sorted((r for r in R if r["st"] == "fade"), key=lambda r: r["pk"])[:2]; kp = [r for r in R[:top] if r["st"] == "keep" and r["pk"] <= 3 and r["rk"] <= 3]; O = []
-        t = f"지난주에는 {jo(join(was), '이', '가')} 강했습니다. "
-        if new: t += f"이번 주에는 {jo(join([b(short(r['n'])) for r in new[:2]]), '이', '가')} 새로 상위권에 들어왔" + (f"고, {jo(join([short(r['n']) for r in fd]), '은', '는')} 밀려났습니다." if fd else "습니다.")
-        else: t += "이번 주에도 상위권 얼굴은 크게 바뀌지 않았습니다."
-        O.append(s.S(t))
+        R = s.T[m]; a = R[0]; n = short(a["n"]); ix = s.P["SPY" if m == "us" else "KOSPI"]; w = {"us": "미국", "kr": "한국"}[m]; fd = sorted((r for r in R if r["st"] == "fade" and r["pk"]), key=lambda r: r["pk"])[:1]; O = []; x = s.said("t", m, a["n"])
+        t = f"{w} 증시가 내린 가운데 " if (ix or 0) <= -.3 and a["r"] > 0 else f"{w}에서는 "
+        O.append(s.S(t + (f"{jo(b(n), '이', '가')} 지난주에 이어 1위를 지켰습니다." if a["pk"] == 1 else f"{jo(b(n), '이', '가')} 지난주 {a['pk']}위에서 1위로 올라섰습니다." if a["pk"] else f"{jo(b(n), '이', '가')} 가장 강했습니다.")))
+        c, vol = a["ev"].get("call"), a["ev"].get("vol"); more = f"오르는 쪽 옵션(콜) 비중도 {c[0]:.0f}%에서 {ro(f'{c[1]:.0f}%')} 높아졌습니다." if c and c[1] - c[0] >= 5 and a["r"] > 0 else f"거래량도 평소의 {vol:.1f}배로 늘었습니다." if vol and vol >= 1.2 else ""
+        if x: who = x[1].get("who"); O.append(s.S((f"{s.nm.get(who) or s.tk(m, who)}의 " if who else "언론은 ") + f"{jo(b(s.name(x[1], kr=m == 'kr')), '이', '가') if who else jo(b(s.name(x[1], kr=m == 'kr')), '을', '를')} 이유로 {'꼽혔' if who else '꼽았'}" + (f"고, {more}" if more else "습니다."), "said", [x[1]]))
+        else: O.append(s.S("뚜렷한 이유를 꼽은 보도는 확인되지 않았습니다." + (" " + more if more else ""), "none"))
         if fd:
-            x = s.said("t", m, fd[0]["n"]); seen = fd[0]["n"] in s.E["themes"][m]
-            if x and x[0]["r"] < 0: O.append(s.S(f"{jo(short(fd[0]['n']), '이', '가')} 밀린 이유로는 {(s.tk(m, x[1]['who']) + '의 ') if x[1].get('who') else ''}{jo(b(s.name(x[1], kr=m == 'kr')), '이', '가')} 꼽혔습니다.", "said", [x[1]]))
-            elif seen: O.append(s.S(f"{jo(short(fd[0]['n']), '이', '가')} 밀린 이유를 꼽은 보도는 확인되지 않았습니다.", "none"))
-        if kp: O.append(s.S(f"{jo(join([short(r['n']) for r in kp[:2]]), '은', '는')} 두 주 연속 3위 안을 지켰습니다."))
-        if new:
-            r = new[0]; f = [f"지수보다 {rd(r['rs']):.1f}%포인트 {'더 올랐고' if r['rs'] > 0 else '덜 올랐고'}"]; vol = r["ev"]["vol"]; c = r["ev"].get("call")
-            f.append(f"거래량은 평소의 {vol:.1f}배" + ("로 늘었습니다" if vol >= 1.2 else "로 오히려 적었습니다")) if vol < .8 or vol >= 1.2 else f.append("거래량은 평소 수준이었습니다"); t = f"{jo(short(r['n']), '은', '는')} {', '.join(f)}."
-            if c and abs(c[1] - c[0]) >= 5: t += f" 옵션에서 오르는 쪽 거래 비중은 {c[0]:.0f}%에서 {ro(f'{c[1]:.0f}%')} {'늘었' if c[1] > c[0] else '줄었'}습니다."
-            O.append(s.S(t)); rot = next((x for n, v in s.E["themes"][m].items() for o in v["days"] for x in o["said"] if x["k"] == "rotation"), None)
-            if rot: O.append(s.S("언론도 이 흐름을 업종 순환매로 전했습니다. 다만 실제 돈이 옮겨 간 기록은 확인되지 않아 순환매 가능성으로 봅니다.", "said", [rot]))
-            else: O.append(s.S("실제 돈이 옮겨 간 기록은 확인되지 않아, 순환매 가능성 또는 상대강도 변화로 봅니다.", "near"))
+            f = fd[0]; z = s.said("t", m, f["n"]); y = z if z and z[0]["r"] < 0 else None
+            O.append(s.S(f"반대로 지난주 {f['pk']}위였던 {jo(short(f['n']), '은', '는')} {ro(str(f['rk']) + '위')} 밀려났" + (f"고, {(s.nm.get(y[1]['who']) or s.tk(m, y[1]['who'])) + '의 ' if y[1].get('who') else ''}{jo(b(s.name(y[1], kr=m == 'kr')), '이', '가')} 이유로 꼽혔습니다." if y else "습니다."), "said" if y else "fact", [y[1]] if y else ()))
+        rot = next((q for v in s.E["themes"][m].values() for o in v["days"] for q in o["said"] if q["k"] == "rotation"), None)
+        if rot: O.append(s.S("언론도 업종 순환매로 전했지만, 실제 돈이 옮겨 간 기록은 확인되지 않아 순환매 가능성으로만 봅니다.", "said", [rot]))
+        else: O.append(s.S("실제 돈이 옮겨 간 기록은 확인되지 않아 순환매 가능성으로만 봅니다.", "near"))
         return O
+
+    # ── 다음 관전 포인트 — 그래프마다 한 문장 ──
+    def see(s, e):
+        M, Z = s.I.get("market") or {}, {}; n = s.nextone(); Z["ix"] = n["s"] if n else "다음 주에는 지수가 이번 주 저점을 지키는지 보면 됩니다."
+        if M.get("ma20") and M.get("price"): hi = M["price"] >= M["ma20"]; Z["wk"] = f"나스닥100(QQQ)은 {M['price']:.0f}달러로 20일 평균({M['ma20']:.0f}달러) {'바로 위' if hi and M['price'] / M['ma20'] < 1.01 else '위' if hi else '아래'}에 있습니다. 다음 주에 이 선을 {'지키는지' if hi else '되찾는지'} 보면 됩니다."
+        D = [d["vix"] for d in s.days if d.get("vix")]; v = D[-1] if D else None
+        if v is not None: q = 15 if v < 15 else 20 if v < 20 else 30 if v < 30 else 40; Z["md"] = f"VIX가 {q}을 넘으면 불안이 더 커졌다는 뜻입니다." if v < q else "VIX가 내려오기 시작하는지 보면 됩니다."
+        o = [d["opt"]["st"][0] for d in s.days if (d.get("opt") or {}).get("st")]
+        if o: Z["op"] = "옵션 분위기가 '안정'으로 돌아오는지 보면 됩니다." if o[-1] == "불안" else "옵션 분위기가 '불안'으로 바뀌면 오르내림이 커질 수 있습니다."
+        for m in ("us", "kr"):
+            a = s.T[m][0]; n = short(a["n"]); x = s.said("t", m, a["n"]); w = s.name(x[1], kr=m == "kr") if x else None; top = s.W["themes"][m]["top"]
+            Z["rot_" + m] = f"{w and news(w) + '과 ' or ''}거래량 변화가 {n} 강세가 이어질지 가늠할 핵심입니다."
+            Z["br_" + m] = f"다음 주에도 {jo(n, '이', '가')} 상위 {top}위 안을 지키는지 보면 한 주짜리 움직임이었는지 알 수 있습니다."
+            none = any(y["k"] == "none" for k in ("up", "down") for y in e["stocks"][m][k][:3]); Z["st_" + m] = "이유가 확인되지 않은 종목은 다음 주 공시와 거래량을 먼저 확인해 보시기 바랍니다." if none else "다음 주에도 같은 방향으로 거래량이 이어지는지 보면 됩니다."
+        Z["bot"] = "다음 주에는 로봇의 매수 조건이 새로 켜지는지 보면 됩니다."; Z["ai"] = "1위가 선정 기준을 넘어 공식 픽이 나오는지 보면 됩니다." if not (s.I.get("signal") or {}).get("sig") else "공식 픽이 지수보다 나은지는 60거래일 뒤에 확정합니다."
+        return Z
 
     # ── 5. 차트 아래 해설: 왜 · 의미 · 볼 것 ──
     def charts(s):
@@ -265,7 +287,6 @@ class V:
             dn = [x for x in U if x[1] < 0]; w = max(U, key=lambda x: abs(x[1])); O = []; z = max(K, key=lambda x: abs(x[1]))
             a = f"S&P500은 {['', '하루', '이틀', '사흘', '나흘', '닷새'][len(U)]} " + ("모두 내렸고" if len(dn) == len(U) else "모두 올랐고" if not dn else f"가운데 {len(U) - len(dn)}일 오르고 {len(dn)}일 내렸고"); O.append(f"{a}, 가장 크게 움직인 날은 {wday(w[0])}({'+' if w[1] > 0 else '−'}{pc(w[1])})입니다. 한국은 {wday(z[0])}에 {pc(z[1])} {'올라' if z[1] > 0 else '내려'} 변화가 가장 컸습니다.")
             sh = abs(w[1]) / max(.01, abs(p or 0)); O.append("하루에 무너진 것이 아니라 조금씩 밀린 한 주였습니다." if p < 0 and len(dn) >= len(U) - 1 and sh < .6 else "한 주 움직임의 대부분이 하루에 나온 만큼, 그날의 이유가 이어지는지가 중요합니다." if sh >= .6 and w[1] * p > 0 else "오르내림이 섞여 방향을 정하지 못한 한 주였습니다." if abs(p) < 1 else "방향이 비교적 꾸준했던 한 주였습니다.")
-            if M.get("ma20") and M.get("price"): hi = M["price"] >= M["ma20"]; O.append(f"나스닥100(QQQ)은 {M['price']:.0f}달러로 20일 평균({M['ma20']:.0f}달러) {'바로 위' if hi and M['price'] / M['ma20'] < 1.01 else '위' if hi else '아래'}에 있습니다. 다음 주에 이 선을 {'지키는지' if hi else '되찾는지'} 보면 됩니다.")
             C["wk"] = O
         D = [d for d in s.days if d.get("vix")]; z = s.B["week"].get("d0") or {}
         if D:
@@ -275,13 +296,48 @@ class V:
             if n1: t += f" 나스닥 심리 {jo(format(n1, '.0f'), '은', '는')} {'공포' if n1 < 45 else '중립' if n1 < 56 else '탐욕'} 쪽입니다."
             O.append(t); gp = next((d["gpr"] for d in reversed(s.days) if d.get("gpr")), None)
             if gp and z.get("gpr") is not None: O.append(f"세계 긴장도는 {z['gpr']:.0f}에서 {ro(format(gp['p'], '.0f'))} {'올랐' if gp['p'] > z['gpr'] else '낮아졌'}지만 {md(gp['d'])}까지의 기록이라, 그 뒤 소식은 아직 들어 있지 않습니다." if gp["d"] < s.days[-1]["d"] else f"세계 긴장도는 {gp['p']:.0f}입니다.")
-            else: O.append("다음 주에 VIX가 20을 넘는지 보면 됩니다.")
             C["md"] = O
         for m in ("us", "kr"):
             R, st = s.T[m], s.W["stocks"][m]; up = sum(r["r"] > 0 for r in R); w = {"us": "미국", "kr": "한국"}[m]; a, z = R[0], R[-1]; bt = sum(r["rs"] > 0 for r in R); ix = {"us": "S&P500", "kr": "KODEX 200"}[m]
-            C["br_" + m] = [f"{w} 테마 {len(R)}개 가운데 {up}개가 올랐습니다. 가장 강한 {short(a['n'])}와 가장 약한 {short(z['n'])}의 차이는 {rd(a['r'] - z['r']):.1f}%포인트입니다.".replace(f"{short(a['n'])}와", jo(short(a["n"]), "과", "와")), f"지수보다 강했던 테마는 {bt}개로, " + ("힘이 몇 곳에만 몰렸습니다." if bt < len(R) * .35 else "강세가 비교적 넓게 퍼졌습니다." if bt > len(R) * .6 else "강한 곳과 약한 곳이 절반쯤 나뉘었습니다."), f"다음 주에도 {jo(short(a['n']), '이', '가')} 상위 {s.W['themes'][m]['top']}위 안을 지키는지 보면 한 주짜리 움직임이었는지 가늠할 수 있습니다."]
-            h = st.get("hold") or []; C["st_" + m] = [f"{w} 개별주 {st['n']}개 가운데 {st['upn']}개({st['upn'] / st['n'] * 100:.0f}%)가 올랐습니다.", ("지수가 내린 날에도 자주 오른 종목은 " + join([x["n"] for x in h[:2]]) + "입니다." if h else "지수보다 크게 움직인 종목일수록 이유를 먼저 확인하는 것이 좋습니다."), "이유가 확인되지 않은 종목은 다음 주 공시와 거래량을 먼저 확인해 보시기 바랍니다."]
+            C["br_" + m] = [f"{w} 테마 {len(R)}개 가운데 {up}개가 올랐습니다. 가장 강한 {short(a['n'])}와 가장 약한 {short(z['n'])}의 차이는 {rd(a['r'] - z['r']):.1f}%포인트입니다.".replace(f"{short(a['n'])}와", jo(short(a["n"]), "과", "와")), f"지수보다 강했던 테마는 {bt}개로, " + ("힘이 몇 곳에만 몰렸습니다." if bt < len(R) * .35 else "강세가 비교적 넓게 퍼졌습니다." if bt > len(R) * .6 else "강한 곳과 약한 곳이 절반쯤 나뉘었습니다.")]
+            h = st.get("hold") or []; C["st_" + m] = [f"{w} 개별주 {st['n']}개 가운데 {st['upn']}개({st['upn'] / st['n'] * 100:.0f}%)가 올랐습니다.", ("지수가 내린 날에도 자주 오른 종목은 " + join([x["n"] for x in h[:2]]) + "입니다." if h else "지수보다 크게 움직인 종목일수록 이유를 먼저 확인하는 것이 좋습니다.")]
+        o = [(d["d"], d["opt"]["st"][0]) for d in s.days if (d.get("opt") or {}).get("st")]; nl = [(d["d"], d["liq"]["nl"][0]) for d in s.days if (d.get("liq") or {}).get("nl")]; O = []
+        if o:
+            ch = next((i for i in range(1, len(o)) if o[i][1] != o[i - 1][1]), None); O.append(f"옵션시장 분위기는 {wday(o[ch][0])}에 '{o[ch - 1][1]}'에서 '{o[ch][1]}'{'로' if bat(o[ch][1]) in (0, 8) else '으로'} 바뀌었습니다." if ch else f"옵션시장 분위기는 한 주 내내 '{o[-1][1]}'이었습니다.")
+            O.append({"불안": "'불안'은 작은 소식에도 주가가 평소보다 크게 흔들리기 쉬운 상태를 뜻합니다.", "안정": "'안정'은 주가가 한쪽으로 크게 쏠리기 어려운 상태를 뜻합니다."}.get(o[-1][1], "'보통'은 흔들림을 키우지도 줄이지도 않는 상태를 뜻합니다."))
+            e = next((x for d in reversed(s.days) for x in d.get("econ") or [] if x.get("u") == "%" and x.get("p") is not None and x["v"] != x["p"]), None); t = ""
+            if len(nl) > 1 and abs(nl[-1][1] - nl[0][1]) >= 10: t = f"시중에 도는 달러는 {wday(nl[0][0])}보다 {abs(nl[-1][1] - nl[0][1]) * 10:,.0f}억 달러 {'줄었' if nl[-1][1] < nl[0][1] else '늘었'}"
+            if e: t += ("고, " if t else "") + f"{jo(e['n'], '은', '는')} {e['p']:g}%에서 {ro(format(e['v'], 'g') + '%')} {'올랐' if e['v'] > e['p'] else '내렸'}"
+            if t: O.append(t + "습니다.")
+            C["op"] = O
         return C
+
+    # ── 모의주문 연구 사례(과거 시험) — 산 값·판 값·이후 종가만으로 쓴다 ──
+    def cases(s):
+        L = s.B.get("lab") or {}; C = dict(L.get("cases") or {}); b = L.get("bal") or ((s.stops or {}).get("bal") or {}).get(s.I["id"]) or {}; lb = (s.stops or {}).get("lab") or {}; C.update(b.get("cases") or {}); R = {}
+        mn = lambda c, v: f"{v:,.0f}원" if c.get("kr") else f"{v:,.2f}달러" if v < 100 else f"{v:,.0f}달러"; gap = lambda c, d: sum(1 for x in c["bars"] if c["b"] < x[0] <= d)
+        for k, c in C.items():
+            if k not in ("part", "stop", "up", "dn", "miss", "none", "fill"): continue
+            n, ev = b_(c["n"]), c.get("ev") or []; buy = next((e for e in ev if e["k"] == "buy"), None); O = []
+            if k == "none": R[k] = [f"{jo(n, '은', '는')} {md(c['s'])} 신호 뒤 {mn(c, c['buy'])}에 사려고 기다렸지만, 값이 거기까지 내려오지 않아 사지 않았습니다.", "지정가를 쓰면 비싸게 사는 일은 줄지만, 이렇게 기회를 놓칠 수도 있습니다."]; continue
+            if not buy: continue
+            if k == "fill": R[k] = [f"{jo(n, '은', '는')} {md(buy['d'])} {mn(c, buy['px'])}에 사서 아직 들고 있습니다. 결과는 목표가나 손절가에 닿은 뒤에 정해집니다."]; continue
+            out = [e for e in ev if e["k"] != "buy" and e.get("px")]; x = out[-1]; h = gap(c, x["d"]); when = f"{h}거래일 뒤" if h > 1 else "바로 다음 거래일"
+            if k == "part" and len(out) >= 2:
+                O.append(f"{jo(n, '은', '는')} {md(buy['d'])} {mn(c, buy['px'])}에 사서, {md(out[0]['d'])}에 절반, {md(out[1]['d'])}에 나머지를 팔아 {b_(pc(c['r']))} 이익으로 끝났습니다.")
+                w = next((o for o in (s.E["stocks"].get(c["t"]) or {"days": []})["days"] if o["said"] and c["b"] <= o["d"] <= x["d"] and o["r"] > 0), None)
+                if w: O.append(f"{wday(w['d'])}에 {jo(w['said'][0]['n'], '이', '가')} 이유로 꼽히며 {pc(w['r'])} 오른 것이 컸습니다.")
+                O.append("나눠 팔면 이익을 먼저 챙기면서도 더 오를 기회를 남겨 둘 수 있습니다.")
+            elif k in ("stop", "up", "dn"):
+                a = c.get("after") or lb.get(f"{c['t']}|{c['s']}"); O.append(f"{jo(n, '은', '는')} {md(buy['d'])} {mn(c, buy['px'])}에 샀지만, {when} 손절가에 닿아 {b_(pc(c['r']))} 손실로 끝났습니다.")
+                if a and a.get("r"):
+                    q = sorted((int(i), v) for i, v in a["r"].items() if v is not None); d, v = q[-1]
+                    O.append(f"그런데 팔고 나서 {a['back']}거래일째에 산 값을 되찾았고, {d}거래일 뒤에는 판 값보다 {pc(v)} 높았습니다. 짧은 급락에 팔려 반등을 놓친 사례입니다." if v > 0 and a.get("back") else f"팔고 나서 {a['back']}거래일째에 산 값을 되찾기도 했지만, {d}거래일 뒤에는 판 값보다 {pc(v)} 낮았습니다. {d}거래일 기준으로는 손절이 손실을 줄여 준 사례입니다." if v < 0 and a.get("back") else f"팔고 나서 {d}거래일 뒤에는 판 값보다 {pc(v)} {'높았습니다' if v > 0 else '더 내려가, 손절이 손실을 줄여 준 사례입니다'}.")
+                if k != "stop" and c["b"] < s.days[0]["d"]: O.append("당시 왜 떨어졌는지는 저장된 뉴스가 없어 확인하지 못했습니다.")
+            elif k == "miss": O.append(f"{jo(n, '은', '는')} 손절가를 건너뛰고 더 낮은 값에서 거래가 시작돼, 제때 팔지 못하고 {b_(pc(c['r']))} 손실로 끝났습니다. 손절가를 정해 두어도 그 값에 팔린다는 뜻은 아닙니다.")
+            if O: R[k] = O
+        if b.get("n"): R["sum"] = [f"손절한 {b['n']}건을 {b['h']}거래일 뒤에 다시 보니 {b['up']}건은 {b['cut']}% 넘게 반등했고, {b['dn']}건은 {b['cut']}% 넘게 더 내렸습니다.", "손절이 아쉬웠던 경우와 다행이었던 경우가 비슷하게 섞여 있습니다." if abs(b["up"] - b["dn"]) <= b["n"] * .1 else "손절 뒤 반등한 경우가 더 많았습니다." if b["up"] > b["dn"] else "손절 뒤 더 내린 경우가 더 많았습니다."]
+        return R or None
 
     # ── 6. 요일 일지 ──
     def day(s, i, d):
@@ -333,28 +389,36 @@ class V:
         nm = s.I["names"]; R = T["rows"]; a = R[0]; mv = [r for r in T["rows"][:5] if r.get("p") and r["p"] - r["r"] >= 3]; O = [f"1위는 {nm[a['k']]}{'로 지난주와 같습니다' if a.get('p') == a['r'] else '로 바뀌었습니다'}." if bat(nm[a["k"]]) in (0, 8) else f"1위는 {nm[a['k']]}{'으로 지난주와 같습니다' if a.get('p') == a['r'] else '으로 바뀌었습니다'}."]
         if mv: O.append(f"{jo(join([nm[r['k']] for r in mv[:2]]), '이', '가')} 눈에 띄게 올라왔습니다.")
         if g.get("s1") is not None: O.append("1위 점수가 선정 기준을 넘어 공식 픽이 나왔습니다." if g.get("sig") else f"다만 1위 점수({g['s1']:.3f})가 선정 기준({g['thr']:.3f})에 못 미쳐 공식 픽은 없습니다. 지금 순위는 관찰용입니다.")
-        return O
+        sc = {r["key"]: r.get("score") for r in s.core}
+        return {"s": O, "rows": [{"k": r["k"], "n": nm[r["k"]], "r": r["r"], "p": r.get("p"), "sc": sc.get(r["k"])} for r in R[:5]]}
     def bot(s):
         R = s.B.get("robot") or {}; L = R.get("robots") or []
         if not L: return None
         if not R.get("n"):
             q = [r for r in L if r["r"] is not None and abs(r["r"] - (R.get("qqq") or 0)) < .02]; O = [f"이번 주 로봇 {['', '하나', '둘', '셋', '넷', '다섯'][len(L)] if len(L) < 6 else len(L)}은 정해 둔 진입 조건이 켜지지 않아 한 번도 사고팔지 않았습니다.".replace("하나은", "하나는")]
             if q and R.get("qqq"): O.append(f"{len(q)}개 로봇은 쉬는 돈을 나스닥100에 두는 규칙이라 지수와 같이 {pc(R['qqq'])} {'올랐' if R['qqq'] > 0 else '내렸'}습니다.")
-            O.append("조건이 맞지 않는 주에 쉬는 것도 규칙의 일부입니다."); return O
+            return O
         return [f"이번 주 로봇은 {R['n']}건을 끝냈고, 익절 {R['w']}건 · 손절 {R['l']}건이었습니다."]
 
-    def build(s, names):
+    bars = {}
+    def build(s, names, bars=None):
+        s.bars = bars or {}; return walk(s.make(names))
+    def make(s, names):
         s.names = names; L = s.lead(); R = {"v": 1, "id": s.I["id"], "week": s.I["week"], "title": s.title, "lead": L}
         R["themes"] = {m: {"up": [s.theme(m, r, "up") for r in s.T[m][:3]], "down": [s.theme(m, r, "down") for r in s.T[m][::-1][:3]]} for m in ("us", "kr")}
         R["stocks"] = {m: {k: [s.stock(r, m) for r in s.W["stocks"][m][k][:5]] for k in ("up", "down")} for m in ("us", "kr")}
-        R["rotate"] = {m: s.rotate(m) for m in ("us", "kr")}; R["charts"] = s.charts(); R["days"] = [s.day(i, d) for i, d in enumerate(s.days)]; R["ai"] = s.ai(); R["bot"] = s.bot(); R["next"] = s.nextweek(); R["src"] = s.src; R["by"] = s.E["src"]; R["note"] = "기사 제목에 움직임과 까닭이 함께 적힌 것만 '언론이 꼽은 이유'로 적었습니다."
+        R["rotate"] = {m: s.rotate(m) for m in ("us", "kr")}; R["charts"] = s.charts(); R["days"] = [s.day(i, d) for i, d in enumerate(s.days)]; R["ai"] = s.ai(); R["bot"] = s.bot(); R["cases"] = s.cases(); R["next"] = s.nextweek(); R["see"] = s.see(R); R["src"] = s.src; R["by"] = s.E["src"]; R["note"] = "기사 제목에 움직임과 까닭이 함께 적힌 것만 '언론이 꼽은 이유'로 적었습니다."
         return R
 
 
 def main():
-    ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=True) for k in ("issue", "extra", "news", "out")]; ap.add_argument("--signals", default="signals.json"); A = ap.parse_args()
-    I, W, E = (json.load(open(f, encoding="utf8")) for f in (A.issue, A.extra, A.news)); nm = {x["ticker"]: x["name"] for x in json.load(open(A.signals, encoding="utf8"))["stocks"]}
-    R = V(I, W, E).build(nm); json.dump(R, open(A.out, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    ap = argparse.ArgumentParser(); [ap.add_argument("--" + k, required=True) for k in ("issue", "extra", "news", "out")]; [ap.add_argument("--" + k, default=v) for k, v in (("signals", "signals.json"), ("stops", "backtest/weekly/stops.json"), ("dash", "backtest/econ_dash.json"))]; A = ap.parse_args()
+    I, W, E = (json.load(open(f, encoding="utf8")) for f in (A.issue, A.extra, A.news)); SS = json.load(open(A.signals, encoding="utf8"))["stocks"]; nm = {x["ticker"]: x["name"] for x in SS}
+    try: stops = json.load(open(A.stops, encoding="utf8"))
+    except OSError: stops = None
+    try: core = next((c["rows"] for c in json.load(open(A.dash, encoding="utf8"))["core"] if c["id"] == "c3" and c["asof"] == I["asof"]), [])   # 같은 날 기준일 때만 점수를 쓴다
+    except (OSError, KeyError): core = []
+    R = V(I, W, E, stops, core).build(nm, {x["ticker"]: x.get("ohlc60") or [] for x in SS}); json.dump(R, open(A.out, "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__": main()
