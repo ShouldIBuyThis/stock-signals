@@ -26,7 +26,7 @@
   const tn = t => K(TN[t][0], TN[t][1]);
 
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/weekly/", SAME = "backtest/weekly/";
-  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, st: {}, iss: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
+  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, st: {}, iss: {}, wx: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
   async function get(f) {
     for (const b of [RAW, SAME]) {
       const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
@@ -45,9 +45,10 @@
   const issues = () => ((ST.idx || {}).issues || []).filter(i => Date.parse(i.publish_at) <= Date.now()).sort((a, b) => (a.id < b.id ? 1 : -1));
   /* 시장 일지가 있는 발행본을 처음 열 때만 본문 파일을 받는다(첫 화면 알림에서는 받지 않는다). 못 받으면 순위 리포트만 보인다 */
   let WBP = null; const VQ = ((document.currentScript || {}).src || "").split("?")[1] || "";
-  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = new Promise(r => { const s = document.createElement("script"); s.src = "weekly-brief.js" + (VQ ? "?" + VQ : ""); s.onload = () => r(); s.onerror = () => { WBP = null; s.remove(); r(); }; document.head.appendChild(s); }));
+  const addJs = f => new Promise(r => { const s = document.createElement("script"); s.src = f + (VQ ? "?" + VQ : ""); s.onload = () => r(true); s.onerror = () => { s.remove(); r(false); }; document.head.appendChild(s); });
+  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = addJs("weekly-brief.js").then(k => k ? addJs("weekly-more.js") : WBP = null));
   const NAME = () => K("지금이니 주간 브리핑", "Weekly Briefing");
-  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("upd", "updates.json", d => ST.upd = d)]); return ST.iss[i.id]; };
+  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("upd", "updates.json", d => ST.upd = d), opt1("wx" + i.id, i.id.replace(/^wr-/, "wx-") + ".json", d => { if (d && d.id === i.id && d.themes && d.stocks) ST.wx[i.id] = d; })]); return ST.iss[i.id]; };
 
   /* 다음 발행 시각 = 다가오는 토요일 오전 9시(한국시간) */
   function sat(prev) {
@@ -164,7 +165,7 @@
   const missTxt = I => Object.entries(I.miss || {}).map(([k, d]) => `${K((MN[k] || [k])[0], (MN[k] || [k, k])[1])} <small>${old(d)}</small>`).join(" · ");
   const missBox = I => missTxt(I) ? `<p class="wr-t"><b>${K("미갱신", "Not updated")}</b> ${missTxt(I)}</p>` : "";
   const early = I => !!(I.sched || {}).early;
-  const hdTag = I => ` · ${K(`${mdS(I.asof)} 미국장 마감 기준`, `US close ${mdS(I.asof)}`)}${early(I) ? ` · <b>${K("조기 발행", "Early issue")}</b>` : ""}`;
+  const hdTag = I => ` · ${K(`자료 기준 ${mdS(I.asof)}`, `data to ${mdS(I.asof)}`)}${early(I) ? ` · <b class="wr-er">${K("조기 발행", "Early issue")}</b>` : ""}`;
   /* 조기 발행 뒤 주말까지 나온 뉴스 — 발행본은 그대로 두고 따로 저장한 updates.json만 보여 준다 */
   const after = I => {
     const L = ((ST.upd || {}).items || {})[I.id] || []; if (!L.length) return "";
@@ -287,7 +288,7 @@
     const L = issues(), latest = L[0] && L[0].id === I.id;
     const wait = root === "sec" && latest && I.id < lastId() ? `<p class="wr-t">${K("이번 주 리포트는 자료를 확인하는 중이라 아직 발행 전이에요. 지난 리포트를 보여드려요.", "This week’s issue is not out yet. Showing the previous one.")}</p>` : "";
     const FX = [foldX(V, "x", K("교차 신호표", "Cross-signal table"), K("여러 지표가 함께 강한 테마", "Themes strong on several gauges"), () => crossBox(I, V)), foldX(V, "perf", K("실제 성과 추적", "Actual results"), (p => p ? stTxt(p) : K("거래 전", "not started"))(perfOf(I.id)), () => trackBox(I, V)), foldX(V, "sim", K("투자금 나눠 보기", "Split an amount"), K("설명용 시뮬레이션", "Illustration only"), () => simBox(I)), foldX(V, "why", K("이 리포트의 근거", "How this was made"), K("기준일 · 모델 · 결과 확인", "Dates, model, outcome"), () => basisBox(I))].join("");
-    const bt = `<div class="wr-bt"><button type="button" data-wr="arch">${K("지난 리포트 보기", "Past reports")}</button><button type="button" data-wr="png">${K("이미지로 저장", "Save as image")}</button></div>`;
+    const bt = `${window.__aiKit ? `<button type="button" class="wr-ask" data-wr="ask">${K("이 브리핑에 대해 AI 비서에게 물어보기", "Ask the AI assistant about this briefing")}</button>` : ""}<div class="wr-bt"><button type="button" data-wr="arch">${K("지난 리포트 보기", "Past reports")}</button><button type="button" data-wr="png">${K("이미지로 저장", "Save as image")}</button></div>`;
     if (I.brief && window.WB) return window.WB.body(I, V, root, { topBox, rankBox, sumBox, cmpBox, folds: () => FX, buttons: bt, wait, lab, hdTag, missBox, after });
     return `<p class="wr-hd"><b>${esc(lab(I.label))}</b>${hdTag(I)}</p><h3 class="wr-hl">${say(I.head || { t: "", e: "" })}</h3>${wait}${topBox(I, V)}
       <div class="wr-g"><div>${rankBox(I, V, root)}</div><div>${sumBox(I, V)}</div></div>${cmpBox(I)}
@@ -403,6 +404,7 @@
     else if (a === "xk") { V.open.xk = V.open.xk === v ? "" : v; redraw(root); }
     else if (a === "sim") { ST.sim.p = v; redraw(root); }
     else if (a === "simk" && I) { ST.sim.off[v] = simOn(I).includes(v); redraw(root); }
+    else if (a === "ask") { const k = window.__aiKit; if (k) { if (root === "dlg") close(); k.open(); } }
     else if (a === "arch") archive(I ? I.id.slice(3, 10) : "", root === "dlg" && I ? () => open(I.id) : null);
     else if (a === "open") { const r = DLG.arch; open(v, document.getElementById("wrDlg") ? r : null); }
     else if (a === "ym" && DLG.setYm) { DLG.setYm(v); redraw("dlg"); }
@@ -593,7 +595,7 @@ html[data-theme="dark"] .wr{--w1:var(--ink);--w2:var(--muted);--w3:#8490a4;--wd:
 .wr-chips{display:flex;flex-wrap:wrap;gap:6px}.wr-chips button{border:1px solid var(--wd);background:none;border-radius:999px;min-height:36px;padding:0 13px;font-size:13.5px;color:var(--w2);cursor:pointer}.wr-chips button.on{border-color:var(--w1);color:var(--w1);font-weight:600}
 .wr-do{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:14px}.wr-do svg{width:140px;height:140px;flex:none;margin:0 auto}.wr-do circle{fill:none;stroke-width:22}.wr-do circle.w{stroke:var(--l)}html[data-theme="dark"] .wr-do circle.w{stroke:var(--d)}.wr-do circle.ca{stroke:#c3cad4}html[data-theme="dark"] .wr-do circle.ca{stroke:#5a6780}.wr-do text{font-size:13px;fill:var(--w2);text-anchor:middle}.wr-do text.b{font-size:17px;font-weight:700;fill:var(--w1)}
 .wr-do ul{list-style:none;margin:0;padding:0;flex:1 1 220px;min-width:0}.wr-do li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:0 8px;font-size:14px;padding:7px 0}.wr-do li+li{border-top:1px solid var(--wd)}.wr-do li i{margin:0}.wr-do li i.ca{background:#c3cad4!important}html[data-theme="dark"] .wr-do li i.ca{background:#5a6780!important}.wr-do li b{font-weight:600;font-variant-numeric:tabular-nums}.wr-do li em{grid-column:2/4;font-style:normal;color:var(--w2);font-variant-numeric:tabular-nums;text-align:right}
-.wr-bt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.wr-bt button{min-height:46px;border:0;border-radius:12px;background:var(--ws);font-size:14.5px;font-weight:600;cursor:pointer}
+.wr-ask{width:100%;min-height:46px;margin-top:16px;border:1px solid var(--wd);border-radius:12px;background:none;color:var(--w1);font-size:14.5px;font-weight:600;cursor:pointer}.wr-ask+.wr-bt{margin-top:8px}.wr-bt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.wr-bt button{min-height:46px;border:0;border-radius:12px;background:var(--ws);font-size:14.5px;font-weight:600;cursor:pointer}
 #wrDlg{position:fixed;inset:0;z-index:9990;background:rgba(8,14,26,.42);display:flex;align-items:flex-end;justify-content:center;font-size:15px;line-height:1.6}#wrDlg .wr-p{background:var(--wb);width:100%;height:94vh;height:94dvh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}html.wr-lock,html.wr-lock body{overflow:hidden}
 .wr-dh{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 20px;border-bottom:1px solid var(--wd);flex:none}.wr-dh b{flex:1;font-size:16.5px;font-weight:650}.wr-dh button{border:0;background:none;width:44px;height:44px;font-size:24px;line-height:1;cursor:pointer;color:var(--w2)}.wr-dh .wr-bk{margin-left:-14px}.wr-dh .wr-bk i{display:block;width:10px;height:10px;margin:0 auto;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}.wr-dh [hidden]{display:none}
 .wr-bd{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px calc(28px + env(safe-area-inset-bottom));outline:none}
@@ -613,9 +615,9 @@ html[data-theme="dark"] #wrNew{background:#232016;color:#f4f6f9;box-shadow:0 10p
 .wr :is(.wr-tw b,.wr-pt th) i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--l);margin-right:7px;vertical-align:2px}html[data-theme="dark"] .wr .wr-tw b i{background:var(--d)}
 .wr-th,.wr-pg{margin:15px 0 5px}.wr-th>p,.wr-pg>p{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}.wr-th>p>span:first-child{color:var(--w2)}.wr-th b.n{color:var(--w2)}.wr-th b.y{color:var(--wrt)}.wr-th b,.wr-pg b{font-weight:650}.wr :is(.wr-th,.wr-pg) .s{font-size:13px;color:var(--w2);font-variant-numeric:tabular-nums}.wr-pg>p>span{color:var(--w2);font-variant-numeric:tabular-nums}
 .wr-br{position:relative;height:8px;border-radius:4px;background:var(--wd);margin:8px 0 7px}.wr-br i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--wp)}.wr-br svg{position:absolute;top:-4px;fill:var(--w1);transform:translateX(-50%)}
-.wr-top .wr-dl{margin-top:8px}.wr-top .wr-dl>div{grid-template-columns:112px minmax(0,1fr);padding:9px 0;border-top:1px solid var(--wd);font-size:14px}.wr-top .wr-dl small{font-size:13px;white-space:nowrap}
+.wr-top .wr-dl{margin-top:8px}.wr-top .wr-dl>div{grid-template-columns:112px minmax(0,1fr);padding:9px 0;border-top:1px solid var(--wd);font-size:14px}.wr-top .wr-dl small{font-size:13px;display:inline-block;word-break:keep-all}
 .wr-p1{font-size:14.5px;line-height:1.65}.wr-p1+.wr-p1{margin-top:8px!important}
-.wr-tk{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wr-tk button,.wr-tk span{border:1px solid var(--wd);background:var(--wb);border-radius:10px;min-height:38px;padding:0 11px;font-size:13.5px;font-weight:600;line-height:1.3;cursor:pointer}.wr-tk span{display:inline-flex;align-items:center;color:var(--w2);font-weight:400;cursor:default}.wr-tk small{font-size:12px;font-weight:400;color:var(--w2)}
+.wr-er{white-space:nowrap}.wr-tk{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wr-tk button,.wr-tk span{border:1px solid var(--wd);background:var(--wb);border-radius:10px;min-height:38px;padding:0 11px;font-size:13.5px;font-weight:600;line-height:1.3;cursor:pointer}.wr-tk span{display:inline-flex;align-items:center;color:var(--w2);font-weight:400;cursor:default}.wr-tk small{font-size:12px;font-weight:400;color:var(--w2)}
 .wr-x th button{border:0;background:none;padding:10px 0;margin:-10px 0;font-size:inherit;font-weight:inherit;text-align:left;line-height:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--w3);text-underline-offset:3px;text-decoration-thickness:1px}.wr-x tr.xk td{background:none;height:auto;text-align:left;padding:0 0 10px}.wr-x tr.xk .wr-tk{margin-top:2px}
 .wr-pt,.wr-pf{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}.wr :is(.wr-pt,.wr-pf) :is(th,td){padding:9px 0 9px 6px;text-align:right;font-weight:400;line-height:1.4;vertical-align:middle}.wr :is(.wr-pt,.wr-pf) tr>:first-child{text-align:left;padding-left:0}.wr :is(.wr-pt,.wr-pf) thead th{font-size:12.5px;color:var(--w2);vertical-align:bottom;padding-top:4px;padding-bottom:6px}.wr :is(.wr-pt,.wr-pf) tbody tr{border-top:1px solid var(--wd)}.wr :is(.wr-pt,.wr-pf) small{display:block;font-size:12.5px;color:var(--w2)}.wr-pt .z{color:var(--w2)}
 .wr-pt thead th:first-child{width:25%}.wr-pt thead th:nth-child(2){width:33%}.wr-pt.t thead th:first-child{width:54%}.wr-pt.t thead th:nth-child(2){width:23%}.wr-pf thead th:first-child{width:34%}

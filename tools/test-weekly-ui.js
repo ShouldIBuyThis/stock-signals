@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|sec|top|brief|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|sec|top|brief|more|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -10,6 +10,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
 (async () => {
   const FX = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-ui-')), g = cp.spawnSync('python3', [path.join(__dirname, 'test-weekly-report.py'), '--fixture', FX], { encoding: 'utf8' });
   if (g.status) { console.log('실패 시험 발행본 만들기', g.stdout.slice(-300), g.stderr.slice(-500)); process.exit(1); }
+  fs.readdirSync(FX).filter(f => /^wx-/.test(f)).forEach(f => fs.unlinkSync(path.join(FX, f)));   // 견본 주차에는 실제 보충 자료를 섞지 않는다
   const FI = JSON.parse(fs.readFileSync(path.join(FX, ID + '.json'))), RK = JSON.parse(fs.readFileSync(path.join(FX, 'ranks.json')));
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g, '')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f).slice(1)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/index.html`, b = await PW[process.env.BROWSER || 'chromium'].launch();
@@ -22,7 +23,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       if (m) {
         if (p.mode === 'fail' || (p.mode === 'part' && /\/wr-/.test(m[1]))) return r.abort();
         if (p.mode === 'none' && m[1] === IDX) return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: '{"v":1,"issues":[]}' });
-        const f = path.join(FX, path.basename(m[1])); return fs.existsSync(f) ? r.fulfill({ path: f, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' });
+        const f = path.join(p.mode === 'real' ? path.join(ROOT, 'backtest/weekly') : FX, path.basename(m[1])); if (o.noWX && /\/wx-/.test(m[1])) return r.fulfill({ status: 404, headers: H, body: '' }); return fs.existsSync(f) ? r.fulfill({ path: f, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' });
       }
       const k = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/); if (k && fs.existsSync(path.join(ROOT, k[1]))) return r.fulfill({ path: path.join(ROOT, k[1]), headers: H });
       return /^http:\/\/localhost/.test(u) ? r.continue() : r.abort();
@@ -76,7 +77,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#wrSec [data-wr="png"]')]); const q = await dl.path(), B = fs.readFileSync(q); ok('이미지로 저장 — PNG 파일', /^weekly-report-\d{4}-\d{2}-\d{2}\.png$/.test(dl.suggestedFilename()) && B.slice(1, 4).toString() === 'PNG' && B.length > 20000, `${dl.suggestedFilename()} ${B.length}B`);
       /* 보관함: 월별 → 주차 → 원본 */
       await p.click('#wrSec [data-wr="arch"]'); await p.waitForSelector('#wrDlg .wr-li', { timeout: 8000 }); const ar = await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-li [data-wr]')].map(x => x.dataset.wr.slice(5))); ok('보관함 — 실제 발행분만 최신순', ar.join() === 'wr-2027-01-16,wr-2027-01-09,wr-2027-01-02', ar.join());
-      await p.click('#wrDlg [data-wr="open:wr-2027-01-02"]'); await p.waitForSelector('#wrDlg .wr-hl', { timeout: 8000 }); await next(p, '#wrDlg'); const F1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))); ok('보관함 — 누르면 당시 원본', await p.evaluate(t => document.querySelector('#wrDlg .wr-hl').innerText === t, F1.brief.week.say.k) && await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-bump .lb')].length >= 5));
+      await p.click('#wrDlg [data-wr="open:wr-2027-01-02"]'); await p.waitForSelector('#wrDlg .wr-hl', { timeout: 8000 }); await next(p, '#wrDlg'); const F1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))); ok('보관함 — 누르면 당시 원본', await p.evaluate(t => document.querySelector('#wrDlg .wr-hl').innerText.trim() === t, F1.brief.week.say.k) && await p.evaluate(() => [...document.querySelectorAll('#wrDlg .wr-bump .lb')].length >= 5));
       await p.keyboard.press('Escape'); await p.waitForTimeout(80); ok('Esc로 닫힘', await p.evaluate(() => !document.getElementById('wrDlg') && !document.documentElement.classList.contains('wr-lock')));
     }
     await done(p, t);
@@ -118,7 +119,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     const tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q), tab = async (p, k) => { await p.click(`#wrSec [data-wr="tab:${k}"]`); await p.waitForTimeout(150); };
     let p = await go({ cnn: 1, ls: { ...SEEN, 'ss-paper': JSON.stringify({ o: [{ id: 'a1', t: 'ZZTOP', s: 'done' }] }) } });
     ok('브리핑 본문 파일은 첫 화면에서 받지 않음', !p.first && p.rq.some(u => /weekly-brief\.js/.test(u)));
-    let a = await tx(p); ok('제목 · 결론 문장 · 주간 네 숫자 = 저장값', a.startsWith('지금이니 주간 브리핑') && a.includes(B.week.say.k) && ['SPY', 'QQQ', 'KOSPI'].every(k => a.includes(wk(k))) && a.includes(`${B.week.d0.ndx}→${B.days[4].ndx}`), a.slice(0, 150));
+    let a = await tx(p); ok('제목 · 결론 문장 · 주간 네 숫자 = 저장값', a.startsWith('지금이니 주간 브리핑') && a.includes(B.week.say.k) && ['SPY', 'QQQ', 'KOSPI'].every(k => a.includes(wk(k))) && a.includes(`나스닥 심리 ${B.days[4].ndx}${B.days[4].ndx < B.week.d0.ndx ? '▼' : '▲'}${Math.abs(B.days[4].ndx - B.week.d0.ndx)}`), a.slice(0, 420));
     const D = B.days[2], D1 = B.days[1]; ok('월~금 다섯 장 · 처음에는 모두 접힘', await p.evaluate(() => document.querySelectorAll('#wrSec .wb-tl>li').length === 5 && !document.querySelector('#wrSec .wb-dd')));
     await p.click(`#wrSec [data-wr="day:${D1.d}"]`); await p.click(`#wrSec [data-wr="day:${D.d}"]`); await p.waitForTimeout(150); a = await tx(p, '#wrSec .wb-dd');
     ok('요일을 누르면 하나만 펼쳐짐', await p.evaluate(d => document.querySelectorAll('#wrSec .wb-dd').length === 1 && document.querySelector(`#wrSec [data-wr="day:${d}"]`).getAttribute('aria-expanded') === 'true', D.d));
@@ -126,17 +127,17 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     ok('뉴스 1위 — 배수·건수·원문 제목·출처·날짜 보존', a.includes(N.x + '배') && a.includes(`기사 ${N.c.toLocaleString('en-US')}건`) && lk[0] === new URL(N.url).href && /noopener/.test(lk[1]) && lk[2].includes(N.t) && lk[2].includes(md(D.d)), lk[2].replace(/\s+/g, ' '));
     const cv = x => +cnn.match(new RegExp(x + ',([\\d.]+)'))[1]; ok('심리 네 값 — CNN은 그 날짜 값 · VIX·나스닥·긴장도는 저장값', new RegExp(`CNN 공포탐욕 ${Math.round(cv(D.d))}`).test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`) && a.includes(`나스닥 공포탐욕 ${D.ndx}`) && a.includes(`세계 긴장도 ${D.gpr.p}`), a.slice(0, 140));
     ok('옵션·유동성·새 경제지표·이벤트 칸', ['옵션 분위기', '시중 유동성', '새 경제지표', '시장 이벤트'].every(x => a.includes(x)) && (!D.econ.length || a.includes(D.econ[0].n)), a.slice(-160));
-    ok('인과로 읽히지 않게 적음', /뉴스 때문에 움직였다는 뜻이 아니에요/.test(await tx(p)) && !/때문에 (올랐|내렸)/.test(await tx(p)));
+    ok('인과로 읽히지 않게 적음', /원인이라는 뜻은 아니에요/.test(await tx(p)) && !/때문에 (올랐|내렸)/.test(await tx(p)));
     const gv = () => p.evaluate(() => ({ n: document.querySelectorAll('#wrSec .wb-c').length, sv: document.querySelectorAll('#wrSec .wb-c svg').length, big: document.querySelector('#wrSec .wb-c.big p').innerText.replace(/\s+/g, ' '), vix: [...document.querySelectorAll('#wrSec .wb-cs .wb-c')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /VIX/.test(x)) }));
     let g1 = await gv(); ok('한 주 그래프 — 지수 셋 한 칸 + 심리 네 칸 · 마지막 날 누적 = 위 숫자', g1.n === 5 && g1.sv === 5 && ['SPY', 'QQQ', 'KOSPI'].every(k => g1.big.includes(wk(k))), g1.big);
     await p.locator('#wrSec .wb-c.big [data-wr="hd:2"]').click(); await p.waitForTimeout(120); g1 = await gv(); ok('그래프 요일을 누르면 그 날 값', g1.vix.includes(D1.vix.toFixed(1)) && g1.big.includes(sg((D1.px.SPY[1] / B.week.d0.px.SPY - 1) * 100)), g1.vix);
     /* 로봇 */
     await tab(p, 'bot'); const R = B.robot, L = B.lab; a = await tx(p); const rb = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wb-g2>div')].map(n => n.innerText.replace(/\s+/g, ' ')));
-    ok('로봇 — 끝난 거래·진행 중·승률·손실률·주간 수익률 = 전진 기록', rb[0].includes(`끝난 거래 ${R.n}건`) && rb[0].includes(`진행 중 ${R.no}건`) && rb[0].includes(`승률 ${Math.round(R.w / R.n * 100)}%`) && rb[0].includes(`손실률 ${Math.round(R.l / R.n * 100)}%`) && rb[0].includes(sg(R.robots.reduce((x, r) => x + r.r, 0) / R.robots.length)) && rb[0].includes('지수 ' + sg(R.qqq)), rb[0].slice(0, 130));
+    ok('로봇 — 끝난 거래·진행 중·승률·손실률·주간 수익률 = 전진 기록', rb[0].includes(`끝난 거래 ${R.n}건`) && rb[0].includes(`보유 중 ${R.no}건`) && rb[0].includes(`승률 ${Math.round(R.w / R.n * 100)}%`) && rb[0].includes(`손실률 ${Math.round(R.l / R.n * 100)}%`) && rb[0].includes(sg(R.robots.reduce((x, r) => x + r.r, 0) / R.robots.length)) && rb[0].includes('나스닥100 ' + sg(R.qqq)), rb[0].slice(0, 130));
     ok('로봇 — 익절·손절·진행 중·미체결을 함께 · 캔들 차트', ['익절', '손절', '진행 중', '사지 못한 주문'].every(x => rb[0].includes(x)) && await p.evaluate(n => document.querySelectorAll('#wrSec .wb-g2>div:first-child .wb-k').length === n, R.cases.length + R.open.length));
     const C = R.cases[0]; await p.click(`#wrSec [data-wr^="case:"]`); await p.waitForTimeout(120); a = await tx(p, '#wrSec .wb-case dl'); const top = await tx(p, '#wrSec .wb-case:first-child');
     ok('로봇 사례 — 신호·발생일·판단 근거·산 값·판 값·수량·투자금·손익·비용 전후·기간·그 기간 시장', [C.g[0], md(C.s) + ' 발생', `${C.h}거래일`, sg(C.r)].every(x => top.includes(x)) && ['로봇', C.buy, C.sell, '산 값', '판 값', '수량·투자금', C.a.toLocaleString('en-US'), '손익', '비용 빼기 전 ' + sg(C.gr), '뺀 뒤 ' + sg(C.r), '그 기간 시장'].every(x => a.includes(x)), a.slice(0, 200));
-    ok('연구 사례 — 시험이라고 적고 로봇 기록과 섞지 않음', /실제 주문도, 로봇 기록도 아니에요/.test(rb[1]) && /관찰용/.test(rb[1]) && !rb[0].includes('분할익절') && !/익절 \d+건|\b518건/.test(rb[0]) && /실제 기록/.test(rb[0]), rb[1].slice(0, 120));
+    ok('연구 사례 — 시험이라고 적고 로봇 기록과 섞지 않음', /실제 주문도, 로봇 기록도 아니에요/.test(rb[1]) && /과거 시험/.test(rb[1]) && !rb[0].includes('분할익절') && !/익절 \d+건|\b518건/.test(rb[0]) && /실제 기록/.test(rb[0]), rb[1].slice(0, 120));
     const cs = []; for (const [k, n] of [['fill', '체결'], ['none', '미체결'], ['part', '분할익절'], ['stop', '손절'], ['miss', '손절 미체결']]) { await p.click(`#wrSec [data-wr="lab:${k}"]`); await p.waitForTimeout(80); const t = await tx(p, '#wrSec .wb-g2>div:nth-child(2) .wb-case'), c = L.cases[k]; cs.push(t.includes(c.r == null ? '거래 없음' : sg(c.r)) && t.includes('지정가')); }
     ok('연구 사례 다섯 가지 — 값 = 저장값', cs.every(Boolean), cs.join()); await p.click('#wrSec [data-wrf="lb"]>summary'); await p.waitForTimeout(120); a = await tx(p, '#wrSec [data-wrf="lb"]'); ok('연구 전체 결과·한계 공개', a.includes(`${L.win}건`) && /합격선을 넘지 못해/.test(a) && /서로 다른 사례는 아니에요/.test(a), a.slice(0, 120));
     a = await tx(p, '[data-wbmine]'); ok('나의 모의주문 — 건수만 이 기기에서', /이 기기에 저장된 주문 1건/.test(a) && !/ZZTOP/.test(await tx(p)) && !p.rq.some(u => /ZZTOP/.test(u)) && !JSON.stringify(FI).includes('ZZTOP'), a);
@@ -150,7 +151,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     p = await go({ patch: I => { const b = I.brief, w = b.days[3], z = b.days[4]; for (const k of ['news', 'vix', 'dvix', 'ndx', 'dndx', 'opt', 'liq', 'econ', 'gpr']) delete w[k]; w.px = {}; z.us = z.kr = 'closed'; for (const k of ['news', 'vix', 'dvix', 'ndx', 'dndx', 'opt', 'liq', 'econ', 'gpr']) delete z[k]; z.px = {}; b.evok = false; Object.assign(b.robot, { n: 0, w: 0, l: 0, cases: [], open: [], no: 0, miss: [] }); I.asof = b.days[2].d; } });
     const li = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wb-tl>li')].map(n => [n.innerText.replace(/\s+/g, ' '), !!n.querySelector('button')])); ok('미갱신과 휴장을 다르게 적고 눌리지 않음', /미갱신/.test(li[3][0]) && !li[3][1] && /휴장/.test(li[4][0]) && !/미갱신/.test(li[4][0]) && !li[4][1] && li[2][1], li[3][0] + ' / ' + li[4][0]);
     await p.click(`#wrSec [data-wr="day:${D.d}"]`); await p.waitForTimeout(150); a = await tx(p, '#wrSec .wb-dd'); ok('CNN을 못 받으면 미확인 · 나머지는 그대로', /CNN 공포탐욕 미확인/.test(a) && a.includes(`VIX ${D.vix.toFixed(1)}`)); ok('일정을 못 받은 것과 일정이 없는 것을 구분', /일정 자료를 받지 못했어요/.test(a) && !/큰 일정 없음/.test(a));
-    await tab(p, 'bot'); a = await tx(p); ok('거래 0건은 0건이라고 적고 승률을 만들지 않음', /끝난 거래 0건/.test(a) && /승률 —/.test(a) && /매수 조건이 나오지 않아/.test(a)); await tab(p, 'next'); ok('다음 주 일정도 수신 실패라고 적음', /일정 자료를 받지 못했어요/.test(await tx(p))); await done(p, '빈 자료');
+    await tab(p, 'bot'); a = await tx(p); ok('거래 0건은 0건이라고 적고 승률을 만들지 않음', /끝난 거래 0건/.test(a) && /승률 —/.test(a) && /매수 조건이 나온 로봇이 없어 모두 관망/.test(a)); await tab(p, 'next'); ok('다음 주 일정도 수신 실패라고 적음', /일정 자료를 받지 못했어요/.test(await tx(p))); await done(p, '빈 자료');
     /* 예전 발행본 · 본문 파일 수신 실패 → 기존 리포트 그대로 */
     for (const [n, o] of [['시장 일지가 없는 발행본', { patch: I => { delete I.brief; } }], ['본문 파일을 못 받으면', { noWB: 1 }]]) { p = await go(o); ok(`${n} 기존 리포트 화면`, await p.evaluate(() => !document.querySelector('#wrSec .wb-tab') && !!document.querySelector('#wrSec .wr-bump') && !!document.querySelector('#wrSec .wr-top'))); await done(p, n); }
   }
@@ -208,6 +209,38 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     ok(`${t} 가로 넘침 없음`, await wide(p)); await done(p, t);
   }
   /* 2-4. 휴장 주 조기 발행 · 발행 뒤 소식 · 빠진 자료는 그 항목만 미갱신 */
+  /* 테마·개별주 — 실제 발행본과 보충 자료로 */
+  if (on('more')) {
+    const XID = fs.readdirSync(path.join(ROOT, 'backtest/weekly')).filter(f => /^wx-.*json$/.test(f)).sort().pop().slice(3, -5), W = JSON.parse(fs.readFileSync(path.join(ROOT, `backtest/weekly/wx-${XID}.json`))), I = JSON.parse(fs.readFileSync(path.join(ROOT, `backtest/weekly/wr-${XID}.json`)));
+    const now = new Date(Date.parse(I.publish_at) + 36e5).toISOString(), sg = v => { const a = Math.round((Math.abs(v) + 1e-9) * 10) / 10; return (a ? (v > 0 ? '+' : '−') : '') + a.toFixed(1); }, sh = n => n.replace(/^원자재·/, '');
+    const go = async (o = {}) => { const p = await open({ mode: 'real', now, ls: { 'ss-wr-seen': 'wr-' + XID }, ...o }); await econ(p); await p.waitForSelector('#wrSec .wr-hl', { timeout: 30000 }); await p.waitForTimeout(700); return p; };
+    const tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].filter(n => n.offsetHeight).map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q), tab = async (p, k) => { await p.click(`#wrSec [data-wr="tab:${k}"]`); await p.waitForTimeout(200); };
+    for (const w of [390, 344, 673, 1280]) {
+      const p = await go({ w }), T = `${w}px`, U = W.themes.us.rows, K = W.themes.kr.rows, wide = w > 700 || await p.evaluate(() => [...document.querySelectorAll('#wrSec .wx-two>section')].filter(n => n.offsetHeight).length === 2);
+      let a = await tx(p, '#wrSec .wx-g'); ok(`${T} 30초 요약 — 강한·약한 테마와 종목이 자료와 같음`, [[U[0].n, U[0].r], [U[U.length - 1].n, U[U.length - 1].r], [K[0].n, K[0].r], [K[K.length - 1].n, K[K.length - 1].r]].every(([n, r]) => a.includes(`${sh(n)} ${sg(r)}%`)) && [W.stocks.us.up[0], W.stocks.kr.up[0], W.stocks.us.down[0], W.stocks.kr.down[0]].every(r => a.includes(`${r.n} ${sg(r.r)}%`)), a);
+      if (w === 390) {
+        const y = await p.evaluate(() => { const s = document.querySelector('#wrSec .wb-in').getBoundingClientRect(), g = document.querySelector('#wrSec .wx-g').getBoundingClientRect(); return g.bottom - s.top; }); ok('휴대폰 한 화면(844px) 안에서 결론·지수·심리·강약 테마·종목까지 끝남', y < 760, y);
+        a = await tx(p); ok('지수 이름은 실제 자료 이름(KODEX 200을 코스피라고 쓰지 않음)', a.includes('KODEX 200') && !/코스피/.test(a)); ok('순환매를 확정하지 않고 상대강도로 적음', /상대강도 변화/.test(a) && /실제 자금이 옮겨 갔는지는 확인하지 못했어요/.test(a) && !/순환매/.test(a));
+        for (const m of ['us', 'kr']) { if (m === 'kr') await p.click('#wrSec [data-wr="wm:kr"]'); await p.waitForTimeout(150); const R = W.themes[m].rows, L = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wx-mk.on .wx-l>li')].map(n => n.innerText.replace(/\s+/g, ' '))), want = R.slice(0, 3).concat(R.slice(-3).reverse()); ok(`${m} 강한 3·약한 3 — 순위·이름·수익률·시장 대비·지난주 순위`, L.length === 6 && want.every((r, i) => [`${r.rk}`, sh(r.n), sg(r.r) + '%', `지난주 ${r.pk}위`, `시장보다 ${sg(r.rs)}%p`].every(x => L[i].includes(x))), L.join(' | ')); ok(`${m} 주도 테마 변화 그래프`, await p.evaluate(() => document.querySelectorAll('#wrSec .wx-mk.on .wx-sl path').length >= 3)); }
+        await p.click('#wrSec .wx-mk.on [data-wr^="wt:"]'); await p.waitForTimeout(150); ok('테마를 누르면 근거와 종목', await p.evaluate(() => document.querySelectorAll('#wrSec .wx-mk.on .wx-l li.on .wr-tk button').length > 0));
+      }
+      await tab(p, 'st'); const on = await p.evaluate(() => document.querySelectorAll('#wrSec .wx-mk').length); ok(`${T} 개별주 — 나라별 두 묶음`, on === 2);
+      for (const k of ['up', 'down', 'hold', 'worse', 'lag']) {
+        await p.click(`#wrSec [data-wr="ws:${k}"]`); await p.waitForTimeout(100); const g = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wx-mk')].map(s => [...s.querySelectorAll('.wx-l.st>li')].map(n => n.textContent.replace(/\s+/g, ' ')))), L = m => k === 'lag' ? (W.stocks[m].lag || {}).rows || [] : W.stocks[m][k] || [];
+        ok(`${T} ${k} 목록 = 자료`, ['us', 'kr'].every((m, j) => g[j].length === L(m).length && L(m).every((r, i) => g[j][i].includes(r.n) && g[j][i].includes(sg(r.r) + '%') && /지금 /.test(g[j][i]))), g.map(x => x.length).join());
+      }
+      if (w === 390) {
+        await p.click('#wrSec [data-wr="ws:up"]'); await p.click('#wrSec [data-wr="wm:us"]'); await p.waitForTimeout(120); const sig = await p.evaluate(L => { const mm = new Map(currentMultiRanked().map(x => [x.ticker, x])), g = new Set(sbGoldCands(allStocks()).map(x => x.s ? x.s.ticker : x.ticker)); return L.map(t => { const s = allStocks().find(x => x.ticker === t), d = g.has(t) ? '황금신호' : sbDailyTier(s, mm); return d ? ['황금신호', '기회신호', '정밀신호', '매수신호'].find(x => d.includes(x)) : s.sig.grade === 4 ? '매수관심' : '중립'; }); }, W.stocks.us.up.map(r => r.t));
+        const sc = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wx-mk.on .wx-l.st .wx-s')].map(n => n.textContent)); ok('지금 신호 = 사이트 판정', JSON.stringify(sc) === JSON.stringify(sig), sc + ' / ' + sig); ok('주간 등락과 신호가 다르다는 안내', /많이 올랐다고 신호가 켜진 것은 아니에요/.test(await tx(p)));
+        await p.click('#wrSec .wx-mk.on .wx-l.st button'); await p.waitForTimeout(900); ok('종목을 누르면 그 종목 카드', await p.evaluate(t => !!document.querySelector(`.stock[data-tk="${t}"]`), W.stocks.us.up[0].t));
+      }
+      if (w === 390) { await p.evaluate(() => document.querySelector('#tabs [data-tab="econ"]').click()); await p.waitForSelector('#wrSec .wr-hl'); await p.waitForTimeout(300); }
+      for (const k of ['th', 'st', 'day', 'bot', 'next']) { await tab(p, k); const z = await p.evaluate(() => ({ o: document.documentElement.scrollWidth - innerWidth, s: [...document.querySelectorAll('#wrSec *')].filter(n => n.offsetHeight && !n.closest('svg') && [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(n).fontSize) < 12).map(n => n.className + ':' + n.textContent.slice(0, 20)) })); ok(`${T} ${k} 넘침·작은 글씨 없음`, z.o <= 0 && !z.s.length, JSON.stringify(z)); }
+      await done(p, T);
+    }
+    let p = await go({ noWX: true }); ok('보충 자료가 없어도 브리핑은 열리고 일지부터 보임', await p.evaluate(() => document.querySelector('#wrSec [data-wr="tab:day"]').getAttribute('aria-pressed') === 'true' || document.querySelector('#wrSec [data-wr="tab:day"]').classList.contains('on') || !!document.querySelector('#wrSec .wb-tl')), await p.evaluate(() => document.querySelector('#wrSec [data-wr="tab:day"]').outerHTML)); ok('발행 때 결론 문장 그대로', (await tx(p, '#wrSec .wr-hl')).includes(I.brief.week.say.k)); await tab(p, 'th'); ok('테마 집계가 없다고 적음', /집계가 아직/.test(await tx(p, '#wrSec .wr-none'))); await done(p, '보충 없음');
+    p = await go({ ls: { 'ss-wr-seen': 'wr-' + XID, 'ss-lang': 'en' } }); for (const k of ['th', 'st', 'day', 'bot', 'next']) { await tab(p, k); const h = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('#wrSec'), 4), o = []; while (w.nextNode()) if (/[가-힣]/.test(w.currentNode.data) && w.currentNode.parentElement.offsetHeight) o.push(w.currentNode.data.trim().slice(0, 30)); return o; }); ok(`영어 ${k} 한글 없음`, !h.length, h.slice(0, 5).join(' | ')); } await done(p, '영어');
+  }
   if (on('miss')) {
     const E1 = JSON.parse(fs.readFileSync(path.join(FX, 'wr-2027-01-02.json'))), old = '2026-12-30';
     const go = async o => { const p = await open({ ls: SEEN, ...o }); await p.route(/backtest\/weekly\/(wr-[\d-]+|updates)\.json/, r => { const n = path.basename(r.request().url().split('?')[0]), H = { 'access-control-allow-origin': '*' };
@@ -216,7 +249,7 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
       await econ(p); await p.waitForSelector('#wrSec .wr-hl', { timeout: 30000 }); await p.waitForTimeout(600); return p; }, tx = (p, q = '#wrSec') => p.evaluate(q => [...document.querySelectorAll(q)].map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q);
     const N = { n: '시험 소식', x: 2.1, c: 90, u: 43, t: 'Test headline', url: 'https://example.org/a' };
     let p = await go({ now: '2027-01-02T08:30:00+09:00', upd: { [E1.id]: [{ d: '2027-01-01', at: '2027-01-02T07:40+09:00', m: [N], g: [{ ...N, n: '국제 소식' }] }] } }), a = await tx(p, '#wrSec .wr-hd');
-    ok('조기 발행 · 실제 자료 기준일 표시', E1.sched.early && a.includes('조기 발행') && a.includes(`${+E1.asof.slice(5, 7)}.${+E1.asof.slice(8)} 미국장 마감 기준`), a);
+    ok('조기 발행 · 실제 자료 기준일 표시', E1.sched.early && a.includes('조기 발행') && a.includes(`자료 기준 ${+E1.asof.slice(5, 7)}.${+E1.asof.slice(8)}`), a);
     a = await tx(p, '#wrSec .wr-af'); ok('발행 뒤 소식은 따로 · 날짜·기사 링크·배수', /발행 뒤 소식/.test(a) && /1\.1/.test(a) && a.includes('시험 소식') && a.includes('국제 소식') && /2\.1배/.test(a) && await p.evaluate(() => document.querySelector('#wrSec .wr-af a').href === 'https://example.org/a'), a.slice(0, 120));
     ok('아직 발행 전이라는 말이 없음 · 가로 넘침 없음', !/발행 전이에요/.test(await tx(p)) && await wide(p)); await done(p, '조기 발행');
     p = await go({ now: '2027-01-16T10:00:00+09:00' }); a = await tx(p); ok('보통 주에는 조기 발행·미갱신·발행 뒤 소식이 없음', !/조기 발행|미갱신|발행 뒤 소식/.test(await tx(p, '#wrSec .wr-hd,#wrSec .wr-t,#wrSec .wr-h4'))); await done(p, '보통 주');

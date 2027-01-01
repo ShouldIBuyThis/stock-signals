@@ -56,8 +56,8 @@ jobs:
         id: gate
         shell: bash
         run: |
-          set -uo pipefail
-          pip install -q exchange_calendars
+          set +e; set -uo pipefail      # 러너의 기본 셸은 -e라서, 끄지 않으면 3(기다림)·4(발행 안 함)에서 바로 실패로 끝난다
+          pip install -q exchange_calendars || exit 1
           python tools/weekly-report.py plan
           # 발행할 주인데 자료가 덜 들어왔으면(3) 5분마다 다시 본다 — 발행 30분 전이 되면 빠진 항목을 '미갱신'으로 적고 진행한다
           for i in $(seq 1 40); do
@@ -96,6 +96,8 @@ jobs:
             git add backtest/{liquidity-research,liquidity-forward,ai-model-versions,lead-intersect,lead-intersect-forward}.json
             python tools/econ-dash.py --repo .
             python tools/weekly-report.py build --raw "$O" --repo .
+            # 테마·종목 보충 자료 — 실패해도 발행은 그대로 나가고 화면은 그 두 칸만 빼고 보여 준다
+            X="backtest/weekly/wx-${ID#wr-}.json"; node tools/weekly-extra.js --issue "backtest/weekly/$ID.json" --out "$X" && python tools/test-weekly-extra.py "$X" || { echo "::warning::테마·종목 보충 자료 실패"; rm -f "$X"; }
             python tools/weekly-report.py check --repo .
             git add backtest/econ_dash.json backtest/econ_models.json backtest/econ_rank_log.json backtest/weekly
             git diff --cached --stat
@@ -111,7 +113,7 @@ jobs:
         if: steps.gate.outputs.news == '1' && github.event.inputs.dry_run != 'true'
         shell: bash
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail
           BR="${GITHUB_REF_NAME}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
