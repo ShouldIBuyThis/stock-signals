@@ -50,7 +50,7 @@ def levels(z, i, V):
 
 
 # ══ 파는 법 ══ (행 = 신호, 열 = 산 날부터의 거래일. 값은 표의 가격 그대로)
-def simstop(W, trig, stop, hold, t1=None, t2=None):
+def simstop(W, trig, stop, hold, t1=None, t2=None, half=None):
     """장중 감지 손절. (받은 값, 판 날, 방법 0 끝 1 손절 2 늦은 손절 3 미체결 뒤 정리, 못 판 날 수). 익절을 주면 반씩 판다."""
     o, h, l, c, tv, tk, dn = (W[k] for k in ("o", "h", "l", "c", "tv", "tk", "dn")); n = len(o); left, got = np.ones(n), np.zeros(n); day, how, miss, on = np.full(n, -1), np.zeros(n, int), np.zeros(n, int), np.full(n, -1); live = np.ones(n, bool); dump = np.zeros(n, bool)
 
@@ -65,7 +65,9 @@ def simstop(W, trig, stop, hold, t1=None, t2=None):
         f = T & (on < 0); g = f & (o[:, d] <= trig); a = g & (o[:, d] >= stop); out(a, o[:, d], d, 1); r = g & ~a; on[r] = d; b = r & (h[:, d] >= stop + tk * .999); out(b, stop, d, 2); miss[r & ~b] += 1
         f &= ~g; s = f & (l[:, d] <= trig); out(s, stop, d, 1); f &= ~s
         if t1 is not None:
-            u = f & (left == 1) & (h[:, d] >= t1 + tk * .999); got = np.where(u, got + .5 * np.maximum(t1, o[:, d]), got); left = np.where(u, .5, left); u = f & (left == .5) & (h[:, d] >= t2 + tk * .999); out(u, np.maximum(t2, o[:, d]), d, 4)
+            u = f & (left == 1) & (h[:, d] >= t1 + tk * .999); got = np.where(u, got + .5 * np.maximum(t1, o[:, d]), got)
+            if half is not None: half[0][u] = d; half[1][u] = .5 * np.maximum(t1, o[:, d])[u]
+            left = np.where(u, .5, left); u = f & (left == .5) & (h[:, d] >= t2 + tk * .999); out(u, np.maximum(t2, o[:, d]), d, 4)
         if d == hold: m = live & tv[:, d] & ~dn[:, d] & ~dump; out(m, c[:, d], d, 0)
     return got, day, how, miss
 
@@ -147,10 +149,19 @@ def one(t):
     a0 = np.searchsorted(ix["day"], day[e]); okx = (a0 < len(ix["day"])) & (ix["day"][np.minimum(a0, len(ix["day"]) - 1)] == day[e]); D["lowok"] = bk[i] >= 0
     for hh in HL:
         got, d, _ = simclose(W, np.full(len(i), -1.), hh); ok = full[hh] & (d >= 0); D[f"H|{hh}"] = np.where(ok, net(got, d), np.nan).astype(np.float32); xd = day[np.minimum(e + np.maximum(d, 0), n - 1)]; b0 = np.searchsorted(ix["day"], xd, side="right") - 1; D[f"I|{hh}"] = np.where(ok & okx, ix["C"][b0] / ix["O"][np.minimum(a0, len(ix["O"]) - 1)] * (1 - X.IXC) / (1 + X.IXC) - 1, np.nan).astype(np.float32)
+        if hh in X.HOLD: fw = X.forward(z)[1][i, X.HOLD.index(hh)]; a = np.isfinite(fw) & ok; out.setdefault("same", []).append((hh, int(a.sum()), int((np.abs(fw[a] - D[f"H|{hh}"][a]) < 1e-5).sum())))
         cm = np.where(np.arange(M) <= hh, W["l"], np.inf); D[f"D|{hh}"] = np.where(ok, cm.min(1) / buy - 1, np.nan).astype(np.float32)
     ok = full[252]; x = l20 * np.nan; x = lo252[i] - .5 * atr; got, d, how = simclose(W, np.where(np.isfinite(x), x, -1.), 252); D["T|252"], D["Tx"] = np.where(ok & (d >= 0), net(got, d), np.nan).astype(np.float32), d.astype(np.int16)
     m60 = pd.Series(C).rolling(60).mean().to_numpy()[j]; got, d = simtrend(W, m60, 252); D["F|252"], D["Fx"] = np.where(ok & (d >= 0), net(got, d), np.nan).astype(np.float32), d.astype(np.int16); got, d = simtrend(W, m60, 252, 20); D["Q|252"], D["Qx"] = np.where(ok & (d >= 0), net(got, d), np.nan).astype(np.float32), d.astype(np.int16)
     t20 = np.ceil(buy * 1.2 / tk[e] - 1e-6) * tk[e]; hit = (W["h"] >= (t20 + tk[e] * .999)[:, None]) & W["tv"] & (np.arange(M) <= 252); hd = np.where(hit.any(1), hit.argmax(1), -1); pxh = np.where(hd >= 0, np.maximum(t20, W["o"][r, np.maximum(hd, 0)]), 0); hR = (D["H|252"] + 1); hP = pxh / buy * (1 - cs[np.minimum(e + np.maximum(hd, 0), n - 1)]) / (1 + cb[e]); D["P|252"] = np.where(ok, np.where(hd >= 0, .5 * hP + .5 * hR, hR) - 1, np.nan).astype(np.float32); D["Ph"] = hd.astype(np.int16)
+    # 한 계좌 비교용: 자료가 끝나 못 판 것도 남긴다(판 날 -1)
+    last = np.minimum(e + 253, n - 1); D["aok"] = ((bad[last] - bad[i]) == 0) & np.isfinite(atr) & (atr > 0); D["buy"], D["cb"], D["eday"] = buy, cb[e], day[e]; T9 = np.where(np.isfinite(atr), tr0, 1e-6); S9 = np.maximum(T9 - gp * np.nan_to_num(atr), 1e-6)
+
+    def acct(name, got, d, hf=None):
+        v = net(got, d) + 1; D[f"av|{name}"] = np.where(d >= 0, v, np.nan).astype(np.float32); D[f"ad|{name}"] = d.astype(np.int16)
+        if hf is not None: D[f"hd|{name}"] = hf[0].astype(np.int16); D[f"hv|{name}"] = (hf[1] / buy * (1 - cs[np.minimum(e + np.maximum(hf[0], 0), n - 1)]) / (1 + cb[e])).astype(np.float32)
+    got, d, _ = simclose(W, np.full(len(i), -1.), 252); acct("장기 보유", got, d); got, d, *_ = simstop(W, T9, S9, 20); acct("손절", got, d); hf = (np.full(len(i), -1), np.zeros(len(i))); got, d, *_ = simstop(W, T9, S9, 20, buy + 1.5 * np.nan_to_num(atr), buy + 3 * np.nan_to_num(atr), hf); acct("분할 익절", got, d, hf)
+    got, d = simtrend(W, m60, 252, 20); acct("추세 추종", got, d); got, d, _ = simclose(W, np.full(len(i), -1.), 20); acct("현금 대기", got, d)
     spent = np.full(len(i), 1 / 3); units = (1 / 3) / (1 + cb[e]) / buy                           # 나눠 사기(−10%·−20%)
     for dr in (.1, .2):
         p = np.floor(buy * (1 - dr) / tk[e] + 1e-6) * tk[e]; hh = (W["l"] <= (p - tk[e] * .999)[:, None]) & W["tv"] & (np.arange(M) < 252); k = np.where(hh.any(1), hh.argmax(1), -1); px = np.where(k >= 0, np.minimum(p, W["o"][r, np.maximum(k, 0)]), 1); px = np.where(k == 0, p, px); units = units + np.where(k >= 0, (1 / 3) / (1 + cb[np.minimum(e + np.maximum(k, 0), n - 1)]) / px, 0); spent = spent + np.where(k >= 0, 1 / 3, 0)
@@ -187,16 +198,17 @@ def load(tabs):
 
 
 def build(tabs, vols, out, jobs=4):
-    S, tab, bulb, ix = load(tabs); G.update(S=S, tab=tab, bulb=bulb, ix=ix, med=month_med(S), vol=vols); print("종목", len(S), "거래량 있음", sum(t in vols for t in S), {m: (int(v["day"][0]), int(v["day"][-1])) for m, v in ix.items()}, flush=True); names = sorted(S); R, K = [], []; t0 = time.time()
+    sm = {}; S, tab, bulb, ix = load(tabs); G.update(S=S, tab=tab, bulb=bulb, ix=ix, med=month_med(S), vol=vols); print("종목", len(S), "거래량 있음", sum(t in vols for t in S), {m: (int(v["day"][0]), int(v["day"][-1])) for m, v in ix.items()}, flush=True); names = sorted(S); R, K = [], []; t0 = time.time()
     with mp.get_context("fork").Pool(jobs) as p:
         for c, a in enumerate(p.imap_unordered(one, names, chunksize=8)):
             if a is None: continue
             K.append(a[1]["ctl"])
+            for hh, u, v in a[1].get("same", []): q = sm.setdefault(hh, [0, 0]); q[0] += u; q[1] += v
             if "ev" in a[1]: a[1]["ev"]["t"] = a[0]; R.append(a[1]["ev"])
             if c % 500 == 0: print(" ", c, round(time.time() - t0), "초", flush=True)
     R.sort(key=lambda d: d["t"]); nm = [d.pop("t") for d in R]; E = {k: np.concatenate([d[k] for d in R]) for k in R[0]}; E["tid"] = np.concatenate([np.full(len(d["day"]), a, np.int32) for a, d in enumerate(R)]); E["names"] = nm
     C = pd.DataFrame(np.concatenate(K), columns=["day", "g", "bk", "h", "r"]).groupby(["day", "g", "bk", "h"]).r.agg(["sum", "count"]).reset_index(); pickle.dump({"E": E, "ctl": C}, open(os.path.join(out, "xs.pkl"), "wb"), protocol=4)
-    print("신호", len(E["day"]), "종목", len(nm), {GRP[a]: int((E["g"] == a).sum()) for a in range(7)}, round(time.time() - t0), "초")
+    print("앞 연구의 보유 수익과 같은 비율", {k: f"{v[1]}/{v[0]} = {v[1] / max(1, v[0]):.4f}" for k, v in sorted(sm.items())}); print("신호", len(E["day"]), "종목", len(nm), {GRP[a]: int((E["g"] == a).sum()) for a in range(7)}, round(time.time() - t0), "초")
 
 
 def volumes(tabs, out):
