@@ -20,7 +20,7 @@
 사용: python tools/econ-daily.py --repo . --out DIR [--parts options,econ,geo,cross] [--force] [--selftest]
   --selftest 는 네트워크 없이 합성 자료로 코드 경로만 점검한다(synthetic=true, 저장소에 올리지 않는다).
 """
-import argparse, importlib.util, json, math, os, re, subprocess, sys, time, traceback, warnings
+import argparse, importlib.util, json, math, os, re, subprocess, sys, threading, time, traceback, warnings
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from zoneinfo import ZoneInfo
@@ -241,20 +241,56 @@ def pick_expiries(exps, asof, monthlies, max_dte=120, near=10, cap=12):
     out = [e for e in exps if 0 <= (e - asof).days <= max_dte and ((e - asof).days <= near or e in monthlies)]
     return sorted(set(out))[:cap]
 
-def fetch_chains(tickers, asof, monthlies, budget=2400):
-    import yfinance as yf
-    out, failed, miss, t0 = {}, [], {}, time.time()
+# 옵션 받기 자동 복구(2027-01-01 사용자 요청). 야후 접속 토큰을 받다 요청 과다(429)가 나면 yfinance가 그 오류 문구를 토큰으로 기억해
+# 뒤의 모든 종목이 '옵션 없음'인 빈 응답으로 온다(2026-12-31 159종목 0건). 기다렸다가 토큰을 버리고 다시 받아야 풀린다.
+OPT_WAIT = (60, 180, 420, 900)           # 다시 받기 전 대기(초) — 갈수록 길게
+OPT_MIN = 0.5                            # 이 비율에 못 미치면 실패로 보고 직전 정상 자료를 둔다
+OPT_GAP = 3600                           # 실패한 뒤 다음 실행이 다시 시도하기까지 최소 간격(초)
+
+class OptionsFail(RuntimeError):
+    """옵션 자료를 새 자료로 인정할 수 없다. why = limit(요청 과다) · empty(빈 응답) · few(절반 미만) · open(다음 장이 열림)"""
+    def __init__(self, why, text, n_ok=0, n=0):
+        super().__init__(text)
+        self.why, self.n_ok, self.n = why, n_ok, n
+
+def rate_limited(e):
+    s = f"{type(e).__name__} {e}"
+    return any(x in s for x in ("429", "Too Many Requests", "RateLimit", "Rate limited"))
+
+def fresh_token():
+    """야후 접속 토큰을 버려 다음 요청에서 새로 받게 한다."""
+    try:
+        from yfinance.data import YfData
+        d = YfData()
+        with d._cookie_lock:
+            d._crumb = d._cookie = None
+    except Exception as e:
+        log(f"  토큰 비우기 건너뜀 {type(e).__name__}")
+
+def fetch_chains(tickers, asof, monthlies, budget=2700, waits=OPT_WAIT, make=None, sleep=time.sleep):
+    if make is None:
+        import yfinance as yf
+        make = yf.Ticker
+    out, miss, why, t0, lock = {}, {}, {}, time.time(), threading.Lock()
+    run = {"bad": 0}                     # 잇달아 막힌 종목 수 — 많아지면 그 회차는 멈추고 기다린다
+
+    def blocked(t, kind):
+        with lock:
+            run["bad"] += 1
+        return t, None, kind, None
 
     def one(t):
         if time.time() - t0 > budget:
             return t, None, "시간 제한", None
+        if run["bad"] >= 10:
+            return t, None, "요청 과다로 멈춤", None
         try:
-            tk = yf.Ticker(t)
+            tk = make(t)
             exps = [pd.Timestamp(e) for e in tk.options]
         except Exception as e:
-            return t, None, f"만기 목록 실패: {str(e)[:60]}", None
+            return blocked(t, "요청 과다(429)") if rate_limited(e) else (t, None, f"만기 목록 실패: {str(e)[:60]}", None)
         if not exps:
-            return t, None, "옵션 없음", None
+            return blocked(t, "빈 응답")
         sel = pick_expiries(exps, asof, set(monthlies))
         mm = [m for m in monthlies if 0 < (m - asof).days <= 120 and m not in exps]
         ch = {}
@@ -263,22 +299,78 @@ def fetch_chains(tickers, asof, monthlies, budget=2400):
                 try:
                     oc = tk.option_chain(e.strftime("%Y-%m-%d"))
                     cols = [x for x in ("strike", "openInterest", "volume", "impliedVolatility", "bid", "ask", "lastPrice", "lastTradeDate") if x in oc.calls.columns]
-                    ch[e] = (oc.calls[cols].copy(), oc.puts[cols].copy())
+                    if len(oc.calls) + len(oc.puts):
+                        ch[e] = (oc.calls[cols].copy(), oc.puts[cols].copy())
                     break
-                except Exception:
-                    time.sleep(1.5 * (att + 1))
-            time.sleep(0.12)
+                except Exception as x:
+                    if rate_limited(x):          # 만기 일부만 받은 종목은 어제와 비교할 수 없으므로 통째로 다시 받는다
+                        return blocked(t, "요청 과다(429)")
+                    sleep(1.5 * (att + 1))
+            sleep(0.12)
+        if ch:
+            with lock:
+                run["bad"] = 0
         return t, ch, None, mm
 
-    with ThreadPoolExecutor(4) as ex:
-        for f in as_completed([ex.submit(one, t) for t in tickers]):
-            t, ch, err, mm = f.result()
-            if ch:
-                out[t] = ch
-                miss[t] = [str(x.date()) for x in (mm or [])]
-            else:
-                failed.append([t, err or "체인 없음"])
-    return out, failed, miss
+    for n in range(len(waits) + 1):
+        left = [t for t in tickers if t not in out]
+        if n:
+            w = waits[n - 1]
+            if not left or time.time() - t0 + w > budget:
+                break
+            log(f"  옵션 다시 받기 {n}/{len(waits)} — {len(left)}종목 · {w}초 기다림({why.get(left[0])})")
+            sleep(w)
+            fresh_token()
+            run["bad"] = 0
+        with ThreadPoolExecutor(4 if not n else 2) as ex:
+            for f in as_completed([ex.submit(one, t) for t in left]):
+                t, ch, err, mm = f.result()
+                if ch:
+                    out[t] = ch
+                    miss[t] = [str(x.date()) for x in (mm or [])]
+                    why.pop(t, None)
+                else:
+                    why[t] = err or "체인 없음"
+        few = len(tickers) - len(out)
+        if not few or (n and few <= len(tickers) * 0.1 and not any("429" in x or "멈춤" in x for x in why.values())):
+            break                        # 다 받았거나, 한 번 더 물어도 몇 종목만 비어 있으면 그 종목 문제다
+    return out, [[t, why[t]] for t in tickers if t in why], miss
+
+def options_ok(n_ok, n, failed):
+    """새 자료로 인정할 수 없으면 OptionsFail — 0건·절반 미만은 성공이 아니다."""
+    if n_ok >= max(1, math.ceil(n * OPT_MIN)):
+        return
+    lim = any("429" in str(x[1]) or "멈춤" in str(x[1]) for x in failed)
+    why = "limit" if lim else ("few" if n_ok else "empty")
+    raise OptionsFail(why, f"옵션 {n_ok}/{n}종목만 받음 · {(failed or [['', '']])[0][1]}", n_ok, n)
+
+def md(d):
+    return f"{int(str(d)[5:7])}.{int(str(d)[8:10])}"
+
+def keep_options(repo, session, e):
+    """직전 정상 옵션 자료를 그대로 두고, 어느 날 갱신이 왜 실패했는지만 적는다. 기준일(meta.session)은 바꾸지 않아 다음 실행이 다시 받는다."""
+    prev = jload(os.path.join(repo, "backtest", "option_daily.json"), None)
+    if not prev or not (prev.get("meta") or {}).get("session"):
+        return None
+    m, old = prev["meta"], (prev["meta"].get("fail") or {})
+    why = getattr(e, "why", "error")
+    m["fail"] = {"session": session, "why": why, "n_ok": getattr(e, "n_ok", 0), "n": getattr(e, "n", 0),
+                 "tries": (old.get("tries") or 0) + 1 if old.get("session") == session else 1,
+                 "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    txt = {"limit": "야후 요청 한도", "empty": "빈 응답", "few": "받은 종목 부족", "open": "다음 장이 열림"}.get(why, "수집 오류")
+    m["stale"] = f"{md(session)} 갱신 실패({txt}) — {md(m['session'])} 자료를 보여 줘요"
+    return prev
+
+def recover_state(prev_opt, prev_cx, asof, now=None):
+    """'' 처음 도는 날 · 'recover' 옵션만 빠져 있어 다시 받을 차례 · 'wait' 방금 실패해 아직 이르다."""
+    m = prev_opt.get("meta") or {}
+    if not m.get("session") or m["session"] >= asof or prev_cx.get("asof") != asof or (m.get("fail") or {}).get("session") != asof:
+        return ""
+    try:
+        at = dt.datetime.strptime(m["fail"]["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        return "wait" if ((now or dt.datetime.now(dt.timezone.utc)) - at).total_seconds() < OPT_GAP else "recover"
+    except Exception:
+        return "recover"
 
 def quote_quality(chains, S, asof, r):
     """현재가 ±20% 계약만 센다: 호가 사용·체결가 사용·둘 다 없음(장외 호가 공백/오래된 체결)·IV 역산 실패·비정상 IV."""
@@ -465,6 +557,8 @@ def run_options(repo, px, asof, sess_all, rank_hist, reps, synthetic=False):
         chains, failed = OX.fetch_options([t for t in tickers if t in spot], target, spot, synthetic=True)
         miss = {}
     else:
+        if intraday:
+            raise OptionsFail("open", "다음 장이 열려 지난 거래일 마감 옵션을 받을 수 없음", 0, len(tickers))
         chains, failed, miss = fetch_chains([t for t in tickers if t in spot], asof, monthlies)
     per = {}
     for t, ch in chains.items():
@@ -482,6 +576,8 @@ def run_options(repo, px, asof, sess_all, rank_hist, reps, synthetic=False):
         except Exception as e:
             failed.append([t, f"계산 실패: {str(e)[:60]}"])
     log(f"  옵션 계산 {len(per)}종목 · 실패 {len(failed)}")
+    if not synthetic:
+        options_ok(len(per), len(tickers), failed)
     rows = theme_opt_rows(m, per)
     ok = {k: v for k, v in rows.items() if v}
     hist = load_opt_history(repo, str(asof.date()))
@@ -2100,7 +2196,9 @@ def merge_src_status(econ, geo, px_n, px_want, opt):
             m = opt["meta"]
             if not m.get("stale"):
                 ok.append(f"옵션 {m.get('n_ok')}/{m.get('n_tickers')}종목")
-            if m.get("failed"):
+            if m.get("fail"):
+                fl.append(f"옵션 {md(m['fail']['session'])} 갱신 실패")
+            elif m.get("failed"):
                 fl.append(f"옵션 실패 {len(m['failed'])}종목")
         S["yahoo"].update(ok=ok, fail=fl, status=src_status("yahoo", ok, fl))
 
@@ -2199,7 +2297,7 @@ def lite_summary(opt, econ, cross, summ=None):
         rk = opt.get("rank") or {}
         st = rk.get("strong") or {}
         spy = (opt.get("index") or {}).get("SPY")
-        o_l = {"meta": pick(opt.get("meta") or {}, ("session", "oi_asof", "intraday", "stale", "fetched_et")),
+        o_l = {"meta": pick(opt.get("meta") or {}, ("session", "oi_asof", "intraday", "stale", "fail", "fetched_et")),
                "rank": {"strong": {**pick(st, ("title", "status", "note", "top")),
                                    "rows": [pick(r, ("key", "name", "rank", "prev", "val", "rep")) for r in (st.get("rows") or [])[:5]]},
                         # 2026-12-16 3단계 — ① 초보자 보기의 '볼 것·위험' 줄(이름 3개씩)
@@ -2261,8 +2359,8 @@ def main():
         return 0
     synth = a.selftest
     parts = set(a.parts.split(","))
+    global NO_GDELT
     if a.supplement:
-        global NO_GDELT
         NO_GDELT = True
         parts.discard("options")             # 옵션 사슬은 그날 마감 직후 한 번만 찍는다 — 나중에 다시 받으면 다른 시점 자료가 섞인다
     os.makedirs(os.path.join(out, "option_history"), exist_ok=True)
@@ -2276,6 +2374,19 @@ def main():
         log("같은 거래일 자료가 이미 있다 — 건너뜀(--force로 다시 실행)")
         print("SKIP_DUPLICATE")
         return 0
+    recover = False
+    if not a.force and not a.supplement and not synth and "options" in parts:
+        st = recover_state(prev_opt, jload(os.path.join(repo, "backtest", "cross_analysis.json"), {}) or {}, str(asof.date()))
+        n_ = now_et()
+        if st and pd.Timestamp(n_.date()) in set(sess_all) and asof < pd.Timestamp(n_.date()) and n_.time() >= dt.time(9, 30):
+            st = "open"                      # 장중 호가가 지난 거래일 자료에 섞이지 않게 한다
+        if st in ("wait", "open"):
+            log("옵션 자동 복구 — " + ("방금 실패해 다음 실행에서 다시 받음" if st == "wait" else "다음 장이 열려 지난 거래일 옵션은 받지 않음"))
+            print("SKIP_RECOVER")
+            return 0
+        if st == "recover":
+            log("옵션 자동 복구 — 빠진 옵션 자료를 다시 받음(뉴스 보도량은 저장분 그대로)")
+            recover = NO_GDELT = True
     rank_hist = jload(os.path.join(repo, "backtest", "econ_rank_history.json"), {}) or {}
     reps, site = theme_reps(repo)
     kr_groups = kr_universe(repo)
@@ -2284,7 +2395,7 @@ def main():
     log(f"가격 {len(tickers)}종목 내려받기")
     px = OX.fetch_prices(tickers, "2015-01-01", synthetic=synth, sess=sess)
     # 보완 실행은 국장도 기준 거래일까지만 쓴다 — 늦게 돌면 국장이 하루 더 진행돼 있어 날짜가 섞인다
-    px = {t: d.loc[:asof] if (a.supplement or not is_kr(t)) else d for t, d in px.items()}
+    px = {t: d.loc[:asof] if (a.supplement or recover or not is_kr(t)) else d for t, d in px.items()}
     C = closes(px)
     log(f"  가격 {len(px)}/{len(tickers)}종목")
     opt = econ = geo = cross = None
@@ -2294,7 +2405,8 @@ def main():
             jsave(opt_history_path(out, str(asof.date())), snap)
         except Exception as e:
             fail("options", e)
-            opt = keep_prev(repo, "option_daily.json", str(e))
+            opt = keep_options(repo, str(asof.date()), e)
+            print(f"::error::옵션 자료 수집 실패 — 새 자료로 저장하지 않음({str(e)[:120]})")
     elif a.supplement and prev_opt.get("meta", {}).get("session") == str(asof.date()):
         opt = prev_opt                       # 교차 비교에는 저장된 그날 옵션 자료를 그대로 쓴다(다시 저장하지 않는다)
     Z, raw_e = {}, {}
@@ -2320,7 +2432,7 @@ def main():
             cross["kr"] = run_cross_kr(tech, (econ or {}).get("kr", {}).get("detail"), kr_groups)
             # 같은 거래일을 다시 돌면 파일이 이미 있으므로 거래일 집합으로 센다(연·월 폴더 포함)
             days = {os.path.basename(f)[:10] for f in opt_history_files(repo)}
-            if opt:
+            if opt and (opt.get("meta") or {}).get("session") == str(asof.date()):      # 직전 자료로 대신한 날은 세지 않는다
                 days.add(str(asof.date()))
             n_opt = len(days)
             val = run_validation(C, tech, Z, asof, n_opt, [t["key"] for t in THEMES])

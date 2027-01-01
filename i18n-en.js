@@ -32,7 +32,7 @@
     'TIGER 미국우주테크': 'TIGER US Space Tech', '록히드마틴': 'Lockheed Martin', '액손': 'Axon', '미국주택건설 ETF': 'US Homebuilders ETF',
     '주택건설 3x': 'Homebuilders 3x', '민주당 의원 거래 ETF': 'Democratic Congress Trades ETF', '공화당 의원 거래 ETF': 'Republican Congress Trades ETF',
     '공화당 후원기업 ETF': 'Republican-backed Companies ETF', '메타': 'Meta', '애플': 'Apple', '구글': 'Google', '아마존': 'Amazon',
-    'FANG·혁신기술 3x': 'FANG·Innovation 3x', '한국 3x': 'Korea 3x', '코스피': 'KOSPI', '코스닥': 'KOSDAQ', '삼성전자': 'Samsung Electronics',
+    'FANG·혁신기술 3x': 'FANG·Innovation 3x', '한국 3x': 'Korea 3x', 'KODEX 코스닥150': 'KODEX KOSDAQ 150', '코스피': 'KOSPI', '코스닥': 'KOSDAQ', '삼성전자': 'Samsung Electronics',
     '삼성전자우': 'Samsung Electronics (pref.)', 'DB하이텍': 'DB HiTek', '한미반도체': 'Hanmi Semiconductor', '주성엔지니어링': 'Jusung Engineering',
     '예스티': 'YEST', '유니테스트': 'UniTest', '하나마이크론': 'Hana Micron', 'SFA반도체': 'SFA Semicon', '원익IPS': 'Wonik IPS',
     '삼성SDI': 'Samsung SDI', '포스코퓨처엠': 'POSCO Future M', '성일하이텍': 'Sungeel HiTech', '효성중공업': 'Hyosung Heavy Industries',

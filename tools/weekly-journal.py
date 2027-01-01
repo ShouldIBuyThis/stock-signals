@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UTC, KST = dt.timezone.utc, dt.timezone(dt.timedelta(hours=9))
 FILES = {"news": "backtest/market_banner.json", "opt": "backtest/option_daily.json", "econ": "backtest/alternative_data.json", "env": "backtest/theme_env.json",
          "fg": "backtest/fear_greed.json", "liq": "backtest/liquidity.json"}
-PX = {"SPY": "SPY", "KOSPI": "069500.KS"}                    # 코스피는 사이트와 같은 KODEX 200, S&P500은 SPY, 나스닥100은 QQQ 종가
+PX = {"SPY": "SPY", "KOSPI": "069500.KS"}                    # 한국은 KODEX 200(코스피200을 따라가는 ETF · 저장 키 이름만 KOSPI), S&P500은 SPY, 나스닥100은 QQQ 종가
 DAYS = "월화수목금토일"
 FLOW = {"안정": ["안정", "Calm"], "중립": ["보통", "Neutral"], "불안": ["불안", "Uneasy"]}
 

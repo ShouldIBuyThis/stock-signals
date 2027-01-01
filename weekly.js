@@ -47,7 +47,7 @@
   let WBP = null; const VQ = ((document.currentScript || {}).src || "").split("?")[1] || "";
   const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = new Promise(r => { const s = document.createElement("script"); s.src = "weekly-brief.js" + (VQ ? "?" + VQ : ""); s.onload = () => r(); s.onerror = () => { WBP = null; s.remove(); r(); }; document.head.appendChild(s); }));
   const NAME = () => K("지금이니 주간 브리핑", "Weekly Briefing");
-  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d)]); return ST.iss[i.id]; };
+  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("upd", "updates.json", d => ST.upd = d)]); return ST.iss[i.id]; };
 
   /* 다음 발행 시각 = 다가오는 토요일 오전 9시(한국시간) */
   function sat(prev) {
@@ -57,8 +57,10 @@
     return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + add));
   }
   const iso = d => d.toISOString().slice(0, 10);
-  const lastId = () => "wr-" + iso(sat(true));
-  const nextTxt = () => { const d = sat(false); return K(`${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(토) 오전 9시`, `Sat ${d.getUTCMonth() + 1}/${d.getUTCDate()}, 9:00 a.m. KST`); };
+  /* 휴장 주에는 더 일찍 나온다 — 발행 도구가 목록에 적어 둔 다음 예정 시각이 있으면 그것을 쓴다 */
+  const nx = () => { const n = (ST.idx || {}).next; return n && Date.parse(n.at) > Date.now() ? n : null; };
+  const lastId = () => { const L = nx() && issues(); return L && L[0] ? L[0].id : "wr-" + iso(sat(true)); };
+  const nextTxt = () => { const n = nx(), d = n ? new Date(Date.parse(n.at) + 9 * 36e5) : sat(false), w = d.getUTCDay(), h = n ? d.getUTCHours() : 9; if (n) return K(`${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[w]}) ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시`, `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][w]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}, ${h % 12 || 12}:00 ${h < 12 ? "a.m." : "p.m."} KST`); return K(`${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(토) 오전 9시`, `Sat ${d.getUTCMonth() + 1}/${d.getUTCDate()}, 9:00 a.m. KST`); };
 
   const nameOf = (I, k) => ((I && I.names) || {})[k] || ((ST.rk || {}).names || {})[k] || k;
   const fill = s => esc(s).replace(/\{\{(.+?)\}\}/g, (_, n) => `<span>${n}</span>`);
@@ -85,7 +87,7 @@
   function weeksOf(I, type) {                                            /* 이 발행본까지의 주차 — 발행본 자신은 발행본 파일의 순위를 쓴다 */
     const W = ((ST.rk || {}).weeks || []).filter(w => w.id < I.id).map(w => ({ id: w.id, asof: w.asof, r: (w.r || {})[type] || null, cut: (w.cut || {})[type] || 0 }));
     const T = (I.types || {})[type];
-    return W.concat([{ id: I.id, asof: I.asof, r: T ? (T.order || []).map(x => x[0]) : null, cut: 0 }]);
+    return W.concat([{ id: I.id, asof: I.asof, r: T && !T.miss ? (T.order || []).map(x => x[0]) : null, cut: 0 }]);
   }
   /* 순위 숫자 · 0 = 저장된 목록 밖 · null = 그 주 기록 없음 */
   const rankIn = (w, k) => { if (!w || !w.r) return null; const i = w.r.indexOf(k); return i >= 0 ? i + 1 : 0; };
@@ -154,8 +156,21 @@
     const tb = L => L.map(t => [t, tn(t), "type"]);
     return `<p class="wr-gl">${mark("ai", I)}<span>${K("과거 검증 기준을 넘은 모델", "Cleared our past-data test")}</span></p>${seg(V.type, tb(["ai"]), "ty one")}<p class="wr-gl">${mark("up", I)}<span>${K("아직 검증 전이라 참고만 하세요", "Not validated yet. For reference")}</span></p>${seg(V.type, tb(TYPES.slice(1)), "ty five")}
       <div class="wr-ct"><p class="wr-d">${T ? `${K(esc(T.desc), TD[V.type][1])} ${/통과|관찰용/.test(T.status) ? "" : `<small>${EN() ? SE[T.status] || "" : esc(T.status)}</small>`}` : ""}</p>${pr.o.length ? seg(per, PO.map(n => [n, K(PN[n][0], PN[n][1]), "per", !pr.o.includes(n)]), "sm") : ""}</div>
-      ${rows.length ? `<div class="wr-c">${chart(I, V.type, per, V.sel, vw(root))}</div>${cap}` : `<p class="wr-none">${K("이번 주에는 이 유형의 자료가 없어요.", "No data for this type this week.")}</p>`}${saved}`;
+      ${T && T.miss ? `<p class="wr-t"><b>${K("이번 주 미갱신", "Not updated this week")}</b> ${K(`${mdS(T.stale)} 기준 순위예요`, `Ranks as of ${mdS(T.stale)}`)}</p><ul class="wr-sum">${rows.map(x => `<li><b>${x.r}</b><span>${esc(nameOf(I, x.k))}</span></li>`).join("")}</ul>` : rows.length ? `<div class="wr-c">${chart(I, V.type, per, V.sel, vw(root))}</div>${cap}` : `<p class="wr-none">${K("이번 주에는 이 유형의 자료가 없어요.", "No data for this type this week.")}</p>`}${saved}`;
   }
+  /* 이번 주에 들어오지 않은 자료 — 항목 이름과 마지막 정상 자료의 날짜만 적는다 */
+  const MN = { px: ["주가", "Prices"], kr: ["한국 종가", "Korea closes"], news: ["뉴스 보도량", "News counts"], opt: ["옵션 수급", "Options"], cross: ["교차 신호표", "Cross table"], ai: ["AI 종합 예측", "AI composite"], liq: ["유동성 선행", "Liquidity lead"], econ: ["실물경제 선행", "Economy lead"], up: ["기술적 상승 주도", "Technical leaders"], reb: ["기술적 반등", "Technical rebound"], lab: ["모의주문 연구", "Paper-order study"], brief: ["시장 일지", "Market diary"] };
+  const old = d => d ? K(`${mdS(d)} 자료`, `data of ${mdS(d)}`) : K("자료 없음", "no data");
+  const missTxt = I => Object.entries(I.miss || {}).map(([k, d]) => `${K((MN[k] || [k])[0], (MN[k] || [k, k])[1])} <small>${old(d)}</small>`).join(" · ");
+  const missBox = I => missTxt(I) ? `<p class="wr-t"><b>${K("미갱신", "Not updated")}</b> ${missTxt(I)}</p>` : "";
+  const early = I => !!(I.sched || {}).early;
+  const hdTag = I => ` · ${K(`${mdS(I.asof)} 미국장 마감 기준`, `US close ${mdS(I.asof)}`)}${early(I) ? ` · <b>${K("조기 발행", "Early issue")}</b>` : ""}`;
+  /* 조기 발행 뒤 주말까지 나온 뉴스 — 발행본은 그대로 두고 따로 저장한 updates.json만 보여 준다 */
+  const after = I => {
+    const L = ((ST.upd || {}).items || {})[I.id] || []; if (!L.length) return "";
+    const one = (t, n) => { if (!n) return ""; const u = /^https?:\/\//.test(n.url || "") ? n.url : "", nm = EN() ? `<span data-noi18n>${esc(/[가-힣]/.test(n.t || "") ? "(Korean headline)" : n.t || "—")}</span>` : `<span>${esc(n.n)}</span>`; return `<br><small>${t}</small> ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${nm}</a>` : nm}${ok(n.x) ? ` <b>${n.x}${K("배", "x")}</b>` : ""}`; };
+    return `<div class="wr-af"><h4 class="wr-h4">${K("발행 뒤 소식", "Since this issue")}</h4><ul class="wr-sum">${L.map(x => `<li><b>${esc(mdS(x.d))}</b><span>${[one(K("시장 뉴스", "Market"), (x.m || [])[0]), one(K("국제 정세", "World"), (x.g || [])[0])].join("").replace(/^<br>/, "")}</span></li>`).join("")}</ul><p class="wr-t">${K("보도량 1위 뉴스예요. 발행한 리포트는 고치지 않고 따로 적어요.", "Most covered stories. The issue itself is not changed.")}</p></div>`;
+  };
   /* 검증 통과 / 관찰용 — 발행본에 적힌 상태 그대로 둘로만 나눈다 */
   const mark = (t, I) => { const p = (((I || {}).types || {})[t] || { status: t === "ai" ? "검증 통과" : "" }).status === "검증 통과"; return `<em class="wr-b${p ? " p" : ""}">${p ? K("검증 통과", "Validated") : K("관찰용", "Watch only")}</em>`; };
   /* 관련 종목 단추 — 누르면 전체순위의 그 종목 카드로 간다. 우리 목록에 없는 종목은 글자로만 */
@@ -166,13 +181,13 @@
 
   /* ── 맨 위 요약 카드 — 1위와 정식 픽을 나란히. 발행본에 저장된 값만 쓴다 ── */
   function topBox(I, V) {
-    const s = I.signal || {}, lv = s.live || {}, r = topOf(I, "ai")[0]; if (!r) return "";
+    const s = I.signal || {}, lv = s.live || {}, r = topOf(I, "ai")[0]; if (!r || s.na) return missBox(I);
     const W = weeksOf(I, "ai"), pv = rankIn(W[W.length - 2], r.k), has = ok(s.s1) && ok(s.thr), mx = has ? Math.max(s.s1, s.thr) * 1.18 : 1, f3 = v => v.toFixed(3), nm = L => L.map(k => `<span>${esc(nameOf(I, k))}</span>`).join(", "), row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
     return `<section class="wr-top" aria-label="${K("이번 주 한눈에", "This week at a glance")}"><div class="wr-tw">
       <div><small>${K("AI 종합 예측 1위", "AI composite No. 1")}</small><b>${dotK(r.k)}<span>${esc(nameOf(I, r.k))}</span></b><p>${esc(moveTxt(pv, r.r, W[W.length - 2]))}</p></div>
       <div><small>${K("이번 주 정식 픽", "Official pick")}</small><b class="${s.sig ? "" : "no"}">${s.sig ? nm(s.picks || []) : K("관망", "None")}</b><p>${s.sig ? K("선정 기준을 넘었어요", "Cleared the bar") : K("이번 주는 쉬어가요", "Sitting out this week")}</p></div></div>
       ${has ? `<div class="wr-th"><p><span>${K("선정 기준", "Selection bar")}</span><b class="${s.sig ? "y" : "n"}">${s.sig ? K("충족", "Met") : K("미충족", "Not met")}</b></p><div class="wr-br" role="img" aria-label="${K(`1위 점수 ${f3(s.s1)}, 기준 ${f3(s.thr)}`, `Top score ${f3(s.s1)}, bar ${f3(s.thr)}`)}"><i style="width:${(s.s1 / mx * 100).toFixed(1)}%"></i><svg style="left:${(s.thr / mx * 100).toFixed(1)}%" width="3" height="16" aria-hidden="true"><rect width="3" height="16" rx="1.5"/></svg></div><p class="s"><span>${K("1위 점수", "Top score")} ${f3(s.s1)}</span><span>${K("기준", "Bar")} ${f3(s.thr)}</span></p></div>` : ""}
-      <dl class="wr-dl">${row(K("최근 실제 픽", "Latest live pick"), lv.last ? `${ymd(lv.last.asof)} · ${nm(lv.last.picks)}` : K(`아직 없음${lv.from ? ` <small>${md(lv.from)}부터 ${lv.weeks}주째 확인</small>` : ""}`, `None yet${lv.from ? ` <small>${lv.weeks} weeks since ${md(lv.from)}</small>` : ""}`))}${s.test_last ? row(K("과거 검증 속 신호", "Last in past test"), `${ymd(s.test_last)} <small>${K("실제 픽이 아니에요", "not a live pick")}</small>`) : ""}</dl>
+      <dl class="wr-dl">${row(K("최근 실제 픽", "Latest live pick"), lv.last ? `${ymd(lv.last.asof)} · ${nm(lv.last.picks)}` : K(`아직 없음${lv.from ? ` <small>${md(lv.from)}부터 ${lv.weeks}주째 확인</small>` : ""}`, `None yet${lv.from ? ` <small>${lv.weeks} weeks since ${md(lv.from)}</small>` : ""}`))}${s.test_last ? row(K("과거 검증 속 신호", "Last in past test"), `${ymd(s.test_last)} <small>${K("실제 픽이 아니에요", "not a live pick")}</small>`) : ""}</dl>${missBox(I)}
       ${foldX(V, "rule", s.sig ? K("어떻게 픽이 됐나요?", "Why is this a pick?") : K("1위인데 왜 픽이 아닌가요?", "No. 1, but why no pick?"), "", () => ruleBox(I))}</section>`;
   }
   function ruleBox(I) {
@@ -226,6 +241,7 @@
     return `${I.brief && window.WB ? `<p class="wr-t">${K("서로 다른 근거로 하나씩 골랐어요", "One per kind of evidence")}</p>` : `<h4 class="wr-h4">${K("핵심 테마 비교", "Key themes compared")}<small>${K("서로 다른 근거로 하나씩 골랐어요", "One per kind of evidence")}</small></h4>`}<ul class="wr-cmp n${C.length}">${C.map(li).join("")}</ul>`;
   }
   function crossBox(I, V) {
+    if (!(I.cross || []).length) return `<p class="wr-none">${K("이번 주에는 갱신되지 않았어요.", "Not updated this week.")}</p>`;
     const all = I.cross || [], CK = ["tech", "opt", "econ", "liq", "ai"], n = V.open.xall ? all.length : 10, cl = { s: "s", g: "g", m: "", w: "w" };
     const cell = c => c ? `<td class="${cl[c[2]] || ""}">${c[0]}${c[2] === "w" ? `<small>${K("약함", "weak")}</small>` : ""}</td>` : `<td class="z">—</td>`;
     return `<div class="wr-xw"><table class="wr-x"><thead><tr><th scope="col">${K("테마", "Theme")}</th>${CK.map(c => `<th scope="col">${c === "econ" ? K("실물", "Econ") : c === "liq" && EN() ? "Liq." : c === "tech" && EN() ? "Tech" : c === "opt" && EN() ? "Opt." : K(CN[c][0], CN[c][1])}</th>`).join("")}</tr></thead><tbody>${all.slice(0, n).map(r => `<tr><th scope="row">${(I.reps || {})[r.k] ? `<button type="button" data-wr="xk:${esc(r.k)}" aria-expanded="${V.open.xk === r.k}"><span>${esc(nameOf(I, r.k))}</span></button>` : `<span>${esc(nameOf(I, r.k))}</span>`}${(r.hit || []).length > 1 ? `<em>${K(`${r.hit.length}개 지표 동시 강세`, `Strong in ${r.hit.length}`)}</em>` : ""}</th>${CK.map(c => cell(r[c])).join("")}</tr>${V.open.xk === r.k && (I.reps || {})[r.k] ? `<tr class="xk"><td colspan="6">${chips(I.reps[r.k])}</td></tr>` : ""}`).join("")}</tbody></table></div>
@@ -258,9 +274,9 @@
 
   function basisBox(I) {
     const s = I.signal || {}, lv = s.live || {}, fx = ((ST.fix || {}).fixes || []).filter(f => f.id === I.id), row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
-    return `<dl class="wr-dl">${row(K("기준일", "As of"), K(`${md(I.asof)} 미국장 마감`, `US close, ${md(I.asof)}`))}${row(K("발행", "Published"), esc(String(I.publish_at).slice(0, 16).replace("T", " ")) + K(" (한국시간)", " KST"))}
+    return `<dl class="wr-dl">${row(K("기준일", "As of"), K(`${md(I.asof)} 미국장 마감`, `US close, ${md(I.asof)}`))}${row(K("발행", "Published"), esc(String(I.publish_at).slice(0, 16).replace("T", " ")) + K(" (한국시간)", " KST") + (early(I) ? `<br><small>${K("한국·미국 그 주 거래가 먼저 끝나 토요일보다 일찍 냈어요", "Both markets finished the week early")}</small>` : ""))}${missTxt(I) ? row(K("미갱신", "Not updated"), missTxt(I)) : ""}
       ${row(K("AI 모델", "AI model"), `${K("AI 종합 분석", "AI composite")} <small>${esc(s.version || "")}</small>`)}
-      ${row(K("정식 신호", "Official signal"), s.sig ? K(`발생 — ${(s.picks || []).map(k => esc(nameOf(I, k))).join(", ")}`, `On — ${(s.picks || []).map(k => `<span>${esc(nameOf(I, k))}</span>`).join(", ")}`) : K(`없음 — 1위 점수 ${ok(s.s1) ? s.s1.toFixed(3) : "—"}, 기준 ${ok(s.thr) ? s.thr.toFixed(3) : "—"}`, `None — top score ${ok(s.s1) ? s.s1.toFixed(3) : "—"}, threshold ${ok(s.thr) ? s.thr.toFixed(3) : "—"}`) + `<br><small>${K("점수는 테마끼리 비교하는 값이에요. 수익률이나 확률이 아니에요.", "The score only compares themes. It is not a return or a probability.")}</small>`)}
+      ${row(K("정식 신호", "Official signal"), s.na ? K("이번 주 미갱신", "Not updated this week") : s.sig ? K(`발생 — ${(s.picks || []).map(k => esc(nameOf(I, k))).join(", ")}`, `On — ${(s.picks || []).map(k => `<span>${esc(nameOf(I, k))}</span>`).join(", ")}`) : K(`없음 — 1위 점수 ${ok(s.s1) ? s.s1.toFixed(3) : "—"}, 기준 ${ok(s.thr) ? s.thr.toFixed(3) : "—"}`, `None — top score ${ok(s.s1) ? s.s1.toFixed(3) : "—"}, threshold ${ok(s.thr) ? s.thr.toFixed(3) : "—"}`) + `<br><small>${K("점수는 테마끼리 비교하는 값이에요. 수익률이나 확률이 아니에요.", "The score only compares themes. It is not a return or a probability.")}</small>`)}
       ${row(K("실제 운영 신호", "Live signals"), K(`${lv.n || 0}회 (${md(lv.from)}부터)`, `${lv.n || 0} (since ${md(lv.from)})`))}
       ${row(K("결과 확인", "Outcome"), K("‘실제 성과 추적’에서 매주 갱신하고, 60거래일이 지나면 확정해 더 바꾸지 않아요.", "Updated weekly under “Actual results” and fixed for good after 60 sessions."))}</dl>
       ${fx.length ? `<h4 class="wr-h4">${K("정정 이력", "Corrections")}</h4><ul class="wr-sum">${fx.map(f => `<li><b>${esc(mdS(f.at))}</b><span>${esc(K(f.t, f.e || f.t))}</span></li>`).join("")}</ul>` : ""}
@@ -272,16 +288,16 @@
     const wait = root === "sec" && latest && I.id < lastId() ? `<p class="wr-t">${K("이번 주 리포트는 자료를 확인하는 중이라 아직 발행 전이에요. 지난 리포트를 보여드려요.", "This week’s issue is not out yet. Showing the previous one.")}</p>` : "";
     const FX = [foldX(V, "x", K("교차 신호표", "Cross-signal table"), K("여러 지표가 함께 강한 테마", "Themes strong on several gauges"), () => crossBox(I, V)), foldX(V, "perf", K("실제 성과 추적", "Actual results"), (p => p ? stTxt(p) : K("거래 전", "not started"))(perfOf(I.id)), () => trackBox(I, V)), foldX(V, "sim", K("투자금 나눠 보기", "Split an amount"), K("설명용 시뮬레이션", "Illustration only"), () => simBox(I)), foldX(V, "why", K("이 리포트의 근거", "How this was made"), K("기준일 · 모델 · 결과 확인", "Dates, model, outcome"), () => basisBox(I))].join("");
     const bt = `<div class="wr-bt"><button type="button" data-wr="arch">${K("지난 리포트 보기", "Past reports")}</button><button type="button" data-wr="png">${K("이미지로 저장", "Save as image")}</button></div>`;
-    if (I.brief && window.WB) return window.WB.body(I, V, root, { topBox, rankBox, sumBox, cmpBox, folds: () => FX, buttons: bt, wait, lab });
-    return `<p class="wr-hd"><b>${esc(lab(I.label))}</b> · ${K(`${md(I.asof)} 미국장 마감 기준`, `US close ${md(I.asof)}`)}</p><h3 class="wr-hl">${say(I.head || { t: "", e: "" })}</h3>${wait}${topBox(I, V)}
+    if (I.brief && window.WB) return window.WB.body(I, V, root, { topBox, rankBox, sumBox, cmpBox, folds: () => FX, buttons: bt, wait, lab, hdTag, missBox, after });
+    return `<p class="wr-hd"><b>${esc(lab(I.label))}</b>${hdTag(I)}</p><h3 class="wr-hl">${say(I.head || { t: "", e: "" })}</h3>${wait}${topBox(I, V)}
       <div class="wr-g"><div>${rankBox(I, V, root)}</div><div>${sumBox(I, V)}</div></div>${cmpBox(I)}
-      <div class="wr-fs">${FX}</div>${bt}`;
+      ${after(I)}<div class="wr-fs">${FX}</div>${bt}`;
   }
 
   /* ── 옵션·경제 초보자 화면 구간 ── */
   function section() {
     css();
-    const L = issues(), id = L[0] && L[0].id, I = id && ST.iss[id], hd = `<h3 class="oe-h">${NAME()}<small>${K("매주 토요일 오전 9시 발행", "Every Saturday, 9:00 a.m. KST")}</small></h3>`;
+    const L = issues(), id = L[0] && L[0].id, I = id && ST.iss[id], hd = `<h3 class="oe-h">${NAME()}<small>${K("토요일 오전 9시 발행 · 휴장 주는 더 일찍", "Saturdays 9:00 a.m. KST, earlier in holiday weeks")}</small></h3>`;
     let b;
     if (I && ST.rk) b = body(I, ST.sec, "sec");
     else if (ST.st.idx === "err" || (id && (ST.st[id] === "err" || ST.st.rk === "err"))) b = `<p class="wr-none">${K("주간 리포트를 불러오지 못했어요.", "Could not load the report.")} <button type="button" class="wr-lk" data-wr="retry">${K("다시 불러오기", "Retry")}</button></p>`;
@@ -561,7 +577,7 @@ html[data-theme="dark"] .wr{--w1:var(--ink);--w2:var(--muted);--w3:#8490a4;--wd:
 .wr-bump .lb{cursor:pointer}.wr-bump .lb rect{fill:transparent}.wr-bump .lb .nm{font-size:14.5px;font-weight:600;fill:var(--w1);letter-spacing:-.03em}.wr-bump .lb .pv{font-size:12.5px;fill:var(--w2)}.wr-bump .lb .up{fill:var(--up,#e5484d);font-weight:600}.wr-bump .lb .dn{fill:var(--down,#3b82f6);font-weight:600}
 .wr-bump.has .ln:not(.on){opacity:.18}.wr-bump.has .lb:not(.on){opacity:.45}.wr-bump.has .ln.on path{stroke-width:3.4}.wr-bump .lb:focus-visible{outline:none}.wr-bump .lb:focus-visible rect{stroke:var(--wp);stroke-width:2;rx:6}
 .wr-cap{font-size:14px;line-height:1.6;background:var(--ws);border-radius:12px;padding:11px 13px;margin-top:6px!important}.wr-cap b{font-weight:600}.wr-cap small{font-size:13px;color:var(--w2)}.wr-cap i,.wr-cmp h5 i,.wr-do li i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--l);margin-right:6px}html[data-theme="dark"] :is(.wr-cap,.wr-cmp h5,.wr-do li) i{background:var(--d)}
-.wr-hint{font-size:13px;color:var(--w3);margin-top:4px!important}.wr-t{font-size:13px;line-height:1.6;color:var(--w2);margin-top:8px!important}.wr-none{font-size:14.5px;color:var(--w2);padding:6px 0}.wr-lk{border:0;background:none;padding:10px 4px;margin:-10px 0;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.wr-af{margin-top:20px}.wr-af a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--w3)}.wr-hint{font-size:13px;color:var(--w3);margin-top:4px!important}.wr-t{font-size:13px;line-height:1.6;color:var(--w2);margin-top:8px!important}.wr-none{font-size:14.5px;color:var(--w2);padding:6px 0}.wr-lk{border:0;background:none;padding:10px 4px;margin:-10px 0;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .wr-h4{font-size:16px;font-weight:650;margin:26px 0 8px;letter-spacing:-.03em}.wr-h4 small{font-size:13px;font-weight:400;color:var(--w2);margin-left:7px}
 .wr-sum{list-style:none;margin:0;padding:0}.wr-sum li{padding:9px 0;font-size:15px;line-height:1.6}.wr-sum li+li{border-top:1px solid var(--wd)}.wr-sum li>b{display:block;font-size:13px;font-weight:600;color:var(--w2)}
 .wr-f{border-top:1px solid var(--wd)}.wr-f>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:50px;cursor:pointer;font-size:15px}.wr-f>summary::-webkit-details-marker{display:none}.wr-f>summary b{font-weight:600;flex:none}.wr-f>summary span{font-size:13px;color:var(--w2);min-width:0}.wr-f>summary::after{content:"";flex:none;width:7px;height:7px;margin:-3px 4px 0 auto;border:solid var(--w3);border-width:0 1.75px 1.75px 0;transform:rotate(45deg)}.wr-f[open]>summary::after{transform:rotate(-135deg);margin-top:4px}.wr-fb{padding:2px 0 16px}
