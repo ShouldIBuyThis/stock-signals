@@ -155,6 +155,7 @@ const CSS = `
 .nb-tabs [data-t=m]{order:2}.nb-tabs .tnsn-i{order:1;align-self:center;margin:1px 0 0 -9px;padding:0}.nb-tabs .tnsn-i::before{inset:-11px -5px}
 .nb-tabs button[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
 .nb-as{font-size:11px;white-space:nowrap}
+@container (max-width:300px){.nb-top{gap:4px}.nb-tabs{gap:10px}.nb-tabs button{letter-spacing:-.3px}.nb-as{letter-spacing:-.4px}}
 .nb-body{display:grid;padding-top:7px}
 .nb-pane{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:space-between}
 .nb-pane[inert]{visibility:hidden;opacity:0}
