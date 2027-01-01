@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=20"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=6" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=2" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=15" defer></script><script src="cart-ui.js?v=11" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=6" defer></script><script src="ai-data.js?v=10" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
+<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=2" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=16" defer></script><script src="cart-ui.js?v=11" defer></script><script src="peak-ui.js?v=2" defer></script><script src="brief-ui.js?v=6" defer></script><script src="ai-data.js?v=10" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
 html,body{overflow-x:hidden;max-width:100%}
@@ -168,11 +168,11 @@ html[data-theme="dark"] .mchip.bad{border-color:#5c2b2b}
 .widget-h .wt{font-size:13px;font-weight:800}
 .widget-h .ws{font-size:10.5px;color:var(--faint)}
 /* 카드 오른쪽 위 '전체보기'(2026-12-30) — 배경 없는 작은 글자 단추, 누르는 자리는 ::after로 넓힌다 */
-.fv-b{position:relative;flex:none;display:inline-flex;align-items:center;margin:-4px 0 -4px auto;padding:4px 0 4px 8px;border:0;background:none;color:#3565b0;font:inherit;font-size:12px;font-weight:600;line-height:1.4;letter-spacing:-.2px;white-space:nowrap;cursor:pointer}
+.fv-b{position:relative;flex:none;display:inline-flex;align-items:center;margin:-4px 0 -4px auto;padding:4px 0 4px 8px;border:0;background:none;color:#5f6b7a;font:inherit;font-size:13px;font-weight:500;line-height:1.4;letter-spacing:-.2px;white-space:nowrap;cursor:pointer}
 .fv-b::before{content:"";order:2;width:5px;height:5px;margin:0 1px 0 4px;border-right:1.5px solid;border-top:1.5px solid;transform:rotate(45deg)}
 .fv-b::after{content:"";position:absolute;inset:-8px -8px -8px 0}
 .fv-b:focus-visible{outline:2px solid #3565b0;outline-offset:2px;border-radius:6px}
-html[data-theme="dark"] .fv-b{color:#a9d4ff}
+html[data-theme="dark"] .fv-b{color:#b1bbca}
 .widget-h .ws{margin-left:auto}.widget-h .fv-b{margin-left:4px}.sb-gh:has(.fv-b){display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px}
 .wrow{display:flex;align-items:center;gap:9px;width:100%;padding:9px 13px;border-bottom:1px solid #f4f5f7;font-size:13px;text-align:left}
 .wrow:last-child{border-bottom:none}
