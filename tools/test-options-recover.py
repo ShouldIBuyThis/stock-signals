@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """옵션 받기 자동 복구 시험 — 가짜 응답으로만 돈다(외부 요청 없음 · 저장소는 읽기만).
    사용: (저장소 루트에서) python3 tools/test-options-recover.py
-   보는 것: 429 뒤 점점 길게 기다리기·토큰 새로 받기·오염된 토큰의 빈 응답·0건은 실패·일부만 받은 종목은 통째로 다시·정상 자료 보존과 기준일·다음 실행의 자동 복구."""
+   보는 것: 429 뒤 점점 길게 기다리기·토큰 새로 받기·전부 빈 응답·0건은 실패·일부만 받은 종목은 통째로 다시·정상 자료 보존과 기준일·다음 실행의 자동 복구."""
 import contextlib
 import datetime as dt
 import importlib.util
@@ -39,7 +39,7 @@ COL = dict(strike=[100.0], openInterest=[10], volume=[5], impliedVolatility=[.3]
 
 
 class Site:
-    """야후 흉내. token: good(정상) · poison(429 문구가 토큰으로 저장돼 모든 응답이 빔) · limit(요청마다 429). heal = 이 횟수만큼 토큰을 새로 받으면 풀린다."""
+    """야후 흉내. token: good(정상) · poison(토큰을 새로 받기 전까지 모든 응답이 빔 — 가정) · limit(요청마다 429). heal = 이 횟수만큼 토큰을 새로 받으면 풀린다."""
 
     def __init__(self, token="good", heal=1, empty=(), cut=None):
         self.token, self.heal, self.empty, self.cut = token, heal, set(empty), dict(cut or {})
@@ -96,7 +96,7 @@ ok("정상이면 한 번에 · 기다리지 않음", len(out) == 40 and not fail
 
 S = Site("poison")
 out, failed, _ = fetch(S)
-ok("12/31 사고 재현: 오염된 토큰 → 1분 뒤 토큰을 새로 받아 전부 복구", len(out) == 40 and not failed and S.waits == [60] and S.fresh == 1, S.waits)
+ok("모든 종목이 빈 응답(12/31과 같은 모양) → 1분 뒤 토큰을 새로 받아 전부 복구", len(out) == 40 and not failed and S.waits == [60] and S.fresh == 1, S.waits)
 ok("막힌 동안에는 일찍 멈춰 요청을 쏟지 않음", sum(S.asked.values()) <= 40 + 16, sum(S.asked.values()))
 
 S = Site("limit", heal=3)
