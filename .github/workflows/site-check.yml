@@ -34,6 +34,10 @@ on:
       - 'peak-ui.js'
       - 'hold-ui.js'
       - 'backtest/hold-table.json'
+      - 'universe-ui.js'
+      - 'backtest/universe-check.json'
+      - 'backtest/universe-marks.json'
+      - 'backtest/universe/**'
       - 'ai-ui.js'
       - 'ai-data.js'
       - 'brief-ui.js'
@@ -114,6 +118,11 @@ on:
       - 'tools/hold-table.py'
       - 'tools/test-hold-table.py'
       - 'tools/test-hold-ui.js'
+      - 'tools/universe-check.js'
+      - 'tools/universe-gate.py'
+      - 'tools/universe-data.py'
+      - 'tools/universe-groups.py'
+      - 'tools/test-universe-ui.js'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
   workflow_dispatch:
@@ -268,6 +277,12 @@ jobs:
           python tools/test-hold-table.py
           node tools/test-hold-ui.js
           BROWSER=webkit node tools/test-hold-ui.js
+      - name: 종목군 재검증(9월 고정 기록과 나란히 · 만든 날·종목 수·표본 수 · 이름표가 신호와 순서를 바꾸지 않음 · 실행 조건 · 영어)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/universe-gate.py --selftest
+          node tools/test-universe-ui.js
+          BROWSER=webkit node tools/test-universe-ui.js
       - name: AI 비서(말풍선 · 답변 · 영어 · Gemini 동의·숫자 대조·자동 전환 · 중계 서버 한도 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |
