@@ -322,6 +322,11 @@ def on_list(rows, pos, d, g, k):
     i = pos.get(d); return i is not None and any(k in names(rows[x])[g] and k not in names(rows[x - 1])[g] for x in range(max(1, i - 4), i + 1))
 
 
+def broke(p, b, x):
+    """들고 있는 동안(산 날 b ~ 판 날 x) 고점 신호가 처음 켜진 날과, 종가가 전날까지의 20거래일 최저가 아래로 처음 내려간 날(산 날 = 0, 없으면 None)."""
+    I, c = p["ind"], p["c"]; lo = I["lo"] * c; one = lambda f: next((i - b for i in range(b, x + 1) if f(i)), None); return {"hot": one(lambda i: I["hot"][i] == 1), "brk": one(lambda i: i > 0 and c[i] < lo[i - 1])}
+
+
 def after_sale(tr, bk, B, ix, day):
     """실제 장부에서 판 거래의 산 날부터 판 뒤 60거래일까지(판 값 = 1). 판 날의 지지·저항·고점 신호는 처음 적을 때 고정한다."""
     end = ix[tr["days"][-1]["d"]]
@@ -331,7 +336,7 @@ def after_sale(tr, bk, B, ix, day):
         b, x = ix[t["d"]], ix[t["x"]]
         if x > end: continue
         u = p["c"][x]; R = lambda a: [round(float(v), 4) for v in a / u]; I = p["ind"]
-        if z is None: z = tr["post"][key] = {"x": t["x"], "why": t["why"], "r": t["r"], "close": round(float(p["raw"][1][x]), 4) if p["raw"] else None, "held": {"c": R(p["c"][b:x + 1]), "h": R(p["h"][b:x + 1]), "l": R(p["l"][b:x + 1])}, "at": {k: round(float(I[k][x]), 4) for k in I if np.isfinite(I[k][x])}}
+        if z is None: z = tr["post"][key] = {"x": t["x"], "why": t["why"], "r": t["r"], "close": round(float(p["raw"][1][x]), 4) if p["raw"] else None, "held": {"c": R(p["c"][b:x + 1]), "h": R(p["h"][b:x + 1]), "l": R(p["l"][b:x + 1]), **broke(p, b, x)}, "at": {k: round(float(I[k][x]), 4) for k in I if np.isfinite(I[k][x])}}
         e = min(end, x + 60) + 1; z.update(c=R(p["c"][x:e]), h=R(p["h"][x:e]), l=R(p["l"][x:e]))
 
 
@@ -410,7 +415,7 @@ def selftest():
     m1, m2 = st + 90, st + 180; b1, b2 = book(m1), book(m2); t1 = load("/없는/파일", b1); update(t1, b1, {k: f.iloc[:m1] for k, f in fr.items()}, day[:m1], cash); k1 = json.loads(json.dumps(t1, default=lambda x: x.item())); t2 = load("/없는/파일", b2); update(t2, b2, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); k2 = json.loads(json.dumps(t2, default=lambda x: x.item()))
     ok(k1["days"] == k2["days"][:len(k1["days"])] and k1["trades"] == k2["trades"][:len(k1["trades"])], "앞날을 더 알아도 지난 날은 같다"); ok(all(y["v"][v] == z for x, y in zip(k1["sig"], k2["sig"]) for v, z in x["v"].items()) and sum(len(x["v"]) for x in k1["sig"]) > 50, "끝난 비교는 그대로"); update(t1, b2, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); k3 = json.loads(json.dumps(t1, default=lambda x: x.item())); ok(all(k3[x] == k2[x] for x in ("days", "trades", "sig", "stage", "post", "acc")), "이어 적기 = 한 번에 적기")
     ok(k2["redo"]["max"] <= .02 and not k2["redo"]["bad"], k2["redo"]["max"]); b3 = copy.deepcopy(b2); b3["days"][20]["eq"]["4"] += 5; t = load("/없는/파일", b3); update(t, b3, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); ok(list(t["redo"]["bad"]) == [str(b3["days"][20]["d"])], "고친 장부를 잡아낸다")
-    ok(len(k2["trades"]) > 20 and {x["a"][1:] for x in k2["trades"]} == set(WAYS) and len(b2["trades"]) > 20 and len(k2["post"]) == len(b2["trades"]), "거래"); z = k2["post"][next(iter(k2["post"]))]; ok(z["c"][0] == 1. and len(z["c"]) <= 61 and "lo" in z["at"], z)
+    ok(len(k2["trades"]) > 20 and {x["a"][1:] for x in k2["trades"]} == set(WAYS) and len(b2["trades"]) > 20 and len(k2["post"]) == len(b2["trades"]), "거래"); z = k2["post"][next(iter(k2["post"]))]; ok(z["c"][0] == 1. and len(z["c"]) <= 61 and "lo" in z["at"] and {"hot", "brk"} <= set(z["held"]), z); ok(all(v["held"]["brk"] is None or v["held"]["c"][v["held"]["brk"]] < min([min(v["held"]["l"][:v["held"]["brk"]])] if v["held"]["brk"] else [9.]) + 1e-3 for v in k2["post"].values()), "지지선을 처음 깬 날의 종가는 그때까지 들고 있던 동안의 저가보다 낮다")
     fx = {k: f.iloc[:m2] for k, f in fr.items()}; fx["S1"] = fx["S1"].iloc[:m2 - 60]; t = load("/없는/파일", b2); update(t, b2, fx, day[:m2], cash); ok(any(x.get("lost") for x in t["sig"] if x["k"] == "S1"), "자료 끊김")
     import tempfile
     with tempfile.TemporaryDirectory() as q: save(t2, q + "/t.json"); ok(json.load(open(q + "/t.json")) == k2, "저장")

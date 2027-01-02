@@ -41,6 +41,10 @@
     let k = null; try { k = RobotGuide.check(id, c.X, c.D.now24); } catch (e) { } if (k && k.st === "buy") return ["매수", "b"]; return HOLD.includes(id) ? ["보유", "h"] : ["관망", ""];
   }
   const idle = no => no === 2 ? "단기국채" : "QQQ";
+  /* 매매가 없어도 수익률이 움직이는 까닭: 쉬는 돈을 그냥 두지 않고 모의로 들고 있는 것 */
+  const IDL = no => no === 2 ? "지금은 <b>현금</b>(국채 이자)" : "지금은 <b>QQQ 모의 보유</b>", IDW = no => no === 2 ? "쉬는 돈은 현금으로 두고 단기국채 이자만 더해요." : "쉬는 돈으로 나스닥100 ETF인 QQQ를 모의로 들고 있어요. 그래서 로봇 매매가 없어도 QQQ가 움직이면 금액이 달라져요.";
+  /* 실제 모의운영 기록의 매도 종류 — 손실이라고 모두 손절이 아니다 */
+  const SOLD = { "익절": ["익절", "목표 가격에 닿아 팔았어요", "tp"], "기한": ["기간 만료 매도", "정한 보유 기간이 끝나 종가에 팔았어요", "due"], "50일선 아래": ["추세 이탈 매도", "종가가 50일 평균선 아래로 내려와 팔았어요", "tr"] }, soldTag = t => { const z = SOLD[t.why] || ["매도", "", ""]; return `<small class="sk ${z[2]}">${z[0]}</small>`; };
 
   const BD = (k, t) => `<i class="bgx ${k}">${t}</i>`, P0 = "2021~2026년";
   /* 아직 만들지 않은 기능 — 되는 것처럼 보이지 않게 지금 되는 범위와 나란히 적는다 */
@@ -78,7 +82,7 @@
 .lb .ac1{border:1px solid var(--ln);border-radius:18px;padding:15px;margin-bottom:14px}.lb .ac1 .bh{padding:0}.lb .big{margin:13px 0 0;font-size:25px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}.lb .big small{margin-left:8px;font-size:16px;font-weight:600}.lb .pn svg text.kw{font-size:12px;letter-spacing:-.05em}.lb .pn svg{overflow:visible}.lb .ch2{display:block;width:100%;margin:10px 0 2px;overflow:visible}.lb .ch2 text{fill:var(--sub);font-size:12px;font-family:inherit}.lb .ch2 .g{stroke:var(--ln)}.lb .ch2 .me{stroke:var(--m2);stroke-width:2.2;fill:none}.lb .ch2 .ix{stroke:var(--q);stroke-width:1.6;stroke-dasharray:4 3;fill:none}.lb .ch2 circle{fill:var(--m2);stroke:var(--sf);stroke-width:2}
 .lb .sb{display:flex;gap:2px;height:14px;margin:6px 0 7px;border-radius:6px;overflow:hidden;background:var(--s2)}.lb .sb i{display:block;background:var(--m2)}.lb .sb i+i{opacity:.85}.lb .sb i.c{background:var(--q);opacity:.45}
 .lb .sbl{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13.5px;color:var(--sub)}.lb .sbl b{color:var(--ink)}
-.lb .tl2{margin-top:6px}.lb .tl2 li{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--ln);font-size:14.5px;line-height:1.45}.lb .tl2 li:first-child{border-top:0}.lb .tl2 time{flex:none;width:44px;color:var(--sub);font-variant-numeric:tabular-nums}.lb .tl2 span{flex:1}
+.lb .tl2{margin-top:6px}.lb .tl2 li{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--ln);font-size:14.5px;line-height:1.45}.lb .tl2 li:first-child{border-top:0}.lb .tl2 time{flex:none;width:44px;color:var(--sub);font-variant-numeric:tabular-nums}.lb .tl2 span{flex:1}.lb .tl2 .wy{display:block;color:var(--sub);font-size:13.5px}
 .lb .ttl{margin:18px 0 9px;font-size:16px;font-weight:700}.lb .pr5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.lb .pr5 button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 8px;border:1px solid var(--ln);border-radius:14px;font-size:13px;line-height:1.3;text-align:center;letter-spacing:-.04em;color:var(--sub)}.lb .pr5 .av{width:38px;height:38px;border-radius:12px}.lb .pr5 button[aria-checked=true]{border-color:var(--ac);color:var(--ac);font-weight:600;box-shadow:inset 0 0 0 .5px var(--ac)}
 .lb .rl3{margin-top:10px;border-radius:14px;background:var(--s2);padding:4px 13px}.lb .rl3 div{display:flex;gap:12px;padding:8px 0;font-size:14.5px;line-height:1.5}.lb .rl3 div+div{border-top:1px solid var(--ln)}.lb .rl3 dt{flex:none;width:76px;color:var(--sub)}.lb .rl3 dd{flex:1}
 .lb .am{display:flex;gap:6px;margin-bottom:8px}.lb .am button{flex:1;min-height:42px;border:1px solid var(--ln);border-radius:12px;text-align:center;font-size:14.5px;color:var(--sub);white-space:nowrap}.lb .am button[aria-pressed=true]{border-color:var(--ac);color:var(--ac);font-weight:600}.lb .ai2{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:1px solid var(--ln);border-radius:13px;font-size:15px}.lb .ai2 input{flex:1;width:100%;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:600;text-align:right}.lb .ai2:focus-within{border-color:var(--ac)}
@@ -106,7 +110,7 @@
     const card = id => {
       const b = B[id], m = M[id], f = fw(c.F, m[2]), st = stat(c, id), p = past(b), k = S.open[id];
       return `<article class="bc${k ? " op" : ""}" data-id="${id}"><div class="bh">${c.core.av(b.av)}<div><b>${E(b.name)}</b><small>${m[0]}<i class="tg ${f ? "on" : "re"}">${f ? "실제 운영 중" : "연구 중"}</i></small></div><span class="st2 ${st[1]}">${st[0]}</span></div><p class="itr">${E(m[1])}</p>
-        <div class="dv"><div><h4>실제 모의운영</h4>${f ? `<strong class="${cl(Math.round(f.r * 1000))}">${pc(f.r)}</strong>${spark([{ c: "me", v: [c.F.seed].concat(f.P.map(x => x.v)) }])}<p>매매 <b>${f.n}번</b> · ${ms(f.from)}~${ms(f.to)}<br>${f.n ? `승률 ${win(f, c, m[2])}` : `산 종목 없음 · ${idle(m[2])} 대기`}</p>` : `<strong class="no0">기록 없음</strong><div class="sp0"></div><p>아직 실제로<br>굴리지 않았어요</p>`}</div><div><h4>과거 백테스트</h4>${p.h}${p.s}<p>${p.t}</p></div></div>
+        <div class="dv"><div><h4>실제 모의운영</h4>${f ? `<strong class="${cl(Math.round(f.r * 1000))}">${pc(f.r)}</strong>${spark([{ c: "me", v: [c.F.seed].concat(f.P.map(x => x.v)) }])}<p>매매 <b>${f.n}번</b> · ${ms(f.from)}~${ms(f.to)}<br>${f.n ? `승률 ${win(f, c, m[2])}` : IDL(m[2])}</p>` : `<strong class="no0">기록 없음</strong><div class="sp0"></div><p>아직 실제로<br>굴리지 않았어요</p>`}</div><div><h4>과거 백테스트</h4>${p.h}${p.s}<p>${p.t}</p></div></div>
         <div class="fo"><button type="button" class="${f ? "go" : "no"}" data-fw="${id}" aria-expanded="${S.fp === id}">모의로 따라 하기</button></div>${S.fp === id ? foll(id) : ""}
         <div class="pk">${PK.map(x => `<button type="button" data-pk5="${x[0]}" aria-expanded="${k === x[0]}" aria-label="${x[2]} ${k === x[0] ? "접기" : "보기"}">${ic(x[3])}${x[1]}</button>`).join("")}</div><div class="pn" ${k ? "" : "hidden"}></div></article>`;
     };
@@ -119,7 +123,7 @@
     }
     /* 나에게 맞는 로봇 찾기: 투자 유형·수익률·승률로 나란히 본다 */
     function comp() {
-      const A = ORD.filter(id => S.ty === "all" || S.by === "ty" || (S.ty === "re" ? !M[id][2] : M[id][0] === S.ty)), nm = id => B[id].name.replace(/ 로봇$/, ""), p1 = v => pc(v), fd = c.F ? c.F.days.filter(d => d.eq).length : 0, ft = c.F ? (c.F.trades || []).length : 0, real = fd ? `실제 모의운영은 ${fd}거래일${ft ? ` · 매매 ${ft}번` : "이고 매매가 없어"} 아직 비교하지 않아요.` : ""; let h = "", s = "";
+      const A = ORD.filter(id => S.ty === "all" || S.by === "ty" || (S.ty === "re" ? !M[id][2] : M[id][0] === S.ty)), nm = id => B[id].name.replace(/ 로봇$/, ""), p1 = v => pc(v), fd = c.F ? c.F.days.filter(d => d.eq).length : 0, ft = c.F ? (c.F.trades || []).length : 0, real = fd ? `실제 모의운영은 ${fd}거래일${ft ? ` · 매매 ${ft}번` : "이고 매매가 없어"} 아직 비교하지 않아요. 매매가 없어도 수익률이 움직이는 건 쉬는 돈으로 QQQ를 모의 보유하기 때문이에요.` : ""; let h = "", s = "";
       const rg = (V, f) => !V.length ? "–" : Math.min(...V) === Math.max(...V) ? f(V[0]) : `${f(Math.min(...V)).replace("%", "")}~${f(Math.max(...V))}`;
       if (S.by === "ty") { h = `<div class="cmp ty"><div class="hdr"><span>유형</span><b class="r">한 해 수익률</b><b>승률</b></div>${TY.map(t => { const I = ORD.filter(id => M[id][0] === t), on = I.filter(id => M[id][2]).length; return `<button type="button" data-ty="${t}" aria-pressed="${S.ty === t}"><span>${t}<small>${I.length}개${on ? ` · 실제 운영 ${on}개` : ""}</small></span><b class="r">${rg(I.map(yr).filter(v => v != null), p1)}</b><b>${rg(I.map(wr).filter(Boolean).map(x => x[0]), v => `${v}%`)}</b></button>`; }).join("")}</div>`; s = `한 해 수익률은 ${P0} 같은 기간만 비교했어요. 적립형은 방식이 달라 비워 뒀어요.`; }
       else {
@@ -130,7 +134,7 @@
       return `<section class="cm"><h3>나에게 맞는 로봇 찾기</h3><div class="sg" role="group" aria-label="비교 기준">${[["ty", "투자 유형"], ["r", "수익률"], ["w", "승률"]].map(x => `<button type="button" data-by="${x[0]}" aria-pressed="${S.by === x[0]}">${x[1]}</button>`).join("")}</div>${h}<p class="s">${s} ${real}</p></section>`;
     }
     const ixq = () => B.r3.y3.find(z => z[0] === P0)[3];
-    const win = (f, cc, no) => { const T = (cc.F.trades || []).filter(t => String(t.no != null ? t.no : t.r) === String(no) && t.ret != null); return T.length ? `${Math.round(T.filter(t => t.ret > 0).length / T.length * 100)}%` : "–"; };
+    const win = (f, cc, no) => { const T = (cc.F.trades || []).filter(t => String(t.no != null ? t.no : t.r) === String(no) && t.r != null); return T.length ? `${Math.round(T.filter(t => t.r > 0).length / T.length * 100)}%` : "–"; };
     const XT = { how: "어떤 신호가 겹쳤나", per: "며칠 들고 있을 때 좋았나", reg: "어떤 종목에서 잘 맞았나", num: "검증과 승률·표본" };
   /* 펼친 칸: 기존 기록 화면을 그대로 부르고, 없던 그림만 더한다 */
     function panel(id, k, h) {
@@ -178,13 +182,22 @@
       }],
       ["st", "손절 타이밍과 장기 보유", () => "144가지 방식 중 통과 0", h => {
         h.innerHTML = `<h4>손절선에 닿은 뒤 3거래일 안에 되돌아온 비율</h4><div class="rr" style="margin-top:6px">${STOP.back.map(r => `<div><p><span>${r[0]}</span><b>${r[1]}~${r[2]}%</b></p><div class="rb0"><em style="left:${r[1]}%;width:${r[2] - r[1]}%"></em></div></div>`).join("")}</div><p class="s" style="margin-top:8px">되돌아왔다고 20거래일 뒤 더 오르지는 않았어요.</p><h4 style="margin-top:16px">기준을 통과한 방식</h4><div class="rr" style="margin-top:6px">${STOP.gate.map(r => `<div><p><span>${r[0]}</span><b>${r[1]}개 통과</b></p><div class="rb0"></div></div>`).join("")}</div><h4 style="margin-top:16px">얼마나 들고 가느냐에 따라</h4><div class="rr" style="margin-top:6px">${STOP.term.map(r => `<div><p><span>${r[0]}<br><span class="s">${r[3]}</span></span><b>${r[1]}/${r[2]}</b></p><div class="rb0"><em style="left:0;width:${(r[1] / r[2] * 100).toFixed(0)}%"></em></div></div>`).join("")}</div><p class="s" style="margin-top:8px">20거래일의 차이는 우연과 구별되지 않았어요. 1년 보유는 손절이 평균 수익을 깎았지만, 손절이 없으면 한 번의 큰 손실이 훨씬 컸어요.</p>`;
+      }],
+      ["exit", "기간 만료 매도와 다른 방법", () => "32가지 비교 중 통과 0", h => {
+        h.innerHTML = '<p class="s">불러오고 있어요.</p>'; c.exit().then(D2 => {
+          const K = S.xk || "익절형", T = D2.tab[K], pp = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`, W = ["추세 꺾이면", "지지선 깨지면", "더 들기", "절반씩"], lv = T[T.length - 1], up = Math.max(...lv.slice(3).map(x => x[0])), bx = lv.slice(3).find(x => x[0] === up);
+          h.innerHTML = `<p><b>기한이 됐을 때 다르게 팔아도 검증을 통과할 만큼 나아지지 않았어요.</b></p><div class="sg" style="margin-top:10px" role="group" aria-label="로봇 방식">${[["익절형", "목표가가 있는 로봇"], ["기간형", "기간만 정한 로봇"]].map(x => `<button type="button" data-xk="${x[0]}" aria-pressed="${x[0] === K}">${x[1]}</button>`).join("")}</div>
+            <div class="lgd"><span><i style="background:var(--up);opacity:.4"></i>지금 방식보다 높음</span><span><i style="background:var(--dn);opacity:.4"></i>낮음</span></div><table class="ht"><thead><tr><th></th>${W.map(w => `<th scope="col">${w}</th>`).join("")}</tr></thead><tbody>${T.map(t => `<tr><th scope="row">${t[0]}<small style="display:block;font-weight:400;color:var(--sub)">${t[1].toLocaleString("en-US")}번</small></th>${t.slice(3).map(x => `<td style="background:color-mix(in srgb,var(${x[0] > 0 ? "--up" : "--dn"}) ${Math.round(6 + Math.min(1, Math.abs(x[0]) / 1.5) * 30)}%,var(--sf))">${pp(x[0])}<small>${String(x[1].toFixed(0)).replace("-", "−")}%</small></td>`).join("")}</tr>`).join("")}</tbody></table>
+            <p class="s" style="margin-top:6px">큰 숫자는 기한날 바로 팔 때와의 평균 차이(%p), 작은 숫자는 가장 나빴던 5% 거래의 손실이에요. 지금 방식의 나쁜 5%는 ${T.map(t => `${t[0]} ${String(t[2].toFixed(0)).replace("-", "−")}%`).join(", ")}예요.</p>${up > .25 ? `<p style="margin-top:8px">레버리지 ETF의 ${pp(up)}%p는 방법이 좋아서가 아니에요. ${bx[2] >= up ? `조건 없이 그만큼 더 들고만 있어도 ${pp(bx[2])}%p였어요.` : "표본이 적고 우연과 구별되지 않았어요."} 대신 나쁜 5%는 ${Math.abs(lv[2]).toFixed(0)}%에서 ${Math.abs(bx[1]).toFixed(0)}% 손실로 커졌어요.</p>` : ""}<h4 style="margin-top:16px">TQQQ 사례로 보면</h4><div class="xe"></div>`;
+          c.log(h.querySelector(".xe"), { b: "x1", k: "exit" });
+        }).catch(() => { h.innerHTML = '<p class="s">비교 자료를 불러오지 못했어요. 접었다 펴면 다시 불러와요.</p>'; h.parentNode._on = 0; });
       }]
     ];
     function draw() {
       root.innerHTML = `<div class="sm3"><div><b>${live}</b><span>실제 운영 중</span></div><div><b>${ORD.length - live}</b><span>연구 중</span></div><div><b>0</b><span>검증 통과</span></div></div>
         ${comp()}<div class="fl" role="group" aria-label="보여 줄 로봇">${[["all", "전체", ORD.length]].concat(TY.map(t => [t, t, ORD.filter(id => M[id][0] === t).length]), [["re", "연구 중", ORD.length - live]]).map(t => `<button type="button" data-ty="${t[0]}" aria-pressed="${S.ty === t[0]}">${t[1]}<i>${t[2]}</i></button>`).join("")}</div>
         <div class="bl">${L().map((id, i, A) => (S.by === "ty" && S.ty === "all" && (!i || M[A[i - 1]][0] !== M[id][0]) ? `<h3 class="gh">${M[id][0]}<small>${A.filter(x => M[x][0] === M[id][0]).length}개</small></h3>` : "") + card(id)).join("")}</div>
-        <details class="lab0"${S.labOn ? " open" : ""}><summary><span><b>전략 연구실</b><small>지금까지 한 비교와 검증 7가지</small></span></summary>${LAB.map(x => `<details class="li0" data-lab="${x[0]}"><summary><span>${x[1]}<small>${x[2]()}</small></span></summary><div></div></details>`).join("")}</details>`;
+        <details class="lab0"${S.labOn ? " open" : ""}><summary><span><b>전략 연구실</b><small>지금까지 한 비교와 검증 ${LAB.length}가지</small></span></summary>${LAB.map(x => `<details class="li0" data-lab="${x[0]}"><summary><span>${x[1]}<small>${x[2]()}</small></span></summary><div></div></details>`).join("")}</details>`;
       Object.keys(S.open).forEach(id => { const h = root.querySelector(`[data-id="${id}"] .pn`); if (h && S.open[id]) panel(id, S.open[id], h); });
     }
     const one = (id, k) => { const a = root.querySelector(`[data-id="${id}"]`); if (!a) return; S.open[id] = S.open[id] === k ? null : k; const o = S.open[id], h = a.querySelector(".pn"); a.classList.toggle("op", !!o); a.querySelectorAll("[data-pk5]").forEach(b => { const on = b.dataset.pk5 === o; b.setAttribute("aria-expanded", on); b.setAttribute("aria-label", PK.find(x => x[0] === b.dataset.pk5)[2] + (on ? " 접기" : " 보기")); }); h.hidden = !o; h.replaceChildren(); if (o) panel(id, o, h); };
@@ -199,6 +212,7 @@
       else if (x = q("[data-pk5]")) one(x.closest("[data-id]").dataset.id, x.dataset.pk5);
       else if (x = q("[data-au]")) c.tab("auto", x.dataset.au); else if (x = q("[data-fw]")) { S.fp = S.fp === x.dataset.fw ? null : x.dataset.fw; keep(`[data-fw="${x.dataset.fw}"]`); }
       else if (x = q("[data-y2]")) { S.y2 = +x.dataset.y2; LAB[1][3](x.closest(".li0").lastElementChild); root.querySelector(`[data-y2="${S.y2}"]`).focus({ preventScroll: true }); }
+      else if (x = q("[data-xk]")) { S.xk = x.dataset.xk; const h = x.closest(".li0").lastElementChild; LAB.find(z => z[0] === "exit")[3](h); setTimeout(() => { const b = h.querySelector(`[data-xk="${S.xk}"]`); if (b) b.focus({ preventScroll: true }); }, 60); }
       else if (x = q("[data-yr]")) { S.yr = +x.dataset.yr; LAB[0][3](x.closest(".li0").lastElementChild); root.querySelector(`[data-yr="${S.yr}"]`).focus({ preventScroll: true }); }
     });
     root.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches(".lab0")) S.labOn = d.open; if (!d.matches || !d.matches(".li0") || !d.open) return; root.querySelectorAll(".li0[open]").forEach(o => { if (o !== d) o.open = false; }); if (!d._on) { d._on = 1; LAB.find(x => x[0] === d.dataset.lab)[3](d.lastElementChild); } }, true);
@@ -221,9 +235,9 @@
       const b = B[a.b], V = value(c, a), no = M[a.b][2], h = cash(V.f, no), st = a.x ? ["중단함", ""] : V.f.next.length ? ["매수", "b"] : V.f.held.length ? ["보유", "h"] : ["매수 대기", ""]; let k = null; try { k = RobotGuide.check(a.b, c.X, c.D.now24); } catch (e) { }
       return `<section class="ac1" data-a="${a.id}"><div class="bh">${c.core.av(b.av)}<div><b>${E(b.name)}</b><small>${man(a.amt)}으로 시작 · ${ms(a.d0)} 종가 다음부터</small></div><span class="st2 ${st[1]}">${st[0]}</span></div>
         <p class="big">${won(V.v)}<small class="${cl(Math.round(V.r * 1e4))}">${pc(V.r, 2)}</small></p><p class="s">${V.n ? `${ms(V.d)} 미국 종가까지 · 달러 수익률로 계산` : "다음 미국 장이 끝나면 첫 기록이 생겨요"}</p>${line(V.pts, Math.max(240, el.clientWidth - 32))}
-        <h4 class="ttl" style="margin-top:12px">보유 종목과 쉬는 돈</h4>${split(h.hs, h.rest, h.n)}<p class="sbl">${h.hs.map(x => `<span>${E(x[0])} <b>${Math.round(x[1] * 100)}%</b></span>`).join("")}<span>${h.hs.length ? "" : "산 종목 <b>없음</b> · "}쉬는 돈(${h.n}) <b>${Math.round(h.rest * 100)}%</b></span></p>
+        <h4 class="ttl" style="margin-top:12px">지금 모의로 들고 있는 것</h4>${split(h.hs, h.rest, h.n)}<p class="sbl">${h.hs.map(x => `<span>${E(x[0])} <b>${Math.round(x[1] * 100)}%</b></span>`).join("")}<span>${h.hs.length ? "" : "로봇이 산 종목 <b>없음</b> · "}${no === 2 ? "현금(단기국채 이자)" : "QQQ(쉬는 돈)"} <b>${Math.round(h.rest * 100)}%</b></span></p>${h.rest > .01 ? `<p class="s" style="margin-top:4px">${IDW(no)}</p>` : ""}
         ${a.x || V.f.held.length || V.f.next.length ? "" : `<div class="nt1"><b>매수 대기</b>${k && k.why ? E(k.why) : "조건을 채운 종목이 없어 새로 사지 않았어요."}</div>`}
-        <h4 class="ttl">로봇 매매 기록</h4><ul class="tl2">${V.T.slice(-6).reverse().map(t => `<li><time>${ms(t.x || t.d)}</time><span>${E(c.name(t.k || t.t))} ${t.ret != null ? `${t.ret > 0 ? "익절" : "손절"} <b class="${cl(t.ret)}">${pc(t.ret)}</b>` : "매수"}</span></li>`).join("")}${V.n ? `<li><time>${ms(V.d)}</time><span>${V.T.length ? "기록한 마지막 날" : `${V.n}거래일 동안 매매가 없었어요`}</span></li>` : ""}<li><time>${ms(a.d0)}</time><span>${man(a.amt)}으로 시작</span></li></ul>
+        <h4 class="ttl">로봇 매매 기록</h4><ul class="tl2">${V.T.slice(-6).reverse().map(t => `<li><time>${ms(t.x || t.d)}</time><span>${E(c.name(t.k || t.t))} ${t.r != null ? `${soldTag(t)} <b class="${cl(t.r)}">${pc(t.r)}</b><small class="wy">${(SOLD[t.why] || ["", ""])[1]}</small>` : "매수"}</span></li>`).join("")}${V.n ? `<li><time>${ms(V.d)}</time><span>${V.T.length ? "기록한 마지막 날" : `${V.n}거래일 동안 매매가 없었어요`}</span></li>` : ""}<li><time>${ms(a.d0)}</time><span>${man(a.amt)}으로 시작</span></li></ul>
         ${a.x ? "" : S.ask === a.id ? `<div class="nt1"><b>따라가기를 중단할까요?</b>지금까지의 기록은 지우지 않아요.</div><div class="b2"><button type="button" class="no wd" data-keep>계속하기</button><button type="button" class="go wd" data-stop="${a.id}">중단하기</button></div>` : `<div class="b2"><button type="button" class="no wd" data-ask0="${a.id}">중단하기</button></div>`}</section>`;
     }
     function form() {
