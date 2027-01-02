@@ -245,6 +245,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
         <button type="button" class="hx-more" onclick="openHitRankAll()">전체 순위표 보기</button>`;
     } catch (e) { rk = ""; }
     return `<section class="hx-s" aria-label="개별주 적중률">${top}${rk}
+      <div id="hxUc"></div>
       ${fold("신호별 검증 표 · 시장 국면별 승률", "기존 표 그대로", `<div class="hx-inner hx-raw">${validHtml}</div>`)}</section>`;
   }
 
@@ -389,6 +390,8 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       if (!d.open) d.open = true; else pyMount(); const y = d.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({ top: Math.max(0, y) }); const s = d.querySelector("summary"); if (s) s.focus({ preventScroll: true }); };
     setTimeout(go, 0);
   };
+  /* 종목군 재검증(추가 전후 비교) — '개별주 적중률'을 펼칠 때만 universe-ui.js와 자료를 받는다 */
+  const ucMount = () => { if (typeof ucLoad !== "function") return; ucLoad().then(() => { const el = document.getElementById("hxUc"); if (el) window.UC.mount(el); }).catch(() => { const el = document.getElementById("hxUc"); if (el) el.innerHTML = `<p class="hx-no" data-noi18n>${K("종목군 재검증을 불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요.", "Could not load the recheck. Close and open this row again.")}</p>`; }); };
   /* 모의매매 로봇(실험실) — 펼칠 때만 robot-ui.js가 화면·기록을 받는다. 안쪽은 따로 그린 영역이라 여기의 '하나만 펼치기'가 닿지 않는다 */
   const rbMount = () => { const el = document.getElementById("hxRobot"); if (el && window.__robotUi) window.__robotUi.help(el); };
   const hvMount = () => {
@@ -399,6 +402,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const d = e.target; if (!d || !d.matches || !d.matches("details")) return;
     const root = d.closest(".hx-sh"); if (!root) return;
     if (d.getAttribute("data-hx") === "hv") { hvOpen = d.open; if (d.open) hvMount(); return; }   /* STEP 영상은 기본 펼침(2026-12-26). 다른 줄을 열어도 닫지 않고, 목록만 받는다 — 재생 엔진·장면은 카드를 눌러 재생할 때 그 편만 받는다 */
+    if (d.getAttribute("data-hx") === "B" && d.open) ucMount();
     if (d.getAttribute("data-hx") === "robot") { rbOpen = d.open; if (d.open) rbMount(); }
     if (d.getAttribute("data-hx") === "pyr") { pyOpen = d.open; if (d.open) pyMount(); }
     if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }

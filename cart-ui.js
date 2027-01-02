@@ -298,10 +298,10 @@
     rec(s, x) {
       const R = M.recOf(s), ks = ["strong", "strict", "multi"].filter(k => R && R[k] && R[k].signals), h = hitRankOf(s);
       if (s._benchmark) return `<div class="cu-old">${en(noEmo(tickerRecordTable(s, false)))}</div>`;
-      if (!ks.length) return un(K("이 종목은 아직 신호 기록이 없어요. 전체 종목의 적중률은 이 종목의 성적이 아니라서 대신 쓰지 않아요.", "No signal record for this stock yet. All-stock hit rates are not shown in its place."));
+      if (!ks.length) return un(K("이 종목은 아직 신호 기록이 없어요. 전체 종목의 적중률은 이 종목의 성적이 아니라서 대신 쓰지 않아요.", "No signal record for this stock yet. All-stock hit rates are not shown in its place.")) + uniLine(s);
       const k = recKey(x) && ks.includes(recKey(x)) ? recKey(x) : ks[0], r = R[k];
       return `${G(T(`${L(k)} 뒤 오른 비율`, `% that rose after ${L(k)}`), `${r.signals}${K("건", " cases")}${few(r.signals)}`)}<div class="cu-g" data-g="rec" data-k="${k}"></div>
-        ${G(T("신호별 전체 기록", "All signals"))}${x ? M.recGrid(x) : ""}${h ? `<p class="mu-line" data-noi18n>${K(`신호가 뜬 종목들 가운데 적중률 ${h.tied ? "공동 " : ""}${h.rank}위 / ${h.total}종목`, `Hit-rank ${h.tied ? "tied " : ""}#${h.rank} of ${h.total}`)}</p>` : ""}<details class="cu-d"><summary>${T("기존 상세 표 보기", "Show the original table")}${chev}</summary><div class="cu-old">${en(noEmo(tickerRecordTable(s, false)))}</div></details>`;
+        ${G(T("신호별 전체 기록", "All signals"))}${x ? M.recGrid(x) : ""}${h ? `<p class="mu-line" data-noi18n>${K(`신호가 뜬 종목들 가운데 적중률 ${h.tied ? "공동 " : ""}${h.rank}위 / ${h.total}종목`, `Hit-rank ${h.tied ? "tied " : ""}#${h.rank} of ${h.total}`)}</p>` : ""}${uniLine(s)}<details class="cu-d"><summary>${T("기존 상세 표 보기", "Show the original table")}${chev}</summary><div class="cu-old">${en(noEmo(tickerRecordTable(s, false)))}</div></details>`;
     },
     eco(s) {
       const f = flow(s), peers = allStocks().filter(q => q.category === s.category && q.ticker !== s.ticker);

@@ -31,6 +31,7 @@
 .uc h4{margin:0;font-size:16px;font-weight:650;line-height:1.45;color:var(--oe-text-primary)}
 .uc .m{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--oe-text-secondary)}
 .uc .q{margin:12px 0 0;font-size:14px;line-height:1.65;color:var(--oe-text-primary)}.uc .q b{font-weight:650}
+.uc-w{margin:8px 0 0;gap:5px}.uc-w li{padding-left:0;font-size:13px;line-height:1.6}.uc-w li::before{display:none}
 .uc h5{margin:24px 0 0;font-size:14px;font-weight:650;line-height:1.45;color:var(--oe-text-primary)}
 .uc-sgs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .uc-sg{display:flex;flex:1 1 auto;background:var(--oe-surface);border-radius:10px;padding:3px;min-width:0}
@@ -99,14 +100,16 @@ html[data-theme="dark"] .uc-sg button[aria-pressed=true]{background:rgba(255,255
   }
 
   /* ⑤ 종목별 — 이름표는 표본 · 비용 뺀 평균까지 같이 본 결과 */
-  const nameOf = t => { try { const s = allStocks().find(x => x.ticker === t); return s ? s.name || t : t; } catch (e) { return t; } };
+  const nameOf = t => { try { const s = allStocks().find(x => x.ticker === t); const n = s ? s.name || t : t; return K(n, "") || (window.__i18n && window.__i18n.tr ? window.__i18n.tr(n) || n : n); } catch (e) { return t; } };
   const list = c => Object.entries(D.t).filter(([, x]) => x.c === c).sort((a, b) => (a[1].net || 0) - (b[1].net || 0));
-  const liHtml = a => `<ul class="uc-l">${a.map(([t, x]) => `<li><b>${E(nameOf(t))}<small>${E(t)}</small></b><em>${pc(x.hit)}</em><span>${K("비용 뺀 평균", "Avg after costs")} ${sp(x.net)} · ${K("손익비", "win/loss size")} ${x.pl == null ? "–" : x.pl.toFixed(2)} · ${K("10일 뒤", "10 days")} ${sp(x.net10)} · ${x.n}${K("건", " cases")}</span></li>`).join("")}</ul>`;
+  const liHtml = a => `<ul class="uc-l">${a.map(([t, x]) => `<li><b>${E(nameOf(t))}<small>${E(t)}</small></b><em>${pc(x.hit)}</em><span>${K("비용 뺀 평균", "Avg")} ${sp(x.net)} · ${K("손익비", "win/loss")} ${x.pl == null ? "–" : x.pl.toFixed(2)} · ${K("10일 뒤", "10 days")} ${sp(x.net10)} · ${x.n}${K("건", " cases")}</span></li>`).join("")}</ul>`;
   function tkHtml() {
     const o = list("out"), l = list("low"), f = list("few"), q = list("hit");
+    const b3 = l.filter(([, x]) => x.pl != null && x.pl < 1), sm3 = b3.filter(([, x]) => x.n < D.min.out).length, lg3 = b3.length - sm3;
+    const b3s = sm3 && lg3 ? K(`${sm3}개는 표본이 ${D.min.out}건보다 적고 ${lg3}개는 10일 뒤나 앞뒤 기간 결과가 달라서`, `${sm3} have under ${D.min.out} cases and ${lg3} differ on the 10-day or split-half result`) : sm3 ? K(`모두 표본이 ${D.min.out}건보다 적어서`, `all have under ${D.min.out} cases`) : K("10일 뒤나 앞뒤 기간 결과가 달라서", "the 10-day or split-half result differs");
     return `<div class="uc-ct">${[[o.length, K("제외 후보", "Exclusion candidates")], [l.length, K("적중률 낮음", "Low hit rate")], [f.length, K("표본 부족", "Few cases")], [D.tickers - o.length - l.length - f.length, K("해당 없음", "None of these")]].map(([n, t]) => `<div><b class="num">${n}</b><span>${t}</span></div>`).join("")}</div>
       <p class="m" style="margin-top:12px">${K(`매수 신호 뒤 5거래일 기준이에요. <b>적중률 낮음</b>은 표본 ${D.min.badge}건 이상에서 절반도 못 맞고 비용을 빼면 손해였던 종목, <b>제외 후보</b>는 ${D.min.out}건 이상이면서 손익비·10일 뒤 결과·앞뒤 기간까지 모두 나빴던 종목이에요.`, `Based on 5 days after a buy signal. <b>Low hit rate</b>: ${D.min.badge}+ cases, right less than half the time and a loss after costs. <b>Exclusion candidate</b>: ${D.min.out}+ cases and also poor on win/loss size, the 10-day result and both halves.`)}</p>
-      ${o.length ? `<h5>${K("제외 후보", "Exclusion candidates")}</h5>${liHtml(o)}` : `<p class="m">${K("모든 조건에 걸린 제외 후보는 없어요.", "No stock meets every exclusion condition.")}</p>`}
+      ${o.length ? `<h5>${K("제외 후보", "Exclusion candidates")}</h5>${liHtml(o)}` : `<p class="m">${K("모든 조건에 걸린 제외 후보는 없어요.", "No stock meets every exclusion condition.")}${b3.length ? K(` 적중률·평균·손익비 세 가지가 모두 나빴던 종목은 ${b3.length}개(${b3.map(([t]) => E(nameOf(t))).join(", ")})인데, ${b3s} 확정하지 않았어요.`, ` ${b3.length} were poor on hit rate, average and win/loss size (${b3.map(([t]) => E(nameOf(t))).join(", ")}), but ${b3s}.`) : ""}</p>`}
       ${l.length ? `<h5>${K("과거 적중률 낮음", "Low past hit rate")}</h5>${liHtml(l)}` : ""}
       ${q.length ? `<h5>${K("절반은 못 맞았지만 평균은 플러스", "Right less than half the time, but positive on average")}</h5><p class="m">${q.map(([t, x]) => `${E(nameOf(t))} ${pc(x.hit)} · ${sp(x.net)}`).join("<br>")}</p>` : ""}
       ${f.length ? `<h5>${K("표본 부족 — 좋다 나쁘다를 말하지 않아요", "Too few cases to judge")}</h5><p class="m">${f.map(([t, x]) => `${E(nameOf(t))} ${x.n}${K("건", "")}`).join(" · ")}</p>` : ""}`;
@@ -122,12 +125,12 @@ html[data-theme="dark"] .uc-sg button[aria-pressed=true]{background:rgba(255,255
 
   function whyHtml() {
     const a = D.sets, h = k => at(cell(a[k], "strong", 5), "hit"), old = h("old"), now = h("all"), d = now - old, us = h("addus"), kr = h("addkr"), sm = D.same.strong, dh = has(sm.hitFull) && has(sm.hitOnly) ? sm.hitFull - sm.hitOnly : 0, ok = sm.same >= 95 && Math.abs(dh) <= 1, G = D.diff.strong.gap;
-    const A = [K(`매수신호 5거래일 적중률은 기존 ${D.n.old}종목 <b>${pc(old)}</b>, 지금 ${D.tickers}종목 <b>${pc(now)}</b>예요.`, `Buy-signal hit rate after 5 days: <b>${pc(old)}</b> for the original ${D.n.old} stocks, <b>${pc(now)}</b> for today's ${D.tickers}.`)];
-    if (d < -1 && has(us) && has(kr)) { const lo = kr < us ? [K("한국", "Korean"), a.addkr.n, kr, K("미국", "US"), a.addus.n, us] : [K("미국", "US"), a.addus.n, us, K("한국", "Korean"), a.addkr.n, kr]; A.push(K(`추가한 ${lo[0]} ${lo[1]}종목이 ${pc(lo[2])}로 평균을 낮췄어요. 추가한 ${lo[3]} ${lo[4]}종목은 ${pc(lo[5])}예요.`, `The ${lo[1]} added ${lo[0]} stocks (${pc(lo[2])}) pulled the average down; the ${lo[4]} added ${lo[3]} stocks are at ${pc(lo[5])}.`)); }
-    if (G.hi < 0) A.push(K("평소보다 얼마나 앞서는지로 견줘도 추가한 종목이 덜 앞섰어요.", "Measured against any-day rates, the added stocks also gained less."));
-    A.push(ok ? K(`기존 종목의 신호는 ${sm.same}%가 그대로이고 적중률 차이도 ${r1(Math.abs(dh))}%p라서 훼손되지 않았어요.`, `The original stocks' signals are ${sm.same}% unchanged with a ${r1(Math.abs(dh))}-pt hit-rate difference: not damaged.`)
-      : K(`기존 종목의 신호는 ${sm.same}%가 그대로예요. 다만 적중률이 ${pc(sm.hitOnly)}에서 ${pc(sm.hitFull)}로 <b>${r1(Math.abs(dh))}%p ${dh < 0 ? "낮아졌어요" : "높아졌어요"}</b>.${has(sm.fix) && sm.fix >= 99 ? " 관심종목 전체로 재는 시장 폭이 종목 추가로 달라진 탓이에요." : ""}`, `${sm.same}% of the original stocks' signals are unchanged, but their hit rate went from ${pc(sm.hitOnly)} to ${pc(sm.hitFull)}.${has(sm.fix) && sm.fix >= 99 ? " The cause is market breadth, which is measured over the whole watchlist." : ""}`));
-    return A.join(" ");
+    const A = [];
+    if (d < -1 && has(us) && has(kr)) { const lo = kr < us ? [K("한국", "Korean"), a.addkr.n, kr, K("미국", "US"), a.addus.n, us] : [K("미국", "US"), a.addus.n, us, K("한국", "Korean"), a.addkr.n, kr]; A.push(K(`추가한 ${lo[0]} ${lo[1]}종목(${pc(lo[2])})이 평균을 낮췄어요. 추가한 ${lo[3]} ${lo[4]}종목은 ${pc(lo[5])}예요.`, `The ${lo[1]} added ${lo[0]} stocks (${pc(lo[2])}) pulled the average down. The ${lo[4]} added ${lo[3]} stocks are at ${pc(lo[5])}.`)); }
+    if (G.hi < 0) A.push(K("평소보다 앞선 폭으로 견줘도 추가한 종목이 기존 종목보다 작았어요.", "Even as a gain over any day, the added stocks did less than the original ones."));
+    A.push(ok ? K(`기존 종목의 신호는 ${sm.same}%가 그대로이고 적중률 차이도 ${r1(Math.abs(dh))}%p예요. 훼손되지 않았어요.`, `The original stocks' signals are ${sm.same}% unchanged and the hit rate differs by ${r1(Math.abs(dh))} pts: not damaged.`)
+      : K(`기존 종목의 신호는 ${sm.same}%가 그대로예요. 나머지가 바뀌면서 적중률이 <b>${r1(Math.abs(dh))}%p ${dh < 0 ? "낮아졌어요" : "높아졌어요"}</b>.${has(sm.fix) && sm.fix >= 99 ? " 관심종목 전체로 재는 시장 폭이 달라진 탓이에요." : ""}`, `${sm.same}% of the original stocks' signals are unchanged; the rest moved the hit rate <b>${dh < 0 ? "down" : "up"} ${r1(Math.abs(dh))} pts</b>.${has(sm.fix) && sm.fix >= 99 ? " The cause is market breadth, which is measured over the whole watchlist." : ""}`));
+    return `<p class="q">${Math.abs(d) < 1 ? K(`매수신호 5거래일 적중률은 <b>${pc(now)}</b>로 종목을 추가하기 전과 비슷해요.`, `The 5-day buy-signal hit rate is <b>${pc(now)}</b>, about the same as before stocks were added.`) : K(`매수신호 5거래일 적중률이 ${pc(old)}에서 <b>${pc(now)}</b>로 ${d < 0 ? "낮아졌어요" : "높아졌어요"}.`, `The 5-day buy-signal hit rate went from ${pc(old)} to <b>${pc(now)}</b>.`)}</p><ul class="hx-lim uc-w">${A.map(x => `<li>${x}</li>`).join("")}</ul>`;
   }
   const mHtml = () => `${legend()}${cmpHtml()}${S.m === "mdd" ? `<p class="m">${K("신호가 뜰 때마다 같은 돈을 5거래일씩 넣었을 때 자산이 가장 크게 줄어든 폭이에요.", "Largest drop in value when the same amount is put in for 5 days at every signal.")}</p>` : S.m === "net" ? `<p class="m">${K("사고파는 비용을 뺀 한 번당 평균 수익률이에요.", "Average return per trade after costs.")}</p>` : ""}`;
 
@@ -137,7 +140,7 @@ html[data-theme="dark"] .uc-sg button[aria-pressed=true]{background:rgba(255,255
     const ax = at(cell(D.sets.allx, "strong", 5), "hit"), fd = (t, s, b) => `<details class="hx-f" data-ucf="${s}"><summary><span><b>${t}</b></span></summary><div>${b}</div></details>`, hz = HZ.map(h => [h, h + K("일", "d")]), sgs = SG.map(k => [k, K(NM[k][0].replace("신호", ""), NM[k][1])]);
     return `<section class="uc" data-noi18n aria-label="${K("종목군 재검증", "Watchlist recheck")}"><h4>${K("종목이 늘면서 적중률이 달라졌나요?", "Did adding stocks change the hit rate?")}</h4>
       <p class="m">${K(`${ymd(D.made)} 검증 · ${D.tickers}종목 · 매수신호 ${nf(at(cell(D.sets.all, "strong", 5), "n"))}건 · ${ymd(D.from)}~${ymd(D.to)}`, `Checked ${ymd(D.made)} · ${D.tickers} stocks · ${nf(at(cell(D.sets.all, "strong", 5), "n"))} buy signals · ${ymd(D.from)}–${ymd(D.to)}`)}</p>
-      <p class="q">${whyHtml()}</p>
+      ${whyHtml()}
       <div class="uc-sgs">${seg("m", [["hit", K("적중률", "Hit rate")], ["net", K("평균 수익률", "Avg return")], ["mdd", K("최대 낙폭", "Drawdown")]])}<span class="uc-hz"${S.m === "mdd" ? " hidden" : ""} style="display:${S.m === "mdd" ? "none" : "flex"};flex:1 1 auto">${seg("h", hz)}</span></div><div data-ucb="m">${mHtml()}</div>
       <p class="m">${K(`그동안 관심종목에서 뺀 ${D.n.gone}종목까지 넣고 세면 매수신호 5거래일 적중률은 ${pc(ax)}예요.`, `Including the ${D.n.gone} stocks dropped from the watchlist over time, the 5-day buy-signal rate is ${pc(ax)}.`)}</p>
       ${tlHtml()}${pairHtml()}
@@ -156,7 +159,7 @@ html[data-theme="dark"] .uc-sg button[aria-pressed=true]{background:rgba(255,255
   /* 종목 하나 — '과거 적중률 낮음'을 누르면. 첫 화면이 이미 받은 작은 이름표 자료만 쓴다 */
   function pop(t, M) {
     const x = M && M.t[t]; if (!x) return; const [c, n, hit, net, base] = x, low = c === "low" || c === "out", b = (k, v, s) => `<div style="background:var(--surface2);border-radius:12px;padding:11px 6px;text-align:center"><span style="display:block;font-size:12px;color:var(--reason)">${k}</span><b style="display:block;font-size:19px;line-height:1.35">${v}</b><small style="font-size:12px;color:var(--reason)">${s}</small></div>`;
-    openModal(`<div data-noi18n class="uc-pop"><h3>${E(nameOf(t))} · ${low ? K("과거 적중률 낮음", "Low past hit rate") : K("과거 신호 검증", "Past signal check")}</h3><p style="font-size:13px;color:var(--reason);line-height:1.6;margin:0 0 12px">${K(`매수 신호가 뜨고 5거래일 뒤 · ${ymd(M.made)} 검증 · ${ymd(M.from)}~${ymd(M.to)}`, `5 days after a buy signal · checked ${ymd(M.made)} · ${ymd(M.from)}–${ymd(M.to)}`)}</p>
+    openModal(`<div data-noi18n class="uc-pop" style="word-break:keep-all"><h3>${E(nameOf(t))} · ${low ? K("과거 적중률 낮음", "Low past hit rate") : K("과거 신호 검증", "Past signal check")}</h3><p style="font-size:13px;color:var(--reason);line-height:1.6;margin:0 0 12px">${K(`매수 신호가 뜨고 5거래일 뒤 · ${ymd(M.made)} 검증 · ${ymd(M.from)}~${ymd(M.to)}`, `5 days after a buy signal · checked ${ymd(M.made)} · ${ymd(M.from)}–${ymd(M.to)}`)}</p>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${b(K("적중률", "Hit rate"), n >= 15 || hit != null ? pc(hit) : "–", K("평소 ", "any day ") + pc(base))}${b(K("비용 뺀 평균", "Avg after costs"), sp(net), K("한 번당", "per trade"))}${b(K("표본", "Cases"), n + K("건", ""), n < 15 ? K("부족", "few") : n < 50 ? K("적은 편", "small") : K("충분", "enough"))}</div>
       <p style="font-size:13.5px;line-height:1.7;margin:14px 0 0">${low ? K("이 종목은 신호가 떠도 절반도 못 맞았고, 비용을 빼면 평균이 손해였어요. 신호와 순위는 그대로 보여 드려요.", "Signals on this stock were right less than half the time and lost money on average after costs. Signals and ranks are still shown as usual.") : n < 15 ? K("표본이 15건보다 적어서 좋다 나쁘다를 말할 수 없어요.", "Fewer than 15 cases, so nothing can be concluded.") : K("지난 기록이고 앞으로 오를 확률이 아니에요.", "This is a past record, not a forecast.")}</p>
       ${low ? `<p style="font-size:13px;line-height:1.7;color:var(--reason);margin:8px 0 0">${K("과거에 낮았다고 앞으로도 낮다는 뜻은 아니에요. 표본이 적은 종목일수록 우연일 수 있어요.", "Weak in the past does not mean weak in the future, especially with a small number of cases.")}</p>` : ""}
