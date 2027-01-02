@@ -120,9 +120,9 @@ def one(ts):
         for q, h in enumerate(HZ):
             if n > h: v = (C[h:] / C[:-h] - 1) * 100; R[:-h, q] = np.where(bad[h:] == bad[:-h], v, np.nan)
         w = bool(z["watch"]) and z["kind"] == "주식"; i = np.flatnonzero(el); od = odd(t); ym = (day // 10000 - 2008) * 12 + day // 100 % 100 - 1
-        if not w:
+        if 1:
             for q in range(len(HZ)):
-                j = i[np.isfinite(R[i, q])]; r = R[j, q]
+                j = i[np.isfinite(R[i, q]) & ~((day[i] < CUT) & w & (od == 1))]; r = R[j, q]      # 관심종목은 고르는 조각 ①에만 넣지 않는다(기준 문서 §5)
                 for c, v in enumerate((r > 1, r < -1, r, np.ones(len(j)))): np.add.at(B, (g[j], od, ym[j], q, c), v)
         S4 = signals(z, G["bulb"][z["_t"]]); m = np.any(S4, 0) & el; k = np.flatnonzero(m)
         if not len(k): continue
@@ -156,6 +156,9 @@ def hitr(r): u, d = (r > 1).sum(), (r < -1).sum(); return 100 * u / (u + d) if u
 PART = {"①": lambda e: (e.odd == 1) & (e.day < CUT), "②": lambda e: (e.odd == 0) & (e.day < CUT), "③": lambda e: (e.odd == 1) & (e.day >= CUT), "④": lambda e: (e.odd == 0) & (e.day >= CUT)}
 
 
+def use(e, g): return e if g == 0 else e[~(e.w & (e.odd == 1) & (e.day < CUT))]      # 관심종목은 ①에만 넣지 않는다
+
+
 def part(e, g, p):
     """지수 묶음은 종목이 적어 기간으로만 나눈다(① 앞 기간, 확인은 뒤 기간 하나)."""
     if g == 0: return ((e.day < CUT) if p == "①" else (e.day >= CUT) if p == "③" else np.zeros(len(e), bool)).to_numpy() if p in "①③" else np.zeros(len(e), bool)
@@ -167,7 +170,7 @@ def table(ev):
     T = {}
     for g in range(len(GR)):
         for s in SIG:
-            e = ev[(ev.g == g) & ev[s]]; a = e if g == 0 else e[~e.w]; cells = {p: a[part(a, g, p)] for p in PART}; cells["②③④"] = a[~part(a, g, "①")]; cells["관심종목 3년"] = e[(e.w | (g == 0)) & (e.day >= WATCH0)]
+            e = ev[(ev.g == g) & ev[s]]; a = use(e, g); cells = {p: a[part(a, g, p)] for p in PART}; cells["②③④"] = a[~part(a, g, "①")]; cells["관심종목 3년"] = e[(e.w | (g == 0)) & (e.day >= WATCH0)]
             T[f"{GR[g]}|{s}"] = {p: {h: met(c[f"r{h}"].to_numpy(), c[f"x{h}"].to_numpy(), COST[g], c.day.to_numpy()) for h in HZ} for p, c in cells.items()}
     return T
 
@@ -187,7 +190,7 @@ def scan(ev):
     O = []
     for g in range(len(GR)):
         for s in SIG:
-            e = ev[(ev.g == g) & ev[s]]; a = e if g == 0 else e[~e.w]; P = {p: part(a, g, p) for p in PART}; P["②③④"] = ~P["①"]; ym = a.ym.to_numpy(); day = a.day.to_numpy()
+            e = ev[(ev.g == g) & ev[s]]; a = use(e, g); P = {p: part(a, g, p) for p in PART}; P["②③④"] = ~P["①"]; ym = a.ym.to_numpy(); day = a.day.to_numpy()
             for j, f in enumerate(FL):
                 if f[5] and g not in KRG: continue
                 k = keep(a, f)
@@ -196,6 +199,23 @@ def scan(ev):
                     for p in ("①", "②", "③", "④", "②③④"):
                         q = ok & P[p]; kk = k[q] == 1; rr = r[q]; d, t = diff(rr, kk, ym[q]); o[p] = [int(len(np.unique(day[q][kk]))), round(float(hitr(rr[kk])), 1), round(float(hitr(rr)), 1), round(float(rr[kk].mean() - COST[g]), 3) if kk.any() else None, round(float(rr.mean() - COST[g]), 3) if len(rr) else None, round(t, 2), int(kk.sum())]
                     O.append(o)
+    return O
+
+
+def pool(ev):
+    """나라 전체로 모아 조건마다 얼마나 달라지나(②③④ · 설명용) — [남은 건수, 날, 적중률, 전체 적중률, 남은 평균, 전체 평균, 빠진 신호 적중률, 빠진 평균, 차이, t, 2017까지 차이, 2018부터 차이]."""
+    O = {}
+    for n, gs in (("한국", [1, 2, 3, 4]), ("미국", [6, 7]), ("한국 지수", [0])):
+        for s in SIG:
+            e = ev[ev.g.isin(gs) & ev[s]]; a = e[e.day >= CUT] if gs == [0] else e[~((e.odd == 1) & (e.day < CUT))]; c = COST[gs[0]]; ym = a.ym.to_numpy(); day = a.day.to_numpy()
+            for h in HZ: O[f"{n}|{s}|전체|{h}"] = met(a[f"r{h}"].to_numpy(), a[f"x{h}"].to_numpy(), c, day)
+            for f in FL:
+                if f[5] and n == "미국": continue
+                k = keep(a, f)
+                for h in (5, 20):
+                    r = a[f"r{h}"].to_numpy(); ok = np.isfinite(r) & (k >= 0); rr, kk, d = r[ok], k[ok] == 1, day[ok]
+                    if kk.sum() < 5 or (~kk).sum() < 5: continue
+                    v, t = diff(rr, kk, ym[ok]); w = [diff(rr[q], kk[q], ym[ok][q])[0] for q in (d < CUT, d >= CUT)]; O[f"{n}|{s}|{f[0]}|{h}"] = [int(kk.sum()), int(len(np.unique(d[kk]))), round(float(hitr(rr[kk])), 1), round(float(hitr(rr)), 1), round(float(rr[kk].mean() - c), 2), round(float(rr.mean() - c), 2), round(float(hitr(rr[~kk])), 1), round(float(rr[~kk].mean() - c), 2), round(v, 2), round(t, 2), round(w[0], 2), round(w[1], 2)]
     return O
 
 
@@ -211,7 +231,7 @@ def choose(O):
 def judge(ev, BT, picks):
     out = []
     for o in picks:
-        g, s, h, f = o["g"], o["s"], o["h"], FL[o["f"]]; e = ev[(ev.g == g) & ev[s]]; a = e if g == 0 else e[~e.w]; v = a[~part(a, g, "①")]; ps = ["③"] if g == 0 else ["②", "③", "④"]; c = [None] * 7
+        g, s, h, f = o["g"], o["s"], o["h"], FL[o["f"]]; e = ev[(ev.g == g) & ev[s]]; a = use(e, g); v = a[~part(a, g, "①")]; ps = ["③"] if g == 0 else ["②", "③", "④"]; c = [None] * 7
         c[0] = all(o[p][0] >= 50 for p in ps); c[1] = all(o[p][1] >= o[p][2] + 2 and o[p][3] is not None and o[p][3] > o[p][4] and o[p][3] > 0 for p in ps)
         def dd(x, thr=None, hh=h): k = keep(x, f, thr); r = x[f"r{hh}"].to_numpy(); q = np.isfinite(r) & (k >= 0); return (*diff(r[q], k[q] == 1, x.ym.to_numpy()[q]), r[q][k[q] == 0], r[q][k[q] == 1], x.ym.to_numpy()[q])
         d, t, gone, _, ym = dd(v); nq = len(np.unique(ym)); p = float(stats.t.sf(t, max(nq - 1, 1))); pb = min(1., p * len(picks)); c[2] = d > 0 and pb < .05; base = BT[GR[g]]["②③④"][h][1]; gn = float(gone.mean() - COST[g]) if len(gone) else np.nan; c[3] = gn < base
@@ -253,7 +273,7 @@ UNI = [(GR[g], "KR" if g in KRG else "US", [g]) for g in range(len(GR))] + [("�
 
 
 def acct(a):
-    u, ev, holds, rule = a; name, mk, gs = u; cal, ov, oc = G["fr"][mk]; ix = np.cumprod(ov * oc); sub = ev[ev.g.isin(gs) & (ev.g.eq(0) | ~ev.w)]; names = sorted(sub.t.unique()); pos = {t: j for j, t in enumerate(names)}; D = deskof(names, mk, cal); D.panel(np.arange(len(names)))
+    u, ev, holds, rule, nowatch = a; name, mk, gs = u; cal, ov, oc = G["fr"][mk]; ix = np.cumprod(ov * oc); sub = ev[ev.g.isin(gs) & (ev.g.eq(0) | ~ev.w | (not nowatch))]; names = sorted(sub.t.unique()); pos = {t: j for j, t in enumerate(names)}; D = deskof(names, mk, cal); D.panel(np.arange(len(names)))
     b = sub[sub["매수"]]; mkv = lambda e, h: [(pos[t], int(i), int(h(g) if callable(h) else h), sz) for t, i, g, sz in zip(e.t, e.i, e.g, e["size"])]; V = {"공통 5일": mkv(b, 5), "공통 20일": mkv(b, 20), f"나라별 보유 {holds[name]}일": mkv(b, holds[name])}
     rs = [r for r in rule if r["g"] in gs]
     if rs:
@@ -263,7 +283,7 @@ def acct(a):
             if q: r = q[0]; e = sub[(sub.g == g) & sub[r["s"]]]; e = e[keep(e, FL[r["f"]]) == 1]; o += mkv(e, r["h"])
             else: o += mkv(b[b.g == g], holds[name])
         V["나라별 조건"] = o
-    per = [(2008, 2017), (2018, 2026)]; res = {"u": name, "ix": [[round(100 * E.span(ix, cal, *p), 2) for p in per], round(100 * E.mdd(ix), 1)], "v": {}}
+    per = [(2008, 2017), (2018, 2026)]; res = {"u": name + (" · 관심종목 뺌" if nowatch else ""), "ix": [[round(100 * E.span(ix, cal, *p), 2) for p in per], round(100 * E.mdd(ix), 1)], "v": {}}
     if name.startswith("코스닥"): k = same(G["ext"]["^KQ11"], cal); k = pd.Series(k).ffill().bfill().to_numpy(); res["kq"] = [[round(100 * E.span(k / k[0], cal, *p), 2) for p in per], round(100 * E.mdd(k / k[0]), 1)]
     for k, e in V.items():
         o = {"n": len(e)}
@@ -301,23 +321,30 @@ def main():
             for p in ("①", "②③④", "관심종목 3년"): print(f"  {s} {p} " + " ".join(f"{h}일 {m[0]}건·{m[1]}일 {m[2]}% {m[3]:+} 초과{m[5]}" if (m := T[f'{GR[g]}|{s}'][p][h]) else f"{h}일 —" for h in (1, 3, 5, 10, 20, 60)))
     O = scan(ev); say("조건", len(O)); picks = choose(O); Jd = judge(ev, BT, picks)
     for j in Jd: print("고름", j["g"], j["s"], j["f"], j["h"], "일 |", j["cells"], "| 차이", j["d"], "t", j["t"], "보정 p", round(j["pb"], 4), "| 빠진 신호", j["gone"], "아무 날", j["base"], "| 이웃", j["near"], "| 관심", j["watch"], "|", ["○" if x else "×" for x in j["ok"][:6]])
+    PO = pool(ev); fx = []
+    for s in SIG:
+        for h in HZ: print("전체", s, h, "한국", PO[f"한국|{s}|전체|{h}"], "미국", PO[f"미국|{s}|전체|{h}"])
+        for f in FL:
+            for h in (5, 20):
+                a, b = PO.get(f"한국|{s}|{f[0]}|{h}"), PO.get(f"미국|{s}|{f[0]}|{h}"); print("조건", s, f[0], h, "| 한국", a, "| 미국", b); fx += [(a[8], b[8], a[2] - a[3], b[2] - b[3])] if a and b else []
+    fx = np.array(fx); print("조건 효과의 한국·미국 상관: 평균", np.corrcoef(fx[:, 0], fx[:, 1])[0, 1].round(2), "적중률", np.corrcoef(fx[:, 2], fx[:, 3])[0, 1].round(2), "방향 일치", round(float((np.sign(fx[:, 0]) == np.sign(fx[:, 1])).mean() * 100), 1), "%", len(fx))
     bh = besthold(T); print("①의 가장 좋은 보유", bh); H = {GR[g]: bh.get(f"{GR[g]}|매수", 5) for g in range(len(GR))}
     for n, gs in (("한국 주식 전체", [1, 2, 3, 4]), ("미국 주식 전체", [6, 7])):
         e = ev[ev.g.isin(gs) & ~ev.w & ev["매수"] & (ev.odd == 1) & (ev.day < CUT)]; H[n] = max(HZ, key=lambda h: (np.nanmean(e[f"r{h}"]) - COST[gs[0]]) / h)
     eff = {}
     for o in O: eff[(o["g"], o["s"], o["f"], o["h"])] = o["②③④"]
     G["fr"] = {m: E.frame(m) for m in ("US", "KR")}; slim = ev[["t", "i", "g", "w", "size", *SIG, *COL]]; say("계좌 시작", H)
-    with mp.get_context("fork").Pool(a.jobs) as p: AC = p.map(acct, [(u, slim, H, picks) for u in UNI], chunksize=1)
-    for r in AC:
+    with mp.get_context("fork").Pool(a.jobs) as p: AC = p.map(acct, [(u, slim, H, picks, q) for q in (False, True) for u in UNI], chunksize=1)
+    for r in clean(AC):
         print(f"● {r['u']} 지수 {r['ix']} {r.get('kq', '')}")
         for k, o in r["v"].items(): print(f"   {k}: {o['cagr']} (10~90% {o['lo']}~{o['hi']}) 낙폭 {o['mdd']} 비용2배 {o['cagr2']} 판 {o['sold']} 놓침 {o['miss']} 노는 돈 {o['idle']} 승률 {o['win']} 평균 {o['avg']} {o.get('ok', '')} 지수보다 {o.get('ix', '')}")
     sub = {}
     for n, m in (("고변동", lambda e: e.sd >= 4), ("보통 변동", lambda e: e.sd < 4), ("성장 대리", lambda e: e.grow)):
         for k, gs in (("한국", [1, 2, 3, 4]), ("미국", [6, 7])):
-            for s in SIG: e = ev[ev.g.isin(gs) & ~ev.w & ev[s]]; e = e[m(e)]; sub[f"{k} {n}|{s}"] = {h: met(e[f"r{h}"].to_numpy(), e[f"x{h}"].to_numpy(), COST[gs[0]], e.day.to_numpy()) for h in HZ}
-    for k, v in sub.items(): print("  ", k, v[5], v[20])
-    yr = {f"{GR[g]}|{s}": {int(y): met(e.r5.to_numpy(), e.x5.to_numpy(), COST[g], e.day.to_numpy()) for y, e in ev[(ev.g == g) & ev[s] & ~(ev.w & (ev.g > 0))].groupby(ev.day // 10000)} for g in range(len(GR)) for s in ("매수", "황금")}
-    res = clean({"table": T, "base": BT, "scan": [[o["g"], SIG.index(o["s"]), o["f"], o["h"], o["①"], o["②③④"]] for o in O], "filters": [f[0] for f in FL], "groups": GR, "picks": Jd, "holds": bh, "H": H, "acct": AC, "sub": sub, "year": yr}); s = json.dumps(res, ensure_ascii=False, separators=(",", ":")); open(os.path.join(a.out, "kr.json"), "w").write(s)
+            for s in SIG: e = ev[ev.g.isin(gs) & ev[s] & ~((ev.odd == 1) & (ev.day < CUT))]; e = e[m(e)]; sub[f"{k} {n}|{s}"] = {h: met(e[f"r{h}"].to_numpy(), e[f"x{h}"].to_numpy(), COST[gs[0]], e.day.to_numpy()) for h in HZ}
+    for k, v in sub.items(): print("  ", k, clean(v[5]), clean(v[20]))
+    yr = {f"{GR[g]}|{s}": {int(y): met(e.r5.to_numpy(), e.x5.to_numpy(), COST[g], e.day.to_numpy()) for y, e in ev[(ev.g == g) & ev[s]].groupby(ev.day // 10000)} for g in range(len(GR)) for s in ("매수", "황금")}
+    res = clean({"table": T, "base": BT, "scan": [[o["g"], SIG.index(o["s"]), o["f"], o["h"], o["①"], o["②③④"]] for o in O], "filters": [f[0] for f in FL], "groups": GR, "picks": Jd, "pool": PO, "holds": bh, "H": H, "acct": AC, "sub": sub, "year": yr}); s = json.dumps(res, ensure_ascii=False, separators=(",", ":")); open(os.path.join(a.out, "kr.json"), "w").write(s)
     b = base64.b64encode(gzip.compress(s.encode(), 9)).decode()
     for i in range(0, len(b), 6000): print("@@kr " + b[i:i + 6000])
     say("끝", len(s) // 1024, "KB")
