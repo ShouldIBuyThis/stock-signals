@@ -84,7 +84,11 @@ def clash(t, z):
 def checks(F, T, R, hi, prev, cal, shas):
     """→ [{c: 항목, s: ok|err|na, n: 어긋난 수, x: [자세히]}]"""
     O = []; D = [x for x in F["days"] if x["d"] <= hi]; E = [x for x in D if x.get("eq")]; st = num(F["start"]); tr = [t for t in F["trades"] if t["x"] <= hi]; pos = {x["d"]: i for i, x in enumerate(D)}
-    put = lambda c, bad, na=False: O.append({"c": c, "s": "na" if na else "err" if bad else "ok", "n": len(bad or []), "x": list(bad or [])[:4]})
+    was = ((prev or {}).get("asof") or "")[:10]      # 지난 점검에서 이미 알린 날의 문제는 새 오류로 다시 세지 않고 건수만 남긴다
+
+    def put(c, bad, na=False, **k):
+        on = lambda x: next((v for v in (x if isinstance(x, list) else [x])[:1] if isinstance(v, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", v)), "9999"); new = [x for x in bad or [] if on(x) > was]; old = len(bad or []) - len(new)
+        O.append({"c": c, "s": "na" if na else "err" if new else "ok", "n": len(new), "x": new[:4], **({"old": old} if old else {}), **{a: v for a, v in k.items() if v}})
     put("day", None if cal is None else [iso(d) for d in cal if d not in pos] + [iso(x["d"]) for x in E if x["d"] not in cal], cal is None)
     put("late", [iso(x["d"]) for x in D if x["d"] >= st and x.get("late")] + [iso(x["d"]) for x in D[:-1] if x.get("wait_ai")])
     held = lambda no, d: any(str(t["no"]) == no and t["d"] <= d <= t["x"] for t in F["trades"]) or any(h["d"] <= d for h in (F["acc"].get(no) or {}).get("held") or [])
@@ -96,7 +100,7 @@ def checks(F, T, R, hi, prev, cal, shas):
             g = v / p["eq"][no] - 1
             if not (-EPS <= g <= CASH_DAY if int(no) in R.CASH else abs(g - q) <= EPS): bad.append([iso(x["d"]), int(no), pc(g, 3), pc(q, 3)])
     put("idle", bad)
-    rd = (T or {}).get("redo"); put("redo", [[iso(int(d)), *max(g.items(), key=lambda a: abs(a[1]))] for d, g in rd["bad"].items()] if rd else None, not rd)
+    rd = (T or {}).get("redo"); put("redo", [[iso(int(d)), *max(g.items(), key=lambda a: abs(a[1]))] for d, g in rd["bad"].items()] if rd else None, not rd, rev=sum(iso(int(d)) > was for d in (rd or {}).get("rev") or {}))
     bad = []                                        # 전날 주문은 다음 거래일에 체결되거나 '못 산 것'에 까닭과 함께 남아야 한다
     for a, b in zip(D, D[1:]):
         for no, L in (a.get("order") or {}).items():
@@ -169,7 +173,7 @@ def audit(issue, F, T, R, RU, prev=None, notes=(), cal=None, shas=None, now=None
     cal = cal(num(F["start"]), b) if cal else None
     C = checks(F, T, R, b, prev, cal, shas or {"fwd": F.get("rules_sha"), "trial": (T or {}).get("rules_sha")}); was = {x["c"] for x in (prev or {}).get("sys", []) if x["s"] == "err"}
     for x in C:
-        if x["c"] in was and x["s"] == "ok": x["fixed"] = 1
+        if x["c"] in was and x["s"] == "ok" and not x.get("old"): x["fixed"] = 1
         if x["s"] == "err": x["act"] = "auto" if (x["c"] == "day" and all(num(d) > D[-1]["d"] for d in x["x"])) or x["c"] == "trial" else "look"      # 끝에서 빠진 날은 다음 자동 기록이 이어 적는다. 나머지는 사람이 본다
     row = lambda t, **k: {"no": t["no"], "k": t["k"], "g": t["g"], "kd": KINDS[t["g"]], "d": iso(t["d"]), "x": iso(t["x"]), "r": pc(t["r"]), "why": t["why"], "h": pos[t["x"]] - pos[t["d"]], **k}
     cls = {k: [] for k in ("early", "rebound", "saved", "fast", "good", "flat", "na")}; wait = 0
@@ -253,7 +257,7 @@ def selftest():
     ok(clash(lo, Z([1.])) == ["up"], "오름세인데 기한이라 팔았다"); z = Z([1.], hot=1.); z["held"].update(hot=0, brk=1); ok(clash(lo, z) == ["hot", "brk"], "고점 신호와 지지선이 먼저 알렸다"); z["held"]["c"] = [.9, .95, 1.]; ok(clash(lo, z) == [], "먼저 알렸어도 더 비싸게 팔았으면 어긋남이 아니다")
     # 시험 원장 요약
     T = {"rules_sha": None, "seed": {k: 10000. for k in "1245"}, "redo": {"d": days[-1], "max": .01, "bad": {}}, "days": [{"d": 20261231, "n": 0}] + [{"d": d, "eq": {f"{a}{w}": 10100. for a in "1245" for w in "가나다라마"}} for d in days[4:]], "trades": [], "sig": [{"d": 20270104, "k": "AA", "g": "gold", "v": {"기간 절반": [.02, .01, .005, "기한", 3.]}}], "post": {}, "stage": [{"d": 20270108, "kind": "개별주", "v": "손절 걸기", "to": "후보"}]}
-    o = go(F0, T); ok(o["trial"]["days"] == 5 and o["trial"]["rows"] == [["stock", "기간 절반", 1, 1., .5]] and o["trial"]["new"] == 1 and len(o["trial"]["acc"]) == 4 and o["trial"]["acc"][0][2] == 1. and st(o)["redo"] == "ok" and st(o)["trial"] == "ok" and o["plan"][0] == ["cand", "stock", "손절 걸기"], o["trial"]); T["redo"]["bad"] = {"20270105": {"1": 3.2}}; ok("redo" in [x["c"] for x in go(F0, T)["sys"] if x["s"] == "err"], "다시 계산한 값이 다르면 걸린다"); T["days"].pop(); ok(next(x for x in go(F0, T)["sys"] if x["c"] == "trial")["act"] == "auto", "시험 원장이 늦으면 다음 기록이 잇는다")
+    o = go(F0, T); ok(o["trial"]["days"] == 5 and o["trial"]["rows"] == [["stock", "기간 절반", 1, 1., .5]] and o["trial"]["new"] == 1 and len(o["trial"]["acc"]) == 4 and o["trial"]["acc"][0][2] == 1. and st(o)["redo"] == "ok" and st(o)["trial"] == "ok" and o["plan"][0] == ["cand", "stock", "손절 걸기"], o["trial"]); T["redo"]["bad"] = {"20270105": {"1": 3.2}}; ok("redo" in [x["c"] for x in go(F0, T)["sys"] if x["s"] == "err"], "다시 계산한 값이 다르면 걸린다"); g = next(x for x in go(F0, T, {"asof": "2027-01-04", "sys": [{"c": "redo", "s": "err"}], "trial": {}})["sys"] if x["c"] == "redo"); ok(g["s"] == "err" and "old" not in g, g); g = next(x for x in go(F0, T, {"asof": "2027-01-05", "sys": [{"c": "redo", "s": "err"}], "trial": {}})["sys"] if x["c"] == "redo"); ok(g["s"] == "ok" and g["old"] == 1 and "fixed" not in g, ("이미 알린 날은 새 오류로 다시 세지 않고, 고쳤다고도 적지 않는다", g)); T["redo"] = {"d": days[-1], "max": 0., "bad": {}, "rev": {"20270106": {"1": 1.1}}}; g = next(x for x in go(F0, T)["sys"] if x["c"] == "redo"); ok(g["s"] == "ok" and g["rev"] == 1, ("나중에 고쳐진 가격은 오류가 아니다", g)); T["days"].pop(); ok(next(x for x in go(F0, T)["sys"] if x["c"] == "trial")["act"] == "auto", "시험 원장이 늦으면 다음 기록이 잇는다")
     ok(audit({"id": "wr-2026-12-26", "week": ["2026-12-21", "2026-12-25"]}, F0, None, R, RU, cal=cal, now=NOW).get("none") == 1, "기록이 없던 주"); print(f"[시험] {n}개 통과 — 정상/오류 심기 · 손실과 오류 구분 · 판 뒤 평가 · 신호와 어긋난 매매 · 시험 원장 요약")
 
 

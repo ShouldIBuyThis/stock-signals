@@ -269,23 +269,31 @@ def flat(q, P):
     return lambda k: q(k) if k in P.ix else {"o": 1., "h": 1., "l": 1., "c": 1., "raw": (None, None), "ok": False}
 
 
-def replay(bk, P, day, cash):
-    """실제 장부를 저장된 주문만으로 처음부터 다시 계산한다. → {날: 가장 큰 차이(달러)}, 마지막 값. 장부는 고치지 않는다."""
-    ix = {int(d): i for i, d in enumerate(day)}; acc = {int(no): A.fresh(int(no)) for no in bk["names"]}; od = {}; on = 0; out = {}
-    for row in bk["days"]:
+def recheck(tr, bk, P, day, cash, fresh):
+    """실제 장부의 새 날을 전날 장부 상태에서 다시 계산해 적힌 잔고와 견준다. 장부는 고치지 않는다.
+    같은 실행에서 받은 가격이면 2센트 넘는 차이는 모두 계산 오류(bad). 나중에 이어 적는 날은 야후가 그사이 가격을 고쳤을 수 있어 잔고의 0.1% 안이면 원자료 수정(rev)으로 따로 적는다.
+    (2026-12-28 QQQ 시가가 기록 뒤 676.04 → 676.19달러로 바뀐 실제 사례)"""
+    ix = {int(d): i for i, d in enumerate(day)}; rows = bk["days"]; z = tr.get("redo") or {"d": COPY, "max": 0., "bad": {}, "rev": {}}; k = tr.get("chk")
+    if not k: eq = next(x for x in rows if x["d"] == COPY)["eq"]; k = {"d": COPY, "acc": {no: {"V": eq[no], "back": 0., "held": [], "eq": eq[no]} for no in bk["names"]}}
+    acc = copy.deepcopy(k["acc"])
+    for y, row in zip(rows, rows[1:]):
         d = row["d"]
-        if "eq" in row and d in ix:
-            i = ix[d]; q = flat(A.quote(P, i), P); b = (float(P.on[i, P.ix["QQQ"]]) * on, float(P.id[i, P.ix["QQQ"]])); rf = float(cash[i]) * on; on = 1; gap = {}
-            for no, s in acc.items(): A.step(s, d, (rf, 0.) if no in A.CASH else b, q, od.get(str(no), [])); gap[str(no)] = round(s["eq"] - row["eq"][str(no)], 2)
-            out[d] = gap
-        od = row.get("order") or {}
-    return out
+        if d <= k["d"]: continue
+        i = ix[d]; q = flat(A.quote(P, i), P); b = (float(P.on[i, P.ix["QQQ"]]), float(P.id[i, P.ix["QQQ"]])); od = y.get("order") or {}; same = fresh(row)
+        for no, s in acc.items():
+            v = row["eq"][no]; A.step(s, d, (float(cash[i]), 0.) if int(no) in A.CASH else b, q, od.get(no, [])); g = round(float(s["eq"] - v), 2)
+            if abs(g) <= .02: z["max"] = max(z["max"], abs(g)); continue
+            rev = not same and abs(g) <= .001 * v; z["rev" if rev else "bad"].setdefault(str(d), {})[no] = g
+            if not rev: z["max"] = max(z["max"], abs(g)); continue
+            u = v / s["eq"]; s.update(V=s["V"] * u, back=s["back"] * u, held=[{**h, "a": h["a"] * u, "v": h["v"] * u} for h in s["held"]])
+        z["d"] = d
+    tr["redo"] = z; tr["chk"] = {"d": rows[-1]["d"], "acc": copy.deepcopy(bk["acc"])}
 
 
-def update(tr, bk, frames, day, cash, lost=()):
+def update(tr, bk, frames, day, cash, lost=(), fresh=lambda row: True):
     """실제 장부에 적힌 날까지 하루씩 이어 붙인다."""
     ix = {int(d): i for i, d in enumerate(day)}; P = L.Panel(frames, day); P.raw = {t: {int(a): (round(float(o), 4), round(float(c), 4)) for a, o, c in zip(f.index, f["ro"], f["raw"])} for t, f in frames.items()}; B = board(frames, day); rows = bk["days"]; pos = {r["d"]: i for i, r in enumerate(rows)}; have = {r["d"] for r in tr["days"]}; add = 0
-    redo = replay(bk, P, day, cash); tr["redo"] = {"d": rows[-1]["d"], "max": max((abs(v) for g in redo.values() for v in g.values()), default=0.), "bad": {str(d): {k: v for k, v in g.items() if abs(v) > .02} for d, g in redo.items() if any(abs(v) > .02 for v in g.values())}}
+    recheck(tr, bk, P, day, cash, fresh)
     on_list = lambda g, k, i: any(k in names(rows[x])[{"bull": "ai"}.get(g, g)] and k not in names(rows[x - 1])[{"bull": "ai"}.get(g, g)] for x in range(max(1, i - 4), i + 1))
     for n, row in enumerate(rows):
         d = row["d"]
@@ -351,10 +359,10 @@ def run(src, book, path, auto=False):
     for t in need:
         if t not in D["stocks"] and t not in D["ext"]: continue
         x = D["stocks"][t]["df"] if t in D["stocks"] else D["ext"][t]; f = L.frame({"df": x}); o = pd.Series(x["Open"].to_numpy(float), [A.num(i) for i in x.index]); f["ro"] = o[~o.index.duplicated()].reindex(f.index); fr[t] = f
-    irx = pd.Series({A.num(i): float(v) for i, v in D["ext"]["^IRX"]["Close"].items()}).reindex(day).ffill().to_numpy(); add = update(tr, bk, fr, day, L.cash_rate(irx), {t for t in need if t not in fr})
+    irx = pd.Series({A.num(i): float(v) for i, v in D["ext"]["^IRX"]["Close"].items()}).reindex(day).ffill().to_numpy(); now = pd.Timestamp.now(tz="UTC"); add = update(tr, bk, fr, day, L.cash_rate(irx), {t for t in need if t not in fr}, lambda row: auto or now - pd.Timestamp(row["at"]) <= pd.Timedelta(hours=3))
     for k in ("days", "trades", "stage"): assert json.dumps(tr[k][:len(old[k])], default=float) == json.dumps(old[k], default=float), f"지난 줄이 바뀌었다({k}) — 저장하지 않음"
     for a, b in zip(old["sig"], tr["sig"]): assert all(json.dumps(b["v"][v]) == json.dumps(z) for v, z in a["v"].items()), "끝난 비교가 바뀌었다 — 저장하지 않음"
-    save(tr, path); done = sum(len(x["v"]) for x in tr["sig"]); print(f"시험 원장: 새로 적은 날 {add} · 모두 {len(tr['days'])} · 마지막 {A.iso(tr['days'][-1]['d'])} · 신호 {len(tr['sig'])} · 끝난 비교 {done} · 자료 끊김 {sum('lost' in x for x in tr['sig'])} · 판정 {len(tr['stage'])} · 실제 장부 다시 계산 차이 최대 ${tr['redo']['max']} (어긋난 날 {len(tr['redo']['bad'])}) · {os.path.getsize(path) / 1024:.0f}KB"); print("계좌", json.dumps(tr["days"][-1].get("eq"), ensure_ascii=False))
+    save(tr, path); done = sum(len(x["v"]) for x in tr["sig"]); print(f"시험 원장: 새로 적은 날 {add} · 모두 {len(tr['days'])} · 마지막 {A.iso(tr['days'][-1]['d'])} · 신호 {len(tr['sig'])} · 끝난 비교 {done} · 자료 끊김 {sum('lost' in x for x in tr['sig'])} · 판정 {len(tr['stage'])} · 실제 장부 다시 계산 차이 최대 ${tr['redo']['max']} (어긋난 날 {len(tr['redo']['bad'])} · 나중에 고쳐진 가격 {len(tr['redo']['rev'])}) · {os.path.getsize(path) / 1024:.0f}KB"); print("계좌", json.dumps(tr["days"][-1].get("eq"), ensure_ascii=False))
 
 
 # ══ 시험 ══
@@ -415,7 +423,9 @@ def selftest():
     def book(m): b = {"note": "", "rules_sha": "", "start": "", "seed": 1e4, "names": {str(k): v for k, v in A.NAME.items()}, "acc": {x: A.fresh(x) for x in A.NAME}, "qqq": {"v": 1e4, "on": 0}, "next": {}, "days": [], "trades": [], "_cash": cash}; A.update(b, sig, {k: f.iloc[:m] for k, f in fr.items()}, day[:m], wk, pd.Timestamp("2026-12-01", tz="UTC"), lambda d: pd.Timestamp("2099-01-01", tz="UTC"), lambda d: ["E2"] if d % 3 == 0 and d > 20261231 else []); return json.loads(json.dumps({k: v for k, v in b.items() if k != "_cash"}, default=lambda x: x.item()))
     m1, m2 = st + 90, st + 180; b1, b2 = book(m1), book(m2); t1 = load("/없는/파일", b1); update(t1, b1, {k: f.iloc[:m1] for k, f in fr.items()}, day[:m1], cash); k1 = json.loads(json.dumps(t1, default=lambda x: x.item())); t2 = load("/없는/파일", b2); update(t2, b2, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); k2 = json.loads(json.dumps(t2, default=lambda x: x.item()))
     ok(k1["days"] == k2["days"][:len(k1["days"])] and k1["trades"] == k2["trades"][:len(k1["trades"])], "앞날을 더 알아도 지난 날은 같다"); ok(all(y["v"][v] == z for x, y in zip(k1["sig"], k2["sig"]) for v, z in x["v"].items()) and sum(len(x["v"]) for x in k1["sig"]) > 50, "끝난 비교는 그대로"); update(t1, b2, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); k3 = json.loads(json.dumps(t1, default=lambda x: x.item())); ok(all(k3[x] == k2[x] for x in ("days", "trades", "sig", "stage", "post", "acc")), "이어 적기 = 한 번에 적기")
-    ok(k2["redo"]["max"] <= .02 and not k2["redo"]["bad"], k2["redo"]["max"]); b3 = copy.deepcopy(b2); b3["days"][20]["eq"]["4"] += 5; t = load("/없는/파일", b3); update(t, b3, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); ok(list(t["redo"]["bad"]) == [str(b3["days"][20]["d"])], "고친 장부를 잡아낸다")
+    ok(k2["redo"]["max"] <= .02 and not k2["redo"]["bad"], k2["redo"]["max"]); b3 = copy.deepcopy(b2); b3["days"][20]["eq"]["4"] += 5; t = load("/없는/파일", b3); update(t, b3, {k: f.iloc[:m2] for k, f in fr.items()}, day[:m2], cash); ok(list(t["redo"]["bad"]) == [str(b3["days"][20]["d"])], "고친 장부를 잡아낸다"); ok(not k3["redo"]["bad"] and not k3["redo"]["rev"] and k3["chk"]["d"] == b2["days"][-1]["d"], "이어서 확인해도 같다")
+    c8 = str(day[st + 8]); g0 = {k: f.iloc[:m2].copy() for k, f in fr.items()}; g0["QQQ"].loc[int(c8):, ["Open", "High", "Low", "Close", "ro", "raw"]] *= 1.0003; t = load("/없는/파일", b2); update(t, b2, g0, day[:m2], cash, fresh=lambda row: False); R_ = t["redo"]; ok(not R_["bad"] and min(R_["rev"]) == c8 and max(abs(v) for v in R_["rev"][c8].values()) > 2 and all(abs(v) < .1 for d, g in R_["rev"].items() if d != c8 for v in g.values()), ("나중에 고쳐진 가격은 오류로 세지 않고 따로 적는다", R_))
+    t = load("/없는/파일", b2); update(t, b2, g0, day[:m2], cash); ok(c8 in t["redo"]["bad"] and not t["redo"]["rev"], "같은 실행에서 어긋나면 오류"); g0["QQQ"].loc[int(c8):, ["Open", "High", "Low", "Close", "ro", "raw"]] *= 1.02; t = load("/없는/파일", b2); update(t, b2, g0, day[:m2], cash, fresh=lambda row: False); ok(c8 in t["redo"]["bad"], "크게 어긋나면 늦게 적은 날도 오류")
     ok(len(k2["trades"]) > 20 and {x["a"][1:] for x in k2["trades"]} == set(WAYS) and len(b2["trades"]) > 20 and len(k2["post"]) == len(b2["trades"]), "거래"); z = k2["post"][next(iter(k2["post"]))]; ok(z["c"][0] == 1. and len(z["c"]) <= 61 and "lo" in z["at"] and {"hot", "brk"} <= set(z["held"]), z); ok(all(v["held"]["brk"] is None or v["held"]["c"][v["held"]["brk"]] < min([min(v["held"]["l"][:v["held"]["brk"]])] if v["held"]["brk"] else [9.]) + 1e-3 for v in k2["post"].values()), "지지선을 처음 깬 날의 종가는 그때까지 들고 있던 동안의 저가보다 낮다")
     fx = {k: f.iloc[:m2] for k, f in fr.items()}; fx["S1"] = fx["S1"].iloc[:m2 - 60]; t = load("/없는/파일", b2); update(t, b2, fx, day[:m2], cash); ok(any(x.get("lost") for x in t["sig"] if x["k"] == "S1"), "자료 끊김")
     import tempfile
