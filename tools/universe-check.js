@@ -117,10 +117,13 @@ function build(data, groups, fixedSet) {
   const reg = Object.fromEntries(['strong', 'neutral', 'caution', 'weak'].map(r => [r, { days: { us: Object.entries(A.mk).filter(x => x[1] === r && x[0] >= dates[0]).length, kr: Object.entries(krm).filter(x => x[1] === r && x[0] >= dates[0]).length }, s: table((t, d) => nowS.has(t) && regime(t, d) === r) }])); log('국면');
 
   /* 판정 1 — 기존 종목만 넣고 돌려도 신호가 같은가 */
-  const keep = t => old.has(t), C = run({ ...data.raw, stocks: data.raw.stocks.filter(s => keep(s.ticker)).concat(data.old.stocks.filter(s => keep(s.ticker))) }); log('기존 종목만 ' + JSON.stringify(C.same));
+  const keep = t => old.has(t), only = () => ({ ...data.raw, stocks: data.raw.stocks.filter(s => keep(s.ticker)).concat(data.old.stocks.filter(s => keep(s.ticker))) }), C = run(only()); log('기존 종목만 ' + JSON.stringify(C.same));
+  const F0 = run(only(), { br: A.br, qb: A.qb }); log('기존 종목만 · 시장 폭은 전체 ' + JSON.stringify(F0.same));
   const both = now.filter(keep), cmp = {}; for (const [k, lv] of [['strong', 1], ['multi', 2], ['strict', 3]]) { const P = o => new Set(Object.keys(o.tier).filter(q => o.tier[q] >= lv && nowS.has(q.split('|')[0]) && old.has(q.split('|')[0]))), a = P(A), c = P(C), i = [...a].filter(q => c.has(q)).length;
     const rt = (o, s) => { const v = o.ret[5].filter(x => s.has(x[0] + '|' + x[1])), u = v.filter(x => x[3] > 1).length, d = v.filter(x => x[3] < -1).length; return u + d ? rd(u / (u + d) * 100, 1) : null; };
-    cmp[k] = { full: a.size, only: c.size, both: i, same: rd(i / Math.max(1, a.size, c.size) * 100, 1), hitFull: rt(A, a), hitOnly: rt(C, c) }; }
+    cmp[k] = { full: a.size, only: c.size, both: i, same: rd(i / Math.max(1, a.size, c.size) * 100, 1), hitFull: rt(A, a), hitOnly: rt(C, c) };
+    /* 달라진 까닭 — 시장 폭(관심종목 중 20일선 위 비율)만 전체 종목군 값으로 맞추면 얼마나 같아지나 + 달라진 날 수 */
+    const f = P(F0), j = [...a].filter(q => f.has(q)).length; cmp[k].fix = rd(j / Math.max(1, a.size, f.size) * 100, 1); cmp[k].days = new Set([...a].filter(q => !c.has(q)).concat([...c].filter(q => !a.has(q))).map(q => q.split('|')[1])).size; }
 
   /* 판정 3 — 평소보다 나은 정도(초과 적중률)가 기존과 추가에서 다른가 */
   const diff = {}; for (const k of SIG.slice(1)) { const M = new Map(dates.map(d => [d, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]])); X[5].forEach(x => { if (!nowS.has(x[2]) && !old.has(x[2])) return; const c = old.has(x[2]) ? 0 : 6, v = M.get(x[1]); if (!v) return;
