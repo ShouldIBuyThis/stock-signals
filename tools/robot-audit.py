@@ -208,11 +208,20 @@ def missing(W, now=None, days=3):
     I = read(os.path.join(W, L[-1])); return I["id"] if dt.timedelta() <= now - dt.datetime.fromisoformat(I["publish_at"]) <= dt.timedelta(days=days) else ""
 
 
+def quality(last, old):
+    """신호 품질 · 종목 추가 확인(기준: docs/2027-01-02-종목군-품질점검-기준.md). 예전 모양의 결과에는 없다."""
+    q = last.get("q")
+    if not q: return {}
+    same = old and old.get("c") == last.get("c")   # 세는 방법이 바뀐 주에는 지난주와 견주지 않는다
+    s = {k: [*last["s"][k]["5"], old["s"][k]["5"][1] if same and old["s"][k]["5"] else None, *q["s"][k][:3], q["s"][k][5]] for k in ("strong", "multi", "strict", "gold", "cross") if last["s"][k]["5"]}
+    return {"base": last["s"]["base"]["5"][1], "s": s, "code": q["code"], "new": {k: q["add"][k] for k in ("t", "same", "all", "low", "few", "code")} if q["add"] else None, **({} if same or not old else {"re": 1, "was": None})}
+
+
 def universe(U, ix, a):
     """종목군 재검증(tools/universe-check.js) 요약 — 이미 센 결과를 옮겨 적기만 한다. 로봇 점검 판정에는 쓰지 않는다. 없거나 모양이 다르면 그 줄만 빠진다."""
     try:
         last = ix[-1]; h = last["s"]["strong"]["5"]; assert U["sets"]["all"]["s"]["strong"]["5"][:2] == h[:2]; old = next((x for x in reversed(ix[:-1]) if num(x["id"][:10]) < a), None); m = dt.datetime.fromisoformat(U["made"].replace("Z", "+00:00")).astimezone(KST)
-        return {"d": m.strftime("%Y-%m-%d"), "tk": U["tickers"], "n": h[0], "hit": h[1], "net": h[2], "low": last["low"], "out": last["out"], "add": sorted({t for x in ix if num(x["id"][:10]) >= a for t in x["added"]})[:12], "was": [old["tickers"], *old["s"]["strong"]["5"][:2]] if old else None}
+        return {"d": m.strftime("%Y-%m-%d"), "tk": U["tickers"], "n": h[0], "hit": h[1], "net": h[2], "low": last["low"], "out": last["out"], "add": sorted({t for x in ix if num(x["id"][:10]) >= a for t in x["added"]})[:12], "was": [old["tickers"], *old["s"]["strong"]["5"][:2]] if old else None, **quality(last, old)}
     except (AssertionError, KeyError, IndexError, TypeError, ValueError): return None
 
 
@@ -269,6 +278,8 @@ def selftest():
     ok(audit({"id": "wr-2026-12-26", "week": ["2026-12-21", "2026-12-25"]}, F0, None, R, RU, cal=cal, now=NOW).get("none") == 1, "기록이 없던 주")
     X = lambda d, tk, h, add=(): {"id": d, "tickers": tk, "low": 3, "out": 0, "added": list(add), "s": {"strong": {"5": [h * 10, h, 2.]}}}; U = {"made": "2027-01-08T22:40:00Z", "tickers": 12, "sets": {"all": {"s": {"strong": {"5": [610, 61, 9.]}}}}}; ix = [X("2027-01-02", 10, 60), X("2027-01-05", 11, 62, ["NEW1"]), X("2027-01-09", 12, 61, ["NEW2"])]
     ok(universe(U, ix, 20270104) == {"d": "2027-01-09", "tk": 12, "n": 610, "hit": 61, "net": 2., "low": 3, "out": 0, "add": ["NEW1", "NEW2"], "was": [10, 600, 60]}, ("종목군 재검증 요약은 지난주 결과와 견준다", universe(U, ix, 20270104))); ok(universe(None, [], 1) is None and universe(U, ix[:2], 20270104) is None, "자료가 없거나 서로 맞지 않으면 그 줄만 뺀다")
+    Q = {"s": {k: [80, 55., 51., -.2, -3., "weak" if k == "gold" else "ok"] for k in ("strong", "multi", "strict", "gold", "cross")}, "code": ["weak:gold", "shift"], "add": {"since": "2027-01-02", "t": ["NEW1"], "same": {"strong": 98.2, "multi": 99., "strict": 97.}, "all": [[610, 61, 2.], [600, 61.2, 2.1]], "low": [], "few": ["NEW1"], "code": ["shift"]}}; full = lambda x, **k: {**x, **k, "s": {n: x["s"]["strong"] for n in ("base", "strong", "multi", "strict", "gold", "cross")}}; iq = [full(ix[0], c=2), ix[1], full(ix[2], c=2, q=Q)]; z = universe(U, iq, 20270104)
+    ok(z["s"]["gold"] == [610, 61, 2., 60, 80, 55., 51., "weak"] and z["base"] == 61 and z["code"] == ["weak:gold", "shift"] and z["new"]["same"]["strong"] == 98.2 and z["was"] == [10, 600, 60] and "re" not in z, ("신호 품질과 새 종목 확인을 그대로 옮긴다", z)); iq[0].pop("c"); z = universe(U, iq, 20270104); ok(z["re"] == 1 and z["was"] is None and z["s"]["gold"][3] is None, ("세는 방법이 바뀐 주에는 지난주와 견주지 않는다", z)); iq[2]["q"] = {**Q, "add": None}; ok(universe(U, iq, 20270104)["new"] is None, "새 종목이 없는 주")
     print(f"[시험] {n}개 통과 — 정상/오류 심기 · 손실과 오류 구분 · 판 뒤 평가 · 신호와 어긋난 매매 · 시험 원장 요약")
 
 
