@@ -326,7 +326,7 @@ def main():
         for h in HZ: print("전체", s, h, "한국", PO[f"한국|{s}|전체|{h}"], "미국", PO[f"미국|{s}|전체|{h}"])
         for f in FL:
             for h in (5, 20):
-                a, b = PO.get(f"한국|{s}|{f[0]}|{h}"), PO.get(f"미국|{s}|{f[0]}|{h}"); print("조건", s, f[0], h, "| 한국", a, "| 미국", b); fx += [(a[8], b[8], a[2] - a[3], b[2] - b[3])] if a and b else []
+                kv, uv = PO.get(f"한국|{s}|{f[0]}|{h}"), PO.get(f"미국|{s}|{f[0]}|{h}"); print("조건", s, f[0], h, "| 한국", kv, "| 미국", uv); fx += [(kv[8], uv[8], kv[2] - kv[3], uv[2] - uv[3])] if kv and uv else []
     fx = np.array(fx); print("조건 효과의 한국·미국 상관: 평균", np.corrcoef(fx[:, 0], fx[:, 1])[0, 1].round(2), "적중률", np.corrcoef(fx[:, 2], fx[:, 3])[0, 1].round(2), "방향 일치", round(float((np.sign(fx[:, 0]) == np.sign(fx[:, 1])).mean() * 100), 1), "%", len(fx))
     bh = besthold(T); print("①의 가장 좋은 보유", bh); H = {GR[g]: bh.get(f"{GR[g]}|매수", 5) for g in range(len(GR))}
     for n, gs in (("한국 주식 전체", [1, 2, 3, 4]), ("미국 주식 전체", [6, 7])):
