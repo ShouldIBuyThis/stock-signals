@@ -13,6 +13,15 @@ def ok(n, v, x=""):
     global bad; bad += not v; print(("통과 " if v else "실패 ") + n + ("" if v else " " + str(x)[:300]))
 mon = date.fromisoformat(I["brief"]["days"][0]["d"]); nxt = date.fromisoformat(I["brief"]["days"][4]["d"]) + timedelta(1); pm = mon - timedelta(7)
 H = {s["ticker"]: [(r[D], r[P], r[C]) for r in s["hist"]] for s in S["stocks"]}
+# 발행 뒤에 관심종목에서 뺀 종목은 signals.json에 없다 → 그날그날 고정해 둔 기록(history/)의 종가로 똑같이 다시 잰다
+gone = {r["t"] for m in ("us", "kr") for k in ("up", "down", "hold", "worse") for r in X["stocks"][m][k] or []} | {t for m in ("us", "kr") for r in X["themes"][m]["rows"] for t, _ in r["tk"]}
+gone -= set(H)
+if gone:
+    for p in sorted(glob.glob("history/*/????-??-??.json")):
+        if str(pm - timedelta(14)) <= os.path.basename(p)[:10] <= I["asof"]:
+            for s in json.load(open(p, encoding="utf8"))["stocks"]:
+                if s["ticker"] in gone: H.setdefault(s["ticker"], []).append((s["last_date"], s["price"], s["change_1d"]))
+    print("지금은 뺀 종목:", ", ".join(f"{t}({len(H.get(t, []))}일)" for t in sorted(gone)))
 def wk(t, a, b):
     h = H[t]; p = [r for r in h if r[0] < str(a)]; w = [r for r in h if str(a) <= r[0] < str(b)]
     return (w[-1][1] / p[-1][1] - 1) * 100 if p and w else None
