@@ -1,6 +1,6 @@
 /* 주간 리포트 화면 회귀 시험 — 구간 자리·그래프·알림 3초·보관함·AI 비서·도움말·배지 말풍선·앞설 테마 유형·신호 빈도·영어.
    사용: (저장소 루트에서) node tools/test-weekly-ui.js   ·   BROWSER=webkit 이면 사파리 계열
-   묶음만 돌리기: PART=alert|fab|sec|top|brief|more|voice|vwide|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
+   묶음만 돌리기: PART=alert|fab|sec|top|brief|audit|more|voice|vwide|bwide|miss|narrow|ai|ko|en|text (따로 나눠 동시에 돌리면 1분 안에 끝난다)
    발행본은 시험용으로 임시 폴더에만 만든다(tools/test-weekly-report.py --fixture). 바깥 주소는 전부 끊는다. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PW = require('playwright'), ROOT = path.join(__dirname, '..');
 const TY = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', svg: 'image/svg+xml' }, IDX = 'backtest/weekly/index.json';
@@ -164,10 +164,10 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     /* 로봇 */
     await tab(p, 'bot'); const R = B.robot, L = B.lab; a = await tx(p); const rb = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wb-g2>div')].map(n => n.innerText.replace(/\s+/g, ' ')));
     ok('로봇 — 끝난 거래·진행 중·승률·손실률·주간 수익률 = 전진 기록', rb[0].includes(`끝난 거래 ${R.n}건`) && rb[0].includes(`보유 중 ${R.no}건`) && rb[0].includes(`승률 ${Math.round(R.w / R.n * 100)}%`) && rb[0].includes(`손실률 ${Math.round(R.l / R.n * 100)}%`) && rb[0].includes(sg(R.robots.reduce((x, r) => x + r.r, 0) / R.robots.length)) && rb[0].includes('나스닥100 ' + sg(R.qqq)), rb[0].slice(0, 130));
-    ok('로봇 — 익절·손절·진행 중·미체결을 함께 · 캔들 차트', ['익절', '손절', '진행 중', '사지 못한 주문'].every(x => rb[0].includes(x)) && await p.evaluate(n => document.querySelectorAll('#wrSec .wb-g2>div:first-child .wb-k').length === n, R.cases.length + R.open.length));
+    ok('로봇 — 실제 매도 이유(익절·기간 만료)·진행 중·미체결을 함께 · 캔들 차트', ['익절', '기간 만료 매도', '진행 중', '사지 못한 주문'].every(x => rb[0].includes(x)) && await p.evaluate(n => document.querySelectorAll('#wrSec .wb-g2>div:first-child .wb-k').length === n, R.cases.length + R.open.length));
     const C = R.cases[0]; await p.click(`#wrSec [data-wr^="case:"]`); await p.waitForTimeout(120); a = await tx(p, '#wrSec .wb-case dl'); const top = await tx(p, '#wrSec .wb-case:first-child');
     ok('로봇 사례 — 신호·발생일·판단 근거·산 값·판 값·수량·투자금·손익·비용 전후·기간·그 기간 시장', [C.g[0], md(C.s) + ' 발생', `${C.h}거래일`, sg(C.r)].every(x => top.includes(x)) && ['로봇', C.buy, C.sell, '산 값', '판 값', '수량·투자금', C.a.toLocaleString('en-US'), '손익', '비용 빼기 전 ' + sg(C.gr), '뺀 뒤 ' + sg(C.r), '그 기간 시장'].every(x => a.includes(x)), a.slice(0, 200));
-    ok('연구 사례 — 시험이라고 적고 로봇 기록과 섞지 않음', /실제 주문도, 로봇 기록도 아니에요/.test(rb[1]) && /과거 시험/.test(rb[1]) && !rb[0].includes('분할익절') && !/익절 \d+건|\b518건/.test(rb[0]) && /실제 모의운영/.test(rb[0]) && !/실제 모의운영/.test(rb[1]) && !/과거 시험/.test(rb[0].split('로봇마다')[0]), rb[1].slice(0, 120));
+    ok('연구 사례 — 시험이라고 적고 로봇 기록과 섞지 않음', /실제 주문도, 로봇 기록도 아니에요/.test(rb[1]) && /과거 시험/.test(rb[1]) && !rb[0].includes('분할익절') && (rb[0].match(/익절 \d+건/g) || []).every(x => x === `익절 ${(R.by || {})['익절']}건`) && !/\b518건/.test(rb[0]) && /실제 모의운영/.test(rb[0]) && !/실제 모의운영/.test(rb[1]) && !/과거 시험/.test(rb[0].split('로봇마다')[0]), rb[1].slice(0, 120));
     { const Z = L.bal, sg1 = await p.evaluate(() => [...document.querySelectorAll('#wrSec .wb-g2>div:nth-child(2) .wr-seg.lab')].map(g => [...g.querySelectorAll('button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()))), un = n => n.toLocaleString('en-US');
       ok('익절·손절 뒤 반등·손절 뒤 하락을 같은 줄에 나란히 — 건수 = 저장값', sg1.length === 2 && sg1[0].join('|') === `분할익절 ${un(L.by.part)}건|손절 뒤 반등 ${un(Z.up)}건|손절 뒤 하락 ${un(Z.dn)}건` && Z.up + Z.eq + Z.dn === Z.n, sg1[0].join('|'));
       const R2 = []; for (const k of ['up', 'dn']) { await p.click(`#wrSec [data-wr="lab:${k}"]`); await p.waitForTimeout(80); const c = Z.cases[k], t = await tx(p, '#wrSec .wb-g2>div:nth-child(2) .wb-case'); R2.push(t.includes(sg(c.r)) && [1, 3, 5, 10, 20].every(h => t.includes(`${h}일 ${sg(c.after.r[h])}`)) && t.includes(`반등 ${Z.up}`) && t.includes(`비슷 ${Z.eq}`) && t.includes(`더 하락 ${Z.dn}`) && (k === 'up' ? c.after.r[20] >= Z.cut : c.after.r[20] <= -Z.cut) && await p.evaluate(() => !!document.querySelector('#wrSec .wb-g2>div:nth-child(2) .wb-k .af'))); }
@@ -243,6 +243,30 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
     ok(`${t} 신호 빈도 — 월평균·간격·대기·실제 횟수`, pop.in && (en ? /average|avg/i : /월평균/).test(pop.t) && !/undefined|NaN/.test(pop.t) && (!en || !/[가-힣]/.test(pop.t)), pop.t.slice(0, 120)); await p.keyboard.press('Escape');
     ok(`${t} 백테스트 기록이 주 단위로 저장됨`, (S.weeks || []).length > 100 || S.weeks > 100, '');
     ok(`${t} 가로 넘침 없음`, await wide(p)); await done(p, t);
+  }
+  /* 2-3. 로봇 자체 점검 — 점검 파일(ra-)의 값 그대로 · 오류와 규칙대로 난 손실 구분 · 시험은 별도 원장 · 파일이 없는 주에는 그리지 않음 */
+  if (on('audit')) {
+    const mk = (n, x) => { const f = path.join(FX, n), g = cp.spawnSync('python3', [path.join(__dirname, 'robot-audit.py'), '--sample', f, ...x], { encoding: 'utf8' }); if (g.status) ok('시험 점검 파일 만들기', false, g.stderr.slice(-300)); return JSON.parse(fs.readFileSync(f)); };
+    const A = mk('ra-a.json', []), E = mk('ra-b.json', ['--broken', '1']), RA = path.join(FX, 'ra-2027-01-16.json'), N2 = (v, n = 1) => { const a = (Math.round(Math.abs(v) * 10 ** n + 1e-9) / 10 ** n).toFixed(n); return (+a ? (v > 0 ? '+' : '−') : '') + a; }, pg = o => open({ ls: SEEN, ...o });
+    const go = async (J, o = {}) => { if (J) fs.writeFileSync(RA, JSON.stringify(J)); else if (fs.existsSync(RA)) fs.unlinkSync(RA); const p = await pg(o); await econ(p); await p.waitForSelector('#wrSec [data-wr="tab:bot"]', { timeout: 30000 }); await p.click('#wrSec [data-wr="tab:bot"]'); await p.waitForTimeout(500); return p; };
+    const tx = (p, q = '#wrSec .wa') => p.evaluate(q => [...document.querySelectorAll(q)].filter(n => n.offsetHeight).map(n => n.innerText.replace(/\s+/g, ' ')).join(' ¦ '), q), fold = async (p, k) => { await p.click(`#wrSec .wa [data-wrf="${k}"]>summary`); await p.waitForTimeout(150); return tx(p, `#wrSec .wa [data-wrf="${k}"]`); };
+    for (const w of [390, 320, 884, 1280]) {
+      const p = await go(A, { w }), T = `점검 ${w}px`; let a = await tx(p); const b = A.bots.find(x => x.no === A.best.no[0]);
+      ok(`${T} 최우수·오류 수·시험 날수 = 점검 파일`, a.includes(b.n) && a.includes(N2(A.best.r, 2) + '%') && a.includes(`기록·계산 오류 ${A.err}건`) && a.includes(`${A.trial.days}일째`) && a.includes('별도 시험 원장'), a.slice(0, 160));
+      if (w === 390) {
+        ok('잘한 매매·아쉬운 매매 = 점검 파일 · 실제 매도 이유 이름', a.includes(N2(A.good.r) + '%') && a.includes(N2(A.bad.r) + '%') && /가장 잘한 매매/.test(a) && /가장 아쉬운 매매/.test(a) && /기간 만료 매도/.test(a), a.slice(160, 420));
+        ok('아쉬운 매매가 있으면 이상 없음이라고 적지 않음', /오류 없음 · 아쉬운 매매 있음/.test(a) && !/이번 주 이상 없음/.test(a)); ok('통과한 방법이 없으면 운영 규칙 그대로라고 적음', A.trial.pass || /검증 통과 0가지 · 운영 규칙 그대로/.test(a)); ok('상세는 처음에 모두 접힘', await p.evaluate(() => [...document.querySelectorAll('#wrSec .wa details')].length >= 4 && ![...document.querySelectorAll('#wrSec .wa details')].some(d => d.open)));
+        a = await fold(p, 'wa1'); ok('로봇별 승률·수익률 = 점검 파일 · 매매 없는 로봇은 QQQ 모의 보유인지 현금인지 적음', A.bots.every(x => a.includes(x.n) && a.includes(N2(x.all, 2) + '%')) && A.bots.filter(x => !x.T).every(x => a.includes(x.idle === 'cash' ? '쉬는 돈은 현금' : '쉬는 돈으로 QQQ 모의 보유')) && A.bots.filter(x => x.T).every(x => a.includes(`${Math.round(x.W / x.T * 100)}%`)), a.slice(0, 200));
+        a = await fold(p, 'wa2'); ok('매도 점검 여덟 가지 건수 = 점검 파일', [['너무 일찍 판 손실 매도', A.cls.early.n], ['판 직후 반등한 손실 매도', A.cls.rebound.n], ['더 큰 하락을 피한 매도', A.cls.saved.n], ['너무 빨랐던 익절', A.cls.fast.n], ['사지 못한 주문', A.miss.n]].every(([t, n]) => new RegExp(`${t}[^건]*? ${n}건`).test(a)) && a.includes('이번 주에 판 것') && /로봇 규칙에는 되돌려 쓰지 않아요/.test(a), a.slice(0, 260));
+        a = await fold(p, 'wa3'); ok('규칙대로 난 손실은 오류로 세지 않는다고 적음', a.includes(`이번 주 손실 매매 ${A.loss.n}건은 정해 둔 규칙대로 판 결과라 오류로 세지 않았어요`) && !/확인 필요/.test(a), a.slice(-120));
+        a = await fold(p, 'wa4'); ok('시험 비교표 = 점검 파일 · 통과해도 저절로 바뀌지 않는다고 적음', A.trial.rows.every(r => a.includes(N2(r[3])) && a.includes(`${r[2]}건`)) && /통과해도 로봇은 저절로 바뀌지 않고/.test(a) && /미국 로봇만/.test(a), a.slice(0, 160)); ok('어려운 낱말·빈 값 없음', !/undefined|NaN|\[object|null/.test(await tx(p)));
+      } else for (const k of ['wa1', 'wa2', 'wa4']) await fold(p, k);
+      ok(`${T} 가로 넘침 없음 · 글씨 12px 이상`, await wide(p) && await p.evaluate(() => ![...document.querySelectorAll('#wrSec .wa *')].some(n => n.offsetHeight && (n.getBoundingClientRect().right > innerWidth + 1 || ([...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(n).fontSize) < 12))))); await done(p, T);
+    }
+    let p = await go(E), a = await tx(p); ok('오류가 있으면 건수와 항목을 적음 · 매매 없는 날 손익', /확인할 오류 1건/.test(a) && !/이상 없음/.test(a) && /매매 없는 날의 손익 확인 필요/.test(await fold(p, 'wa3')) && /매매 없는 날의 손익 오류부터 확인해요/.test(a), a.slice(0, 120)); await done(p, '점검 오류');
+    const Q0 = JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest/weekly/ra-2027-01-02.json'))); Q0.id = ID; p = await go(Q0); a = await tx(p); ok('매매도 오류도 없는 주 — 이번 주 이상 없음 · 잘한 매매를 지어내지 않음', Q0.n || Q0.err || (/이번 주 이상 없음/.test(a) && /끝난 매매가 없어/.test(a) && !/가장 잘한 매매/.test(a)), a.slice(0, 200)); await done(p, '이상 없음');
+    p = await go({ ...A, id: 'wr-2027-01-09' }); ok('다른 주의 점검 파일은 쓰지 않음', !(await tx(p))); await p.context().close(); p = await go(null); ok('점검 파일이 없는 주에는 아무것도 그리지 않고 로봇 기록은 그대로', !(await tx(p)) && /끝난 거래/.test(await tx(p, '#wrSec .wb-g2'))); await done(p, '점검 없음');
+    p = await go(A, { en: 1 }); await p.waitForTimeout(600); for (const k of ['wa1', 'wa2', 'wa3', 'wa4']) await fold(p, k); a = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('#wrSec .wa'), 4), o = []; while (w.nextNode()) if (/[가-힣]/.test(w.currentNode.data) && w.currentNode.parentElement.offsetHeight) o.push(w.currentNode.data.trim().slice(0, 30)); return o; }); ok('영어 점검 상자에 한글 없음', !a.length, a.slice(0, 5).join(' | ')); await done(p, '점검 영어'); fs.unlinkSync(RA);
   }
   /* 2-4. 휴장 주 조기 발행 · 발행 뒤 소식 · 빠진 자료는 그 항목만 미갱신 */
   /* 테마·개별주 — 실제 발행본과 보충 자료로 */
