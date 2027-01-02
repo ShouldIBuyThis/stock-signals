@@ -185,7 +185,7 @@ def entries(log):
     for i in BOT:
         b = B[i]
         if b.get("T"): R[i] = [(t["d"], t["t"], t["g"]) for t in b["T"]]
-        else: R[i] = [(x["d"], o["t"], "*") for x in b["days"] for k, o in x["legs"] if k == "f" and o["k"] == "buy"]
+        else: R[i] = [(x["d"], l[1]["t"], "*") for x in b["days"] for l in x["legs"] if l[0] == "f" and l[1]["k"] == "buy"]
     return R
 
 
@@ -242,8 +242,8 @@ def perf(day, eq, a=0, b=99999999):
     e0 = eq[np.flatnonzero(q)[0] - 1] if q.argmax() > 0 else 1.; x = np.r_[e0, e] / e0; yr = len(e) / 252; pk = np.maximum.accumulate(x); return {"ret": float(x[-1] - 1), "cagr": float(x[-1] ** (1 / yr) - 1), "mdd": float((x / pk - 1).min())}
 
 
-def robots(D, I, log_json, log=print):
-    ent = entries(log_json); F = D["F"]; qt = D["names"].index("QQQ"); a, b = D["off"][qt], D["off"][qt + 1]; C, O, dv, dy = F["C"][a:b], F["O"][a:b], np.diff(np.r_[0, F["cdv"][a:b]]), F["day"][a:b]; pc = np.r_[C[0], C[:-1]]; qq = (dy, (O + dv) / pc, C / O); out = {}
+def robots(D, I, log_json, Q, log=print):
+    ent = entries(log_json); F = D["F"]; C, O, dy = Q["C"].astype(float), Q["O"].astype(float), Q["day"].astype(int); pc = np.r_[C[0], C[:-1]]; qq = (dy, O / pc, C / O); out = {}       # 지수 표에는 배당이 따로 없다(모든 방법에 똑같이 빠진다)
     for i in BOT:
         E0 = [e for e in ent[i] if i != "r2" or e[0] >= 20210901]; t0 = min(e[0] for e in E0); R = {}
         for w in (-1, 0, 1, 2, 3):
@@ -335,12 +335,12 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--data"); ap.add_argument("--log", default=os.path.join(ROOT, "backtest/robot-log.json")); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--data"); ap.add_argument("--tab"); ap.add_argument("--log", default=os.path.join(ROOT, "backtest/robot-log.json")); a = ap.parse_args()
     if a.selftest: sys.exit(1 if selftest() else 0)
     t0 = time.time(); D = pickle.load(open(a.data, "rb")); D["E"] = {k: np.asarray(v) for k, v in D["E"].items()}; D["F"] = {k: np.ascontiguousarray(v) for k, v in D["F"].items() if not k.startswith("ma")}; np.seterr(all="ignore"); I = prep(D); print("준비", round(time.time() - t0), "초 · 종목", len(D["names"]), "· 신호", int((D["E"]["draw"] < 0).sum()), "· 마지막 날", int(D["F"]["day"].max()), flush=True)
-    R = study(D, I); print("계산", round(time.time() - t0), "초", flush=True); lj = json.load(open(a.log)); A, ent, qq = robots(D, I, lj); X = cross(D, I, ent, qq); Z = later(D, I, ent); d11 = [d for d, x, w, r in A["_x1"] if w == "기간 만료"]; cs = case(D, I, "TQQQ", [d for d in d11 if d >= 20261001], 10, .03); qc = case(D, I, "QQQ", [], 10, .03)
+    R = study(D, I); print("계산", round(time.time() - t0), "초", flush=True); lj = json.load(open(a.log)); Q = pickle.load(open(a.tab, "rb"))["index"]["QQQ"]; A, ent, qq = robots(D, I, lj, Q); X = cross(D, I, ent, qq); Z = later(D, I, ent); d11 = [d for d, x, w, r in A["_x1"] if w == "기간 만료"]; cs = case(D, I, "TQQQ", [d for d in d11 if d >= 20261001], 10, .03); k = np.searchsorted(Q["day"], 20260901); m = {f"ma{w}": pd.Series(Q["C"].astype(float)).rolling(w).mean().to_numpy() for w in (5, 20, 50)}; qc = {"day": Q["day"][k:].astype(int).tolist(), **{x: np.round({**{y: Q[y] for y in "OHLC"}, **m}[x][k:].astype(float), 3).tolist() for x in ("O", "H", "L", "C", "ma5", "ma20", "ma50")}}
     for d in d11: print("[기한]", d, [(k, (v["why"], v["legs"][-1][2], round((sum(f * p for f, p, *_ in v["legs"]) / v["buy"] - 1) * 100, 1))) if v else None for k, v in case(D, I, "TQQQ", [d], 10, .03)["buys"][0].items() if k != "d"])
-    ok = [f"{z['rule']} {z['kind']} {z['way']}" for z in R if all(z["ok"])]; print("\n1~6 합격", len(ok), ok); s = json.dumps({"study": R, "robots": {k: v for k, v in A.items()}, "cross": X, "later": Z, "case": cs, "qqq": {k: qc[k] for k in ("day", "O", "H", "L", "C", "ma20", "ma50")}}, ensure_ascii=False, separators=(",", ":"), default=float); print("B64:" + base64.b64encode(gzip.compress(s.encode(), 9)).decode()); print("끝", round(time.time() - t0), "초")
+    ok = [f"{z['rule']} {z['kind']} {z['way']}" for z in R if all(z["ok"])]; print("\n1~6 합격", len(ok), ok); s = json.dumps({"study": R, "robots": {k: v for k, v in A.items()}, "cross": X, "later": Z, "case": cs, "qqq": qc}, ensure_ascii=False, separators=(",", ":"), default=float); print("B64:" + base64.b64encode(gzip.compress(s.encode(), 9)).decode()); print("끝", round(time.time() - t0), "초")
 
 
 if __name__ == "__main__": main()
