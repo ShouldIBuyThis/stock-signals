@@ -64,9 +64,9 @@ object Issue {
     val sig = "$id|${it.optString("sha")}|${BuildConfig.VERSION_CODE}"; val kept = p.getString("bsig", "") == sig && file(c).exists()
     if (kept && now - p.getLong("bread", 0) < (if (p.getBoolean("bwhole", false)) 24 else 1) * HOUR) { p.edit().putLong("bok", now).putLong("bnext", next).commit(); return false }
     val d = id.substring(3); var miss = 0
-    /* 본문(wr)은 꼭 있어야 하고, 나머지는 없으면 그 칸만 빠진다 */
+    /* 본문(wr)·근거(wx)·해설(wv)이 모두 올라온 뒤에 바꾼다(하나라도 없으면 지난 호를 그대로 두고 다시 본다). 점검(ra)과 공포탐욕은 없으면 그 칸만 빠진다 */
     val part = { u: String -> try { JSONObject(Net.text(u)) } catch (e: IOException) { miss++; null } catch (e: org.json.JSONException) { miss++; null } }
-    val wr = JSONObject(Net.text("$AT$id.json")); val wx = part("${AT}wx-$d.json"); val wv = part("${AT}wv-$d.json"); val ra = part("${AT}ra-$d.json"); val cnn = part(Net.RAW + "backtest/fear_greed.json")?.optJSONObject("cnn_days")
+    val wr = JSONObject(Net.text("$AT$id.json")); val wx = JSONObject(Net.text("${AT}wx-$d.json")); val wv = JSONObject(Net.text("${AT}wv-$d.json")); val ra = part("${AT}ra-$d.json"); val cnn = part(Net.RAW + "backtest/fear_greed.json")?.optJSONObject("cnn_days")
     if (kept && miss > 0) { p.edit().putLong("bok", now).putLong("bread", now).commit(); return false }   // 이미 온전한 것이 있으면 빠진 것으로 바꾸지 않는다
     val s = make(c, listOf(wr, wx, wv, ra, cnn).joinToString(",") { x -> x?.toString() ?: "null" }); val j = JSONObject(s); require(j.getString("id").endsWith(d) && j.getJSONObject("c").has("ix")) { "주간 브리핑 모양이 다름" }
     val same = file(c).let { f -> f.exists() && f.readText() == s }

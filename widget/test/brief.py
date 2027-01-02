@@ -142,19 +142,23 @@ print('SITE', texts([x for x in us if x['p'] == PK])[:400])
 # ── 5. 새 호 · 일부 자료 없음 · 수신 실패 · 지난 호 표시
 NX = 'wr-2027-02-06'
 os.makedirs(OVER + '/backtest/weekly', exist_ok=True)
-w = json.load(open(f'{WK}/{ID}.json', encoding='utf8'))
-w['id'] = NX
-json.dump(w, open(f'{OVER}/backtest/weekly/{NX}.json', 'w', encoding='utf8'), ensure_ascii=False)
+for k in ('wr', 'wx'):   # 먼저 해설(wv) 없이 올라온 경우: 지난 호를 그대로 둔다
+    w = json.load(open(f'{WK}/{k}-{ID[3:]}.json', encoding='utf8'))
+    w['id'] = k + '-' + NX[3:] if str(w.get('id', '')).startswith('w') else w.get('id')
+    json.dump(w, open(f'{OVER}/backtest/weekly/{k}-{NX[3:]}.json', 'w', encoding='utf8'), ensure_ascii=False)
 x = copy.deepcopy(IX)
 x['issues'] = x['issues'] + [dict(x['issues'][-1], id=NX, sha='0' * 16)]
 json.dump(x, open(OVER + '/backtest/weekly/index.json', 'w', encoding='utf8'), ensure_ascii=False)
 sh('input keyevent KEYCODE_HOME')
 board('7,350,660,0')
 run()
+ok('해설이 아직 없으면 지난 호를 그대로', bool(wait(lambda: prefs().get('bfail', 0) > prefs().get('bok', 0), 90)) and data() == J and bool(find(H['h'], mine())))
+json.dump(json.load(open(f'{WK}/wv-{ID[3:]}.json', encoding='utf8')), open(f'{OVER}/backtest/weekly/wv-{NX[3:]}.json', 'w', encoding='utf8'), ensure_ascii=False)
+run()
 q = wait(lambda: (lambda d: d if d.get('id', '').endswith(NX[3:]) else None)(data()), 60)
 ok('새 호가 나오면 바뀜', bool(q))
 time.sleep(3)
-ok('해설 자료가 아직 없어도 본문은 나옴', bool(q) and bool(find(q['c']['hero']['h'], mine())), q and q['one'])
+ok('점검 자료가 아직 없어도 나머지는 나옴', bool(q) and bool(find(q['c']['hero']['h'], mine())), q and q['one'])
 shot('65-new')
 open(OVER + '/DOWN', 'w').close()
 run()

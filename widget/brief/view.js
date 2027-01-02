@@ -48,7 +48,7 @@
     const T = o.t, U = o.th.us, R = o.th.kr, c = (w - 18) / 2;
     if (n === 2) {
       const ln = x => x.line ? [p(x.n + " 20일", "", "", { z: 12 }), g(h => C.line(x, c, h), 32, 26, 46)] : [], st = x => x ? [p(x.n, C.pct(x.r), C.dir(x.r), { z: 12.5 }), g(h => C.candle(x, o.from, c, h), 36, 30, 52), why(x)] : [u("자료 없음")];
-      return [top(o, "2 / 3", "", "", " · 테마와 종목"), card("", "", [mini(o, w, "barsMini", 154, 142, 174, "강세·약세 TOP 3"), gap(6), two(ln(U.up[0]), ln(R.up[0]), 18)]),
+      return [top(o, "2 / 3", "", "", " · 테마와 종목"), card("", "", [mini(o, w, "barsMini", 156, 154, 176, "강세·약세 TOP 3"), gap(6), two(ln(U.up[0]), ln(R.up[0]), 18)]),
         card("", "", [two(st(rep(U.su)), st(rep(R.su)), 18), gap(5), two(st(rep(U.sd)), st(rep(R.sd)), 18)], { drop: 1 }), card("", "", [t(T.bar_us), t(T.barSee_us, "볼 것", { lc: "ink" })], { drop: 2 })];
     }
     if (n === 3) {
