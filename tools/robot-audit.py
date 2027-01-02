@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -147,7 +148,7 @@ def group(tr, key):
 
 def trial(T, F, RU, prev):
     """시험 원장 요약 — 판정은 하지 않고 적힌 것만 옮긴다."""
-    V = list(RU["signals"]["variants"]); W = list(RU["accounts"]["ways"]); o = {"start": RU["start"], "nv": len(V), "nw": len(W), "days": 0, "sig": 0, "done": 0, "new": 0, "need": 30, "rows": [], "acc": [], "stage": []}
+    V = list(RU["signals"]["variants"]); W = list(RU["accounts"]["ways"]); o = {"start": RU["start"], "nv": len(V), "nw": len(W), "nm": len(set(V) | set(W)), "days": 0, "sig": 0, "done": 0, "new": 0, "need": 30, "rows": [], "acc": [], "stage": []}
     E = [x for x in (T or {}).get("days", []) if x.get("eq")]
     if not E: return o
     o.update(days=len(E), sig=len(T["sig"]), done=sum(len(x["v"]) for x in T["sig"]), lost=sum("lost" in x for x in T["sig"])); o["new"] = o["done"] - ((prev or {}).get("trial") or {}).get("done", 0); kind = {g: TKIND[k] for g, k in RU["signals"]["kind"].items()}
@@ -256,10 +257,31 @@ def selftest():
     ok(audit({"id": "wr-2026-12-26", "week": ["2026-12-21", "2026-12-25"]}, F0, None, R, RU, cal=cal, now=NOW).get("none") == 1, "기록이 없던 주"); print(f"[시험] {n}개 통과 — 정상/오류 심기 · 손실과 오류 구분 · 판 뒤 평가 · 신호와 어긋난 매매 · 시험 원장 요약")
 
 
+def sample(path, broken=0):
+    """화면 시험용 가상 점검 한 건(매매·판 뒤 평가·어긋난 매매·시험 원장이 모두 있는 주). 실제 기록이 아니며 임시 폴더에만 쓴다."""
+    assert os.path.abspath(path).startswith(os.path.realpath(tempfile.gettempdir())), "임시 폴더에만 쓴다"
+    R = mod("arfwd", "ar-forward.py"); RU = read(os.path.join(ROOT, "tools", "robot-trial-rules.json")); S = [20261228, 20261229, 20261230, 20261231, 20270104, 20270105, 20270106, 20270107, 20270108, 20270111, 20270112, 20270113, 20270114, 20270115]
+    g = [.002, -.004, .01, .003, -.02, .005, .004, -.001, .006, .003, -.008, .004, .007, -.002]; q, c, v = [10000.], [10000.], {k: [10000.] for k in "1345"}
+    for i, x in enumerate(g): q.append(round(q[-1] * (1 + x), 2)); c.append(round(c[-1] * (1.0001 if i not in (1, 3, 10, 11) else 1.021), 2)); [v[k].append(round(v[k][-1] * (1 + x - (.004 if k == "1" and i in (1, 2, 3, 8, 9) else 0)), 2)) for k in v]
+    F = {"start": "2026-12-28", "seed": 10000., "rules_sha": "a", "names": {str(k): n for k, n in R.NAME.items()}, "days": [{"d": 20261224, "sig": {"g1": 3}, "order": {}, "late": 0}] + [{"d": d, "eq": {"1": v["1"][i + 1], "2": c[i + 1], "3": v["3"][i + 1], "4": v["4"][i + 1], "5": v["5"][i + 1], "QQQ": q[i + 1]}, "buy": {}, "sell": {}, "miss": {}, "sig": {"g1": 2 if i < 6 else 3}, "order": {}, "late": 0} for i, d in enumerate(S)], "trades": []}; at = {x["d"]: x for x in F["days"]}; post = {}
+
+    def trade(no, k, g_, b, x, xp, why, c_=None, h_=None, **z):
+        cost = R.COST["레버리지"]; r = xp / 50 * (1 - cost - R.SEC) / (1 + cost) - 1; i = [y["d"] for y in F["days"]].index(b); F["trades"].append({"no": no, "k": k, "g": g_, "d": b, "x": x, "r": r, "why": why, "p": 50., "xp": xp}); F["days"][i - 1]["order"].setdefault(str(no), []).append({"side": "buy", "k": k, "g": g_}); at[b]["buy"].setdefault(str(no), []).append({"k": k, "g": g_, "a": 2500., "p": 50.}); at[x]["sell"].setdefault(str(no), []).append([k, r, why])
+        n = len([d for d in S if d > x]); C_ = [1.] + (c_ or [1.]) + [(c_ or [1.])[-1]] * 20; post[f"{no}|{k}|{b}"] = {"x": x, "why": why, "r": r, "close": xp, "held": {"c": [1.1, 1.06, 1.], "h": [], "l": [], "hot": None, "brk": None, **z.get("held", {})}, "at": {"atr": .05, "m5": 1., "m20": 1.04, "hot": 0., **z.get("at", {})}, "c": C_[:n + 1], "h": C_[:n + 1]}
+    trade(1, "TQQQ", "tq", 20261228, 20261231, 47.1, "기한", [1.02, 1.08, 1.1]); trade(2, "BULZ", "bu", 20261229, 20261231, 52.7, "익절", [1.02, 1.03, 1.09, 1.12]); trade(1, "TQQQ", "tq", 20270108, 20270113, 46.2, "기한", held={"brk": 0}, at={"m5": 1.03, "m20": .97}); trade(2, "BULZ", "bu", 20270111, 20270112, 52.6, "익절"); at[20270112]["order"]["4"] = [{"side": "buy", "k": "NVDA", "g": "gold"}]; at[20270113]["miss"]["4"] = [["NVDA", "오늘 거래 없음"]]
+    F["acc"] = {k: {"held": [], "eq": F["days"][-1]["eq"][k]} for k in "12345"}; w = dict(zip("가나다라마", (-31., 18., 42.5, 7., -12.)))
+    sig = [{"d": S[4 + i % 7], "k": f"T{i}", "g": ["gold", "care", "tq", "strong", "bu"][i % 5], "v": {n: [round(.01 + .004 * ((i * (j + 2)) % 7 - 3), 4), .01, .001, "기한", 3.] for j, n in enumerate(RU["signals"]["variants"]) if j < 9 or i % 5 in (2, 4)}} for i in range(23)]
+    T = {"rules_sha": None, "start": RU["start"], "copy": 20261231, "seed": {k: F["days"][4]["eq"][k] for k in "1245"}, "redo": {"d": S[-1], "max": .01, "bad": {}}, "days": [{"d": 20261231, "n": 0}] + [{"d": d, "eq": {f"{a}{n}": round(at[d]["eq"][a] + x * i / 9 * (2 if a == "1" else 1), 2) for a in "1245" for n, x in w.items()}} for i, d in enumerate(S[4:])], "trades": [], "sig": sig, "post": post, "stage": [{"d": 20270115, "kind": "레버리지 ETF", "v": "기간 두 배", "to": "후보"}]}
+    if broken: at[20270106]["eq"]["3"] += 40
+    o = audit({"id": "wr-2027-01-16", "week": ["2027-01-11", "2027-01-15"]}, F, T, R, RU, None, [{"d": "2027-01-12", "ko": "시험용 수정 기록이에요.", "en": "A sample fix."}], lambda a, b: [d for d in S if a <= d <= b], None, dt.datetime(2027, 1, 16, 8, 40, tzinfo=KST)); check(o)
+    json.dump(o, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); return o, F, T
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--repo", default=ROOT); ap.add_argument("--id"); ap.add_argument("--out"); ap.add_argument("--missing"); ap.add_argument("--selftest", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--repo", default=ROOT); ap.add_argument("--id"); ap.add_argument("--out"); ap.add_argument("--missing"); ap.add_argument("--selftest", action="store_true"); ap.add_argument("--sample"); ap.add_argument("--broken", type=int, default=0); a = ap.parse_args()
     if a.missing: return print(missing(a.missing))
     if a.selftest: return selftest()
+    if a.sample: o, F, T = sample(a.sample, a.broken); return [json.dump(x, open(a.sample + y, "w", encoding="utf-8"), ensure_ascii=False, default=float) for x, y in ((F, ".forward"), (T, ".trial"))] and print(o["err"], [x["c"] for x in o["sys"] if x["s"] == "err"])
     assert a.id, "--id 가 필요하다"; make(a.repo, a.id, a.out)
 
 

@@ -5,6 +5,7 @@ name: 주간 리포트 발행
 # 순서: ① 발행할 주·시간인지 확인(발행 30분 전까지는 덜 들어온 자료를 5분마다 다시 본다) → ② 공식 주간 연구 두 개를 그대로 실행(모델·문턱·관망 규칙 불변) → ③ 리포트 생성 → ④ 한 번에 커밋.
 # 쉬운 해설(wv-<날짜>.json): ②와 나란히 그 주 기사 제목 목록(무료 공개 자료, 한 주 약 0.6~0.8GB · 저장소에 남기지 않음)을 받아 ③ 다음에 만들고 검사한다.
 #   검사를 통과한 것만 같은 커밋에 넣는다. 실패해도 발행은 그대로 나가고 화면은 해설 없는 기존 화면을 보여 준다. 그 주 안에 이어 도는 실행이 빠진 해설만 한 번 더 만든다.
+# 로봇 자체 점검(ra-<날짜>.json): ③ 다음에 모의매매 기록만 읽어 만든다. 로봇 규칙·장부를 고치지 않고 따로 알리지도 않는다(주간 브리핑 안의 한 구역).
 # 자료 일부가 끝내 안 들어오면 그 항목만 '미갱신'(마지막 정상 자료의 날짜)으로 적고 낸다. 연구가 실패하면 저장소의 정상 자료를 그대로 둔다.
 # 같은 주는 두 번 발행하지 않고, 이미 발행한 리포트(backtest/weekly/wr-*.json)는 고치지 않는다. 조기 발행한 뒤 주말까지 나온 뉴스는 updates.json에만 덧붙인다.
 # signals.json·history/·index.html·산식은 건드리지 않는다. 전진 기록은 이미 있는 주를 건너뛰므로 두 번 적히지 않는다.
@@ -107,6 +108,8 @@ jobs:
             X="backtest/weekly/wx-${ID#wr-}.json"; node tools/weekly-extra.js --issue "backtest/weekly/$ID.json" --out "$X" && python tools/test-weekly-extra.py "$X" || { echo "::warning::테마·종목 보충 자료 실패"; rm -f "$X"; }
             # 손절 이후 추적(발행본은 그대로 · stops.json만) — 실패하면 지난 기록을 그대로 둔다
             node tools/weekly-stops.js --repo . || { echo "::warning::손절 이후 추적 실패"; git checkout -q -- backtest/weekly/stops.json; }
+            # 로봇 자체 점검 — 저장된 기록만 읽는다(로봇 규칙·장부는 그대로). 실패하면 그 구역 없이 발행하고 아래 단계가 3일 안에 채운다
+            python tools/robot-audit.py --id "$ID" || { echo "::warning::로봇 자체 점검 실패"; rm -f "backtest/weekly/ra-${ID#wr-}.json"; }
             # 쉬운 해설 — 실패하거나 검사를 통과하지 못하면 해설 없이 발행한다
             bash tools/weekly-voice.sh "$ID" "$RUNNER_TEMP/gal" || echo "::warning::쉬운 해설 없이 발행"
             python tools/weekly-report.py check --repo .
@@ -120,6 +123,22 @@ jobs:
             sleep $((i * 7))
           done
           echo "::error::푸시 4회 실패"; exit 1
+      - name: 빠진 로봇 점검 채우기 (발행 때 만들지 못한 경우만 · 발행본은 그대로)
+        if: steps.gate.outcome == 'success' && steps.gate.outputs.go != '1' && github.event.inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set +e; set -uo pipefail
+          BR="${GITHUB_REF_NAME}"; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR" && git switch -q -f -C wr-audit "origin/$BR" || exit 0
+            ID="$(python tools/robot-audit.py --missing backtest/weekly)"; [ -n "$ID" ] || { echo "채울 점검 없음"; exit 0; }
+            python tools/robot-audit.py --id "$ID" || { echo "::warning::$ID 로봇 점검을 만들지 못함 — 다음 실행에서 다시 시도"; exit 0; }
+            git add "backtest/weekly/ra-${ID#wr-}.json"
+            git commit -q -m "auto: 로봇 자체 점검 $ID [skip ci]"
+            git push origin HEAD:"$BR" && exit 0
+            sleep $((i * 7))
+          done
+          echo "::warning::로봇 점검 푸시 4회 실패 — 다음 실행에서 다시 시도"
       - name: 빠진 해설 채우기 (발행 때 만들지 못한 경우만 · 발행본은 그대로)
         if: steps.gate.outcome == 'success' && steps.gate.outputs.go != '1' && github.event.inputs.dry_run != 'true'
         shell: bash

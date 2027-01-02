@@ -1,7 +1,8 @@
 name: 모의매매 로봇 전진 기록
 
-# 연구 자료(원장 아님 · 실제 주문 없음). backtest/robot-forward.json 한 파일만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
+# 연구 자료(원장 아님 · 실제 주문 없음). backtest/robot-forward.json(장부)과 backtest/robot-trial.json(개선 후보 시험 원장)만 커밋한다. signals.json·history/·index.html은 건드리지 않는다.
 # 규칙은 tools/ar-forward-rules.json에 고정. 지난 날의 줄은 고치지 않는다(도구가 확인하고, 다르면 저장하지 않는다).
+# 시험 원장은 장부를 읽기만 하고 따로 커밋한다. 실패해도 장부는 그대로이고 다음 실행이 빠진 날부터 이어 적는다(규칙: tools/robot-trial-rules.json 고정).
 # 미장 갱신이 끝나면 이어서 돌고, 토요일 주간 연구가 끝나면 그 주의 AI 픽을 다음 시가 전에 붙인다. 이미 적은 거래일이면 바로 끝난다.
 on:
   workflow_dispatch:
@@ -58,3 +59,24 @@ jobs:
             sleep $((i * 5))
           done
           echo "::error::푸시 실패"; exit 1
+      - name: 개선 후보 시험 원장 (로봇 규칙·장부는 그대로)
+        if: steps.gate.outputs.run == '1'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+          cp backtest/robot-trial.json "$RUNNER_TEMP/trial.json" 2>/dev/null || true
+          python tools/robot-trial.py --run "$RUNNER_TEMP/fwd" --book backtest/robot-forward.json --trial "$RUNNER_TEMP/trial.json"
+          [ -s "$RUNNER_TEMP/trial.json" ] || { echo "아직 적을 날 없음"; exit 0; }
+          for i in 1 2 3 4; do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+            cp "$RUNNER_TEMP/trial.json" backtest/robot-trial.json
+            git add backtest/robot-trial.json
+            if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+            git commit -q -m "로봇 개선 후보 시험 원장 [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::시험 원장 푸시 실패"; exit 1

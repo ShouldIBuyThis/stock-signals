@@ -20,6 +20,7 @@ on:
       - 'weekly-brief.js'
       - 'weekly-more.js'
       - 'weekly-voice.js'
+      - 'weekly-audit.js'
       - 'backtest/weekly/*.json'
       - 'backtest/theme_rel*.json'
       - 'help-ui.js'
@@ -86,6 +87,10 @@ on:
       - 'tools/test-an-voice.py'
       - 'tools/weekly-stops.js'
       - 'tools/test-weekly-stops.js'
+      - 'tools/robot-audit.py'
+      - 'tools/robot-audit-notes.json'
+      - 'tools/robot-trial.py'
+      - 'tools/robot-trial-rules.json'
       - 'tools/weekly-extra.js'
       - 'tools/test-weekly-extra.py'
       - 'tools/test-alloc-ui.js'
@@ -239,6 +244,8 @@ jobs:
           python tools/test-weekly-extra.py
           python tools/test-an-voice.py
           node tools/test-weekly-stops.js
+          python tools/robot-audit.py --selftest
+          python tools/robot-trial.py --selftest
           export BROWSER; for BROWSER in chromium webkit; do echo "== $BROWSER"
             for k in alert,text sec,top,ai,narrow ko,en brief,more bwide miss voice vwide; do PART=$k node tools/test-weekly-ui.js > "$RUNNER_TEMP/wk-$k.log" 2>&1 & done; f=0; for j in $(jobs -p); do wait "$j" || f=1; done
             cat "$RUNNER_TEMP"/wk-*.log; [ $f = 0 ]

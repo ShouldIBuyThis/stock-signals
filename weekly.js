@@ -26,7 +26,7 @@
   const tn = t => K(TN[t][0], TN[t][1]);
 
   const RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/weekly/", SAME = "backtest/weekly/";
-  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, stp: null, st: {}, iss: {}, wx: {}, wv: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
+  const ST = { idx: null, rk: null, sig: null, res: null, fix: null, trk: null, stp: null, st: {}, iss: {}, wx: {}, wv: {}, ra: {}, sec: { type: "ai", per: 2, sel: "", open: {} }, dlg: { type: "ai", per: 2, sel: "", open: {} }, sim: { p: "bal", amt: 0, off: {} } };
   async function get(f) {
     for (const b of [RAW, SAME]) {
       const ctl = typeof AbortController === "function" ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
@@ -46,9 +46,9 @@
   /* 시장 일지가 있는 발행본을 처음 열 때만 본문 파일을 받는다(첫 화면 알림에서는 받지 않는다). 못 받으면 순위 리포트만 보인다 */
   let WBP = null; const VQ = ((document.currentScript || {}).src || "").split("?")[1] || "";
   const addJs = f => new Promise(r => { const s = document.createElement("script"); s.src = f + (VQ ? "?" + VQ : ""); s.onload = () => r(true); s.onerror = () => { s.remove(); r(false); }; document.head.appendChild(s); });
-  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = addJs("weekly-brief.js").then(k => k ? addJs("weekly-more.js").then(() => addJs("weekly-voice.js")) : WBP = null));
+  const loadWB = () => window.WB ? Promise.resolve() : WBP || (WBP = addJs("weekly-brief.js").then(k => k ? Promise.all([addJs("weekly-audit.js"), addJs("weekly-more.js").then(() => addJs("weekly-voice.js"))]) : WBP = null));
   const NAME = () => K("지금이니 주간 브리핑", "Weekly Briefing");
-  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("stp", "stops.json", d => ST.stp = d), opt1("upd", "updates.json", d => ST.upd = d), opt1("wx" + i.id, i.id.replace(/^wr-/, "wx-") + ".json", d => { if (d && d.id === i.id && d.themes && d.stocks) ST.wx[i.id] = d; }), EN() ? null : opt1("wv" + i.id, i.id.replace(/^wr-/, "wv-") + ".json", d => { if (d && d.id === i.id && d.lead && d.themes) ST.wv[i.id] = d; })]); return ST.iss[i.id]; };
+  const full = async id => { await loadIdx(); const l = issues(); const i = id ? l.find(x => x.id === id) : l[0]; if (!i) return null; await Promise.all([loadWB(), loadIss(i.id), loadRk(), opt1("res", "results.json", d => ST.res = d), opt1("fix", "fixes.json", d => ST.fix = d), opt1("trk", "track.json", d => ST.trk = d), opt1("stp", "stops.json", d => ST.stp = d), opt1("upd", "updates.json", d => ST.upd = d), opt1("wx" + i.id, i.id.replace(/^wr-/, "wx-") + ".json", d => { if (d && d.id === i.id && d.themes && d.stocks) ST.wx[i.id] = d; }), opt1("ra" + i.id, i.id.replace(/^wr-/, "ra-") + ".json", d => { if (d && d.id === i.id && (d.none || d.bots)) ST.ra[i.id] = d; }), EN() ? null : opt1("wv" + i.id, i.id.replace(/^wr-/, "wv-") + ".json", d => { if (d && d.id === i.id && d.lead && d.themes) ST.wv[i.id] = d; })]); return ST.iss[i.id]; };
 
   /* 다음 발행 시각 = 다가오는 토요일 오전 9시(한국시간) */
   function sat(prev) {

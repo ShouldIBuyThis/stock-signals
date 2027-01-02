@@ -321,7 +321,7 @@ def robots(F, a, b, bars=None, RU=None):
                 opn.append(r)
     for t in cases + opn[:2]:
         t["b"] = bars(t["k"], t["s"] or t["d"], t.get("x") or iso(W[-1]["d"])) if bars else None
-    return {"start": F.get("start"), "from": iso(W[0]["d"]), "to": iso(W[-1]["d"]), "qqq": ret("QQQ"), "robots": R, "n": len(T), "w": len(win), "l": len(loss), "avg": num(sum(t["r"] for t in done) / len(done)) if done else None,
+    return {"start": F.get("start"), "from": iso(W[0]["d"]), "to": iso(W[-1]["d"]), "qqq": ret("QQQ"), "robots": R, "n": len(T), "w": len(win), "l": len(loss), "by": {k: sum(t["why"] == k for t in T) for k in sorted({t["why"] for t in T})}, "avg": num(sum(t["r"] for t in done) / len(done)) if done else None,
             "orders": sum(len(L) for x in W for L in (x.get("order") or {}).values()), "cases": cases, "miss": miss[:3], "nm": len(miss), "open": opn[:5], "no": len(opn)}
 
 

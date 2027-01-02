@@ -406,7 +406,7 @@ class V:
             q = [r for r in L if r["r"] is not None and abs(r["r"] - (R.get("qqq") or 0)) < .02]; O = [f"이번 주 로봇 {['', '하나', '둘', '셋', '넷', '다섯'][len(L)] if len(L) < 6 else len(L)}은 정해 둔 진입 조건이 켜지지 않아 한 번도 사고팔지 않았습니다.".replace("하나은", "하나는")]
             if q and R.get("qqq"): O.append(f"{len(q)}개 로봇은 쉬는 돈을 나스닥100에 두는 규칙이라 지수와 같이 {pc(R['qqq'])} {'올랐' if R['qqq'] > 0 else '내렸'}습니다.")
             return O
-        return [f"이번 주 로봇은 {R['n']}건을 끝냈고, 익절 {R['w']}건 · 손절 {R['l']}건이었습니다."]
+        return [f"이번 주 로봇은 {R['n']}건을 팔았고, {R['w']}건은 이익, {R['l']}건은 손실로 끝났습니다." + (" " + " · ".join(f"{n} {R['by'][k]}건" for k, n in (("익절", "익절"), ("기한", "기간 만료 매도"), ("50일선 아래", "추세 이탈 매도")) if R["by"].get(k)) + "입니다." if R.get("by") else "")]
 
     bars = {}
     def build(s, names, bars=None):
