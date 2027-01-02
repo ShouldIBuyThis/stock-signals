@@ -222,12 +222,19 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       return { BT, base, rows };
     } catch (e) { return null; }
   }
-  /* 2027-01-02 국가별 분리 — 새 검증 자료(HR)가 있으면 줄 오른쪽 숫자는 미국, 펼친 안쪽은 미국 | 한국 슬라이드(hit-ui.js). 자료를 못 받으면 아래 기존 화면 그대로 */
+  /* 2027-01-02 국가별 분리 — 새 검증 자료(HR)가 있으면 줄 오른쪽 숫자는 고른 나라(처음은 미국), 펼친 안쪽은 미국 | 한국 슬라이드(hit-ui.js). 자료를 못 받으면 아래 기존 화면 그대로 */
   const hitOn = () => typeof HR !== "undefined" && !!HR && typeof huLoad === "function";
   function keyHit() {
-    const s = HR.c.us.s, b = s.base[5], a = ["strict", "multi", "strong"].map(k => [k, s[k] && s[k][5]]).filter(x => x[1] && x[1][0] >= 50 && x[1][1] != null && x[1][1] - b[1] >= 5).sort((x, y) => y[1][1] - x[1][1])[0], N = { strict: ["기회신호", "Opportunity signal"], multi: ["정밀신호", "Precision signal"], strong: ["매수신호", "Buy signal"] };
-    return a ? [f1(a[1][1]) + "%", `<span data-noi18n>${K(`미국 <bdi>${N[a[0]][0]}</bdi> 5거래일 · 평소 ${f1(b[1])}%`, `US <bdi>${N[a[0]][1]}</bdi>, 5 days · any day ${f1(b[1])}%`)}</span>`, 0] : [K("보류", "On hold"), K("대표 신호 없음", "No lead signal"), 1];
+    const l = hitLand === "kr" ? "kr" : "us", s = HR.c[l].s, b = s.base[5], a = ["strict", "multi", "strong"].map(k => [k, s[k] && s[k][5]]).filter(x => x[1] && x[1][0] >= 50 && x[1][1] != null && x[1][1] - b[1] >= 5).sort((x, y) => y[1][1] - x[1][1])[0], N = { strict: ["기회신호", "Opportunity signal"], multi: ["정밀신호", "Precision signal"], strong: ["매수신호", "Buy signal"] };
+    return a ? [f1(a[1][1]) + "%", `<span data-noi18n>${K(`${l === "kr" ? "한국" : "미국"} <bdi>${N[a[0]][0]}</bdi> 5거래일 · 평소 ${f1(b[1])}%`, `${l === "kr" ? "Korea" : "US"} <bdi>${N[a[0]][1]}</bdi>, 5 days · any day ${f1(b[1])}%`)}</span>`, 0] : [K("보류", "On hold"), K("대표 신호 없음", "No lead signal"), 1];
   }
+  /* 펼친 안쪽에서 나라를 바꾸면 두 줄의 제목 옆 숫자도 같은 나라로 바꾼다(처음은 언제나 미국) */
+  document.addEventListener("hitland", () => {
+    if (!hitOn()) return; const k = keyHit(), q = x => document.getElementById(x), a = q("hxBs"), b = q("hxBk"); if (a && b) { a.innerHTML = k[1]; b.textContent = k[0]; b.classList.toggle("w", !!k[2]); }
+    const g = document.querySelector('.hx-sh [data-hx="gold"] > summary .sub'); if (!g || typeof goldLand !== "function") return;
+    const t = document.createElement("div"); t.innerHTML = goldLand(hitLand); const x = goldKey(t); if (x) { g.setAttribute("data-noi18n", ""); g.innerHTML = x; }
+  });
+  const goldKey = gold => [...gold.querySelectorAll(".gh-kpi")].map(k => { const b = k.querySelector("b"), sp = k.querySelector("span"), lb = sp && sp.firstChild && sp.firstChild.nodeType === 3 ? sp.firstChild.nodeValue.trim() : ""; return b && lb ? `${E(lb.replace(/^[\u{1F1E6}-\u{1F1FF}]+\s*/u, ""))} <b class="num">${E(b.textContent.trim())}</b>` : ""; }).filter(Boolean).join(" · ");
   const hitFail = () => `<p class="hx-no" data-noi18n>${K("적중률 자료를 불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요.", "Could not load the hit rates. Close and open this row again.")}</p>`;
   const hitMount = () => { huLoad().then(() => { const el = document.getElementById("hxHit"); if (el) window.HU.help(el, document.getElementById("hxHitX")); }).catch(() => { const el = document.getElementById("hxHit"); if (el) el.innerHTML = hitFail(); }); };
   const goldMount = d => { if (hitOn() && d.querySelector(".gh-land:not(.hu)")) huLoad().then(() => { const el = d.querySelector(".gh-land:not(.hu)"); if (el) window.HU.gold(el); }).catch(() => { }); };
@@ -471,9 +478,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
         const t = document.createElement("div"); t.appendChild(r.extractContents()); sHtml = t.innerHTML;
       }
       /* 줄 옆 한 마디: 큰 숫자 두 개(이름표·값)를 블록에서 그대로 읽는다. 전체 건수·실패 기록은 펼친 안쪽에 그대로 있다 */
-      const kp = [...gold.querySelectorAll(".gh-kpi")].map(k => { const b = k.querySelector("b"), sp = k.querySelector("span"), lb = sp && sp.firstChild && sp.firstChild.nodeType === 3 ? sp.firstChild.nodeValue.trim() : "";
-        return b && lb ? `${E(lb.replace(/^[\u{1F1E6}-\u{1F1FF}]+\s*/u, ""))} <b class="num">${E(b.textContent.trim())}</b>` : ""; }).filter(Boolean);
-      rows += row("gold", "황금신호 성공사례", "", kp.join(" · "), `<div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
+      rows += row("gold", "황금신호 성공사례", "", goldKey(gold), `<div class="hx-inner hx-raw">${gold.outerHTML}</div>`, "hx-gd");
     }
     rows += casesRow(sHtml, sN);
     rows += `<p class="hx-g">적중률</p>`
