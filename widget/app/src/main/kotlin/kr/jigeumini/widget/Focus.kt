@@ -51,7 +51,10 @@ private fun Look.hits() {
   listOf("us" to R.id.hl_u, "kr" to R.id.hl_k).forEach { (k, v) -> val sel = k == land; t(v, if (k == "kr") "한국" else "미국", 12f, if (sel) R.color.blue else R.color.faint); r.setInt(v, "setBackgroundResource", if (sel) R.drawable.day_sel else 0)
     r.setContentDescription(v, (if (k == "kr") "한국" else "미국") + if (sel) " 적중률을 보고 있어요" else " 적중률로 바꾸기")
     r.setOnClickPendingIntent(v, PendingIntent.getBroadcast(c, 0, Intent(c, Tap::class.java).setAction("land").setData(Uri.parse("jg://land/$id/$k")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }
-  t(R.id.hl_t, "5거래일 적중률", 10.5f); val col = (w - 16 - 14 - maxOf(76f, len("5거래일 적중률", 10.5f)) - 10) / 4; val say = x.s.map { v -> v?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "–" }; val z = say.minOf { fit(it, 15f, col, 11f) }
+  // 좁은 칸에서는 숫자를 줄이지 않고 % 기호를 이름표로 옮겨 숫자 사이를 띄운다
+  fun col(l: String) = (w - 16 - 14 - maxOf(76f, len(l, 10.5f)) - 10) / 4
+  val long = "5거래일 적중률"; val tight = len("88.8%", 15f) + 6 > col(long); val lab = if (tight) "5일 적중률 %" else long; t(R.id.hl_t, lab, 10.5f)
+  val say = x.s.map { v -> v?.let { String.format(java.util.Locale.US, if (tight) "%.1f" else "%.1f%%", it) } ?: "–" }; val z = say.minOf { fit(it, 15f, col(lab) - if (tight) 5 else 0, 11f) }
   listOf(R.id.h1 to R.id.v1, R.id.h2 to R.id.v2, R.id.h3 to R.id.v3, R.id.h4 to R.id.v4).forEachIndexed { i, (a, b) -> t(a, Grade.entries[i].brief, 11f, Grade.entries[i].ink); t(b, say[i], z) }
   r.setOnClickPendingIntent(R.id.hv, go("hit", land)); r.setContentDescription(R.id.hv, (if (land == "kr") "한국" else "미국") + " ${x.n}종목, 신호가 켜지고 5거래일 뒤 오른 비율. " + Grade.entries.mapIndexed { i, g -> "${g.full} ${say[i]}" }.joinToString(", "))
 }

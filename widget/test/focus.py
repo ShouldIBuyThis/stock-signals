@@ -223,7 +223,11 @@ if '3' in PART:
     # ── 나라별 적중률(신호 집중) — 처음은 미국, 위젯에서 한국으로 바꾸고, 사이트 자료와 같은 숫자인지
     HJ = json.load(open(os.path.join(sys.argv[1], 'backtest/hit-rates.json'), encoding='utf8'))
     rate = lambda l: [f"{HJ['c'][l]['s'][g]['5'][1]:.1f}%" for g in ORDER]
-    seen = lambda us=None: [x['t'] for x in (us or mine()) if x['id'] in ('v1', 'v2', 'v3', 'v4')]
+    def seen(us=None):
+        us = us or mine()
+        v = [x['t'] for x in us if x['id'] in ('v1', 'v2', 'v3', 'v4')]
+        unit = any(x['id'] == 'hl_t' and x['t'].endswith('%') for x in us)   # 좁은 칸은 % 기호가 이름표에 있다
+        return [t + '%' if unit and not t.endswith('%') else t for t in v]
     chip = lambda l: next((x for x in mine() if x['id'] == ('hl_k' if l == 'kr' else 'hl_u')), None)
     picked = lambda l: '보고 있어요' in ((chip(l) or {}).get('d') or '')
     ok('적중률을 받음', [[a for a, _ in S['hr'][l]['s']] for l in ('us', 'kr')] == [[HJ['c'][l]['s'][g]['5'][1] for g in ORDER] for l in ('us', 'kr')], S.get('hr'))
@@ -232,7 +236,7 @@ if '3' in PART:
         us = flat(b)
         ok(b + ' · 처음은 미국 기준', seen(us) == rate('us') and picked('us'), seen(us))
         v = [u for u in us if u['id'] in ('v1', 'v2', 'v3', 'v4')]
-        ok(b + ' · 숫자끼리 겹치지 않음', all(m['b'][2] <= n['b'][0] for m, n in zip(v, v[1:])), [(u['t'], u['b'][0], u['b'][2]) for u in v])
+        ok(b + ' · 숫자 사이가 5dp 넘게 떨어짐', all(n['b'][0] - m['b'][2] >= 5 * 2.625 for m, n in zip(v, v[1:])), [(u['t'], u['b'][0], u['b'][2]) for u in v])
         ok(b + ' · 종목 목록도 보임', len(name(us)) >= 2, name(us))
         shot(f'46-hit-{i + 1}')
     for b in ('1,336,300,0', '1,300,200,0'):
@@ -271,7 +275,7 @@ if '3' in PART:
         tap(n)
         time.sleep(2)
         ok('앱에서 미국을 고르면 표시가 바뀜', bool(find('✓ 미국', ui())))
-    sh('input keyevent 3')
+    sh('input keyevent 4')   # 앱 화면을 닫는다(홈으로만 나가면 시험판 위에 앱이 그대로 떠 있다)
     time.sleep(2)
     base = raw()
     fake(base, lambda z: z.pop('hr'))
