@@ -1,0 +1,92 @@
+name: 종목군 재검증
+
+# 관심종목 전체의 과거 신호 성과를 지금 산식으로 다시 센다(도움말 '개별주 적중률' · 카드의 '과거 적중률 낮음' 표시가 읽는다).
+# 언제: ① 관심종목에 새 종목이 들어온 갱신 바로 뒤  ② 매주 마지막 거래가 끝난 뒤 — 토요일 09:00 주간 브리핑의 '로봇 자체 점검'이 이 결과를 함께 적는다.
+#   미장·국장 갱신이 성공할 때마다 불리고, 할 일이 없으면 첫 단계에서 바로 끝난다(tools/universe-gate.py). 장중에는 돌지 않는다.
+# 기준은 docs/2027-01-02-종목군-재검증-기준.md에 고정돼 있다. 검증할 때마다 backtest/universe/uc-<날짜>.json에 한 벌씩 남기고 지난 결과는 고치지 않는다.
+# 자료: 야후 일봉(무료) · 공개 저장소 러너(무료) · 3~5분. 새 결과가 이상하면 아무것도 올리지 않고 지난 결과를 그대로 둔다.
+# signals.json·history/·backtest/ticker-record.json·산식·순위·로봇은 고치지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '예행연습 — 만들기만 하고 올리지 않음'
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["관심종목 자동 갱신"]
+    types: [completed]
+  schedule:
+    # 백업 — 갱신 뒤에 못 돌았을 때만 일한다(한국시간)
+    - cron: '20 8 * * 6'
+      timezone: 'Asia/Seoul'
+    - cron: '50 13 * * 6'
+      timezone: 'Asia/Seoul'
+    - cron: '50 13 * * 0'
+      timezone: 'Asia/Seoul'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: universe-check-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 의존성 설치
+        run: pip install -q yfinance pandas numpy exchange_calendars
+      - name: 할 일이 있는지 확인 (새 종목 · 한 주 마감 · 장중 아님)
+        id: gate
+        run: python tools/universe-gate.py ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      - name: 가격 받기 · 종목군 나누기 · 다시 세기
+        if: steps.gate.outputs.go == '1'
+        timeout-minutes: 30
+        shell: bash
+        env:
+          WHY: ${{ steps.gate.outputs.why }}
+        run: |
+          set -euo pipefail
+          python tools/universe-gate.py --selftest
+          D="$RUNNER_TEMP/uc"; mkdir -p "$D/new"; cp backtest/universe/*.json "$D/new/"
+          python tools/universe-data.py "$D"
+          python tools/universe-groups.py --out "$D/new/groups.json"
+          node tools/universe-check.js "$D" --groups "$D/new/groups.json" --prev backtest/universe-check.json --out "$D/universe-check.json" --marks "$D/universe-marks.json" --dir "$D/new" --why "$WHY"
+          python tools/universe-gate.py --verify "$D/universe-check.json" --old backtest/universe-check.json --dir "$D/new"
+          # 지난 검증 파일이 그대로인지 한 번 더 본다
+          for f in backtest/universe/uc-*.json backtest/universe/fixed.json; do cmp -s "$f" "$D/new/$(basename "$f")" || { echo "::error::지난 결과가 바뀜: $f"; exit 1; }; done
+      - name: 결과만 커밋
+        if: steps.gate.outputs.go == '1' && github.event.inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BR="${GITHUB_REF_NAME}"; D="$RUNNER_TEMP/uc"; OLD="$(git rev-parse HEAD:backtest/universe/index.json)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BR"
+            git switch -q -f -C uc-out "origin/$BR"
+            [ "$(git rev-parse HEAD:backtest/universe/index.json)" = "$OLD" ] || { echo "그사이 다른 검증이 올라와 이번 결과는 버림"; exit 0; }
+            cp "$D/universe-check.json" "$D/universe-marks.json" backtest/; cp "$D"/new/*.json backtest/universe/
+            git add backtest/universe-check.json backtest/universe-marks.json backtest/universe
+            if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+            if git diff --cached --name-status | grep -Ev $'^M\tbacktest/(universe-(check|marks)|universe/(groups|index))\\.json$|^A\tbacktest/universe/uc-[0-9-]+\\.json$'; then
+              echo "::error::예상하지 못한 파일이 바뀜 — 멈춤"; exit 1; fi
+            git commit -q -m "auto: 종목군 재검증 [skip ci]"
+            if git push origin HEAD:"$BR"; then exit 0; fi
+            sleep $((i * 7))
+          done
+          echo "::error::푸시 4회 실패"; exit 1

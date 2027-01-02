@@ -208,6 +208,14 @@ def missing(W, now=None, days=3):
     I = read(os.path.join(W, L[-1])); return I["id"] if dt.timedelta() <= now - dt.datetime.fromisoformat(I["publish_at"]) <= dt.timedelta(days=days) else ""
 
 
+def universe(U, ix, a):
+    """종목군 재검증(tools/universe-check.js) 요약 — 이미 센 결과를 옮겨 적기만 한다. 로봇 점검 판정에는 쓰지 않는다. 없거나 모양이 다르면 그 줄만 빠진다."""
+    try:
+        last = ix[-1]; h = last["s"]["strong"]["5"]; assert U["sets"]["all"]["s"]["strong"]["5"][:2] == h[:2]; old = next((x for x in reversed(ix[:-1]) if num(x["id"][:10]) < a), None); m = dt.datetime.fromisoformat(U["made"].replace("Z", "+00:00")).astimezone(KST)
+        return {"d": m.strftime("%Y-%m-%d"), "tk": U["tickers"], "n": h[0], "hit": h[1], "net": h[2], "low": last["low"], "out": last["out"], "add": sorted({t for x in ix if num(x["id"][:10]) >= a for t in x["added"]})[:12], "was": [old["tickers"], *old["s"]["strong"]["5"][:2]] if old else None}
+    except (AssertionError, KeyError, IndexError, TypeError, ValueError): return None
+
+
 def check(o):
     """저장하기 전에 모양을 본다."""
     assert o["v"] == 1 and re.fullmatch(r"wr-\d{4}-\d\d-\d\d", o["id"]); assert "NaN" not in json.dumps(o) and "Infinity" not in json.dumps(o)
@@ -217,7 +225,7 @@ def check(o):
 
 def make(repo, iid, out=None):
     W = os.path.join(repo, "backtest", "weekly"); g = lambda p: os.path.join(repo, p); issue = read(os.path.join(W, iid + ".json")); F = read(g("backtest/robot-forward.json")); T = read(g("backtest/robot-trial.json")); assert issue and F and F.get("days"), "발행본이나 로봇 기록이 없다"
-    f = lambda p: hashlib.sha256(open(g(p), "rb").read()).hexdigest()[:16]; o = audit(issue, F, T, mod("arfwd", "ar-forward.py"), read(g("tools/robot-trial-rules.json")), previous(W, iid), read(g("tools/robot-audit-notes.json")) or [], sessions, {"fwd": f("tools/ar-forward-rules.json"), "trial": f("tools/robot-trial-rules.json")}); check(o)
+    f = lambda p: hashlib.sha256(open(g(p), "rb").read()).hexdigest()[:16]; o = audit(issue, F, T, mod("arfwd", "ar-forward.py"), read(g("tools/robot-trial-rules.json")), previous(W, iid), read(g("tools/robot-audit-notes.json")) or [], sessions, {"fwd": f("tools/ar-forward-rules.json"), "trial": f("tools/robot-trial-rules.json")}); u = None if o.get("none") else universe(read(g("backtest/universe-check.json")), read(g("backtest/universe/index.json")) or [], num(issue["week"][0])); o.update({"uni": u} if u else {}); check(o)
     out = out or os.path.join(W, "ra-" + iid[3:] + ".json"); t = json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "\n"; open(out + ".tmp", "w", encoding="utf-8").write(t); os.replace(out + ".tmp", out)
     print(f"로봇 자체 점검 {iid}: {'이상 없음' if o.get('ok') else '확인할 것 있음'} · 기록 {o.get('days', 0)}일 · 이번 주 매매 {o.get('n', 0)} · 오류 {o.get('err', 0)} · 시험 {(o.get('trial') or {}).get('days', 0)}일 · {len(t.encode())}바이트"); [print("  오류", x["c"], x["x"]) for x in o.get("sys", []) if x["s"] == "err"]
 
@@ -258,7 +266,10 @@ def selftest():
     # 시험 원장 요약
     T = {"rules_sha": None, "seed": {k: 10000. for k in "1245"}, "redo": {"d": days[-1], "max": .01, "bad": {}}, "days": [{"d": 20261231, "n": 0}] + [{"d": d, "eq": {f"{a}{w}": 10100. for a in "1245" for w in "가나다라마"}} for d in days[4:]], "trades": [], "sig": [{"d": 20270104, "k": "AA", "g": "gold", "v": {"기간 절반": [.02, .01, .005, "기한", 3.]}}], "post": {}, "stage": [{"d": 20270108, "kind": "개별주", "v": "손절 걸기", "to": "후보"}]}
     o = go(F0, T); ok(o["trial"]["days"] == 5 and o["trial"]["rows"] == [["stock", "기간 절반", 1, 1., .5]] and o["trial"]["new"] == 1 and len(o["trial"]["acc"]) == 4 and o["trial"]["acc"][0][2] == 1. and st(o)["redo"] == "ok" and st(o)["trial"] == "ok" and o["plan"][0] == ["cand", "stock", "손절 걸기"], o["trial"]); T["redo"]["bad"] = {"20270105": {"1": 3.2}}; ok("redo" in [x["c"] for x in go(F0, T)["sys"] if x["s"] == "err"], "다시 계산한 값이 다르면 걸린다"); g = next(x for x in go(F0, T, {"asof": "2027-01-04", "sys": [{"c": "redo", "s": "err"}], "trial": {}})["sys"] if x["c"] == "redo"); ok(g["s"] == "err" and "old" not in g, g); g = next(x for x in go(F0, T, {"asof": "2027-01-05", "sys": [{"c": "redo", "s": "err"}], "trial": {}})["sys"] if x["c"] == "redo"); ok(g["s"] == "ok" and g["old"] == 1 and "fixed" not in g, ("이미 알린 날은 새 오류로 다시 세지 않고, 고쳤다고도 적지 않는다", g)); T["redo"] = {"d": days[-1], "max": 0., "bad": {}, "rev": {"20270106": {"1": 1.1}}}; g = next(x for x in go(F0, T)["sys"] if x["c"] == "redo"); ok(g["s"] == "ok" and g["rev"] == 1, ("나중에 고쳐진 가격은 오류가 아니다", g)); T["days"].pop(); ok(next(x for x in go(F0, T)["sys"] if x["c"] == "trial")["act"] == "auto", "시험 원장이 늦으면 다음 기록이 잇는다")
-    ok(audit({"id": "wr-2026-12-26", "week": ["2026-12-21", "2026-12-25"]}, F0, None, R, RU, cal=cal, now=NOW).get("none") == 1, "기록이 없던 주"); print(f"[시험] {n}개 통과 — 정상/오류 심기 · 손실과 오류 구분 · 판 뒤 평가 · 신호와 어긋난 매매 · 시험 원장 요약")
+    ok(audit({"id": "wr-2026-12-26", "week": ["2026-12-21", "2026-12-25"]}, F0, None, R, RU, cal=cal, now=NOW).get("none") == 1, "기록이 없던 주")
+    X = lambda d, tk, h, add=(): {"id": d, "tickers": tk, "low": 3, "out": 0, "added": list(add), "s": {"strong": {"5": [h * 10, h, 2.]}}}; U = {"made": "2027-01-08T22:40:00Z", "tickers": 12, "sets": {"all": {"s": {"strong": {"5": [610, 61, 9.]}}}}}; ix = [X("2027-01-02", 10, 60), X("2027-01-05", 11, 62, ["NEW1"]), X("2027-01-09", 12, 61, ["NEW2"])]
+    ok(universe(U, ix, 20270104) == {"d": "2027-01-09", "tk": 12, "n": 610, "hit": 61, "net": 2., "low": 3, "out": 0, "add": ["NEW1", "NEW2"], "was": [10, 600, 60]}, ("종목군 재검증 요약은 지난주 결과와 견준다", universe(U, ix, 20270104))); ok(universe(None, [], 1) is None and universe(U, ix[:2], 20270104) is None, "자료가 없거나 서로 맞지 않으면 그 줄만 뺀다")
+    print(f"[시험] {n}개 통과 — 정상/오류 심기 · 손실과 오류 구분 · 판 뒤 평가 · 신호와 어긋난 매매 · 시험 원장 요약")
 
 
 def sample(path, broken=0):

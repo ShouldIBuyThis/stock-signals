@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=23"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=6" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=2" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=16" defer></script><script src="cart-ui.js?v=11" defer></script><script src="peak-ui.js?v=3" defer></script>
+<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=3" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=17" defer></script><script src="cart-ui.js?v=12" defer></script><script src="peak-ui.js?v=3" defer></script>
 <script src="hold-ui.js?v=1" defer></script><script src="brief-ui.js?v=6" defer></script><script src="ai-data.js?v=11" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
@@ -1611,6 +1611,8 @@ html[data-theme="dark"] .cx-seg button.on{background:#3a475b;box-shadow:none}
 .cx .tag,html[data-theme="dark"] .cx .tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px;background:var(--surface2);color:var(--muted)}
 .cx .tag .cx-i{width:14px;height:14px;margin-right:4px}.cx .tag.clickable,html[data-theme="dark"] .cx .tag.clickable{text-decoration:none;border:0}
 .cx .tag.t-warn,.cx .tag.t-cool,html[data-theme="dark"] .cx .tag.t-warn,html[data-theme="dark"] .cx .tag.t-cool{background:var(--cx-soft);color:var(--cx-ac)}
+.tag.uc-lo,.cx .tag.uc-lo,html[data-theme="dark"] .tag.uc-lo,html[data-theme="dark"] .cx .tag.uc-lo{display:inline-flex;align-items:center;width:max-content;font-size:12px;font-weight:600;line-height:1.35;padding:4px 8px;border:0;border-radius:7px;background:var(--surface2);color:var(--reason);text-decoration:none;cursor:pointer;white-space:nowrap}.tag.uc-lo .cx-i{width:14px;height:14px;margin-right:4px;flex:none}
+.uc-ln{display:grid;gap:3px;margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--reason)}.uc-ln b{color:var(--ink);font-weight:650}.uc-ln small{font-size:12px}.uc-ln .uc-lo{margin-top:5px}
 .cx .tag.t-vol,html[data-theme="dark"] .cx .tag.t-vol{background:var(--cx-goldbg);color:var(--cx-gold)}
 .cx .tag.t-buy,html[data-theme="dark"] .cx .tag.t-buy{background:var(--buy-soft);color:var(--buy)}
 .cx .tag.t-hot{background:#fcf1f1;color:#b63a3e}html[data-theme="dark"] .cx .tag.t-hot{background:#3a2529;color:#ffb0b0}
@@ -7940,7 +7942,7 @@ function tickerRecordTable(s, compact){
     const detailTable = `<div class="tkrec-foldbody"><span class="tkrec-n">${kindNote}</span>
       <table class="cmp tkrec-t"><tr>${TICKER_HS.map(h=>`<th>+${h}일</th>`).join("")}</tr>
       <tr>${TICKER_HS.map(h=>tkrecCell(grp[h])).join("")}</tr></table></div>`;
-    return `<details class="tkrec tkrec-fold"><summary class="tkrec-1line"><b>${name}</b> ${body}${hitWarnHtml(hit)}</summary>${detailTable}</details>`;
+    return `<details class="tkrec tkrec-fold"><summary class="tkrec-1line"><b>${name}</b> ${body}${hitWarnHtml(hit)}${uniLowTag(s)}</summary>${detailTable}</details>`;
   }
 
   const head = `<tr><th>신호</th>${TICKER_HS.map(h=>`<th>+${h}일</th>`).join("")}</tr>`;
@@ -7958,7 +7960,7 @@ function tickerRecordTable(s, compact){
     : `<div class="tkrec-rank tkrec-thin">🎯 개별 예측 적중률 — 표본 5건 이상인 칸이 없어 순위 없음</div>`;
 
   const srcLabel = isBT
-    ? `<b>백테스트 ${rec.window||""}거래일</b>`
+    ? `<b>백테스트 ${rec.window||""}거래일</b>${TICKER_BT && TICKER_BT.built_at ? ` · ${String(TICKER_BT.built_at).slice(0,10)} 고정` : ""}`
     : `원장 ${histWindowDays()}거래일`;
   const detail = `<p class="tkrec-note">이 종목에 <b>그 신호가 뜬 날</b>만 모은 성적이에요.
       위: 이길 확률 · 가운데: 평균수익 · 아래: 표본 수.<br>
@@ -7977,8 +7979,27 @@ function tickerRecordTable(s, compact){
   return `<div class="tkrec">
     <div class="tkrec-h">📌 ${name} 개별 예측 적중률 <span class="tkrec-sub">${srcLabel}</span></div>
     <table class="cmp tkrec-t">${head}${body}</table>
-    ${rankLine}${detail}${btNote}</div>`;
+    ${rankLine}${uniLine(s)}${detail}${btNote}</div>`;
 }
+
+/* 종목군 재검증 이름표(표시 전용) — 누르면 그 종목의 표본·평균·기간을 보여 준다. 자료가 없으면 빈 칸 */
+const uniOf = s => (typeof UNI !== "undefined" && UNI && s && UNI.t[s.ticker]) || null;
+function uniLowTag(s){ const m = uniOf(s); return m && (m[0]==="low" || m[0]==="out") ? `<span class="tag clickable uc-lo" role="button" tabindex="0" data-uc="${esc(s.ticker)}" data-noi18n>${cxI("warn")}${evEn() ? "Low past hit rate" : "과거 적중률 낮음"}</span>` : ""; }
+function uniLine(s){
+  const m = uniOf(s); if(!m) return ""; const en = evEn(), d = UNI.made.slice(5,10).split("-").map(Number).join("/"), sg = v => (v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1)+"%";
+  const body = !m[1] ? (en?"no buy signal in the period":"매수신호 없음") : `${en?"":"매수신호 "}${m[1]}${en?" buy signals":"건"}${m[2]==null?"":` · ${en?"rose 5 days later":"5거래일 뒤 오른 비율"} <b>${m[2]}%</b>`}${m[3]==null?"":` · ${en?"avg after costs":"비용 뺀 평균"} <b>${sg(m[3])}</b>`}${m[0]==="few"?(en?" · few cases":" · 표본 부족"):""}`;
+  return `<div class="uc-ln" data-noi18n><span><b>${en?"3-year recheck":"3년 재검증"}</b> <small>${en?`checked ${d}`:`${d} 기준`}</small></span><span>${body}</span>${uniLowTag(s)}</div>`;
+}
+let ucJs = null;
+function ucLoad(){
+  if (window.UC) return Promise.resolve();
+  if (!ucJs) ucJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "universe-ui.js?v=1"; sc.async = true;
+    sc.onload = () => window.UC ? ok() : no(new Error("universe-ui")); sc.onerror = () => { ucJs = null; sc.remove(); no(new Error("universe-ui")); }; document.head.appendChild(sc); });
+  return ucJs;
+}
+const uniPop = t => ucLoad().then(() => window.UC.pop(t, UNI)).catch(e => { console.error(e); toast(evEn() ? "Could not load. Please try again" : "자료를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"); });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-uc]"); if(!b) return; e.preventDefault(); e.stopPropagation(); uniPop(b.dataset.uc); }, true);
+document.addEventListener("keydown", e => { const b = (e.key==="Enter" || e.key===" ") && e.target.closest && e.target.closest("[data-uc]"); if(!b) return; e.preventDefault(); e.stopPropagation(); uniPop(b.dataset.uc); }, true);
 
 /* 시장 이벤트로 등급을 '보류'로 보이는 날 — 카드 그래프와 신호 흐름이 같이 쓴다 */
 function qqqHoldDays(s){ const o={}; (histStocks(s)||[]).forEach(h=>{ const t=marketEventHold(Object.assign({},h,{_benchmark:true}))?marketEventTypes(marketEventsForRow(h)):[]; if(t.length) o[h.last_date]=t; }); return o; }
@@ -8284,7 +8305,7 @@ function stockCard(s, i, rankless=false){
     : cxRankHtml([...(multiRank!==null ? [["정밀", multiRank, multiRank<=3]] : []), rk1("추세", rk.pull), rk1("반등", rk.rev), rk1("거래량", rk.vol)], `/ ${rk.n||0}종목`);
   const detail = open ? cxPagerHtml(s, `<div class="minor">5일 누적 거래량비 = 최근 5거래일 거래량 합 ÷ (그 5일을 뺀 앞 20일 일평균 × 5) · 표시 전용(판정에 안 씀) · 고점 연구 진행 중</div>
     <div class="minor num">MA5 ${r1(s.ma5)} · MA20 ${r1(s.ma20)} · MA60 ${r1(s.ma60)}${has(s.atr_pct)?` · 변동성 ${r1(s.atr_pct)}%`:""}${s.last_date?" · "+esc(s.last_date):""}</div>`) : "";
-  const nm = s.name || s.ticker, tagBox = cxPlain(tags + flowTagsHtml(s)), chip = s.earnings_hold ? "" : trendChip(s);
+  const nm = s.name || s.ticker, tagBox = cxPlain(tags + flowTagsHtml(s)) + uniLowTag(s), chip = s.earnings_hold ? "" : trendChip(s);
   return `<div class="stock cx g${g}${s.earnings_hold?" hold-card":""}${LEVERAGED[s.ticker]?" lev-card":""}${s._multiStrict?" multi-strict":""}" data-tk="${esc(s.ticker)}">
     <div class="s-top">
       ${rankMark(i, rankless, s)}
@@ -8487,8 +8508,10 @@ function openHitRankAll(){
       <td><span class="tkrec-rate" style="color:${c}">${x.rate}%</span>
           <span class="tkrec-n">${x.n}건 · 평균 ${x.avg>=0?"+":""}${x.avg}%</span></td></tr>`;
   }).join("");
-  const src = TICKER_BT && TICKER_BT.records ? `백테스트 ${(TICKER_BT.window||{}).days||""}거래일`
-                                             : `원장 ${histWindowDays()}거래일`;
+  /* 두 가지 기록이 섞여 있다 — 고정 백테스트에 있는 종목은 그 값, 없는 종목은 최근 원장. 순위는 그대로 두고 사실만 적는다 */
+  const btR = TICKER_BT && TICKER_BT.records, nBt = btR ? list.filter(([tk])=>btR[tk]).length : 0;
+  const src = nBt ? `${String(TICKER_BT.built_at||"").slice(0,10)}에 고정한 백테스트 ${(TICKER_BT.window||{}).days||""}거래일 ${nBt}종목 + 최근 원장 ${histWindowDays()}거래일 ${list.length-nBt}종목`
+                  : `원장 ${histWindowDays()}거래일`;
   openModal(`<h3>🎯 전체 종목 예측 적중률 순위</h3>
     <p style="font-size:12.5px;color:var(--reason);line-height:1.8">
       종목마다 <b>신호 3종(매수신호·정밀신호·기회신호) × +1·3·5·7일</b> 12칸 중
@@ -9841,9 +9864,20 @@ async function loadTickerBacktest(){
   }
 }
 
+/* 종목군 재검증 이름표 — 종목이 추가될 때와 매주 마지막 거래일 뒤에 tools/universe-check.js가 다시 만드는 작은 파일(6KB).
+   '과거 적중률 낮음'은 주의 표시일 뿐이라 신호·순위·검색에는 쓰지 않는다. 못 받으면 아무 표시도 하지 않는다.
+   값 = [분류, 표본, 5거래일 적중률, 비용 뺀 평균, 평소 적중률] · 분류 low 낮음 / out 제외 후보 / hit 적중률만 낮음 / few 표본 부족 / ok */
+let UNI = null;
+async function loadUniMarks(){
+  for (const u of ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/universe-marks.json", "backtest/universe-marks.json"]){
+    try { const j = await fetchJsonT(u); if (j && j.v === 1 && j.t && Object.keys(j.t).length){ UNI = j; if (state.data) renderSoon(); return; } } catch(e){ /* 다음 주소 */ }
+  }
+}
+
 async function boot(){
   bootLog = [];
   loadTickerBacktest();   // 기다리지 않는다 — 늦게 오면 renderSoon()으로 한 번 다시 그린다(전체순위 정렬이 다음 클릭에야 바뀌던 문제, 감사 B)
+  loadUniMarks();
   fxP = loadFx();         // 원화 병기용 환율 — 늦게 오면 한 번 다시 그린다
   loadBoardData();        // 🚦 신호 보드·52주 화면 실측 — 오면 다시 그린다
   const tries = [];
