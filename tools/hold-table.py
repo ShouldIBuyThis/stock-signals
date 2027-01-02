@@ -61,6 +61,19 @@ def may_run(now, made, force=False, full=True):
 
 
 # ══ 자료 받기 ══
+def again(ts, get, tries=3, wait=20):
+    """일봉을 못 받은 관심종목만 잠시 쉬었다 하나씩 다시 받는다. 한 번 실패로 화면에서 통계가 사라지지 않게 한다. {종목: 기록}"""
+    got = {}
+    for k in range(tries):
+        left = [t for t in ts if t not in got]
+        if not left: break
+        time.sleep(wait * (k + 1))
+        for t in left:
+            o = get(t)
+            if o: got[t] = o
+    return got
+
+
 def collect(few=0):
     """연구와 같은 규칙으로 종목을 고르고 일봉·배당·분할·주식 수를 받는다. {종목: 기록}, {시장: 지수}"""
     C = mod("sfc", "sf-collect.py"); import yfinance as yf; E = yf.EquityQuery; C.START, C.D16, C.END = "2005-06-01", "2007-01-01", (datetime.now(KST) + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -102,6 +115,9 @@ def collect(few=0):
             if o: out[t] = o
             else: why.setdefault(w, []).append(t)
             if k % 400 == 399: print(f"  {k + 1}/{len(jobs)} · 받은 것 {len(out)} · {time.time() - t0:.0f}초", flush=True)
+    lost = [t for t in why.get("일봉 없음", []) if t in watch]
+    if lost:
+        G = dict(jobs); got = again(lost, lambda t: one_((t, G[t]))[1]); out.update(got); why["일봉 없음"] = [t for t in why["일봉 없음"] if t not in got]; print("관심종목 다시 받기:", " ".join(lost), "→ 받음", " ".join(got) or "없음", flush=True)
     print("받은 종목", len(out), "· 못 쓴 종목", {k: len(v) for k, v in why.items()}, f"· {time.time() - t0:.0f}초", flush=True)
     if not few and len(out) < .55 * len(jobs): raise SystemExit("자료가 모자라 멈춤")
     return out, ix

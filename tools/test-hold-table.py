@@ -30,6 +30,11 @@ ok("예약이 늦어도 월요일 04시 전이면 돈다", run(at(4, 3, 59), "20
 ok("같은 주의 표가 있으면 다시 만들지 않는다", not run(at(3, 12, 43), "2027-01-03")); ok("묶음이 덜 찬 첫 표는 바로 새로 만든다", run(at(3, 3, 17), "2027-01-01", full=False))
 ok("손으로 돌려도 국장·미장 갱신 시간대는 피한다", not run(at(4, 16, 10), None, force=True) and not run(at(5, 7, 15), None, force=True) and not run(at(9, 7, 15), None, force=True) and run(at(3, 15), None, force=True) and run(at(4, 21), None, force=True))
 
+# ── 일봉을 못 받은 관심종목 다시 받기 ──
+hit = []; fake_get = lambda t: (hit.append(t), {"A": {"t": "A"}, "B": {"t": "B"} if hit.count("B") >= 2 else None}.get(t))[1]
+got = H.again(["A", "B", "C"], fake_get, wait=0); ok("못 받은 관심종목은 다시 받고, 받은 종목은 또 받지 않는다", sorted(got) == ["A", "B"] and hit.count("A") == 1 and hit.count("B") == 2, str(hit))
+ok("끝내 못 받은 종목은 지어내지 않는다(3번까지)", "C" not in got and hit.count("C") == 3); ok("빠진 종목이 없으면 받지 않는다", H.again([], fake_get, wait=0) == {} and len(hit) == 6)
+
 # ── 지어낸 표본으로 표 만들기(숫자는 시험용 · 어디에도 저장하지 않는다) ──
 def fake(seed=1, big=30, lev=40, etf=40, months=60):
     r = np.random.default_rng(seed); D = [y * 10000 + m * 100 + 28 for y in range(2026, 2007, -1) for m in range(12, 0, -1)][:months]; R = []
