@@ -27,18 +27,21 @@ import kotlin.math.min
 /** 위젯 그리기. 크기에 맞는 모양을 고르고 저장된 값을 그대로 채운다.
  *  색은 이름으로만 넘겨 라이트·다크가 바뀌면 화면이 알아서 바꾼다(다시 받지 않음). */
 object Draw {
-  val KINDS = listOf(W9::class.java, W1::class.java, W3::class.java, W5::class.java, W8::class.java, W4::class.java, W2::class.java)
+  val KINDS = listOf(W9::class.java, W7::class.java, W1::class.java, W3::class.java, W5::class.java, W8::class.java, W4::class.java, W2::class.java)
   /** 크기를 아직 모를 때와 미리 보기에 쓰는 크기 */
-  private fun size(k: Class<*>) = when (k) { W9::class.java -> SizeF(350f, 640f); W1::class.java -> SizeF(350f, 420f); W3::class.java, W5::class.java -> SizeF(350f, 520f); W8::class.java -> SizeF(350f, 420f); W4::class.java -> SizeF(350f, 200f); else -> SizeF(170f, 200f) }
+  private fun size(k: Class<*>) = when (k) { W9::class.java, W7::class.java -> SizeF(350f, 640f); W1::class.java -> SizeF(350f, 420f); W3::class.java, W5::class.java -> SizeF(350f, 520f); W8::class.java -> SizeF(350f, 420f); W4::class.java -> SizeF(350f, 200f); else -> SizeF(170f, 200f) }
   private fun ids(c: Context, k: Class<*>) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, k))!!
   fun placed(c: Context): List<Pair<Class<*>, Int>> = KINDS.flatMap { k -> ids(c, k).map { k to it } }
   fun none(c: Context) = KINDS.all { ids(c, it).isEmpty() }
   /** 옵션·경제 요약까지 받아야 하는지 — 종합 전체나 옵션·경제 위젯을 붙였을 때만 */
   fun eco(c: Context) = ids(c, W9::class.java).isNotEmpty() || ids(c, W3::class.java).isNotEmpty()
 
-  fun all(c: Context) { val m = AppWidgetManager.getInstance(c); val st = Store.state(c); placed(c).forEach { one(c, m, it.second, st) }; preview(c, m, st) }
-  fun one(c: Context, m: AppWidgetManager, id: Int, st: St = Store.state(c)) {
-    val n = m.getAppWidgetInfo(id)?.provider?.className; val k = KINDS.firstOrNull { it.name == n } ?: return; val s = sizes(m.getAppWidgetOptions(id), k); val list = Store.list(c, id)
+  fun all(c: Context) { val m = AppWidgetManager.getInstance(c); val st = Store.state(c); placed(c).forEach { one(c, m, it.second, st, false) }; preview(c, m, st); if (brief(c)) Sheet.preview(c, m) }
+  /** 주간 브리핑 위젯이 있는지 / 그것뿐인지 */
+  fun brief(c: Context) = ids(c, W7::class.java).isNotEmpty()
+  fun onlyBrief(c: Context) = placed(c).let { x -> x.isNotEmpty() && x.all { it.first == W7::class.java } }
+  fun one(c: Context, m: AppWidgetManager, id: Int, st: St = Store.state(c), always: Boolean = true) {
+    val n = m.getAppWidgetInfo(id)?.provider?.className; val k = KINDS.firstOrNull { it.name == n } ?: return; val s = sizes(m.getAppWidgetOptions(id), k); if (k == W7::class.java) return Sheet.put(c, m, id, s, always); val list = Store.list(c, id)
     val v = s.associateWith { Look(c, st, it.width, it.height, list, k, id).make() }
     m.updateAppWidget(id, if (v.size == 1) v.values.first() else RemoteViews(v))
   }
@@ -59,7 +62,7 @@ object Draw {
     val p = Store.sp(c)
     val v = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode.toString() + st.snap.gen.take(10) + (st.snap.eco != null)
     if (p.getString("pv", "") == v) return
-    runCatching { KINDS.forEach { k -> val s = size(k); if (st.snap.eco != null || k != W9::class.java && k != W3::class.java) m.setWidgetPreview(ComponentName(c, k), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false, k).make()) }; p.edit().putString("pv", v).apply() }
+    runCatching { KINDS.filter { it != W7::class.java }.forEach { k -> val s = size(k); if (st.snap.eco != null || k != W9::class.java && k != W3::class.java) m.setWidgetPreview(ComponentName(c, k), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, Look(c, st, s.width, s.height, false, k).make()) }; p.edit().putString("pv", v).apply() }
   }
 }
 

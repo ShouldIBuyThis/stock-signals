@@ -4,6 +4,9 @@
 (function (root) {
   "use strict";
   const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.BRIEF, N = [["us", "미국"], ["kr", "한국"]];
+  /** 색 이름 → 라이트·다크 */
+  const PAL = { light: { box: "#E9EFF8", tile: "#FFFFFF", well: "#F1F5FB", ink: "#191F28", ink2: "#434E5C", sub: "#6B7684", sub2: "#434E5C", faint: "#8B95A3", faint2: "#B9C3D0", line: "#E3E9F1", track: "#E4E9F1", up: "#E5484D", dn: "#2F6FED", flat: "#A9B4C2", pos: "#1B7F55", cau: "#C9502F", posbg: "#E4F4EC", caubg: "#FCEBE5", blue: "#3565B0" },
+    dark: { box: "#111823", tile: "#1F2937", well: "#273347", ink: "#F4F7FB", ink2: "#CBD3E0", sub: "#A3ADBE", sub2: "#CBD3E0", faint: "#8492A6", faint2: "#566378", line: "#33415A", track: "#35425A", up: "#FF7A7A", dn: "#7FAAFF", flat: "#64748B", pos: "#5CCB98", cau: "#F59A82", posbg: "#1F3D35", caubg: "#45302F", blue: "#A9D4FF" } };
   const t = (s, l, o) => s ? Object.assign({ k: "t", s, l }, o) : null, s = (x, o) => x ? Object.assign({ k: "s", s: x }, o) : null, u = (x, c, o) => Object.assign({ k: "u", s: x, c }, o), p = (n, v, c, o) => Object.assign({ k: "p", n, v, c }, o), d = h => ({ k: "d", h: h || 21 }), gap = h => ({ k: "v", h });
   /** 그림: f(높이) → 점·선 목록. lo~hi 사이에서 높이를 바꿀 수 있다 */
   const g = (f, h, lo, hi) => ({ k: "g", f, h, lo: lo || h, hi: hi || h });
@@ -72,9 +75,9 @@
   function galaxy(o) {
     const w = 312, K = all(o, w), L = k => k.map(x => K[x]).filter(Boolean), H = top(o, "", o.title, o.t.lead.join(" ") || o.t.sub);
     const cards = { hero: H, big: big(o, w) }; for (const k in K) cards[k] = K[k];
-    const out = { v: 1, id: o.id, title: o.title, asof: o.asof, c: {}, one: ["ix", "mood", "rot_us", "rot_kr", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), rest: ["mood", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), duo: [["ix", "rot_us", "bar_us", "fac", "next"], ["mood", "rot_kr", "bar_kr", "stock", "ai", "bot"]].map(a => a.filter(k => K[k])) };
+    const out = { v: 1, pal: PAL, id: o.id, title: o.title, asof: o.asof, c: {}, one: ["ix", "mood", "rot_us", "rot_kr", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), rest: ["mood", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), duo: [["ix", "rot_us", "bar_us", "fac", "next"], ["mood", "rot_kr", "bar_kr", "stock", "ai", "bot"]].map(a => a.filter(k => K[k])) };
     out.c.hero = H; L(Object.keys(K)); for (const k in K) out.c[k] = done([K[k]])[0]; out.big = done(big(o, w));
     out.med = [84, 104, 126, 150].map(h => done(medium(o, 326, h))); out.sm = [80, 98, 118].map(h => done(small(o, 134, h))); return out;
   }
-  const API = { all, big, page, medium, small, galaxy, span, rep }; if (typeof module !== "undefined" && module.exports) module.exports = API; root.BVIEW = API;
+  const API = { PAL, all, big, page, medium, small, galaxy, span, rep }; if (typeof module !== "undefined" && module.exports) module.exports = API; root.BVIEW = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);

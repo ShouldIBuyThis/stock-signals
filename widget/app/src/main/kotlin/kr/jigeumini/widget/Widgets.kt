@@ -28,6 +28,15 @@ abstract class More(private val has: (Snap) -> Boolean) : Base() {
 }
 /** 종합 전체 */
 class W9 : More({ it.eco != null })
+/** 주간 브리핑 — 새 호는 토요일 아침에만 나오므로 다른 위젯의 사이트 읽기와 따로 움직인다 */
+class W7 : AppWidgetProvider() {
+  override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
+    ids.forEach { Draw.one(c, m, it) }; Plan.arm(c); val now = System.currentTimeMillis(); val t = maxOf(Issue.okAt(c), Issue.failAt(c))
+    if (!Store.state(c).busy && now - t > (if (Issue.load(c) == null) 60_000L else 4 * HOUR)) Plan.now(c)
+  }
+  override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = Draw.one(c, m, id)
+  override fun onDeleted(c: Context, ids: IntArray) { Store.drop(c, ids); if (Draw.none(c)) Plan.off(c) }
+}
 /** 신호 집중 */
 class W1 : Base()
 /** 옵션·경제 집중 */

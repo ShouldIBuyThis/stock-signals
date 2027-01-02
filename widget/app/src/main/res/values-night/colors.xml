@@ -30,4 +30,8 @@
   <color name="ib">#6F9EE8</color>
   <color name="nb">#6C7A90</color>
   <color name="pb">#4CC38A</color>
+  <color name="b_ink2">#CBD3E0</color>
+  <color name="b_blue">#A9D4FF</color>
+  <color name="b_well">#273347</color>
+  <color name="b_line">#33415A</color>
 </resources>

@@ -24,7 +24,7 @@ object Plan {
     if (js(c).getPendingJob(SLOT) == null) slot(c)
   }
   /** 다음 자료 시각에 한 번. 도는 중인 작업과 같은 번호로 예약하면 그 작업이 멈추므로, 끝난 뒤에만 다시 잡는다. */
-  fun slot(c: Context) = js(c).schedule(job(c, SLOT).setMinimumLatency(Clock.next()).setPersisted(true).build())
+  fun slot(c: Context) = js(c).schedule(job(c, SLOT).setMinimumLatency(minOf(Clock.next(), (if (Draw.brief(c)) Issue.wait(c) else null) ?: Long.MAX_VALUE)).setPersisted(true).build())
   fun off(c: Context) = js(c).cancelAll()
 
   /** 이 앱이 켜져 있는 동안 누른 작업을 예약했는지. 받는 도중에 앱이 꺼지면 함께 사라진다 → 그때는 기다리지 않고 바로 새로 받는다 */
@@ -66,6 +66,8 @@ class UpdateJob : JobService() {
     if (running) { if (p.jobId == Plan.RETRY) main.post { if (running) Plan.guard(c) }; return false }   // 아직 받는 중 — 조금 뒤에 다시 본다
     val run = Run(p, Draw.eco(c)); cur = run; running = true
     io.execute {
+      /* 주간 브리핑은 먼저, 따로 받는다 — 여기서 실패해도 다른 위젯은 그대로 이어 간다. 이 위젯만 붙였으면 큰 사이트 파일은 열지 않는다 */
+      if (Draw.brief(c)) { val e = runCatching { if (soon { Issue.pull(c) }) main.post { Draw.all(c) } }.exceptionOrNull(); if (e != null) { Issue.fail(c); main.post { Draw.all(c) } }; if (Draw.onlyBrief(c) && p.jobId != Plan.NOW) { main.post { finish(run, e?.let { it.message ?: it.javaClass.simpleName }, true) }; return@execute } }
       try {
         val tags = soon { Net.tags(run.eco) }; val sp = Store.sp(c)
         /* 네 파일이 모두 그대로면 여기서 끝 — 하루 한 번은 그래도 새로 읽는다 */
@@ -91,14 +93,15 @@ class UpdateJob : JobService() {
     } catch (e: Exception) { bad(e.message ?: "화면 엔진을 열지 못함") }
   }
 
-  private fun finish(run: Run, why: String?) {
+  private fun finish(run: Run, why: String?, brief: Boolean = false) {
     if (cur !== run) return
     val c = applicationContext; val id = run.p.jobId; cur = null; running = false; asked = false; cut = 0
-    if (why != null) Store.fail(c, why)
+    if (why != null && !brief) Store.fail(c, why)
     Draw.all(c); jobFinished(run.p, false)
     if (id == Plan.SLOT) Plan.slot(c)
-    if (why != null) Plan.retry(c) else if (id != Plan.RETRY) Plan.done(c)
+    if (why != null && !brief) Plan.retry(c) else if (id != Plan.RETRY) Plan.done(c)
     if (why == null && !run.eco && Draw.eco(c)) Plan.now(c)   // 받는 사이에 종합·옵션 위젯을 붙였으면 옵션·경제까지 이어서 받는다
+    else if (Draw.brief(c) && Issue.okAt(c) == 0L && Issue.failAt(c) == 0L) Plan.now(c)   // 받는 사이에 주간 브리핑 위젯을 붙였으면 그것도
   }
 
   /** 시스템이 중간에 멈추면(연결 끊김 등): 사용자가 누른 것이면 한 번은 이어서 받고, 그래도 안 되면 실패로 적고 나중에 다시 한다 */

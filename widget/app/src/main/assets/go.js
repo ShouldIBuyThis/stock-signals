@@ -25,6 +25,10 @@
     if (go === "stock") { gotoStock(tk, "overall"); return to(['.stock[data-tk="' + CSS.escape(tk) + '"]'], false, true); }
     if (go === "robot") { tab("help"); return to(['details[data-hx="robot"]'], true); }
     if (go === "econ") { tab("econ"); return to([".oe-brief", "#ecTab"]); }
+    if (go === "weekly") {   /* 그 주의 브리핑을 바로 연다. 아직 그 호가 없으면 첫 화면의 주간 브리핑 자리로 */
+      tab("theme"); var z = 0;
+      weeklyLoad(); (function f() { if (id !== window.__jgGo) return; if (typeof WR !== "undefined" && WR.open) { if (/^wr-\d{4}-\d\d-\d\d$/.test(tk)) WR.open(tk); } else if (z++ < 60) setTimeout(f, 200); })(); return;
+    }
     if (go === "cal") {   /* 전체순위 → '실적' 정렬 = 실적 캘린더 */
       tab("all"); var m = 0;
       (function f() { var b = $('.cx-sorts [data-sort="hold"]'); if (b) { if (!b.classList.contains("on")) b.click(); } else if (m++ < 25) setTimeout(f, 200); })();

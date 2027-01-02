@@ -18,8 +18,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
-private val NAME = mapOf(W9::class.java to "종합 전체", W1::class.java to "신호 집중", W3::class.java to "옵션·경제 집중", W5::class.java to "실적 캘린더 집중", W8::class.java to "대형 4×4", W4::class.java to "중형 4×2", W2::class.java to "소형 2×2")
-private val WHAT = mapOf(W9::class.java to R.string.w9d, W1::class.java to R.string.w1d, W3::class.java to R.string.w3d, W5::class.java to R.string.w5d, W8::class.java to R.string.w8d, W4::class.java to R.string.w4d, W2::class.java to R.string.w2d)
+private val NAME = mapOf(W9::class.java to "종합 전체", W7::class.java to "주간 브리핑", W1::class.java to "신호 집중", W3::class.java to "옵션·경제 집중", W5::class.java to "실적 캘린더 집중", W8::class.java to "대형 4×4", W4::class.java to "중형 4×2", W2::class.java to "소형 2×2")
+private val WHAT = mapOf(W9::class.java to R.string.w9d, W7::class.java to R.string.w7d, W1::class.java to R.string.w1d, W3::class.java to R.string.w3d, W5::class.java to R.string.w5d, W8::class.java to R.string.w8d, W4::class.java to R.string.w4d, W2::class.java to R.string.w2d)
 private fun base(k: Class<*>) = if (one(k)) "붙이기" else if (k == W8::class.java) "큰 숫자" else "조각 타일"
 /** 모양이 하나뿐인 위젯 */
 private fun one(k: Class<*>) = k != W8::class.java && k != W4::class.java && k != W2::class.java

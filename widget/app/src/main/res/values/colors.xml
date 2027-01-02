@@ -30,6 +30,11 @@
   <color name="ib">#5B9BF0</color>
   <color name="nb">#A9B4C4</color>
   <color name="pb">#4FB388</color>
+  <!-- 주간 브리핑 -->
+  <color name="b_ink2">#434E5C</color>
+  <color name="b_blue">#3565B0</color>
+  <color name="b_well">#F1F5FB</color>
+  <color name="b_line">#E3E9F1</color>
   <!-- 라이트·다크 같은 색 -->
   <color name="h_ink">#FFFFFF</color>
   <color name="h_time">#C3D3EE</color>
