@@ -150,7 +150,7 @@
     [/개별 예측 적중률/g, "Hit-rank"],
     [/<b>(tied )?(\d+)위<\/b> \/ (\d+)종목/g, "<b>$1#$2</b> / $3 stocks"],
     [/최고 (매수신호|기회신호|정밀신호) \+(\d)일/g, "best: $1 +$2d"],
-    [/이 종목에 <b>그 신호가 뜬 날<\/b>만 모은 성적이에요\.\s*위: 이길 확률 · 가운데: 평균수익 · 아래: 표본 수\./g, "Only the days <b>this signal appeared</b> on this stock. Top: hit rate · middle: average return · bottom: cases."],
+    [/이 종목에 <b>그 신호가 뜬 날<\/b>만 모은 성적이에요\.\s*위: (?:이길 확률|오른 비율) · 가운데: 평균수익(?:\(거래 비용을 뺀 값\))? · 아래: 표본 수\./g, m => `Only the days <b>this signal appeared</b> on this stock. Top: hit rate · middle: average return${/비용/.test(m) ? " after costs" : ""} · bottom: cases.`],
     [/전체 승률과 다를 수 있습니다\. <b>전체가 좋아도 이 종목은 다를 수 있어요\.<\/b>/g, "It can differ from the overall rate. <b>A good overall rate does not carry over to this stock.</b>"],
     [/표본 부족은 색으로 구분해요 — (<b[^>]*>)2건 이하 빨강<\/b>, 3~4건 회색\. 한두 건은 한 번만 뒤집혀도 0%↔100%를 오가니 숫자보다 색을 먼저 보세요\./g, "Small samples are colored: $12 or fewer red</b>, 3–4 grey. One result can swing them from 0% to 100%, so check the color first."],
     [/이 표는 <b>백테스트<\/b>입니다 —\s*지금 산식을 과거에 소급 적용한 결과지 그날 실제로 뜬 신호가 아니에요\.\s*관심종목을 지금 시점에서 골랐으니 <b>성적이 위로 부풀려져 있습니다\.<\/b>/g, "This table is a <b>backtest</b>: today's formula applied to the past, not signals that really appeared. The watchlist was picked today, so <b>results are biased upward.</b>"],

@@ -1648,6 +1648,9 @@ html[data-theme="dark"] .cx .vb-g{background:#1c3529;color:#74dba6}html[data-the
 .cx-rk1.top b{color:var(--cx-ac)}
 .cx-rks.none .cx-rk1{display:flex;gap:7px;align-items:baseline}.cx-rks.none b{font-size:13px}.cx-rks.none{padding-bottom:10px}
 .cx-rkn{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 8px;font-size:11px;color:var(--faint);line-height:1.3;padding:1px 0 8px}
+.cx-hr{display:flex;align-items:center;gap:7px;width:100%;min-height:50px;padding:7px 0;border-top:1px solid var(--line);text-align:left;color:var(--cx-ac)}
+.cx-hr>span{flex:1;min-width:0}.cx-hr b{display:block;font-size:14px;font-weight:800;letter-spacing:-.4px;line-height:1.35;color:var(--ink)}.cx-hr small{display:block;font-size:12px;line-height:1.4;color:var(--muted);word-break:keep-all}
+.cx-hr em{font-style:normal;font-size:17px;font-weight:800;letter-spacing:-.4px;color:var(--ink);white-space:nowrap}.cx-hr i{font-style:normal;font-size:12.5px;color:var(--muted);white-space:nowrap}html[data-theme="dark"] .cx-hr{color:#fff}
 /* 최근 60거래일 신호 흐름 — 한 줄 미니 타임라인 */
 .cx-tl{display:flex;align-items:center;gap:7px;width:100%;min-height:50px;padding:5px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--cx-ac);text-align:left}
 .cx-tl>.cx-i:first-child{width:21px;height:21px;stroke-width:1.6}
@@ -8264,6 +8267,13 @@ function cxSigHtml(s){
 function cxRankHtml(items, total, title){
   return `<div class="cx-rks"${title ? ` title="${esc(title)}"` : ""}>${items.map(([l, v, top]) => `<span class="cx-rk1${top ? " top" : ""}"><small>${l}</small><b>${v}위</b></span>`).join("")}</div><div class="cx-rkn">${total}</div>`;
 }
+/* 그 종목의 실제 적중률 한 줄 — 나라별 순위표와 같은 값(매수신호 · 5거래일). 표본이 모자라면 숫자 대신 그렇게 적는다. 누르면 그 나라 순위표 */
+function cxHitHtml(s){
+  const c = HR && !s._benchmark && HR.t[s.ticker] && (HR.t[s.ticker].strong || [])[HR.th.indexOf(5)]; if(!c || !c[0]) return "";
+  const en = evEn(), kr = hitKr(s.ticker), x = hitRankOf(s), l = en ? (kr ? "Korea" : "US") : (kr ? "한국" : "미국"), ok = x && x.land;
+  return `<button class="cx-hr" type="button" data-hitland="${kr ? "kr" : "us"}" data-noi18n><span><b>${en ? "Buy signal hit rate" : "매수신호 적중률"}</b><small>${ok ? (en ? `${l} #${x.rank} of ${x.total}` : `${l} ${x.tied ? "공동 " : ""}${x.rank}위/${x.total}`) : l} · ${en ? "5 days" : "5거래일"} · ${c[0]}${en ? (c[0] === 1 ? " case" : " cases") : "건"}${ok && c[0] < 30 ? (en ? " · small sample" : " · 표본 적음") : ""}</small></span>${ok && c[1] != null ? `<em class="num">${Number(c[1]).toFixed(1)}%</em>` : `<i>${en ? "Too few cases" : "표본 부족"}</i>`}${cxI("rt","ch")}</button>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-hitland]"); if(b) openHitRankAll(b.dataset.hitland); });
 /* 최근 3거래일 연결형 점 — 첫 화면 시그널 브리핑과 같은 자료(main-ui.js histOf: 원장 행을 그날 값으로 evaluate·다중 판정)만 읽는다. 새 신호를 만들지 않는다.
    중립·위험 = 희미한 점 · 매수관심 = 작은 색 점 · 강한매수 = 채운 점 · 다중·강한다중 = 이중 원 · 실적 보류 = 점선 원 · 기록 없음 = 짧은 줄 */
 const CX_LAB = {strong:"매수신호", multi:"정밀신호", strict:"기회신호", hold:"보류", na:"기록 없음"};
@@ -8374,7 +8384,7 @@ function stockCard(s, i, rankless=false){
     <div class="s-reason">${cxReason(s.earnings_hold ? (s.earnings_hold_reason||"실적 이벤트 영향권 — 기술등급 보류") : s.sig.line)}</div>
     ${tagBox ? `<div class="tags">${tagBox}</div>` : ""}
     ${cxSigHtml(s)}${cxPlain(trimBoostHtml(trimBoostMatch(s), true) + mtfHtml(mtfMatch(s), true) + cautionAuxHtml(cautionAuxMatch(s)))}
-    ${rankLine}
+    ${rankLine}${cxHitHtml(s)}
     ${cxFlowHtml(s, histWindowDays(), s._hist&&s._hist.length>=2)}${detail}${poRow(cxExpand(open), poBtn(s))}
   </div>`;
 }
