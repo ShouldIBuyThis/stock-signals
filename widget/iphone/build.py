@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""src.js + 갤럭시 위젯과 같은 읽기 코드(assets/head·read·go.js) → jigeumini.js(본체) · install.js(붙여 넣는 짧은 설치 코드) · 지금이니.scriptable(열면 바로 등록되는 파일)"""
+"""src.js + 갤럭시 위젯과 같은 읽기 코드(assets/head·read·go.js, brief/core·view.js) → jigeumini.js(본체) · install.js(붙여 넣는 짧은 설치 코드) · 지금이니.scriptable(열면 바로 등록되는 파일)"""
 import json, os, re
 D = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(D, '../app/src/main/assets')
-V = '1.3.1'
+V = '1.4.0'
 UP = 'https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/claude/bear-market-winrate-analysis-2ysjph/widget/iphone/jigeumini.js'
 rd = lambda n: open(os.path.join(A, n), encoding='utf8').read()
 s = open(os.path.join(D, 'src.js'), encoding='utf8').read().replace('@@V@@', V).replace('@@UPDATE@@', UP)
 for k in ('head', 'read', 'go'):
     x = rd(k + '.js'); assert '</script' not in x.lower(); s = s.replace(f'@@{k.upper()}@@', json.dumps(x, ensure_ascii=False).replace('\u2028', '\\u2028').replace('\u2029', '\\u2029'))
+s = s.replace('@@BRIEF@@', '\n'.join(open(os.path.join(D, '../brief', n), encoding='utf8').read() for n in ('core.js', 'view.js')))   # 주간 브리핑의 글과 그림은 갤럭시와 같은 파일
 assert '@@' not in s, re.findall(r'.{20}@@.{20}', s)
 open(os.path.join(D, 'jigeumini.js'), 'w', encoding='utf8').write(s)
 json.dump({'always_run_in_app': False, 'icon': {'color': 'blue', 'glyph': 'chart-line'}, 'name': '지금이니', 'script': s.split('\n', 3)[3], 'share_sheet_inputs': []}, open(os.path.join(D, '지금이니.scriptable'), 'w', encoding='utf8'), ensure_ascii=False)

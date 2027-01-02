@@ -138,8 +138,8 @@
   /** 좁은 칸의 강세·약세 셋씩 — 이름과 수 아래에 얇은 막대 */
   function barsMini(o, m, w, h, z = 1, name) {
     const op = [], t = o.th[m], R = t.up.concat(t.dn), head = name ? 18 * z : 0, gap = 6, rh = (h - head - gap) / 6, mxp = Math.max(.5, ...R.map(r => r.r)), mxn = Math.max(.5, ...R.map(r => -r.r)), zero = w * mxn / (mxn + mxp), k = w / (mxn + mxp); if (name) T(op, name, 0, 7 * z, 11 * z, "sub", 500);
-    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0), c = dir(r.r), v = r.r * k; T(op, cut(r.n, 12 * z, w - 48 * z), 0, y + 7 * z, 12 * z, "ink", 600); T(op, pct(r.r), w, y + 7 * z, 12 * z, c, 700, 2); op.push(["r", "track", 0, y + rh - 8 * z, w, 4.5, 2]); op.push(["r", c, v >= 0 ? zero : zero + v, y + rh - 8 * z, Math.max(2, Math.abs(v)), 4.5, 2]); });
-    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0) + rh - 8 * z; op.push(["l", "ink2", 1, [zero, y - 1.5, zero, y + 6]]); }); return { w, h, ops: op };
+    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0), c = dir(r.r), v = r.r * k; T(op, cut(r.n, 12 * z, w - 48 * z), 0, y + 6 * z, 12 * z, "ink", 600); T(op, pct(r.r), w, y + 6 * z, 12 * z, c, 700, 2); op.push(["r", "track", 0, y + rh - 6.5 * z, w, 4, 2]); op.push(["r", c, v >= 0 ? zero : zero + v, y + rh - 6.5 * z, Math.max(2, Math.abs(v)), 4, 2]); });
+    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0) + rh - 6.5 * z; op.push(["l", "ink2", 1, [zero, y - 1, zero, y + 5]]); }); return { w, h, ops: op };
   }
   /** 중형: 지수 셋을 한 줄씩 — 이름 · 월~금 선 · 주간 수익률 */
   function ixMini(o, w, h, z = 1) {

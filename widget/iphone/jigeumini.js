@@ -1,16 +1,16 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: chart-line;
-/* 지금이니? 아이폰 위젯 1.3.1 — 무료 앱 Scriptable에서 돌아간다.
+/* 지금이니? 아이폰 위젯 1.4.0 — 무료 앱 Scriptable에서 돌아간다.
    사이트를 읽기만 한다. 신호를 여기서 다시 계산하지 않고, 사이트 코드가 계산한 값을 그대로 옮긴다. 보내는 것은 없다.
-   위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) */
-const VERSION = "1.3.1", HOUR = 36e5;
+   위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) / 브리핑 · 브리핑 2 · 브리핑 3(주간 브리핑) */
+const VERSION = "1.4.0", HOUR = 36e5;
 const SITE = "https://shouldibuythis.github.io/stock-signals/", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/";
 const SMALL = RAW + "backtest/widget.json";   // 이 작은 파일이 있으면 이것만 받는다. 없으면 사이트를 숨은 창에서 연다
 const UPDATE = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/claude/bear-market-winrate-analysis-2ysjph/widget/iphone/jigeumini.js";
 const HEAD = "/* 보이지 않는 창을 위한 준비 — 사이트 코드보다 먼저 한 번 실행된다. 사이트 값은 건드리지 않는다.\n   1) 저장 공간을 이 창에서만 쓰는 빈 공간으로 바꾼다. 앱에서 사이트를 보며 고른 설정(미장만 보기 등)이 위젯 숫자를 바꾸지 않고, 위젯도 그 설정을 바꾸지 않는다.\n   2) 화면에 보일 때만 받는 자료(마켓 브리핑)를 바로 받게 한다. 사이트 코드에 이미 있는 예비 경로를 쓴다. */\n(function () {\n  function box() { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } }; }\n  [\"localStorage\", \"sessionStorage\"].forEach(function (n) { try { var b = box(); Object.defineProperty(window, n, { configurable: true, get: function () { return b; } }); } catch (e) {} });\n  try { delete window.IntersectionObserver; } catch (e) {}\n  window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };\n})();\n";
 const READ = "/* 지금이니 위젯 — 값 읽기 (읽기 전용)\n   보이지 않는 창에서 사이트를 그대로 연 뒤, 사이트가 스스로 계산해 화면에 그린 값만 옮겨 적는다.\n   신호·개수·순위·국면·수익률을 여기서 계산하거나 바꾸지 않는다. 확인하지 못한 값은 비워 둔다(null). */\n(function () {\n  if (window.__jg !== undefined) return;\n  window.__jg = null;\n  var RAW = \"https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/\", t0 = Date.now(), done = false;\n  var q = function (s, r) { return (r || document).querySelector(s); }, qa = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };\n  var tx = function (e) { return e ? e.textContent.replace(/[\\s\\u200B]+/g, \" \").trim() : \"\"; }, num = function (v) { return typeof v === \"number\" && isFinite(v) ? v : null; };\n  var KO = [\"gold\", \"strict\", \"multi\", \"strong\"];   /* 사이트의 네 신호. 새 신호가 정식 승인되면 이 줄과 앱의 Grade 표에 한 칸만 더한다 */\n  function end(o) { if (!done) { done = true; window.__jg = JSON.stringify(o); } }\n  function json(p, local) {\n    var get = function (u) { return fetch(u, { cache: \"no-cache\" }).then(function (r) { if (!r.ok) throw new Error(\"HTTP \" + r.status); return r.json(); }); };\n    return get(RAW + p).catch(function (e) { if (local) return get(p); throw e; });\n  }\n  function soft(f) { try { return f(); } catch (e) { return null; } }\n\n  /* 원화 — 사이트가 가격 옆에 그리는 것과 같은 함수의 결과에서 괄호만 뗀다. 여기서 환율을 곱하지 않는다. 한국 종목·환율 미확인이면 비워 둔다 */\n  function won(s) { return soft(function () { var m = typeof wonS === \"function\" && /\\(([\\d,]+원)\\)/.exec(wonS(s, s.price)); return m ? m[1] : null; }); }\n  function rate(A) { return soft(function () { if (typeof fxAt !== \"function\") return null; var s = A.filter(isUsd)[0], o = s && fxAt(s.last_date); return o ? { d: o.d, r: o.r } : { d: null, r: null }; }); }\n\n  function signals(M, A) {\n    var all = q(\"[data-mu-all]\"); if (all && !M.MU.all) all.click();   /* '더 보기' — 사이트의 목록 순서를 끝까지 읽으려고 */\n    var kind = {}, n = { gold: 0, strict: 0, multi: 0, strong: 0 };\n    qa(\".mu-c3 .c3\").forEach(function (e) {\n      var k = e.dataset.k; if (KO.indexOf(k) < 0) return;\n      n[k] = parseInt(tx(q(\".ct b\", e)), 10) || 0;\n      qa(\".nms [data-rankgoto]\", e).forEach(function (b) { kind[b.dataset.rankgoto] = k; });\n    });\n    var order = qa(\".mu-c3 .k-gold .nms [data-rankgoto]\").map(function (b) { return b.dataset.rankgoto; });\n    qa(\".mu-list .mu-stk\").forEach(function (e) { var b = q(\"[data-rankgoto]\", e); if (b) order.push(b.dataset.rankgoto); });\n    Object.keys(kind).forEach(function (t) { order.push(t); });\n    order = order.filter(function (t, i) { return kind[t] && order.indexOf(t) === i; });\n    var sum = KO.reduce(function (a, k) { return a + n[k]; }, 0), big = /(\\d+)종목/.exec(tx(q(\".mu-big\"))), shown = big ? +big[1] : 0;\n    if (sum !== shown || order.length !== sum) throw new Error(\"신호 개수 불일치 \" + [sum, shown, order.length].join(\"/\"));   /* 화면의 합계와 다르면 저장하지 않는다 */\n    var by = {}; A.forEach(function (s) { by[s.ticker] = s; });\n    return { n: Object.assign({ all: sum }, n), st: order.map(function (t) { var s = by[t]; return { t: t, n: s.name || t, k: kind[t], p: fmtPrice(s), w: won(s), c: num(s.change_1d) }; }) };\n  }\n  function themes() {\n    var o = {};\n    qa(\".tfx-p\").forEach(function (p) {\n      var h = tx(q(\"h3\", p)), k = /미국/.test(h) ? \"us\" : /한국/.test(h) ? \"kr\" : null, dd = q(\".tfx-hc dd\", p); if (!k || !dd) return;\n      o[k] = qa(\".num\", dd).map(function (e) { var a = e.previousSibling; return [String(a ? a.textContent : \"\").replace(/^[\\s·]+|\\s+$/g, \"\"), e.textContent.trim().replace(\"-\", \"−\")]; });\n    });\n    return o;\n  }\n  function ai(M) {\n    var c = ((M.MU.eco && M.MU.eco.core) || []).filter(function (x) { return /^AI 종합/.test(x.title || \"\"); })[0]; if (!c) return null;\n    var R = c.rows || [], L = c.live || null, l = L && L.last, nm = function (r) { return r.name; };\n    return { asof: c.asof || null, rest: !!c.abstain, picks: c.abstain ? [] : R.filter(function (r) { return r.pick; }).map(nm), top: R.slice(0, 3).map(nm),\n      live: L ? { from: L.from, weeks: L.weeks, rest: L.rest } : null,\n      last: l ? { signal: l.signal, picks: (l.picks || []).map(nm), n: num(l.n), h: num(l.h), done: !!l.done, ret: num(l.ret) } : null };\n  }\n  function robots(L, F) {\n    if (!L || !L.bots || !F || !F.names || !F.acc || !(F.days || []).length) return null;   /* 한쪽이라도 못 받았으면 통째로 비운다 → 앱이 이전 값을 그대로 두고 '이전 자료'로 표시 */\n    var back = {}; ((L && L.bots) || []).forEach(function (b) { back[b.id] = b; });\n    var day = F && F.days && F.days.filter(function (d) { return d.eq; }).slice(-1)[0], pc = function (v) { return num(v) == null || !F.seed ? null : (v / F.seed - 1) * 100; };\n    /* 화면 순서는 사이트 로봇 목록 그대로(robot-log.json) · 운영 = 전진 기록 원본의 마지막 종가, 백테스트 = 로봇 화면의 누적 수익률 */\n    var ids = Object.keys((F && F.names) || {}), ord = ((L && L.bots) || []).map(function (b) { return b.id.replace(/^r/, \"\"); });\n    ids.sort(function (a, b) { return ord.indexOf(a) - ord.indexOf(b); });\n    var b0 = back[\"r\" + ids[0]] || {};\n    return { from: F ? F.start : null, asof: day ? day.d : null, days: F && F.days ? F.days.filter(function (d) { return d.eq; }).length : 0, qlive: day ? pc(day.eq.QQQ) : null, qback: num(b0.ixret) == null ? null : b0.ixret * 100, year: b0.frm || null, basof: L ? L.asof : null,\n      list: ids.map(function (i) { var b = back[\"r\" + i] || {}, a = (F.acc && F.acc[i]) || {}; return { i: i, n: F.names[i], live: day ? pc(day.eq[i]) : null, back: num(b.ret) == null ? null : b.ret * 100, held: (a.held || []).map(function (h) { return h.k; }) }; }) };\n  }\n  /* 옵션·경제 초보자 화면 — '종합 전체'나 '옵션·경제' 위젯을 붙였을 때만(window.__jgEco) 그 탭을 한 번 열고, 사이트가 그린 문장과 값을 그대로 옮긴다 */\n  function eco() {\n    var h = qa(\"#ecTab .oe-hl span\").map(tx).filter(Boolean); if (!h.length) return null;\n    var rg = q(\"#ecTab .oe-brief .oe-rg\"), day = /(\\d+)\\/(\\d+)/.exec(tx(q(\"#ecTab .oe-hd .oe-d\"))), ko = function (s) { return (/\\(([^)]+)\\)/.exec(s) || [])[1] || s; };\n    var tone = function (e) { return !e ? null : e.classList.contains(\"p\") ? \"p\" : e.classList.contains(\"c\") ? \"c\" : null; };\n    var ob = function (k) { var e = q(\"#ecTab .oe-obs .oe-ob.\" + k); return e ? { n: qa(\"b\", e).filter(function (b) { return !b.classList.contains(\"none\"); }).map(tx), w: tx(q(\"small\", e)) || null } : null; };\n    var st = qa(\"#ecTab .g4-st.g4-g > span\").map(tx), src = qa(\"#ecTab .g4-st.g4-src > span\").map(tx), NM = { btc: \"비트코인\", cnn: \"CNN\", ndx: \"나스닥\", gpr: \"긴장도\" };\n    var g = qa(\"#ecTab .g4-tabs button[data-g4k]\").map(function (b, i) {\n      var v = tx(q(\"b\", b)), d = /(\\d+)\\/(\\d+)\\s*$/.exec(src[i] || \"\");\n      return { k: b.dataset.g4k, n: NM[b.dataset.g4k] || tx(b).replace(v, \"\").trim(), v: /^\\d+$/.test(v) ? +v : null, s: ko(st[i] || \"\") || null, c: (/g4-([fgl]\\d?)/.exec((q(\"b\", b) || {}).className) || [])[1] || null, d: d ? d[1] + \".\" + d[2] : null };\n    });\n    var f = qa(\"#ecTab .oe-g .oe-c\").map(function (c) { var n = tx(q(\".k\", c)).replace(/[ⓘ?]/g, \"\").trim(), v = tx(q(\".v\", c)), b = q(\".s b\", c); return { n: n, v: v, s: ko(tx(b) || tx(q(\".s\", c))) || null }; }).filter(function (x) { return x.n; });\n    return { d: day ? day[1] + \".\" + day[2] : null, rg: tx(rg) || null, rt: tone(rg), h: h, p: tx(q(\"#ecTab .oe-brief .oe-p\")) || null, up: ob(\"p\"), dn: ob(\"c\"), g: g, f: f, nw: null };\n  }\n  function econ() {\n    if (!window.__jgEco) return Promise.resolve(null);\n    var b = q('#tabs [data-tab=\"econ\"]'); if (!b) return Promise.resolve(null); b.click();\n    var t = Date.now(), old = \"\", n = 0;\n    var page = new Promise(function (ok) {\n      (function f() {\n        var on = q(\"#ecTab .oe-hl\") && qa(\"#ecTab .g4-tabs button[data-g4k] b\").length > 0, now = on ? tx(q(\"#ecTab .oe-brief\")) + tx(q(\"#ecTab .g4-tabs\")) + tx(q(\"#ecTab .oe-g\")) : \"\";\n        n = now && now === old ? n + 1 : 0; old = now;\n        if (n >= 4) return ok(soft(eco)); if (Date.now() - t > 15000) return ok(on ? soft(eco) : null); setTimeout(f, 250);\n      })();\n    });\n    return Promise.all([page, json(\"backtest/market_banner.json\").catch(function () { return null; })]).then(function (r) {\n      var e = r[0], w = r[1] && r[1].news; if (!e || !w) return e;\n      var top = function (a) { return (a || []).slice(0, 3).map(function (x) { return [x.name, num(x.x)]; }).filter(function (x) { return x[0] && x[1] != null; }); };\n      e.nw = { d: w.date || null, g: top(w.g), m: top(w.m) }; return e;\n    });\n  }\n  /* 실적 캘린더 — 사이트 실적 탭과 같은 자료(종목마다 붙은 발표 날짜). 어제(미국 날짜)부터 뒤로만 옮긴다 */\n  function cal(A) {\n    var cs = state.data.calendar_status; if (!cs) return null;\n    var lo = new Date(Date.now() - 864e5).toLocaleDateString(\"en-CA\", { timeZone: \"America/New_York\" });\n    return { ok: !!cs.ok, l: A.filter(function (s) { return s.earnings && /^\\d{4}-\\d\\d-\\d\\d$/.test(s.earnings.date || \"\") && s.earnings.date >= lo; }).map(function (s) {\n      var e = s.earnings, kr = e.market === \"KR\"; return { t: s.ticker, n: s.name || s.ticker, d: e.date, w: kr ? \"\" : e.timing === \"BMO\" || e.timing === \"AMC\" ? e.timing : \"\", kr: kr, s: kr && e.estimated === false, h: !!s.earnings_hold };\n    }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.kr - b.kr || (a.t < b.t ? -1 : 1); }) };\n  }\n  function read() {\n    var M = window.__muKit, A = allStocks(), LV = { strong: \"강세\", neutral: \"중립\", caution: \"주의\", weak: \"약세\" };\n    var S = signals(M, A), bs = tx(q(\".mu-bs\")), kr = A.filter(function (s) { return /\\.K[SQ]$/.test(s.ticker) && s.market_level; })[0];\n    var o = { ok: 1, v: 1, gen: state.data.generated_at || null, n: S.n, st: S.st, fx: rate(A),\n      base: { us: (/미장 ([\\d.]+)/.exec(bs) || [])[1] || null, kr: (/국장 ([\\d.]+)/.exec(bs) || [])[1] || null },\n      rg: { us: LV[(state.data.market || {}).level] || null, kr: LV[kr && kr.market_level] || null },\n      say: M.MU.eco ? tx(q(\".mu-mk .mu-mid\")) || null : null, th: soft(themes) || {}, cal: soft(function () { return cal(A); }), ai: soft(function () { return ai(M); }), rb: null };\n    return Promise.all([json(\"backtest/robot-log.json\", true).catch(function () { return null; }), json(\"backtest/robot-forward.json\").catch(function () { return null; }), econ().catch(function () { return null; })])\n      .then(function (r) { o.rb = soft(function () { return robots(r[0], r[1]); }); if (window.__jgEco) o.eco = r[2]; o.ms = Date.now() - t0; end(o); });\n  }\n  /* 늦게 온 자료로 화면이 다시 그려지는 동안에는 읽지 않는다 — 같은 화면이 이어질 때(약 1.5초)만 값을 옮긴다 */\n  var sig = \"\", same = 0;\n  (function wait() {\n    if (done) return;\n    var on = false, late = Date.now() - t0;\n    try { on = typeof state !== \"undefined\" && state.data && allStocks().length > 0 && window.__muKit && !!q(\".mu-big\"); } catch (e) {}\n    if (on) {\n      var full = false; try { full = !!(window.__muKit.MU.eco && q(\".mu-mk .mu-mid\") && q(\".tfx-hc\") && TICKER_BT && SIGNAL_BT && !(typeof FX_ST === \"string\" && FX_ST === \"wait\")); } catch (e) {}\n      var now = qa(\".mu-c3,.mu-list,.mu-big,.mu-mk .mu-mid,.tfx-hc\").map(tx).join(\"|\"); same = now === sig ? same + 1 : 0; sig = now;\n      if (same >= 6 && (full || late > 20000)) {   /* 신호는 반드시, 나머지 자료는 20초까지 기다린다 */\n        try { read().catch(function (e) { end({ ok: 0, e: String(e && e.message || e) }); }); } catch (e) { end({ ok: 0, e: String(e && e.message || e) }); }\n        return;\n      }\n    }\n    if (late > 55000) return end({ ok: 0, e: \"사이트 화면이 열리지 않음\" });\n    setTimeout(wait, 250);\n  })();\n})();\n";
-const GO = "/* 위젯에서 누른 곳으로 이동 — 사이트에 원래 있는 버튼과 함수를 그대로 부른다. GO와 TK는 앱이 앞에 붙인다. */\n(function (go, tk) {\n  var n = 0, $ = function (s) { return document.querySelector(s); }, id = (window.__jgGo = (window.__jgGo || 0) + 1);\n  function ready() { try { return typeof state !== \"undefined\" && state.data && allStocks().length > 0 && !!window.__muKit; } catch (e) { return false; } }\n  function tab(k) { var b = $('#tabs [data-tab=\"' + k + '\"]'); if (b && !b.classList.contains(\"on\")) b.click(); }\n  /* 늦게 채워지는 영역 때문에 자리가 밀리므로 약 10초 동안 맞춰 준다. 사용자가 화면을 만지면 바로 그만둔다 */\n  function to(list, open, card) {\n    var k = 0, off = false, stop = function () { off = true; }, ev = [\"touchstart\", \"wheel\", \"keydown\", \"mousedown\"];\n    ev.forEach(function (x) { addEventListener(x, stop, { passive: true, capture: true, once: true }); });\n    setTimeout(function f() {\n      if (off || id !== window.__jgGo) return;\n      var e = null; for (var i = 0; i < list.length && !e; i++) e = $(list[i]);\n      if (e && e.matches(\".tfx\")) e = e.closest(\".section\") || e;   /* 제목 줄부터 보이게 */\n      if (e) {\n        if (open && e.tagName === \"DETAILS\" && !e.open) { open = false; var s = e.querySelector(\"summary\"); if (s) s.click(); else e.open = true; }\n        var bar = $(\"header\"), top = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().height : 0, d = e.getBoundingClientRect().top - top - 10;\n        if (card ? d < 0 || d > innerHeight * .7 : Math.abs(d) > 3) scrollTo(0, Math.max(0, scrollY + d));\n      }\n      if (++k < 32) setTimeout(f, 320); else ev.forEach(function (x) { removeEventListener(x, stop, true); });\n    }, card ? 1500 : 0);   /* 종목 카드는 사이트가 먼저 부드럽게 옮긴다 — 그래도 화면 밖일 때만 맞춘다 */\n  }\n  (function w() {\n    if (id !== window.__jgGo) return;\n    if (!ready()) { if (n++ < 200) setTimeout(w, 200); return; }\n    if (go === \"stock\") { gotoStock(tk, \"overall\"); return to(['.stock[data-tk=\"' + CSS.escape(tk) + '\"]'], false, true); }\n    if (go === \"robot\") { tab(\"help\"); return to(['details[data-hx=\"robot\"]'], true); }\n    if (go === \"econ\") { tab(\"econ\"); return to([\".oe-brief\", \"#ecTab\"]); }\n    if (go === \"cal\") {   /* 전체순위 → '실적' 정렬 = 실적 캘린더 */\n      tab(\"all\"); var m = 0;\n      (function f() { var b = $('.cx-sorts [data-sort=\"hold\"]'); if (b) { if (!b.classList.contains(\"on\")) b.click(); } else if (m++ < 25) setTimeout(f, 200); })();\n      return to([\".cx-cal\"]);\n    }\n    tab(\"theme\");\n    if (go === \"signals\") to([\".mu-sig\"]); else if (go === \"brief\") to([\".mu-mkt\"]); else if (go === \"ai\") to([\".mu-ai\", \".mu-mkt\"]); else if (go === \"theme\") to([\".tfx\"]); else scrollTo(0, 0);\n  })();\n})(GO, TK);\n";
+const GO = "/* 위젯에서 누른 곳으로 이동 — 사이트에 원래 있는 버튼과 함수를 그대로 부른다. GO와 TK는 앱이 앞에 붙인다. */\n(function (go, tk) {\n  var n = 0, $ = function (s) { return document.querySelector(s); }, id = (window.__jgGo = (window.__jgGo || 0) + 1);\n  function ready() { try { return typeof state !== \"undefined\" && state.data && allStocks().length > 0 && !!window.__muKit; } catch (e) { return false; } }\n  function tab(k) { var b = $('#tabs [data-tab=\"' + k + '\"]'); if (b && !b.classList.contains(\"on\")) b.click(); }\n  /* 늦게 채워지는 영역 때문에 자리가 밀리므로 약 10초 동안 맞춰 준다. 사용자가 화면을 만지면 바로 그만둔다 */\n  function to(list, open, card) {\n    var k = 0, off = false, stop = function () { off = true; }, ev = [\"touchstart\", \"wheel\", \"keydown\", \"mousedown\"];\n    ev.forEach(function (x) { addEventListener(x, stop, { passive: true, capture: true, once: true }); });\n    setTimeout(function f() {\n      if (off || id !== window.__jgGo) return;\n      var e = null; for (var i = 0; i < list.length && !e; i++) e = $(list[i]);\n      if (e && e.matches(\".tfx\")) e = e.closest(\".section\") || e;   /* 제목 줄부터 보이게 */\n      if (e) {\n        if (open && e.tagName === \"DETAILS\" && !e.open) { open = false; var s = e.querySelector(\"summary\"); if (s) s.click(); else e.open = true; }\n        var bar = $(\"header\"), top = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().height : 0, d = e.getBoundingClientRect().top - top - 10;\n        if (card ? d < 0 || d > innerHeight * .7 : Math.abs(d) > 3) scrollTo(0, Math.max(0, scrollY + d));\n      }\n      if (++k < 32) setTimeout(f, 320); else ev.forEach(function (x) { removeEventListener(x, stop, true); });\n    }, card ? 1500 : 0);   /* 종목 카드는 사이트가 먼저 부드럽게 옮긴다 — 그래도 화면 밖일 때만 맞춘다 */\n  }\n  (function w() {\n    if (id !== window.__jgGo) return;\n    if (!ready()) { if (n++ < 200) setTimeout(w, 200); return; }\n    if (go === \"stock\") { gotoStock(tk, \"overall\"); return to(['.stock[data-tk=\"' + CSS.escape(tk) + '\"]'], false, true); }\n    if (go === \"robot\") { tab(\"help\"); return to(['details[data-hx=\"robot\"]'], true); }\n    if (go === \"econ\") { tab(\"econ\"); return to([\".oe-brief\", \"#ecTab\"]); }\n    if (go === \"weekly\") {   /* 그 주의 브리핑을 바로 연다. 아직 그 호가 없으면 첫 화면의 주간 브리핑 자리로 */\n      tab(\"theme\"); var z = 0;\n      weeklyLoad(); (function f() { if (id !== window.__jgGo) return; if (typeof WR !== \"undefined\" && WR.open) { if (/^wr-\\d{4}-\\d\\d-\\d\\d$/.test(tk)) WR.open(tk); } else if (z++ < 60) setTimeout(f, 200); })(); return;\n    }\n    if (go === \"cal\") {   /* 전체순위 → '실적' 정렬 = 실적 캘린더 */\n      tab(\"all\"); var m = 0;\n      (function f() { var b = $('.cx-sorts [data-sort=\"hold\"]'); if (b) { if (!b.classList.contains(\"on\")) b.click(); } else if (m++ < 25) setTimeout(f, 200); })();\n      return to([\".cx-cal\"]);\n    }\n    tab(\"theme\");\n    if (go === \"signals\") to([\".mu-sig\"]); else if (go === \"brief\") to([\".mu-mkt\"]); else if (go === \"ai\") to([\".mu-ai\", \".mu-mkt\"]); else if (go === \"theme\") to([\".tfx\"]); else scrollTo(0, 0);\n  })();\n})(GO, TK);\n";
 
 // ── 저장과 받기
 const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), "jigeumini-widget.json");
@@ -391,8 +391,10 @@ function full(w, st, B) {
 }
 
 // ── 위젯 만들기
-const KINDS = { "신호": [signals, "신호 집중", "signals"], "경제": [economy, "옵션·경제 집중", "econ"], "실적": [calendar, "실적 캘린더 집중", "cal"], "종합": [whole, "종합 전체", "home"] };
-function kind(p) { p = String(p || ""); return /신호/.test(p) ? "신호" : /경제|옵션|공포|공탐|뉴스/.test(p) ? "경제" : /실적|캘린더|달력/.test(p) ? "실적" : "종합"; }
+const KINDS = { "신호": [signals, "신호 집중", "signals"], "경제": [economy, "옵션·경제 집중", "econ"], "실적": [calendar, "실적 캘린더 집중", "cal"], "종합": [whole, "종합 전체", "home"], "브리핑": [null, "주간 브리핑", "weekly"] };
+function kind(p) { p = String(p || ""); return /브리핑|주간/.test(p) ? "브리핑" : /신호/.test(p) ? "신호" : /경제|옵션|공포|공탐|뉴스/.test(p) ? "경제" : /실적|캘린더|달력/.test(p) ? "실적" : "종합"; }
+/** 브리핑 2 · 브리핑 3: 세로로 긴 위젯의 둘째 · 셋째 장 */
+const leaf = p => +((/브리핑\s*([123])/.exec(String(p || "")) || [])[1] || 1);
 /** 기종마다 다른 위젯 크기(어림). 폭은 실제 위젯에 맞춰 늘고 주니 글을 나눌 때만 쓴다. 모르는 기종은 조금 작게 잡는다.
  *  크기 이름이 소·중·대가 아니면 세로로 긴 새 크기(가로 4칸 × 세로 6칸)로 본다 */
 function size(f, st) {
@@ -420,6 +422,411 @@ function lock(w, st, f) {
   return w;
 }
 
+// ── 주간 브리핑: 글과 그림은 갤럭시와 같은 코드(widget/brief)가 만들고, 여기서는 받아서 그리기만 한다. 사이트 본문은 읽지 않는다
+const [BC, BV] = (function (module, globalThis) {
+/* 주간 브리핑 위젯의 공용 부분 — 갤럭시와 아이폰이 같은 글과 같은 그림을 쓰게 한다.
+   1) brief(자료)  : 발행된 파일(wr·wx·wv·ra + CNN 날짜별 값)에서 위젯에 쓸 글과 수만 골라 담는다. 새로 계산하거나 지어내는 값은 없다.
+   2) 그림 함수     : 점·선·네모·글자 목록(ops)을 낸다. 안드로이드 Canvas, 아이폰 DrawContext, 시안의 SVG가 이 목록을 그대로 그린다.
+   좌표 단위는 dp(pt). 색은 이름으로만 적는다(라이트·다크 색표는 각 위젯에 있다). */
+(function (root) {
+  "use strict";
+  const WD = ["일", "월", "화", "수", "목", "금", "토"], ok = v => typeof v === "number" && isFinite(v);
+  const bare = s => String(s || "").replace(/\*\*/g, ""), bold = s => (String(s || "").match(/\*\*(.+?)\*\*/g) || []).map(bare), nick = n => String(n || "").replace(/^원자재·/, "");
+  const pct = (v, d = 1) => !ok(v) ? "–" : Math.abs(v) < .5 * 10 ** -d ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(d) + "%";
+  const dir = v => !ok(v) || Math.abs(v) < .05 ? "sub" : v > 0 ? "up" : "dn", md = d => +d.slice(5, 7) + "." + +d.slice(8, 10), wd = d => WD[new Date(d + "T00:00:00Z").getUTCDay()];
+  const bat = w => { w = bare(w).replace(/\([^)]*\)$/, "").replace(/[”’"' ]+$/, ""); const c = w.slice(-1); if (c >= "가" && c <= "힣") return (c.charCodeAt(0) - 44032) % 28; return ({ 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 })[c] || (/[LlRr]/.test(c) ? 8 : /[MmNn]/.test(c) ? 16 : 0); };
+  const jo = (w, a, b) => w + (bat(w) ? a : b), and = L => L.length < 2 ? L[0] || "" : jo(L[0], "과 ", "와 ") + L.slice(1).join(", ");
+  const len = (s, z) => { let n = 0; for (const c of String(s)) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7ff]/.test(c) ? .87 : /[A-Z%₩$+−&]/.test(c) ? .68 : /[0-9a-z–]/.test(c) ? .56 : .3; return n * z; };
+
+  function brief(wr, wx, wv, ra, cnn) {
+    const B = wr.brief, D = B.days, W = B.week, L = wv.lead || [], out = { id: wr.id, title: wv.title, asof: wr.asof, early: !!(wr.sched && wr.sched.early), from: D[0].d, to: D[D.length - 1].d };
+    /* 지수: 지난주 마지막 종가 = 0%, 그 뒤 실제로 장이 열린 날만 */
+    const P = [["SPY", "S&P500", "us"], ["QQQ", "나스닥100", "us"], ["KOSPI", "한국", "kr"]];
+    const last = { SPY: wx.bench.us.p, QQQ: wx.qqq.p, KOSPI: wx.bench.kr.p };
+    out.ix = P.map(([k, n, m]) => ({ k, n, s: k === "KOSPI" ? "KODEX 200" : "", r: W[k] && W[k].p, p: last[k], v: [0].concat(D.map(d => { const x = d.px && d.px[k], b = W.d0.px[k]; return x && b && d[m] !== "closed" ? 100 * (x[1] / b - 1) : null; })) }));
+    out.wd = D.map(d => d.w); out.wide = D.map(d => d.wide && ok(d.wide.up) ? d.wide.up : null);
+    /* 심리 네 가지: 지난주 끝 → 이번 주 마지막 저장값 */
+    const end = f => { for (let i = D.length - 1; i >= 0; i--) { const v = f(D[i]); if (ok(v)) return [v, D[i].d]; } return [null, ""]; }, cd = cnn ? Object.keys(cnn).sort() : [], c1 = cd.filter(x => x >= out.from && x <= out.to).pop(), c0 = cd.filter(x => x < out.from).pop();
+    const fear = v => v < 25 ? "극단적 공포" : v < 45 ? "공포" : v <= 55 ? "중립" : v <= 75 ? "탐욕" : "극단적 탐욕", g = end(d => d.gpr && d.gpr.p), gd = D.map(d => d.gpr && d.gpr.d).filter(Boolean).pop() || "";
+    const ndx = end(d => d.ndx)[0], vix = end(d => d.vix)[0];
+    out.mood = [{ n: "CNN 공포탐욕", v: c1 ? Math.round(cnn[c1][0]) : null, p: c0 ? Math.round(cnn[c0][0]) : null, lo: 0, hi: 100, st: c1 ? fear(cnn[c1][0]) : "자료 없음" }, { n: "나스닥 심리", v: ndx, p: W.d0.ndx, lo: 0, hi: 100, st: ok(ndx) ? fear(ndx) : "자료 없음" },
+      { n: "VIX", v: vix, p: W.d0.vix, lo: 10, hi: 40, d: 1, st: !ok(vix) ? "자료 없음" : vix < 15 ? "안정" : vix < 20 ? "보통" : vix < 30 ? "불안" : "공포", bad: 1 }, { n: "세계 긴장도", v: g[0], p: W.d0.gpr, lo: 0, hi: 100, st: !ok(g[0]) ? "자료 없음" : g[0] >= 80 ? "경계" : g[0] >= 60 ? "주의" : "보통", bad: 1, at: gd && gd < wr.asof ? md(gd) : "" }];
+    /* 테마 */
+    out.th = {}; for (const m of ["us", "kr"]) {
+      const T = wx.themes[m], R = T.rows, V = (wv.themes || {})[m] || { up: [], down: [] }, of = n => V.up.concat(V.down).find(x => x.n === n), S = (wv.stocks || {})[m] || { up: [], down: [] };
+      const why = c => { const x = c && c.s.find(z => z.k === "said" || z.k === "near"); if (!x) return { t: "", k: "none" }; const own = /^테마 안에서는 (.+?)[이가] /.exec(bare(x.s)), bs = bold(x.s); return { t: bs.length ? (own ? own[1] + " · " : "") + bs.join(" · ") : /순환매/.test(x.s) ? "업종 순환매" : "", k: x.k, own: own && own[1] }; };
+      const help = c => { const x = c && c.s.find(z => z.k === "help"); return x ? bare(x.s) : ""; };
+      const row = r => ({ n: nick(r.n), full: r.n, r: r.r, rk: r.rk, pk: r.pk, why: why(of(r.n)), line: (of(r.n) || {}).l, help: help(of(r.n)), ev: r.ev || {} });
+      const all = R.map(row), two = (wv.rotate || {})[m] || [], nm = {}; ["up", "down", "hold", "worse"].forEach(k => (wx.stocks[m][k] || []).forEach(s => { nm[s.t] = s; }));
+      /* 오름(내림)이 하루에 몰렸는지 — 해설의 첫 문장에서 날과 뒤 문장만 쓴다 */
+      const one = c => { const f = (c.s.find(z => z.k === "fact") || {}).s || "", a = /(.요일) 하루에/.exec(f), b = /그날을 빼면 오히려 (내린|오른) 한 주였어요/.exec(f); return a && b ? `${a[1]} 하루에 몰린 ${b[1] === "내린" ? "상승" : "하락"}이라, 그날을 빼면 오히려 ${b[1]} 한 주였어요.` : /한 주에 걸쳐/.test(f) ? "하루에 몰리지 않고 한 주에 걸쳐 움직였어요." : ""; };
+      const stock = c => { const r = nm[c.t] || {}, x = c.s.find(z => z.k === "said" || z.k === "near"), same = x && /같은 날 (.+?) 관련주가 함께/.exec(x.s), by = x ? bold(x.s).join(" · ") : ""; return { t: c.t, n: r.n || c.t, c: nick(r.c || ""), r: r.r, b: c.b, d: c.d, k: x ? x.k : "none", why: by, help: help(c), one: one(c), same: !!same }; };
+      out.th[m] = { n: T.n, top: T.top, all, up: all.slice(0, 3), dn: all.slice(-3).reverse(), lead: all[0], gone: all.filter(r => r.pk && r.pk <= 3 && r.rk > T.top).sort((a, b) => b.rk - a.rk)[0] || null, come: R.filter(r => r.st === "new").map(r => nick(r.n)), fade: R.filter(r => r.st === "fade").sort((a, b) => a.pk - b.pk).map(r => nick(r.n)),
+        say: two, bench: wx.bench[m].r, su: S.up.map(stock), sd: S.down.map(stock), see: wv.see["rot_" + m], up1: R.filter(r => r.r > 0).length };
+    }
+    out.opt = D.map(d => d.opt && d.opt.st ? d.opt.st[0] : null); out.nl = D.map(d => d.liq && d.liq.nl ? d.liq.nl[0] : null);
+    const nw = {}; D.forEach(d => (d.news || []).forEach(x => { if (!nw[x.n] || nw[x.n].x < x.x) nw[x.n] = { n: x.n, x: x.x, w: d.w }; })); out.news = Object.values(nw).sort((a, b) => b.x - a.x).slice(0, 3);
+    out.mk = { econ: wr.market.econ, liq: wr.market.liq, liq20: wr.market.liq20, opt: wr.market.opt, et: wr.market.econ_text };
+    const S = wr.signal, A = wr.types.ai; out.ai = { rows: wv.ai.rows.map(r => ({ n: r.n.replace(/\(.*\)$/, "").replace(/·클라우드$/, ""), r: r.r, p: r.p })), s1: S.s1, thr: S.thr, sig: S.sig, picks: (S.picks || []).map(k => (wr.names[k.k || k] || k.k || k)), say: wv.ai.s, why: (A.rows[0] || {}).why || [] };
+    out.next = { a: B.next.a, b: B.next.b, days: B.next.days, good: wv.next.good, bad: wv.next.bad, watch: wv.next.watch, q: wv.next.q };
+    const R = B.robot || {}; out.bot = { rows: (R.robots || []).map(r => ({ n: r.n, r: r.r, t: r.t })), qqq: R.qqq, n: R.n, w: R.w, l: R.l, say: wv.bot, ok: ra && ra.ok === 1, err: ra ? ra.err : null, sys: ra ? ra.sys.filter(x => x.s === "ok").length : null, na: ra ? ra.sys.filter(x => x.s === "na").length : null, from: R.from, start: R.start };
+    out.see = wv.see; out.md = (wv.charts || {}).md || []; out.op = (wv.charts || {}).op || []; out.lead = L; words(out); return out;
+  }
+
+  /* ── 글 — 그래프에 이미 있는 수는 되풀이하지 않고, 왜 그런지 → 무엇과 이어지는지 → 무엇을 볼지 차례로 쓴다.
+     [굵은 말]은 언론이 이유로 꼽은 것. 언론 보도는 늘 '언론은'으로, 우리가 본 자료는 '거래·옵션 자료에서는'으로 나눈다 ── */
+  function words(o) {
+    const said = o.lead.filter(x => x.p === 0 && x.k === "said").map(x => x.s), w = o.wide.filter(ok), T = {};
+    T.lead = said.length ? said.slice(0, 2) : o.lead.filter(x => x.p === 0).slice(0, 2).map(x => x.s);
+    const big = bold(said.join(" ")); T.causes = big; T.sub = `미국은 ${o.th.us.lead.n}, 한국은 ${jo(o.th.kr.lead.n, "이", "가")} 가장 강했어요`;
+    if (w.length >= 3) { const a = w[0], b = w[w.length - 1]; T.wide = Math.abs(a - b) < 10 ? "" : b < a ? `S&P500에서 하루에 오른 종목 비율도 ${Math.round(a)}%에서 ${Math.round(b)}%로 줄어, 몇 종목이 아니라 시장 전체로 하락이 번졌어요.` : `S&P500에서 하루에 오른 종목 비율이 ${Math.round(a)}%에서 ${Math.round(b)}%로 늘어, 상승이 여러 종목으로 퍼졌어요.`; }
+    T.ixSee = o.see.wk; T.gate = o.see.ix; T.watch = o.next.watch[0];
+    const vm = o.md.find(x => /^VIX는 .*움직였고/.test(x)), gm = o.md.find(x => /^세계 긴장도/.test(x)); T.mood = [vm && vm.replace(/\([^)]*→[^)]*\)/, ""), gm].filter(Boolean); T.moodSee = o.see.md;
+    for (const m of ["us", "kr"]) {
+      const t = o.th[m], L = t.lead, said2 = t.say.filter(x => x.k === "said").map(x => x.s), c = L.ev.call;
+      let s = said2[0] || "", o2 = ""; const press = said2.some(x => /순환매/.test(x)); const cut = s.split(/, (?=오르는 쪽 옵션|거래량)/); if (cut.length > 1) { s = cut[0].replace(/꼽았고$/, "꼽았어요.").replace(/꼽혔고$/, "꼽혔어요."); }
+      if (c && ok(c[0]) && ok(c[1]) && Math.abs(c[1] - c[0]) >= 10) o2 = c[1] > c[0] ? `옵션시장에서도 오르는 쪽(콜) 비중이 ${Math.round(c[0])}%에서 ${Math.round(c[1])}%로 늘어 관심이 함께 붙었어요.` : `다만 옵션시장에서는 오르는 쪽(콜) 비중이 ${Math.round(c[0])}%에서 ${Math.round(c[1])}%로 줄었어요.`;
+      else if (ok(L.ev.vol) && L.ev.vol >= 1.3) o2 = `거래량도 평소의 ${L.ev.vol.toFixed(1)}배로 늘어 관심이 실제 거래로 이어졌어요.`;
+      const from = t.gone || (t.fade[0] && { n: t.fade[0] });
+      T["rot_" + m] = { why: s || (t.say[0] || {}).s || "", all: said2[0] || (t.say[0] || {}).s || "", mean: L.help, flow: o2, move: from && L.pk > 1 ? `${from.n}에서 ${jo(L.n, "으로", "로")} 관심이 옮겨 갔을 가능성이 있어요. ${press ? "언론도 순환매로 전했지만 " : ""}실제 자금 이동은 확인되지 않았어요.` : "", see: t.see };
+      const bad = t.dn.filter(x => x.why.t), same = {}; bad.forEach(x => x.why.t.split(" · ").slice(x.why.own ? 1 : 0).forEach(y => { (same[y] = same[y] || []).push(x); })); const two = Object.entries(same).find(([, v]) => v.length > 1);
+      T["bar_" + m] = two ? `약한 쪽에서는 ${and(two[1].map(x => x.why.own ? `${x.n}의 ${x.why.own}` : x.n))} 모두 **${two[0]}**가 이유로 꼽혔어요. ${two[1][0].help}` : bad[0] ? `가장 약한 ${bad[0].n}에서는 ${bad[0].why.own ? bad[0].why.own + "의 " : ""}**${bad[0].why.t.split(" · ").slice(bad[0].why.own ? 1 : 0).join(" · ")}**가 이유로 꼽혔어요. ${bad[0].help}` : "약한 쪽은 뚜렷한 이유를 꼽은 보도가 확인되지 않았어요.";
+      T["barSee_" + m] = o.see["br_" + m]; T["stSee_" + m] = o.see["st_" + m];
+    }
+    /* 긍정·주의 — 저장된 상태 말을 그대로 나눈 것. 점수를 매기지 않는다 */
+    const G = [], C = [], N = [], oL = o.opt.filter(Boolean), o1 = oL[oL.length - 1], o0 = oL[0], nl = o.nl.filter(ok), dn = nl.length > 1 ? nl[nl.length - 1] - nl[0] : null;
+    if (/개선/.test(o.mk.econ || "")) G.push(["실물경제", "지표가 좋아진 테마가 더 많아요", "실물경제 개선 테마 우위"]); else if (/둔화|악화/.test(o.mk.econ || "")) C.push(["실물경제", "지표가 나빠진 테마가 더 많아요", "실물경제 둔화 테마 우위"]); else if (o.mk.econ) N.push(["실물경제", "뚜렷한 방향이 없어요"]);
+    if (o1) (/불안|위험/.test(o1) ? C : /안정/.test(o1) ? G : N).push(["옵션 수급", o0 && o0 !== o1 ? `'${o0}'에서 '${jo(o1 + "'", "으로", "로").replace(o1 + "''", o1 + "'")} 바뀌었어요` : `한 주 내내 '${o1}'이었어요`, `옵션 분위기 '${o1}'`]);
+    if (ok(dn)) (Math.abs(dn) < 30 ? N : dn > 0 ? G : C).push(["유동성", `시중에 도는 달러가 월요일보다 ${Math.round(Math.abs(dn) * 10).toLocaleString("en-US")}억 달러 ${dn > 0 ? "늘었어요" : "줄었어요"}`, `시중 달러 ${Math.round(Math.abs(dn) * 10).toLocaleString("en-US")}억 달러 ${dn > 0 ? "증가" : "감소"}`]);
+    if (big.length) { const up = ((o.ix[0].r || 0) + (o.ix[2].r || 0)) > 0; (up ? G : C).push(["뉴스", and(big.slice(0, 2).map(x => x.replace(/^(연준의|미국의 대중|국제) ?/, ""))), big[0].replace(/^(연준의|미국의 대중|국제) ?/, "")]); } const lw = o.th.us.lead.why.t; if (lw) G.push(["뉴스", lw.split(" · ")[0].replace(/^미국의 /, "") + ` → ${o.th.us.lead.n} 강세`, `${o.th.us.lead.n} 강세`]);
+    T.good = G; T.bad = C; T.mid = N; T.opSee = o.see.op; T.opMean = o.op.find(x => /뜻해요/.test(x)) || "";
+    const AW = { "200일선 위 거리": "200일 평균보다 높고", "52주 고점 대비 위치": "52주 고점에 가까운 점", "실물경제 점수": "실물경제 지표가 좋은 점" }, aw = o.ai.why.map(x => AW[x]).filter(Boolean);
+    T.ai = [aw.length === 2 ? `${jo(o.ai.rows[0].n, "은", "는")} 주가가 ${aw[0]} ${aw[1]}이 높게 평가됐어요.` : "", o.ai.sig ? `공식 픽은 ${o.ai.picks.join(" · ")}예요.` : "점수가 선정 기준에 못 미쳐 공식 픽은 없어요. 순위는 상승 확률이 아니에요."].filter(Boolean); T.aiSee = o.see.ai;
+    T.bot = (o.bot.say || []).slice(0, 2); T.botSee = o.see.bot; T.audit = o.bot.ok == null ? "" : o.bot.ok ? "자체 점검 · 이번 주 이상 없음" : `자체 점검 · 확인할 것 ${o.bot.err}건`;
+    o.t = T;
+  }
+
+  /* ── 그림 ── */
+  const dash = (o, c, w, x0, y0, x1, y1, a = 3, b = 3) => { const n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n; for (let t = 0; t < n; t += a + b) { const e = Math.min(n, t + a); o.push(["l", c, w, [x0 + ux * t, y0 + uy * t, x0 + ux * e, y0 + uy * e]]); } };
+  const T = (o, s, x, y, z, c = "ink", g = 500, al = 0) => o.push(["t", c, String(s), x, y, z, g, al]);   // y = 글자 가운데
+  const cut = (s, z, w) => len(s, z * .86) <= w ? s : s.split("·")[0];
+  const fit = (s, z, w, min) => { const a = len(s, z); return a <= w ? z : Math.max(min || z * .8, z * w / a); };
+
+  /** 세 지수의 월~금 흐름 — 점선은 지난주 마지막 종가, 장이 열린 날까지만 */
+  function index(o, w, h, z = 1, face) {
+    const op = [], n = 3, gap = 9, cw = (w - gap * 2 * (n - 1)) / n, all = o.ix.flatMap(x => x.v.filter(ok)), hi = Math.max(.3, ...all), lo = Math.min(-.3, ...all), top = 43 * z, bot = h - 34 * z;
+    o.ix.forEach((x, i) => {
+      const x0 = i * (cw + gap * 2), c = dir(x.r), px = k => x0 + 3 + k * (cw - 9) / 5, py = v => top + (hi - v) / (hi - lo) * (bot - top); if (i) op.push(["l", "line", 1, [x0 - gap, 2, x0 - gap, h - 2]]);
+      const nz = fit(x.n + (x.s ? " " + x.s : ""), 11.5 * z, cw - 2, 9.5); T(op, x.n, x0, 7 * z, nz, "sub2", 600); if (x.s) T(op, x.s, x0 + len(x.n, nz) + 4, 7 * z, nz * .88, "sub", 500);
+      T(op, pct(x.r), x0, 26 * z, 21 * z, c, 700); dash(op, "faint2", 1, px(0), py(0), x0 + cw, py(0));
+      const P = x.v.map((v, k) => ok(v) ? [px(k), py(v)] : null), L = P.filter(Boolean); if (L.length > 1) { op.push(["p", c, .1, L.concat([[L[L.length - 1][0], py(0)], [L[0][0], py(0)]]).flat()]); op.push(["l", c, 2.2, L.flat()]); }
+      L.slice(1, -1).forEach(p => op.push(["c", "tile", p[0], p[1], 2.3, c, 1.3])); const e = L[L.length - 1]; if (e) op.push(["c", c, e[0], e[1], 3.4]);
+      o.wd.forEach((d, k) => { const on = ok(x.v[k + 1]); T(op, d, px(k + 1), h - 21 * z, 10 * z, on ? "sub2" : "faint2", on ? 600 : 400, 1); });
+      T(op, "지난주 " + pct(x.p), x0, h - 6 * z, 10.5 * z, "sub", 500);
+    }); return { w, h, ops: op };
+  }
+  /** 심리 네 가지 — 빈 동그라미는 지난주, 찬 동그라미는 이번 주 */
+  function mood(o, w, h, z = 1) {
+    const op = [], gap = 12, cw = (w - gap * 3) / 4; o.mood.forEach((m, i) => {
+      const x0 = i * (cw + gap), p = v => x0 + 5 + (cw - 10) * Math.max(0, Math.min(1, (v - m.lo) / (m.hi - m.lo))), y = 41 * z, f = v => m.d ? v.toFixed(m.d) : String(Math.round(v)); T(op, m.n, x0, 7 * z, fit(m.n, 11 * z, cw, 9), "sub2", 600);
+      if (!ok(m.v)) return T(op, "자료 없음", x0, 24 * z, 11 * z, "sub");
+      T(op, f(m.v), x0, 24 * z, 17 * z, "ink", 700); const q = ok(m.p) ? m.v - m.p : null; if (ok(q) && Math.abs(q) > .04) T(op, (q > 0 ? "▲" : "▼") + f(Math.abs(q)), x0 + len(f(m.v), 17 * z) + 4, 25 * z, 10.5 * z, q > 0 ? "up" : "dn", 600);
+      op.push(["r", "track", x0, y - 2, cw, 4, 2]); if (ok(m.p)) { op.push(["l", "faint2", 1.6, [p(m.p), y, p(m.v), y]]); op.push(["c", "tile", p(m.p), y, 4, "faint", 1.5]); } op.push(["c", "ink", p(m.v), y, 4.6]);
+      T(op, m.st, x0, 56 * z, 10.5 * z, "sub2", 600); if (m.at) T(op, m.at, x0 + cw, 56 * z, 9.5 * z, "sub", 400, 2);
+    }); return { w, h, ops: op };
+  }
+  const bez = (x0, y0, x1, y1) => [x0, y0, (x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1];
+  /** 순위 교차 — 왼쪽 지난주, 오른쪽 이번 주. 두 주의 상위 3개를 잇는다. 점선 아래는 3위 밖 */
+  function slope(o, m, w, h, z = 1) {
+    const op = [], t = o.th[m], R = t.all.filter(r => r.pk && (r.rk <= 3 || r.pk <= 3)), lx = w * .37, rx = w * .55, head = 15 * z, zt = 12.5 * z;
+    const slots = k => { const a = R.slice().sort((p, q) => p[k] - q[k]), s = {}; let i = 0; a.forEach(r => { s[r.n] = r[k] <= 3 ? r[k] - 1 : 2 + (++i); }); return [s, 3 + i]; }, [ls, ln] = slots("pk"), [rs, rn] = slots("rk"), N = Math.max(ln, rn), y = s => head + 11 * z + s * (h - head - 20 * z) / (N - 1);
+    T(op, "지난주", lx, 6 * z, 10.5 * z, "sub", 500, 1); T(op, "이번 주", rx, 6 * z, 10.5 * z, "ink", 700, 1); dash(op, "faint2", 1, 0, (y(2) + y(3)) / 2, w, (y(2) + y(3)) / 2, 4, 4);
+    const col = r => r.n === t.lead.n ? "up" : t.gone && r.n === t.gone.n ? "dn" : "flat"; R.slice().sort((a, b) => (col(a) === "flat" ? 0 : 1) - (col(b) === "flat" ? 0 : 1)).forEach(r => { const c = col(r), a = y(ls[r.n]), b = y(rs[r.n]); op.push(["b", c, c === "flat" ? 2 : 2.8, bez(lx + 7, a, rx - 7, b)]); op.push(["c", c, lx, a, 4]); op.push(["c", c, rx, b, 4]); });
+    R.forEach(r => { const a = y(ls[r.n]), b = y(rs[r.n]), L = r.pk <= 3, Q = r.rk <= 3, nz = fit(r.pk + "위 " + r.n, zt, lx - 12, 10); T(op, r.n, lx - 11, a, nz, L ? "ink" : "sub", L ? 600 : 500, 2); T(op, r.pk + "위", lx - 14 - len(r.n, nz), a, nz * .94, "sub", 500, 2);
+      const pw = Q ? 48 * z : 0, rz = fit(r.rk + "위 " + r.n, zt, w - rx - 12 - pw, 10); T(op, r.rk + "위", rx + 11, b, rz * .94, "sub", 500); T(op, r.n, rx + 14 + len(r.rk + "위", rz * .94), b, rz, Q ? "ink" : "sub", Q ? 700 : 500); if (Q) T(op, pct(r.r), w, b, 12.5 * z, dir(r.r), 700, 2); });
+    return { w, h, ops: op };
+  }
+  /** 좁은 칸의 순위 교차 — 이번 주 상위 셋이 어디서 왔는지 */
+  function slopeMini(o, m, w, h, z = 1, name) {
+    const op = [], t = o.th[m], R = t.all.slice(0, 3), a = 27 * z, b = a + Math.min(44 * z, w * .19), head = name ? 17 * z : 2, y = i => head + 9 * z + i * (h - head - 18 * z) / 2, mx = Math.max(...R.map(r => r.pk || 1)), ord = R.slice().sort((p, q) => (p.pk || 99) - (q.pk || 99)), s = {}; ord.forEach((r, i) => { s[r.n] = i; });
+    if (name) T(op, name, 0, 7 * z, 11 * z, "sub", 500);
+    R.slice().reverse().forEach(r => { const i = r.rk - 1, c = i === 0 ? "up" : "flat", p = y(s[r.n]), q = y(i); op.push(["b", c, i === 0 ? 2.6 : 1.9, bez(a + 5, p, b - 5, q)]); op.push(["c", c, a, p, 3.2]); op.push(["c", c, b, q, 3.2]); });
+    R.forEach(r => { const i = r.rk - 1, p = y(s[r.n]), q = y(i), pw = 41 * z, nn = cut(r.n, 12.5 * z, w - b - 9 - pw), nz = fit(nn, 12.5 * z, w - b - 9 - pw, 9.5); T(op, (r.pk || "–") + "위", a - 7, p, 10 * z, "sub", 500, 2); T(op, nn, b + 8, q, nz, "ink", i === 0 ? 700 : 600); T(op, pct(r.r), w, q, 12 * z, dir(r.r), 700, 2); });
+    return { w, h, ops: op };
+  }
+  /** 강세·약세 셋씩 — 이름 아래에 언론이 꼽은 이유, 점선은 지수 */
+  function bars(o, m, w, h, z = 1) {
+    const op = [], t = o.th[m], R = t.up.concat(t.dn), nw = w * .43, pw = 52 * z, x0 = nw + 4, x1 = w - pw, mxp = Math.max(.5, ...R.map(r => r.r)), mxn = Math.max(.5, ...R.map(r => -r.r)), zero = x0 + (x1 - x0) * mxn / (mxn + mxp), k = (x1 - x0) / (mxn + mxp), gap = 7, rh = (h - gap) / 6;
+    R.forEach((r, i) => { const y = i * rh + (i > 2 ? gap : 0) + rh / 2, v = r.r * k, c = dir(r.r), one = r.why.t.split(" · ").slice(0, r.why.own ? 2 : 1).join(" · "), why = one ? (r.why.k === "near" ? "가능한 해석 · " : "") + one : "뚜렷한 이유 확인 안 됨"; let wz = 10.5 * z; T(op, r.n, 0, y - 7 * z, 12.5 * z, "ink", 700); wz = fit(why, wz, nw - 2, 9.5); let s = why; while (len(s, wz) > nw - 2 && s.length > 4) s = s.slice(0, -1); if (s !== why) s = s.replace(/[ ·]+$/, "") + "…"; T(op, s, 0, y + 8 * z, wz, r.why.t ? "sub2" : "sub", 500);
+      op.push(["r", c, v >= 0 ? zero : zero + v, y - 7 * z, Math.max(1.5, Math.abs(v)), 14 * z, 3.5]); T(op, pct(r.r), w, y, 12.5 * z, c, 700, 2); });
+    op.push(["l", "faint2", 1, [zero, 0, zero, h]]); if (ok(t.bench)) { const b = zero + t.bench * k; dash(op, "ink2", 1.2, b, 0, b, h, 3, 3); } return { w, h, ops: op, note: ok(t.bench) ? `점선 ${m === "us" ? "S&P500" : "KODEX 200"} ${pct(t.bench)}` : "" };
+  }
+  /** 좁은 칸의 강세·약세 셋씩 — 이름과 수 아래에 얇은 막대 */
+  function barsMini(o, m, w, h, z = 1, name) {
+    const op = [], t = o.th[m], R = t.up.concat(t.dn), head = name ? 18 * z : 0, gap = 6, rh = (h - head - gap) / 6, mxp = Math.max(.5, ...R.map(r => r.r)), mxn = Math.max(.5, ...R.map(r => -r.r)), zero = w * mxn / (mxn + mxp), k = w / (mxn + mxp); if (name) T(op, name, 0, 7 * z, 11 * z, "sub", 500);
+    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0), c = dir(r.r), v = r.r * k; T(op, cut(r.n, 12 * z, w - 48 * z), 0, y + 6 * z, 12 * z, "ink", 600); T(op, pct(r.r), w, y + 6 * z, 12 * z, c, 700, 2); op.push(["r", "track", 0, y + rh - 6.5 * z, w, 4, 2]); op.push(["r", c, v >= 0 ? zero : zero + v, y + rh - 6.5 * z, Math.max(2, Math.abs(v)), 4, 2]); });
+    R.forEach((r, i) => { const y = head + i * rh + (i > 2 ? gap : 0) + rh - 6.5 * z; op.push(["l", "ink2", 1, [zero, y - 1, zero, y + 5]]); }); return { w, h, ops: op };
+  }
+  /** 중형: 지수 셋을 한 줄씩 — 이름 · 월~금 선 · 주간 수익률 */
+  function ixMini(o, w, h, z = 1) {
+    const op = [], rh = h / 3; o.ix.forEach((x, i) => { const y0 = i * rh + 3, H = rh - 6, L = x.v.map((v, k) => [k, v]).filter(p => ok(p[1])), hi = Math.max(.1, ...L.map(p => p[1])), lo = Math.min(-.1, ...L.map(p => p[1])), x0 = 57 * z, x1 = w - 42 * z, px = k => x0 + 3 + k * (x1 - x0 - 6) / 5, py = v => y0 + 3 + (hi - v) / (hi - lo) * (H - 6), c = dir(x.r), e = L[L.length - 1]; T(op, x.k === "KOSPI" ? "KODEX 200" : x.n, 0, y0 + H / 2, 10.5 * z, "sub2", 600); dash(op, "faint2", 1, x0, py(0), x1, py(0)); op.push(["l", c, 2, L.flatMap(p => [px(p[0]), py(p[1])])]); op.push(["c", c, px(e[0]), py(e[1]), 2.8]); T(op, pct(x.r), w, y0 + H / 2, 12.5 * z, c, 700, 2); }); return { w, h, ops: op };
+  }
+  /** 테마 하나의 순위 이동 — 지난주 순위에서 이번 주 순위로 */
+  const hopLine = (op, r, x0, x1, y0, y1, z) => { const up = !r.pk || r.pk >= r.rk, a = r.pk === r.rk ? (y0 + y1) / 2 : up ? y1 : y0, b = r.pk === r.rk ? a : up ? y0 : y1, c = up ? "up" : "dn"; op.push(["b", c, 2.8, bez(x0 + 5, a, x1 - 5, b)]); op.push(["c", "tile", x0, a, 4, c, 2]); op.push(["c", c, x1, b, 4.6]); return [a, b]; };
+  const cause = (r, n) => { const y = r.why.t.split(" · "); return ((r.why.own ? y[1] : y[0]) || "이유 확인 안 됨").replace(new RegExp("^" + n + "의 "), ""); };
+  /** 중형: 미국·한국 주도 테마가 몇 위에서 올라왔는지와 이유 */
+  function lead2(o, w, h, z = 1) {
+    const op = [], rh = h / 2, x = 40 * z; [["us", "미국"], ["kr", "한국"]].forEach(([m, n], i) => { const r = o.th[m].lead, y = i * rh, q = `${r.pk || "–"}→${r.rk}위 · ${cause(r, n)}`; if (i) op.push(["l", "line", 1, [0, y, w, y]]); hopLine(op, r, 6, 28 * z, y + 10 * z, y + rh - 10 * z, z); T(op, n, x, y + rh / 2 - 8 * z, 10.5 * z, "sub", 600); T(op, r.n, x + len(n, 10.5 * z) + 5, y + rh / 2 - 8 * z, 14 * z, "ink", 700); T(op, pct(r.r), w, y + rh / 2 - 8 * z, 13 * z, dir(r.r), 700, 2); T(op, q, x, y + rh / 2 + 9 * z, fit(q, 11 * z, w - x, 9.5), "sub2", 500); }); return { w, h, ops: op };
+  }
+  /** 소형: 가장 크게 움직인 주도 테마 하나 */
+  function hop(o, m, w, h, z = 1, n = "") {
+    const op = [], r = o.th[m].lead, s = cause(r, n), xa = 34 * z, xb = xa + 34 * z, [a, b] = hopLine(op, r, xa, xb, 11 * z, h - 30 * z, z); T(op, (r.pk || "–") + "위", xa - 8, a, 12 * z, "sub", 600, 2); T(op, r.rk + "위 " + r.n, xb + 9, b, fit(r.rk + "위 " + r.n, 14 * z, w - xb - 9, 10.5), "ink", 700); T(op, pct(r.r), w, h - 32 * z, 15 * z, dir(r.r), 700, 2); op.push(["l", "line", 1, [0, h - 19 * z, w, h - 19 * z]]); const q = n + " · " + s; T(op, q, 0, h - 7 * z, fit(q, 11.5 * z, w, 9.5), "sub2", 600); return { w, h, ops: op };
+  }
+  /** 이번 주 평소보다 많이 나온 뉴스 — 점선은 평소(1배) */
+  function news(o, w, h, z = 1) {
+    const op = [], R = o.news, lw = 118 * z, pw = 42 * z, mx = Math.max(2, ...R.map(r => r.x)), rh = h / Math.max(1, R.length), k = (w - lw - pw) / mx; R.forEach((r, i) => { const y = (i + .5) * rh, nz = fit(r.n, 11.5 * z, lw - 8, 9.5); T(op, r.n, 0, y, nz, "sub2", 600); op.push(["r", "flat", lw, y - 5 * z, Math.max(3, r.x * k), 10 * z, 3]); T(op, r.x.toFixed(1) + "배", w, y, 11.5 * z, "ink", 700, 2); }); dash(op, "ink2", 1.1, lw + k, 0, lw + k, h); return { w, h, ops: op };
+  }
+  /** 좁은 칸의 AI 관찰 순위 */
+  function aiMini(o, w, h, z = 1, rows = 5) {
+    const op = [], R = o.ai.rows.slice(0, rows), rh = h / R.length; R.forEach((r, i) => { const y = (i + .5) * rh, up = r.p && r.r < r.p, dn = r.p && r.r > r.p; T(op, String(r.r), 0, y, 12 * z, "sub", 600); T(op, cut(r.n, 12.5 * z, w - 52 * z), 14 * z, y, 12.5 * z, "ink", i ? 600 : 700); T(op, up ? "▲" + (r.p - r.r) : dn ? "▼" + (r.r - r.p) : "유지", w, y, 11 * z, up ? "up" : dn ? "dn" : "sub", 600, 2); }); return { w, h, ops: op };
+  }
+  /** 테마 하나의 최근 20거래일 — 회색 선은 지수, 옅은 칸이 이번 주 */
+  function line(r, w, h, z = 1, nm) {
+    const op = [], l = r.line; if (!l) return { w, h, ops: op }; const V = l.v, M = l.m, all = V.concat(M), hi = Math.max(...all), lo = Math.min(...all), px = i => 3 + i * (w - 8) / (V.length - 1), py = v => 5 + (hi - v) / (hi - lo || 1) * (h - 10), c = dir(r.r);
+    op.push(["r", "well", px(l.z) - 1, 0, w - px(l.z) + 1, h, 6]); dash(op, "faint2", 1, 0, py(0), w, py(0)); op.push(["l", "flat", 1.5, M.flatMap((v, i) => [px(i), py(v)])]); op.push(["l", c, 2.3, V.flatMap((v, i) => [px(i), py(v)])]); op.push(["c", c, px(V.length - 1), py(V[V.length - 1]), 3.3]); return { w, h, ops: op };
+  }
+  /** 종목 하나의 최근 20거래일 일봉 — 옅은 칸이 이번 주 */
+  function candle(s, from, w, h) {
+    const op = [], b = s.b || [], n = b.length; if (!n) return { w, h, ops: op }; const hi = Math.max(...b.map(x => x[2])), lo = Math.min(...b.map(x => x[3])), st = w / n, py = v => 3 + (hi - v) / (hi - lo || 1) * (h - 6), k = b.findIndex(x => x[0] >= from); if (k >= 0) op.push(["r", "well", k * st, 0, w - k * st, h, 5]);
+    b.forEach((x, i) => { const m = (i + .5) * st, c = x[4] >= x[1] ? "up" : "dn", a = py(Math.max(x[1], x[4])), e = py(Math.min(x[1], x[4])); op.push(["l", c, 1, [m, py(x[2]), m, py(x[3])]]); op.push(["r", c, m - st * .34, a, st * .68, Math.max(1, e - a), 1]); }); return { w, h, ops: op };
+  }
+  /** 요일별 네 줄 — 옵션 분위기 · 오른 종목 비율 · 시중 달러 · 가장 늘어난 뉴스 */
+  function factors(o, w, h, z = 1) {
+    const op = [], lw = 74 * z, n = o.wd.length, cw = (w - lw) / n, cx = i => lw + (i + .5) * cw, rh = (h - 16 * z) / 3, Y = r => 16 * z + (r + .5) * rh; o.wd.forEach((d, i) => T(op, d, cx(i), 6 * z, 10.5 * z, ok(o.wide[i]) ? "sub2" : "faint2", 600, 1));
+    ["옵션 분위기", "오른 종목", "시중 달러"].forEach((s, r) => T(op, s, 0, Y(r), 11.5 * z, "sub2", 600));
+    o.opt.forEach((s, i) => { if (!s) return T(op, "휴장", cx(i), Y(0), 10 * z, "faint2", 500, 1); const bad = /불안|위험/.test(s), g = /안정/.test(s); op.push(["r", bad ? "caubg" : g ? "posbg" : "well", cx(i) - cw / 2 + 3, Y(0) - 10 * z, cw - 6, 20 * z, 7]); T(op, s, cx(i), Y(0), 11 * z, bad ? "cau" : g ? "pos" : "sub2", 700, 1); });
+    o.wide.forEach((v, i) => { if (!ok(v)) return; const H = rh - 17 * z; op.push(["r", v >= 50 ? "up" : "dn", cx(i) - 11, Y(1) + rh / 2 - 3 - H * v / 100, 22, Math.max(2, H * v / 100), Math.min(3, H * v / 200)]); T(op, Math.round(v) + "%", cx(i), Y(1) + rh / 2 - 10 * z - H * v / 100, 10 * z, "sub2", 600, 1); });
+    const L = o.nl.map((v, i) => ok(v) ? [cx(i), v] : null).filter(Boolean); if (L.length > 1) { const hi = Math.max(...L.map(p => p[1])), lo = Math.min(...L.map(p => p[1])), py = v => Y(2) - rh / 2 + 9 + (hi - v) / (hi - lo || 1) * (rh - 18), c = L[L.length - 1][1] >= L[0][1] ? "up" : "dn", P = L.map(p => [p[0], py(p[1])]); op.push(["l", c, 2.2, P.flat()]); P.forEach((p, i) => op.push(["c", i === P.length - 1 ? c : "tile", p[0], p[1], 3, c, 1.4])); }
+    return { w, h, ops: op };
+  }
+  /** AI 관찰 순위의 지난주 → 이번 주, 아래는 1위 점수와 선정 기준 */
+  function ai(o, w, h, z = 1, rows = 5) {
+    const op = [], R = o.ai.rows.slice(0, rows), bar = 30 * z, rh = (h - bar) / R.length, lx = 26 * z, rx = lx + 52 * z, y = i => (i + .5) * rh, ord = R.slice().sort((a, b) => (a.p || 99) - (b.p || 99)), s = {}; ord.forEach((r, i) => { s[r.n] = i; });
+    R.forEach((r, i) => { const up = r.p && r.r < r.p, dn = r.p && r.r > r.p, c = up ? "up" : dn ? "dn" : "flat"; op.push(["b", c, up || dn ? 2.3 : 1.9, bez(lx + 5, y(s[r.n]), rx - 5, y(i))]); op.push(["c", c, lx, y(s[r.n]), 3.2]); op.push(["c", c, rx, y(i), 3.2]); T(op, r.p ? r.p + "위" : "–", lx - 7, y(s[r.n]), 10 * z, "sub", 500, 2); T(op, r.r + "위", rx + 9, y(i), 11.5 * z, "sub", 600); T(op, r.n, rx + 14 + len(r.r + "위", 11.5 * z), y(i), 13 * z, "ink", i ? 600 : 700); T(op, up ? "▲" + (r.p - r.r) : dn ? "▼" + (r.r - r.p) : "유지", w, y(i), 11.5 * z, up ? "up" : dn ? "dn" : "sub", 600, 2); });
+    const lo = Math.min(o.ai.s1, o.ai.thr) - .12, hi = Math.max(o.ai.s1, o.ai.thr) + .05, px = v => w * (v - lo) / (hi - lo), yb = h - 6 * z; T(op, "1위 점수 " + o.ai.s1.toFixed(3), 0, yb - 14 * z, 10.5 * z, "sub2", 600); T(op, "선정 기준 " + o.ai.thr.toFixed(3), w, yb - 14 * z, 10.5 * z, "sub2", 600, 2); op.push(["r", "track", 0, yb - 3, w, 6, 3]); op.push(["r", o.ai.sig ? "up" : "flat", 0, yb - 3, px(o.ai.s1), 6, 3]); op.push(["l", "ink", 2, [px(o.ai.thr), yb - 7, px(o.ai.thr), yb + 6]]); return { w, h, ops: op };
+  }
+  /** 나스닥100 최근 20거래일과 20일 평균선 */
+  function qline(o, w, h, z = 1) {
+    const op = [], q = o.next.q; if (!q) return { w, h, ops: op }; const b = q.b.map(x => Array.isArray(x) ? x[4] : x), m = q.m, all = b.concat(m), hi = Math.max(...all), lo = Math.min(...all), R = 62 * z, px = i => 3 + i * (w - R - 6) / (b.length - 1), py = v => 6 + (hi - v) / (hi - lo || 1) * (h - 12), e = b[b.length - 1], a = m[m.length - 1]; op.push(["l", "flat", 1.8, m.flatMap((v, i) => [px(i), py(v)])]); op.push(["l", "ink", 2.2, b.flatMap((v, i) => [px(i), py(v)])]); op.push(["c", "ink", px(b.length - 1), py(e), 3.3]);
+    let y1 = py(e), y2 = py(a); if (Math.abs(y1 - y2) < 15 * z) { const c = (y1 + y2) / 2, s = e >= a ? -1 : 1; y1 = c + s * 7.5 * z; y2 = c - s * 7.5 * z; } const cl = v => Math.max(6, Math.min(h - 6, v)); T(op, "지금 " + Math.round(e), w, cl(y1), 11 * z, "ink", 700, 2); T(op, "20일 " + Math.round(a), w, cl(y2), 11 * z, "sub", 500, 2); return { w, h, ops: op };
+  }
+  /** 다음 주 달력 — 쉬는 날과 확정된 일정만 */
+  function week(o, w, h, z = 1) {
+    const op = [], n = 5, cw = w / n, d0 = new Date(o.next.a + "T00:00:00Z").getTime(); for (let i = 0; i < n; i++) { const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), x = o.next.days.find(q => q.d === d), E = x ? (x.ev || []).map(e => ["ev", (e.t === "고용" ? "고용 지표" : e.t)]).concat((x.er || []).map(e => ["er", e.n])) : [], on = E.length, c = i * cw; op.push(["r", on ? "well" : "tile", c + 2, 0, cw - 4, h, 9]); T(op, wd(d), c + cw / 2, 11 * z, 11 * z, on ? "ink" : "sub", on ? 700 : 500, 1); T(op, String(+d.slice(8)), c + cw / 2, 26 * z, 13 * z, on ? "ink" : "sub", on ? 700 : 500, 1);
+      if (on > 1) T(op, "+" + (on - 1), c + cw / 2 + len(String(+d.slice(8)), 13 * z) / 2 + 3, 26 * z, 10 * z, "sub2", 600); E.slice(0, 1).forEach(e => { const s = e[1].length > 5 && len(e[1], 10 * z) > cw - 8 ? [e[1].slice(0, (e[1].length >> 1) + 1), e[1].slice((e[1].length >> 1) + 1)] : [e[1]]; s.forEach((t, k) => T(op, t, c + cw / 2, (42 + k * 12 - (s.length > 1 ? 2 : -3)) * z, 10 * z, e[0] === "ev" ? "cau" : "blue", 700, 1)); }); } return { w, h, ops: op };
+  }
+  /** 로봇 다섯의 이번 주 — 점선은 나스닥100 */
+  function bots(o, w, h, z = 1) {
+    const op = [], R = o.bot.rows, lw = 86 * z, pw = 46 * z, all = R.map(r => r.r).concat(o.bot.qqq || 0, 0).filter(ok), hi = Math.max(.3, ...all), lo = Math.min(-.3, ...all), x = v => lw + (w - lw - pw) * (v - lo) / (hi - lo), rh = h / R.length; R.forEach((r, i) => { const y = (i + .5) * rh, a = x(0), b = x(r.r); T(op, r.n, 0, y, 12 * z, "ink", 600); op.push(["r", dir(r.r), Math.min(a, b), y - 5.5 * z, Math.max(1.5, Math.abs(b - a)), 11 * z, 3]); T(op, pct(r.r), w, y, 12 * z, dir(r.r), 700, 2); }); op.push(["l", "faint2", 1, [x(0), 0, x(0), h]]); if (ok(o.bot.qqq)) dash(op, "ink2", 1.2, x(o.bot.qqq), 0, x(o.bot.qqq), h); return { w, h, ops: op, note: ok(o.bot.qqq) ? "점선 나스닥100 " + pct(o.bot.qqq) : "" };
+  }
+  const API = { brief, bare, bold, pct, dir, md, len, index, mood, slope, slopeMini, bars, barsMini, ixMini, lead2, hop, line, candle, factors, news, ai, aiMini, qline, week, bots }; if (typeof module !== "undefined" && module.exports) module.exports = API; root.BRIEF = API;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+/* 주간 브리핑 위젯의 배치 — core.js의 글과 그림을 카드로 묶는다. 갤럭시와 아이폰이 같은 목록을 그린다.
+   카드 = {h 제목, n 제목 옆 작은 글, x 제목 카드(파란 머리), b [칸…]}. 칸의 종류(k):
+   g 그림 · t 문단(l 이름표) · s 볼 것 · p 한 줄 이름과 수 · u 작은 회색 글 · i 이름표 달린 한 줄 · d 가는 줄 · w 두 칸 나란히 · v 빈 틈 */
+(function (root) {
+  "use strict";
+  const C = typeof module !== "undefined" && module.exports ? require("./core.js") : root.BRIEF, N = [["us", "미국"], ["kr", "한국"]];
+  /** 색 이름 → 라이트·다크 */
+  const PAL = { light: { box: "#E9EFF8", tile: "#FFFFFF", well: "#F1F5FB", ink: "#191F28", ink2: "#434E5C", sub: "#6B7684", sub2: "#434E5C", faint: "#8B95A3", faint2: "#B9C3D0", line: "#E3E9F1", track: "#E4E9F1", up: "#E5484D", dn: "#2F6FED", flat: "#A9B4C2", pos: "#1B7F55", cau: "#C9502F", posbg: "#E4F4EC", caubg: "#FCEBE5", blue: "#3565B0" },
+    dark: { box: "#111823", tile: "#1F2937", well: "#273347", ink: "#F4F7FB", ink2: "#CBD3E0", sub: "#A3ADBE", sub2: "#CBD3E0", faint: "#8492A6", faint2: "#566378", line: "#33415A", track: "#35425A", up: "#FF7A7A", dn: "#7FAAFF", flat: "#64748B", pos: "#5CCB98", cau: "#F59A82", posbg: "#1F3D35", caubg: "#45302F", blue: "#A9D4FF" } };
+  const t = (s, l, o) => s ? Object.assign({ k: "t", s, l }, o) : null, s = (x, o) => x ? Object.assign({ k: "s", s: x }, o) : null, u = (x, c, o) => Object.assign({ k: "u", s: x, c }, o), p = (n, v, c, o) => Object.assign({ k: "p", n, v, c }, o), d = h => ({ k: "d", h: h || 21 }), gap = h => ({ k: "v", h });
+  /** 그림: f(높이) → 점·선 목록. lo~hi 사이에서 높이를 바꿀 수 있다 */
+  const g = (f, h, lo, hi) => ({ k: "g", f, h, lo: lo || h, hi: hi || h });
+  const two = (a, b, q) => ({ k: "w", a: a.filter(Boolean), b: b.filter(Boolean), q }), card = (h, n, b, o) => Object.assign({ h, n, b: b.filter(Boolean) }, o);
+  /** 이유 보도가 있는 종목을 먼저 */
+  const rep = L => L.find(x => (x.k === "said" || x.k === "near") && x.why) || L[0], span = o => C.md(o.from) + "~" + C.md(o.to);
+  const why = x => u(x.why ? (x.k === "near" ? "가능한 해석 · " : "언론 · ") + "**" + x.why + "**" : "뚜렷한 이유 확인 안 됨", "ink2", { one: 1 });
+  const word = o => o.ai.sig ? "정식 픽 있음" : "정식 픽 없음", short = x => x.replace(/^(연준의|미국의 대중|국제) ?/, "");
+  const lead = o => N.map(([k]) => k).sort((a, b) => { const j = k => { const r = o.th[k].lead; return (r.pk || r.rk) - r.rk; }; return j(b) - j(a); })[0];
+
+  /** 전체 — 갤럭시에서 밀어 보는 카드들. w = 카드 안쪽 폭 */
+  function all(o, w) {
+    const T = o.t, half = (w - 12) / 2, K = {};
+    K.ix = card("이번 주 지수", "점선 = 지난주 종가 · 흐린 요일 = 휴장", [g(h => C.index(o, w, h), 164), t(T.wide), s(T.ixSee)]);
+    K.mood = card("시장 심리", "○ 지난주 → ● 이번 주", [g(h => C.mood(o, w, h, 1.15), 74), t(T.mood[0]), s(T.moodSee)]);
+    N.forEach(([k, n]) => {
+      const R = T["rot_" + k], z = o.th[k], dot = C.bars(o, k, w, 252).note, L = x => [p(x.n, C.pct(x.r), C.dir(x.r)), x.line && g(h => C.line(x, half, h), 88)];
+      K["rot_" + k] = card(n + " 테마 순환매", "지난주 → 이번 주 순위", [g(h => C.slope(o, k, w, h), k === "us" ? 200 : 212), t([R.why, R.mean].filter(Boolean).join(" ")), t([R.flow, R.move].filter(Boolean).join(" ")), s(R.see)]);
+      K["bar_" + k] = card(n + " 강한 테마 · 약한 테마", dot, [g(h => C.bars(o, k, w, h), 252), d(), two(L(z.up[0]), L(z.dn[0]), 12), u(`최근 20거래일 · 회색 = ${k === "us" ? "S&P500" : "KODEX 200"} · 옅은 칸 = 이번 주`), t(T["bar_" + k]), s(T["barSee_" + k])]);
+    });
+    const st = (x, lab) => x ? [u(lab), p(x.n, C.pct(x.r), C.dir(x.r)), g(h => C.candle(x, o.from, half, h), 104), why(x)] : [u(lab), u("자료 없음")], a = o.th.us, b = o.th.kr, say = x => x && x.one ? t(`**${x.n}** · ${x.one}`) : null;
+    K.stock = card("대표 종목", "최근 20거래일 일봉", [two(st(rep(a.su), "미국 강세"), st(rep(a.sd), "미국 약세"), 12), d(), two(st(rep(b.su), "한국 강세"), st(rep(b.sd), "한국 약세"), 12), say(rep(a.su)), say(rep(a.sd)), s(T.stSee_us)]);
+    const li = L => L.map(x => ({ k: "i", l: x[0], s: x[1] }));
+    K.fac = card("긍정 요인 · 주의 요인", "오른 종목 = S&P500 기준", [g(h => C.factors(o, w, h), 190)].concat(o.news.length ? [d(), u("평소보다 늘어난 뉴스 · 점선 = 평소"), gap(4), g(h => C.news(o, w, h), 24 * o.news.length)] : [], T.good.length || T.bad.length ? [d()] : [], T.good.length ? [p("긍정", "", "pos", { nc: "pos" })].concat(li(T.good)) : [], T.bad.length ? [gap(7), p("주의", "", "cau", { nc: "cau" })].concat(li(T.bad)) : [], [s([T.opSee, T.opMean].filter(Boolean).join(" "))]));
+    K.ai = card("AI 관찰 테마", word(o), [g(h => C.ai(o, w, h), 220), t(T.ai.join(" ")), s(T.aiSee)]);
+    K.next = card("다음 주", C.md(o.next.a) + "~" + C.md(o.next.b), [g(h => C.week(o, w, h), 66)].concat(o.next.q ? [gap(11), u("나스닥100(QQQ) · 회색 = 20일 평균"), gap(3), g(h => C.qline(o, w, h), 120)] : [], [t(o.next.good, "좋은 쪽", { lc: "pos" }), t(o.next.bad, "나쁜 쪽", { lc: "cau" }), T.watch && s("**" + T.watch.h + "**")]));
+    if (o.bot.rows.length) K.bot = card("로봇 모의매매", C.bots(o, w, 150).note, [g(h => C.bots(o, w, h), 30 * o.bot.rows.length), t(T.bot.join(" ")), s((T.audit ? "**" + T.audit + "** · " : "") + (T.botSee || ""))]);
+    return K;
+  }
+  const top = (o, r, h, x, y) => ({ x: 1, l: "지금이니? 주간 브리핑" + (y || ""), r: r || span(o), h, p: x });
+  /** 대형에 들어가는 두 카드: 지수 · 테마 순위 이동 */
+  const ixCard = (o, w, h, lo, hi) => card("", "", [g(q => C.index(o, w, q), h, lo, hi)]);
+  const mini = (o, w, f, h, lo, hi, n) => two([g(q => C[f](o, "us", (w - 18) / 2, q, 1, "미국 " + n), h, lo, hi)], [g(q => C[f](o, "kr", (w - 18) / 2, q, 1, "한국 " + n), h, lo, hi)], 18);
+  const watch = (o, l) => o.t.watch ? t("**" + o.t.watch.h + "**", l || "볼 것", { lc: "ink", one: 1 }) : null;
+  const big = (o, w) => [Object.assign(top(o, "", o.title, o.t.causes.slice(0, 2).map(x => "**" + x + "**").join(" · ") || o.t.sub), { one: 1 }), ixCard(o, w, 98, 92, 132), card("", "", [mini(o, w, "slopeMini", 70, 66, 92, "테마 순위 이동")].concat(N.map(([k, n]) => t(o.t["rot_" + k].why, n, { one: 1 })), [watch(o)]))];
+
+  /** 세로로 긴 아이폰 위젯 세 장. drop이 큰 카드부터 자리가 모자랄 때 뺀다 */
+  function page(o, n, w) {
+    const T = o.t, U = o.th.us, R = o.th.kr, c = (w - 18) / 2;
+    if (n === 2) {
+      const ln = x => x.line ? [p(x.n + " 20일", "", "", { z: 12 }), g(h => C.line(x, c, h), 32, 26, 46)] : [], st = x => x ? [p(x.n, C.pct(x.r), C.dir(x.r), { z: 12.5 }), g(h => C.candle(x, o.from, c, h), 36, 30, 52), why(x)] : [u("자료 없음")];
+      return [top(o, "2 / 3", "", "", " · 테마와 종목"), card("", "", [mini(o, w, "barsMini", 156, 154, 176, "강세·약세 TOP 3"), gap(6), two(ln(U.up[0]), ln(R.up[0]), 18)]),
+        card("", "", [two(st(rep(U.su)), st(rep(R.su)), 18), gap(5), two(st(rep(U.sd)), st(rep(R.sd)), 18)], { drop: 1 }), card("", "", [t(T.bar_us), t(T.barSee_us, "볼 것", { lc: "ink" })], { drop: 2 })];
+    }
+    if (n === 3) {
+      const li = (L, a, k) => [p(a, "", "", { nc: k, z: 12 })].concat(L.length ? L.slice(0, 3).map(x => u(x[2] || x[1], "ink", { z: 12.5, one: 1 })) : [u("뚜렷한 것 없음")]);
+      return [top(o, "3 / 3", "", "", " · 긍정·주의와 다음 주"), card("", "", [g(h => C.factors(o, w, h), 113, 104, 136), gap(7), two(li(T.good, "긍정 요인", "pos"), li(T.bad, "주의 요인", "cau"), 18)]),
+        card("", "", [two([p("AI 관찰 테마", word(o).replace(" 있음", ""), "sub", { vz: 11.5 }), gap(3), g(h => C.aiMini(o, c, h), 92, 82, 112)], [p("로봇", T.audit ? T.audit.includes("이상 없음") ? "이상 없음" : "확인 필요" : "", "sub", { vz: 11.5 }), gap(3), g(h => C.bots(o, c, h, .88), 92, 82, 112)], 18)], { drop: 2 }),
+        card("", "", [g(h => C.week(o, w, h), 61, 61, 72), t(T.watch && T.watch.s), t(T.ixSee, "볼 것", { lc: "ink" })], { drop: 1 })];
+    }
+    return [top(o, "", o.title, T.lead[0] || T.sub), card("", "", [g(h => C.index(o, w, h), 112, 100, 146), d(15), g(h => C.mood(o, w, h), 62, 62, 66)]),
+      card("", "", [mini(o, w, "slopeMini", 80, 70, 104, "테마 순위 이동")].concat(N.map(([k, n]) => t(T["rot_" + k].all, n)))), card("", "", [watch(o, "다음 주 볼 것")], { drop: 1 })];
+  }
+  /** 중형 그림 한 장: 왼쪽 지수 셋, 오른쪽 주도 테마 둘 */
+  function mid(o, w, h) {
+    const a = C.ixMini(o, 134, h), x = 134 + 29, b = C.lead2(o, w - x, h), ops = a.ops.concat([["l", "line", 1, [134 + 14.5, 2, 134 + 14.5, h - 2]]], b.ops.map(q => move(q, x, 0))); return { w, h, ops };
+  }
+  const move = (q, x, y) => { q = q.slice(); const P = v => v.map((n, i) => n + (i % 2 ? y : x)); if (q[0] === "t") { q[3] += x; q[4] += y; } else if (q[0] === "c" || q[0] === "r") { q[2] += x; q[3] += y; } else q[3] = P(q[3]); return q; };
+  const medium = (o, w, h) => [{ x: 1, l: "", r: "주간 " + span(o), h: o.title, p: o.t.causes.slice(0, 2).map(short).join(" · ") || o.t.sub, one: 1 }, card("", "", [g(q => mid(o, w, q), h, 70, 200)])];
+  const small = (o, w, h) => { const k = lead(o); return [{ x: 1, l: "주간 브리핑", r: span(o), h: o.title, one: 1 }, card("", "", [g(q => C.hop(o, k, w, q, 1, k === "us" ? "미국" : "한국"), h, 70, 190)])]; };
+
+  /** 그림을 정해진 높이로 그려 넣는다(갤럭시: 그대로 저장) */
+  const R1 = v => Math.round(v * 100) / 100, slim = ops => ops.map(q => q.map(v => typeof v === "number" ? R1(v) : Array.isArray(v) ? v.map(R1) : v));
+  const set = b => b.k === "g" ? { k: "g", g: (c => ({ w: c.w, h: c.h, ops: slim(c.ops) }))(b.f(b.h)) } : b.k === "w" ? { k: "w", a: b.a.map(set), b: b.b.map(set), q: b.q } : b, done = L => L.map(c => c.b ? Object.assign({}, c, { b: c.b.map(set) }) : c);
+  /** 갤럭시에 넘기는 전부. one = 한 줄로 밀어 보기, big = 대형에서 먼저 보이는 카드, duo = 펼친 화면 두 줄 */
+  function galaxy(o) {
+    const w = 312, K = all(o, w), L = k => k.map(x => K[x]).filter(Boolean), H = top(o, "", o.title, o.t.lead.join(" ") || o.t.sub);
+    const cards = { hero: H, big: big(o, w) }; for (const k in K) cards[k] = K[k];
+    const out = { v: 1, pal: PAL, id: o.id, title: o.title, asof: o.asof, c: {}, one: ["ix", "mood", "rot_us", "rot_kr", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), rest: ["mood", "bar_us", "bar_kr", "stock", "fac", "ai", "next", "bot"].filter(k => K[k]), duo: [["ix", "rot_us", "bar_us", "fac", "next"], ["mood", "rot_kr", "bar_kr", "stock", "ai", "bot"]].map(a => a.filter(k => K[k])) };
+    out.c.hero = H; L(Object.keys(K)); for (const k in K) out.c[k] = done([K[k]])[0]; out.big = done(big(o, w));
+    out.med = [84, 104, 126, 150].map(h => done(medium(o, 326, h))); out.sm = [80, 98, 118].map(h => done(small(o, 134, h))); return out;
+  }
+  const API = { PAL, all, big, page, medium, small, galaxy, span, rep }; if (typeof module !== "undefined" && module.exports) module.exports = API; root.BVIEW = API;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+return [globalThis.BRIEF, globalThis.BVIEW]; })(undefined, {});
+const BFILE = fm.joinPath(fm.documentsDirectory(), "jigeumini-brief.json"), WK = RAW + "backtest/weekly/";
+/** 새 호가 나왔는지 작은 목록(1KB 안팎)만 먼저 보고, 나왔을 때만 본문을 받는다. 못 받으면 가지고 있던 호를 그대로 둔다 */
+async function issue() {
+  let x = {}; try { if (fm.fileExists(BFILE)) x = JSON.parse(fm.readString(BFILE)); } catch (e) {}
+  const now = Date.now(), get = async u => { const r = new Request(u); r.timeoutInterval = 12; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error("HTTP " + r.response.statusCode); return JSON.parse(s); }, part = u => get(u).catch(() => null);
+  try {
+    const ix = await get(WK + "index.json"), it = ix.issues.reduce((a, b) => b.id > a.id ? b : a), d = it.id.slice(3), sig = [it.id, it.sha, VERSION].join("|"); if (!/^wr-\d{4}-\d\d-\d\d$/.test(it.id)) throw new Error("주간 브리핑 번호가 다름");
+    if (!x.o || x.sig !== sig || now - x.at > (x.whole ? 24 : 1) * HOUR) {
+      const [wr, wx, wv, ra, cnn] = await Promise.all([get(WK + it.id + ".json"), get(WK + "wx-" + d + ".json"), get(WK + "wv-" + d + ".json"), part(WK + "ra-" + d + ".json"), part(RAW + "backtest/fear_greed.json")]), whole = !!(ra && cnn);
+      if (whole || !x.o || x.sig !== sig) { x.o = BC.brief(wr, wx, wv, ra, cnn && cnn.cnn_days); x.sig = sig; x.whole = whole; } x.at = now;
+    }
+    x.next = Date.parse((ix.next || {}).at) || 0; x.ok = now; delete x.fail; delete x.why;
+  } catch (e) { x.fail = now; x.why = String((e && e.message) || e); }
+  fm.writeString(BFILE, JSON.stringify(x)); return x;
+}
+/** 지난 호를 보고 있는지: 다음 호가 나올 시각을 6시간 넘겼거나, 이틀 넘게 확인하지 못했을 때 */
+const late = x => x.next > 0 && Date.now() > x.next + 6 * HOUR || Date.now() - (x.ok || 0) > 48 * HOUR;
+const wake = x => { const n = Date.now(), t = x.next ? [12, 45, 120].map(m => x.next + m * 6e4).find(v => v > n + 3 * 6e4) : 0; return new Date(Math.min(n + (x.fail ? .5 : 6) * HOUR, t || Infinity)); };
+/* 그림은 두 겹이다: 색이 있는 모양은 밝은 화면과 어두운 화면에서 모두 읽히는 중간 색으로 바탕에 깔고, 글자와 회색 선은 투명도만 그린 뒤 화면 모드에 맞는 색을 입힌다.
+   그래서 아이폰의 라이트·다크가 바뀌어도 다시 받지 않고 바로 바뀐다 */
+const MID = { up: ["#EB5A5C"], dn: ["#4A84F5"], flat: ["#8E9BAD"], pos: ["#2F9E6E"], cau: ["#DB6A48"], blue: ["#4B7FD0"], tile: ["#FFFFFF"], well: ["#8696AF", .13], track: ["#8696AF", .24], posbg: ["#2F9E6E", .15], caubg: ["#DB6A48", .15] };
+const INK = { ink: 1, ink2: .84, sub: .66, sub2: .84, faint: .55, faint2: .34, line: .13 };
+const BT = { base: { k: 1, w: 0 }, clear: { k: 1, w: 100, deep: 1, face: TYPE.clear.face }, big: { k: 1.1, w: 50 } }, BP = BV.PAL;
+let F = BT.base, K = 1;   // F = 글씨 모양, K = 기종 폭에 맞춘 배율(시안의 폭 364 기준)
+const bc = k => k === "h2" ? new Color("#E3EBF9") : k.startsWith("h_") ? C(k) : Color.dynamic(new Color(BP.light[k]), new Color(BP.dark[k]));
+const isN = s => /^[+−▲▼-]?[\d.,]+%?$/.test(s), bz = (s, z, w) => z * (F.k > 1 ? (isN(s) || w >= 700 ? F.k : 1 + (F.k - 1) / 2) : 1), plain = s => String(s).replace(/\*\*/g, "");
+function bf(z, w) { const n = Math.max(4, Math.min(7, Math.round((w + F.w) / 100 - .01))); if (F.face) try { return new Font(F.face + { 4: "Regular", 5: "Medium", 6: "SemiBold", 7: "Bold" }[n], z); } catch (e) {} return Font[FONT[n]](z); }
+const bl = (s, z, w) => { let n = 0; for (const c of String(s)) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7ff]/.test(c) ? .9 : /[A-Z%₩$+−&]/.test(c) ? .7 : /[0-9a-z–]/.test(c) ? .6 : .3; return n * bz(s, z, w || 500); };
+/** 그림 목록(점·선·네모·글자) 한 겹. over = 글자와 회색 선 */
+function paint(g, over) {
+  const d = new DrawContext(), c0 = x => over ? new Color("#000000", INK[F.deep && x === "sub" ? "sub2" : x]) : new Color(...MID[x]); d.size = new Size(g.w * K, g.h * K); d.opaque = false; d.respectScreenScale = true; let n = 0;
+  const holes = g.ops.filter(q => q[0] === "c" && q[1] === "tile"), P = (x, y) => new Point(x * K, y * K), mine = x => (x in INK) === over, dot = (c, x, y, r) => { d.setFillColor(c0(c)); d.fillEllipse(new Rect((x - r) * K, (y - r) * K, 2 * r * K, 2 * r * K)); };
+  for (const q of g.ops) {
+    const t = q[0], c = q[1];
+    if (t === "c") { const [, , x, y, r, s, sw] = q; if (mine(c)) { dot(c, x, y, r); n++; } if (s && !over) { const m = s in MID ? s : "flat"; d.setStrokeColor(c0(m)); d.setLineWidth(sw * K); d.strokeEllipse(new Rect((x - r) * K, (y - r) * K, 2 * r * K, 2 * r * K)); n++; } continue; }
+    if (!mine(c) || (t === "r" && c === "tile")) continue; n++;   // 카드와 같은 색 네모는 그리지 않아도 같다
+    if (t === "r") { const w = Math.max(.1, q[4]) * K, h = Math.max(.1, q[5]) * K, r = Math.min((q[6] || 0) * K, w / 2, h / 2), p = new Path(); p.addRoundedRect(new Rect(q[2] * K, q[3] * K, w, h), r, r); d.addPath(p); d.setFillColor(c0(c)); d.fillPath(); }
+    else if (t === "l") {   // 꺾이는 곳이 뾰족해지지 않게 마디마다 나눠 긋고 둥근 점을 얹는다. 회색 선은 빈 동그라미 안으로 들어가지 않게 줄인다
+      const a = q[3].slice(), p = new Path(), m = a.length; if (over) for (const o of holes) for (const [i, j] of [[0, 2], [m - 2, m - 4]]) if (Math.hypot(a[i] - o[2], a[i + 1] - o[3]) < .6) { const v = Math.hypot(a[j] - a[i], a[j + 1] - a[i + 1]), u = Math.min(1, (o[4] + .8) / (v || 1)); a[i] += (a[j] - a[i]) * u; a[i + 1] += (a[j + 1] - a[i + 1]) * u; }
+      for (let i = 0; i + 3 < m; i += 2) { p.move(P(a[i], a[i + 1])); p.addLine(P(a[i + 2], a[i + 3])); } d.addPath(p); d.setStrokeColor(c0(c)); d.setLineWidth(q[2] * K); d.strokePath();
+      if (!over && q[2] >= 1.5) for (let i = 0; i < m; i += 2) dot(c, a[i], a[i + 1], q[2] / 2);
+    } else if (t === "b") { const a = q[3], p = new Path(); p.move(P(a[0], a[1])); p.addCurve(P(a[6], a[7]), P(a[2], a[3]), P(a[4], a[5])); d.addPath(p); d.setStrokeColor(c0(c)); d.setLineWidth(q[2] * K); d.strokePath(); }
+    else if (t === "p") { const a = q[3], p = new Path(); p.move(P(a[0], a[1])); for (let i = 2; i < a.length; i += 2) p.addLine(P(a[i], a[i + 1])); p.closeSubpath(); d.addPath(p); d.setFillColor(new Color(MID[c][0], q[2])); d.fillPath(); }
+    else if (t === "t") { const z = bz(q[2], q[5], q[6]) * K, x = q[3] * K, W = 400, al = q[7] || 0, y = q[4] * K + z * .36 - z * (F.face ? .9 : .952); d.setFont(bf(z, q[6])); d.setTextColor(c0(c)); d[["setTextAlignedLeft", "setTextAlignedCenter", "setTextAlignedRight"][al]](); d.drawTextInRect(String(q[2]), new Rect(x - W * al / 2, y, W, z * 1.6)); }
+  }
+  return n ? d.getImage() : null;
+}
+function pic(box, g) {
+  const s = box.addStack(), a = paint(g, false), b = paint(g, true); s.size = new Size(g.w * K, g.h * K); if (a) s.backgroundImage = a;
+  if (b) { const i = s.addImage(b); i.imageSize = new Size(g.w * K, g.h * K); i.tintColor = bc("ink"); } else s.addSpacer();
+}
+/** 낱말 사이에서만 줄을 나눈다. 첫 줄은 이름표만큼 짧다 */
+function cut(s, z, w, first, n) { const out = [""]; for (const x of plain(s).split(" ")) { const i = out.length - 1, t = out[i] ? out[i] + " " + x : x; if (out[i] && out.length < n && bl(t, z) > w - (i ? 0 : first)) out.push(x); else out[i] = t; } return out; }
+const lab = b => b.l ? bl(b.l, 11.5, 600) + 6 : 0, LT = 13 * 1.42, two2 = (b, w) => (w - (b.q || 18)) / 2;
+/** 칸 하나의 높이. 그림(g)은 늘고 줄 수 있어 따로 센다 */
+function tallOf(b, w) { return b.k === "g" ? 0 : b.k === "t" ? 4 + LT * (b.one ? 1 : cut(b.s, 13, w, lab(b), 9).length) : b.k === "u" ? 2 + (b.z || 11.5) * 1.42 : b.k === "p" ? (b.z || 13) * 1.42 : b.k === "d" ? b.h || 21 : b.k === "v" ? b.h : Math.max(...[b.a, b.b].map(L => L.reduce((a, x) => a + tallOf(x, two2(b, w)), 0))); }
+const flex = L => L.filter(Boolean).flatMap(b => b.k === "g" ? [b] : b.k === "w" ? [b.a.find(x => x.k === "g") || b.b.find(x => x.k === "g")].filter(Boolean) : []);
+function word(r, s, z, k, w, min) { const t = r.addText(plain(s)); t.font = bf(bz(plain(s), z, w || 500) * K, w || 500); t.textColor = bc(F.deep && k === "sub" ? "sub2" : k); t.lineLimit = 1; t.minimumScaleFactor = min || .75; return t; }
+const bar = (box, h) => { const r = box.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(0, h * K); return r; };
+function block(box, b, w, high) {
+  const sp = h => box.addSpacer(h * K);
+  if (b.k === "g") return pic(box, b.f(high(b)));
+  if (b.k === "v") return sp(b.h);
+  if (b.k === "d") { sp((b.h || 21) / 2 - .5); const r = bar(box, 1); r.backgroundColor = bc("line"); r.addSpacer(); return sp((b.h || 21) / 2 - .5); }
+  if (b.k === "t") { sp(4); (b.one ? [plain(b.s)] : cut(b.s, 13, w, lab(b), 9)).forEach((s, i) => { const r = bar(box, LT); if (!i && b.l) { const e = bar(r, LT); e.size = new Size(lab(b) * K, LT * K); word(e, b.l, 11.5, b.lc || "sub", 600, .9); e.addSpacer(); } word(r, s, 13, "ink", b.one && /^\*\*/.test(b.s) ? 700 : 500, b.one ? .7 : .8); r.addSpacer(); }); return; }
+  if (b.k === "u") { sp(2); const r = bar(box, (b.z || 11.5) * 1.42); word(r, b.s, b.z || 11.5, b.c || "sub", 500, .7); return r.addSpacer(); }
+  if (b.k === "p") { const r = bar(box, (b.z || 13) * 1.42); word(r, b.n, b.z || 13, b.nc || "ink", 700, .7); r.addSpacer(); if (b.v) word(r, b.v, b.vz || b.z || 13, b.c || "sub", b.vz ? 500 : 700, .9); return; }
+  if (b.k === "w") { const r = box.addStack(), c = two2(b, w); r.layoutHorizontally(); [b.a, b.b].forEach((L, i) => { if (i) r.addSpacer(w * K - 2 * c * K); const o = r.addStack(); o.layoutVertically(); o.size = new Size(c * K, 0); L.forEach(x => block(o, x, c, high)); }); }
+}
+/** 파란 머리 칸의 높이와 그리기. f = 크기 이름 */
+function crown(c, W, f) {
+  const px = f === "small" ? 12 : f === "medium" ? 13 : 14, one = c.one || f === "medium", L = c.p ? one ? [plain(c.p)] : cut(c.p, 13, W - 2 * px, 0, 5) : [], R = [];
+  if (f === "medium") R.push([21, 0]); else R.push([(f === "small" ? 10.5 : 11.5) * 1.42, 0]);
+  if (c.h && f !== "medium") R.push(f === "small" ? [20, 1] : [one ? 23 : 26, one ? 2 : 3]); const body = R.length + L.length > 1, py = f === "small" ? 8 : f === "medium" ? 7 : body ? 11 : 9; L.forEach((s, i) => R.push([one ? 17.5 : 18.5, i ? 0 : one ? 1 : 4]));
+  return { h: 2 * py + R.reduce((a, r) => a + r[0] + r[1], 0), draw(box, old) {
+    const o = box.addStack(), g = new LinearGradient(); o.layoutVertically(); g.colors = HERO.map(x => new Color(x)); g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); o.backgroundGradient = g; o.cornerRadius = 19 * K; o.setPadding(py * K, px * K, py * K, px * K);
+    const at = (i, fn) => { if (R[i][1]) o.addSpacer(R[i][1] * K); const r = bar(o, R[i][0]); fn(r); }, side = old ? "이전 자료" : c.r, sk = old ? "h_old" : "h_time"; let i = 0, z = f === "small" ? 10.5 : 11.5;
+    at(i++, r => { if (f === "medium") word(r, c.h, 15, "h_ink", 700, .7); else word(r, c.l, z, "h_time", 500, .7); r.addSpacer(); word(r, side, z, sk, old ? 600 : 500, .9); });
+    if (c.h && f !== "medium") at(i++, r => { word(r, c.h, f === "small" ? 14.5 : one ? 18 : 20, "h_ink", 700, .7); r.addSpacer(); });
+    L.forEach(s => at(i++, r => { word(r, s, f === "medium" ? 12 : one ? 12.5 : 13, one ? "h_ink" : "h2", one ? 600 : 500, .75); r.addSpacer(); }));
+  } };
+}
+/** 브리핑 위젯 하나. n = 세로로 긴 위젯의 장 번호(1·2·3) */
+function weekly(st, x, f, n) {
+  const w = new ListWidget(), o = x.o; w.url = link("weekly", o ? o.id : ""); w.refreshAfterDate = wake(x);
+  if (/^accessory/.test(f || "")) {
+    const t = (b, s, z, k) => { const e = b.addText(String(s)); e.font = Font[FONT[k]](z); e.lineLimit = 1; e.minimumScaleFactor = .7; };
+    if (!o) t(w, "주간 브리핑 눌러서 받기", 12, 6); else if (f === "accessoryInline") t(w, "주간 " + o.title, 12, 6); else if (f === "accessoryCircular") { w.addAccessoryWidgetBackground = true; for (const [s, z] of [["주간", 13], ["브리핑", 10]]) { const r = row(w); r.addSpacer(); t(r, s, z, 7); r.addSpacer(); } }
+    else { t(w, "주간 브리핑 " + BV.span(o), 12, 6); t(w, o.title, 13, 7); if (o.t.watch) t(w, o.t.watch.h, 12, 5); } return w;
+  }
+  const z = size(f, st); F = BT[st.type] || BT.base; f = f === "small" || f === "medium" ? f : z.tall || n > 1 ? "long" : "large";
+  const D = f === "small" ? 170 : 364; K = Math.max(.88, Math.min(1, z.w / D)); const W = z.w / K, H = z.h / K - 14 - 3, py = f === "long" ? 11 : f === "large" ? 9 : 8, px = f === "small" ? 11 : f === "medium" ? 12 : 13, iw = W - 14 - 2 * px;
+  w.backgroundColor = bc("box"); w.setPadding(7 * K, 7 * K, 7 * K, 7 * K);
+  if (!o) { crown({ l: "지금이니? 주간 브리핑", r: "", h: "", p: "자료를 받지 못했어요. 눌러서 이번 주 브리핑 열기" }, W - 14, f === "small" ? "small" : "long").draw(w); w.addSpacer(); return w; }
+  let L = f === "long" ? BV.page(o, n, iw) : f === "large" ? BV.big(o, iw) : f === "medium" ? BV.medium(o, iw, 84) : BV.small(o, iw, 80);
+  L = L.map(c => c.x ? c : Object.assign({}, c, { b: c.b.filter(Boolean) })).filter(c => c.x || c.b.length);
+  const fixed = c => c.x ? crown(c, W - 14, f).h : 2 * py + c.b.reduce((a, b) => a + tallOf(b, iw), 0), sum = () => L.reduce((a, c) => a + fixed(c) + (c.x ? 0 : flex(c.b).reduce((p, b) => p + b.lo, 0)), 6 * (L.length - 1));
+  while (sum() > H && L.some(c => c.drop)) { const m = Math.max(...L.map(c => c.drop || 0)); L.splice(L.findIndex(c => c.drop === m), 1); }   // 자리가 모자라면 뒤쪽 카드부터 뺀다
+  const G0 = L.flatMap(c => c.x ? [] : flex(c.b)), size0 = new Map(G0.map(b => [b, b.lo])); let left = H - sum();
+  if (left < 0 && G0.length) { const all = G0.reduce((a, b) => a + b.lo, 0); G0.forEach(b => size0.set(b, b.lo * Math.max(.7, 1 + left / all))); left = 0; }
+  for (let r = 0; r < 6 && left > .5; r++) { const open = G0.filter(b => size0.get(b) < b.hi - .1); if (!open.length) break; const e = left, all = open.reduce((p, b) => p + b.hi - b.lo, 0); for (const b of open) { const v = Math.min(e * (b.hi - b.lo) / all, b.hi - size0.get(b)); size0.set(b, size0.get(b) + v); left -= v; } }
+  const near = b => size0.has(b) ? size0.get(b) : null, body = L.filter(c => !c.x), more = Math.max(0, left) / (body.length || 1);
+  L.forEach((c, i) => {
+    if (i) w.addSpacer(6 * K); if (c.x) return crown(c, W - 14, f).draw(w, late(x));
+    const t = w.addStack(), last = i === L.length - 1, gs = flex(c.b), h = fixed(c) + gs.reduce((a, b) => a + near(b), 0) + more; t.layoutVertically(); t.size = new Size(0, last ? 0 : h * K); t.backgroundColor = bc("tile"); t.cornerRadius = 18 * K; t.setPadding(0, px * K, 0, px * K); t.addSpacer();
+    c.b.forEach(b => { const v = flex([b])[0], r = bar(t, 0); r.size = new Size(0, 0); const e = r.addStack(); e.layoutVertically(); e.size = new Size(iw * K, 0); block(e, b, iw, g => near(g) || near(v)); r.addSpacer(); }); t.addSpacer();
+  });
+  return w;
+}
+
 // ── 앱에서 열었을 때
 async function site(go, tk) { const wv = new WebView(); await wv.loadURL(SITE); await wv.evaluateJavaScript(GO.replace("(GO, TK)", () => "(" + JSON.stringify(go) + "," + JSON.stringify(tk || "") + ")") + ";0"); await wv.present(true); }
 async function say(title, msg, buttons) { const a = new Alert(); a.title = title; if (msg) a.message = msg; buttons.forEach(b => a.addAction(b)); a.addCancelAction("닫기"); return a.present(); }
@@ -437,14 +844,14 @@ async function fit(st) {
   const e = st.seen, c = st.long == null ? 0 : st.long ? 2 : 1, i = await say("큰 위젯 크기 고르기", "지금: " + BIG[c] + (e ? "\n아이폰이 알려 준 크기: " + e : ""), BIG);
   if (i < 0) return; const s = load(); if (i) s.long = i === 2; else delete s.long; save(s); await say("저장했어요", "위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", []);
 }
-/** 종합 위젯의 글씨를 고른다. 위젯을 다시 붙이지 않고 글씨만 바뀐다 */
+/** 종합 · 주간 브리핑 위젯의 글씨를 고른다. 위젯을 다시 붙이지 않고 글씨만 바뀐다 */
 async function letters(st) {
-  const k = Object.keys(TYPE), c = TYPE[st.type] ? st.type : "base", i = await say("종합 위젯 글씨 고르기", "지금: " + TYPE[c].n + "\n종합 위젯에만 적용돼요.", k.map(x => TYPE[x].n + " · " + TYPE[x].s));
+  const k = Object.keys(TYPE), c = TYPE[st.type] ? st.type : "base", i = await say("종합 · 브리핑 글씨 고르기", "지금: " + TYPE[c].n + "\n종합 위젯과 주간 브리핑 위젯에 적용돼요.", k.map(x => TYPE[x].n + " · " + TYPE[x].s));
   if (i < 0) return; const s = load(); if (i) s.type = k[i]; else delete s.type; save(s);
   if (await say("저장했어요", "홈 화면 위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", ["미리 보기"]) === 0) await show(s, "종합");
 }
 /** 앱 안의 미리보기는 늘 정사각형이라 모양도 일반 대형으로 맞춘다 */
-const show = (st, k) => widget(Object.assign({}, st, { long: false }), k, "large").presentLarge();
+const show = async (st, k) => (k === "브리핑" ? weekly(Object.assign({}, st, { long: false }), await issue(), "large", 1) : widget(Object.assign({}, st, { long: false }), k, "large")).presentLarge();
 async function shape(st) {
   if (st.long != null || st.sized || !/^large/.test(st.seen || "")) return;
   const i = await say("큰 위젯 크기를 골라 주세요", "아이폰이 정확한 크기를 알려 주지 않아요. 한 번만 물어봐요.", BIG.slice(1));
@@ -453,13 +860,13 @@ async function shape(st) {
 async function app() {
   const q = args.queryParameters || {}; if (!q.go || q.go === "get") await shape(load()); const st = load();
   if (q.go === "get" || (!q.go && !st.snap)) { if (!st.snap && !q.go && await say("지금이니? 위젯", "처음 한 번 자료를 받아요. 10초쯤 걸려요.", ["자료 받기"]) < 0) return; return void await get(true); }
-  if (q.go) { await Promise.all([site(q.go, q.tk), refresh(false)]); return; }
-  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 가운데 하나를 적으세요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기", "종합 위젯 글씨 고르기"]));
-  if (i >= 0 && i < k.length) await show(await refresh(false), k[i]); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st); else if (i === k.length + 4) await letters(st);
+  if (q.go) { await Promise.all([site(q.go, q.tk), q.go === "weekly" ? issue() : refresh(false)]); return; }
+  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 · 브리핑 가운데 하나를 적으세요.\n세로로 긴 위젯은 브리핑 2 · 브리핑 3도 있어요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기", "종합 · 브리핑 글씨 고르기"]));
+  if (i >= 0 && i < k.length) await show(k[i] === "브리핑" ? st : await refresh(false), k[i]); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st); else if (i === k.length + 4) await letters(st);
 }
 if (config.runsInWidget) {
-  const st = await refresh(false), f = config.widgetFamily || "long", z = Device.screenSize(), seen = (config.widgetFamily || "이름 없음") + " · " + Math.round(z.width) + "×" + Math.round(z.height);
+  const p = args.widgetParameter, wk = kind(p) === "브리핑", x = wk && await issue(), st = wk ? load() : await refresh(false), f = config.widgetFamily || "long", z = Device.screenSize(), seen = (config.widgetFamily || "이름 없음") + " · " + Math.round(z.width) + "×" + Math.round(z.height);
   if (!/^(small|medium|accessory)/.test(f) && st.seen !== seen) { st.seen = seen; save(st); }
-  Script.setWidget(widget(st, kind(args.widgetParameter), f));
+  Script.setWidget(wk ? weekly(st, x, f, leaf(p)) : widget(st, kind(p), f));
 } else await app();
 Script.complete();

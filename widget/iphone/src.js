@@ -3,7 +3,7 @@
 // icon-color: blue; icon-glyph: chart-line;
 /* 지금이니? 아이폰 위젯 @@V@@ — 무료 앱 Scriptable에서 돌아간다.
    사이트를 읽기만 한다. 신호를 여기서 다시 계산하지 않고, 사이트 코드가 계산한 값을 그대로 옮긴다. 보내는 것은 없다.
-   위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) */
+   위젯의 Parameter 칸: 신호 / 경제 / 실적 / 종합(비워 두면 종합) / 브리핑 · 브리핑 2 · 브리핑 3(주간 브리핑) */
 const VERSION = "@@V@@", HOUR = 36e5;
 const SITE = "https://shouldibuythis.github.io/stock-signals/", RAW = "https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/";
 const SMALL = RAW + "backtest/widget.json";   // 이 작은 파일이 있으면 이것만 받는다. 없으면 사이트를 숨은 창에서 연다
@@ -391,8 +391,10 @@ function full(w, st, B) {
 }
 
 // ── 위젯 만들기
-const KINDS = { "신호": [signals, "신호 집중", "signals"], "경제": [economy, "옵션·경제 집중", "econ"], "실적": [calendar, "실적 캘린더 집중", "cal"], "종합": [whole, "종합 전체", "home"] };
-function kind(p) { p = String(p || ""); return /신호/.test(p) ? "신호" : /경제|옵션|공포|공탐|뉴스/.test(p) ? "경제" : /실적|캘린더|달력/.test(p) ? "실적" : "종합"; }
+const KINDS = { "신호": [signals, "신호 집중", "signals"], "경제": [economy, "옵션·경제 집중", "econ"], "실적": [calendar, "실적 캘린더 집중", "cal"], "종합": [whole, "종합 전체", "home"], "브리핑": [null, "주간 브리핑", "weekly"] };
+function kind(p) { p = String(p || ""); return /브리핑|주간/.test(p) ? "브리핑" : /신호/.test(p) ? "신호" : /경제|옵션|공포|공탐|뉴스/.test(p) ? "경제" : /실적|캘린더|달력/.test(p) ? "실적" : "종합"; }
+/** 브리핑 2 · 브리핑 3: 세로로 긴 위젯의 둘째 · 셋째 장 */
+const leaf = p => +((/브리핑\s*([123])/.exec(String(p || "")) || [])[1] || 1);
 /** 기종마다 다른 위젯 크기(어림). 폭은 실제 위젯에 맞춰 늘고 주니 글을 나눌 때만 쓴다. 모르는 기종은 조금 작게 잡는다.
  *  크기 이름이 소·중·대가 아니면 세로로 긴 새 크기(가로 4칸 × 세로 6칸)로 본다 */
 function size(f, st) {
@@ -420,6 +422,120 @@ function lock(w, st, f) {
   return w;
 }
 
+// ── 주간 브리핑: 글과 그림은 갤럭시와 같은 코드(widget/brief)가 만들고, 여기서는 받아서 그리기만 한다. 사이트 본문은 읽지 않는다
+const [BC, BV] = (function (module, globalThis) {
+@@BRIEF@@
+return [globalThis.BRIEF, globalThis.BVIEW]; })(undefined, {});
+const BFILE = fm.joinPath(fm.documentsDirectory(), "jigeumini-brief.json"), WK = RAW + "backtest/weekly/";
+/** 새 호가 나왔는지 작은 목록(1KB 안팎)만 먼저 보고, 나왔을 때만 본문을 받는다. 못 받으면 가지고 있던 호를 그대로 둔다 */
+async function issue() {
+  let x = {}; try { if (fm.fileExists(BFILE)) x = JSON.parse(fm.readString(BFILE)); } catch (e) {}
+  const now = Date.now(), get = async u => { const r = new Request(u); r.timeoutInterval = 12; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error("HTTP " + r.response.statusCode); return JSON.parse(s); }, part = u => get(u).catch(() => null);
+  try {
+    const ix = await get(WK + "index.json"), it = ix.issues.reduce((a, b) => b.id > a.id ? b : a), d = it.id.slice(3), sig = [it.id, it.sha, VERSION].join("|"); if (!/^wr-\d{4}-\d\d-\d\d$/.test(it.id)) throw new Error("주간 브리핑 번호가 다름");
+    if (!x.o || x.sig !== sig || now - x.at > (x.whole ? 24 : 1) * HOUR) {
+      const [wr, wx, wv, ra, cnn] = await Promise.all([get(WK + it.id + ".json"), get(WK + "wx-" + d + ".json"), get(WK + "wv-" + d + ".json"), part(WK + "ra-" + d + ".json"), part(RAW + "backtest/fear_greed.json")]), whole = !!(ra && cnn);
+      if (whole || !x.o || x.sig !== sig) { x.o = BC.brief(wr, wx, wv, ra, cnn && cnn.cnn_days); x.sig = sig; x.whole = whole; } x.at = now;
+    }
+    x.next = Date.parse((ix.next || {}).at) || 0; x.ok = now; delete x.fail; delete x.why;
+  } catch (e) { x.fail = now; x.why = String((e && e.message) || e); }
+  fm.writeString(BFILE, JSON.stringify(x)); return x;
+}
+/** 지난 호를 보고 있는지: 다음 호가 나올 시각을 6시간 넘겼거나, 이틀 넘게 확인하지 못했을 때 */
+const late = x => x.next > 0 && Date.now() > x.next + 6 * HOUR || Date.now() - (x.ok || 0) > 48 * HOUR;
+const wake = x => { const n = Date.now(), t = x.next ? [12, 45, 120].map(m => x.next + m * 6e4).find(v => v > n + 3 * 6e4) : 0; return new Date(Math.min(n + (x.fail ? .5 : 6) * HOUR, t || Infinity)); };
+/* 그림은 두 겹이다: 색이 있는 모양은 밝은 화면과 어두운 화면에서 모두 읽히는 중간 색으로 바탕에 깔고, 글자와 회색 선은 투명도만 그린 뒤 화면 모드에 맞는 색을 입힌다.
+   그래서 아이폰의 라이트·다크가 바뀌어도 다시 받지 않고 바로 바뀐다 */
+const MID = { up: ["#EB5A5C"], dn: ["#4A84F5"], flat: ["#8E9BAD"], pos: ["#2F9E6E"], cau: ["#DB6A48"], blue: ["#4B7FD0"], tile: ["#FFFFFF"], well: ["#8696AF", .13], track: ["#8696AF", .24], posbg: ["#2F9E6E", .15], caubg: ["#DB6A48", .15] };
+const INK = { ink: 1, ink2: .84, sub: .66, sub2: .84, faint: .55, faint2: .34, line: .13 };
+const BT = { base: { k: 1, w: 0 }, clear: { k: 1, w: 100, deep: 1, face: TYPE.clear.face }, big: { k: 1.1, w: 50 } }, BP = BV.PAL;
+let F = BT.base, K = 1;   // F = 글씨 모양, K = 기종 폭에 맞춘 배율(시안의 폭 364 기준)
+const bc = k => k === "h2" ? new Color("#E3EBF9") : k.startsWith("h_") ? C(k) : Color.dynamic(new Color(BP.light[k]), new Color(BP.dark[k]));
+const isN = s => /^[+−▲▼-]?[\d.,]+%?$/.test(s), bz = (s, z, w) => z * (F.k > 1 ? (isN(s) || w >= 700 ? F.k : 1 + (F.k - 1) / 2) : 1), plain = s => String(s).replace(/\*\*/g, "");
+function bf(z, w) { const n = Math.max(4, Math.min(7, Math.round((w + F.w) / 100 - .01))); if (F.face) try { return new Font(F.face + { 4: "Regular", 5: "Medium", 6: "SemiBold", 7: "Bold" }[n], z); } catch (e) {} return Font[FONT[n]](z); }
+const bl = (s, z, w) => { let n = 0; for (const c of String(s)) n += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7ff]/.test(c) ? .9 : /[A-Z%₩$+−&]/.test(c) ? .7 : /[0-9a-z–]/.test(c) ? .6 : .3; return n * bz(s, z, w || 500); };
+/** 그림 목록(점·선·네모·글자) 한 겹. over = 글자와 회색 선 */
+function paint(g, over) {
+  const d = new DrawContext(), c0 = x => over ? new Color("#000000", INK[F.deep && x === "sub" ? "sub2" : x]) : new Color(...MID[x]); d.size = new Size(g.w * K, g.h * K); d.opaque = false; d.respectScreenScale = true; let n = 0;
+  const holes = g.ops.filter(q => q[0] === "c" && q[1] === "tile"), P = (x, y) => new Point(x * K, y * K), mine = x => (x in INK) === over, dot = (c, x, y, r) => { d.setFillColor(c0(c)); d.fillEllipse(new Rect((x - r) * K, (y - r) * K, 2 * r * K, 2 * r * K)); };
+  for (const q of g.ops) {
+    const t = q[0], c = q[1];
+    if (t === "c") { const [, , x, y, r, s, sw] = q; if (mine(c)) { dot(c, x, y, r); n++; } if (s && !over) { const m = s in MID ? s : "flat"; d.setStrokeColor(c0(m)); d.setLineWidth(sw * K); d.strokeEllipse(new Rect((x - r) * K, (y - r) * K, 2 * r * K, 2 * r * K)); n++; } continue; }
+    if (!mine(c) || (t === "r" && c === "tile")) continue; n++;   // 카드와 같은 색 네모는 그리지 않아도 같다
+    if (t === "r") { const w = Math.max(.1, q[4]) * K, h = Math.max(.1, q[5]) * K, r = Math.min((q[6] || 0) * K, w / 2, h / 2), p = new Path(); p.addRoundedRect(new Rect(q[2] * K, q[3] * K, w, h), r, r); d.addPath(p); d.setFillColor(c0(c)); d.fillPath(); }
+    else if (t === "l") {   // 꺾이는 곳이 뾰족해지지 않게 마디마다 나눠 긋고 둥근 점을 얹는다. 회색 선은 빈 동그라미 안으로 들어가지 않게 줄인다
+      const a = q[3].slice(), p = new Path(), m = a.length; if (over) for (const o of holes) for (const [i, j] of [[0, 2], [m - 2, m - 4]]) if (Math.hypot(a[i] - o[2], a[i + 1] - o[3]) < .6) { const v = Math.hypot(a[j] - a[i], a[j + 1] - a[i + 1]), u = Math.min(1, (o[4] + .8) / (v || 1)); a[i] += (a[j] - a[i]) * u; a[i + 1] += (a[j + 1] - a[i + 1]) * u; }
+      for (let i = 0; i + 3 < m; i += 2) { p.move(P(a[i], a[i + 1])); p.addLine(P(a[i + 2], a[i + 3])); } d.addPath(p); d.setStrokeColor(c0(c)); d.setLineWidth(q[2] * K); d.strokePath();
+      if (!over && q[2] >= 1.5) for (let i = 0; i < m; i += 2) dot(c, a[i], a[i + 1], q[2] / 2);
+    } else if (t === "b") { const a = q[3], p = new Path(); p.move(P(a[0], a[1])); p.addCurve(P(a[6], a[7]), P(a[2], a[3]), P(a[4], a[5])); d.addPath(p); d.setStrokeColor(c0(c)); d.setLineWidth(q[2] * K); d.strokePath(); }
+    else if (t === "p") { const a = q[3], p = new Path(); p.move(P(a[0], a[1])); for (let i = 2; i < a.length; i += 2) p.addLine(P(a[i], a[i + 1])); p.closeSubpath(); d.addPath(p); d.setFillColor(new Color(MID[c][0], q[2])); d.fillPath(); }
+    else if (t === "t") { const z = bz(q[2], q[5], q[6]) * K, x = q[3] * K, W = 400, al = q[7] || 0, y = q[4] * K + z * .36 - z * (F.face ? .9 : .952); d.setFont(bf(z, q[6])); d.setTextColor(c0(c)); d[["setTextAlignedLeft", "setTextAlignedCenter", "setTextAlignedRight"][al]](); d.drawTextInRect(String(q[2]), new Rect(x - W * al / 2, y, W, z * 1.6)); }
+  }
+  return n ? d.getImage() : null;
+}
+function pic(box, g) {
+  const s = box.addStack(), a = paint(g, false), b = paint(g, true); s.size = new Size(g.w * K, g.h * K); if (a) s.backgroundImage = a;
+  if (b) { const i = s.addImage(b); i.imageSize = new Size(g.w * K, g.h * K); i.tintColor = bc("ink"); } else s.addSpacer();
+}
+/** 낱말 사이에서만 줄을 나눈다. 첫 줄은 이름표만큼 짧다 */
+function cut(s, z, w, first, n) { const out = [""]; for (const x of plain(s).split(" ")) { const i = out.length - 1, t = out[i] ? out[i] + " " + x : x; if (out[i] && out.length < n && bl(t, z) > w - (i ? 0 : first)) out.push(x); else out[i] = t; } return out; }
+const lab = b => b.l ? bl(b.l, 11.5, 600) + 6 : 0, LT = 13 * 1.42, two2 = (b, w) => (w - (b.q || 18)) / 2;
+/** 칸 하나의 높이. 그림(g)은 늘고 줄 수 있어 따로 센다 */
+function tallOf(b, w) { return b.k === "g" ? 0 : b.k === "t" ? 4 + LT * (b.one ? 1 : cut(b.s, 13, w, lab(b), 9).length) : b.k === "u" ? 2 + (b.z || 11.5) * 1.42 : b.k === "p" ? (b.z || 13) * 1.42 : b.k === "d" ? b.h || 21 : b.k === "v" ? b.h : Math.max(...[b.a, b.b].map(L => L.reduce((a, x) => a + tallOf(x, two2(b, w)), 0))); }
+const flex = L => L.filter(Boolean).flatMap(b => b.k === "g" ? [b] : b.k === "w" ? [b.a.find(x => x.k === "g") || b.b.find(x => x.k === "g")].filter(Boolean) : []);
+function word(r, s, z, k, w, min) { const t = r.addText(plain(s)); t.font = bf(bz(plain(s), z, w || 500) * K, w || 500); t.textColor = bc(F.deep && k === "sub" ? "sub2" : k); t.lineLimit = 1; t.minimumScaleFactor = min || .75; return t; }
+const bar = (box, h) => { const r = box.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(0, h * K); return r; };
+function block(box, b, w, high) {
+  const sp = h => box.addSpacer(h * K);
+  if (b.k === "g") return pic(box, b.f(high(b)));
+  if (b.k === "v") return sp(b.h);
+  if (b.k === "d") { sp((b.h || 21) / 2 - .5); const r = bar(box, 1); r.backgroundColor = bc("line"); r.addSpacer(); return sp((b.h || 21) / 2 - .5); }
+  if (b.k === "t") { sp(4); (b.one ? [plain(b.s)] : cut(b.s, 13, w, lab(b), 9)).forEach((s, i) => { const r = bar(box, LT); if (!i && b.l) { const e = bar(r, LT); e.size = new Size(lab(b) * K, LT * K); word(e, b.l, 11.5, b.lc || "sub", 600, .9); e.addSpacer(); } word(r, s, 13, "ink", b.one && /^\*\*/.test(b.s) ? 700 : 500, b.one ? .7 : .8); r.addSpacer(); }); return; }
+  if (b.k === "u") { sp(2); const r = bar(box, (b.z || 11.5) * 1.42); word(r, b.s, b.z || 11.5, b.c || "sub", 500, .7); return r.addSpacer(); }
+  if (b.k === "p") { const r = bar(box, (b.z || 13) * 1.42); word(r, b.n, b.z || 13, b.nc || "ink", 700, .7); r.addSpacer(); if (b.v) word(r, b.v, b.vz || b.z || 13, b.c || "sub", b.vz ? 500 : 700, .9); return; }
+  if (b.k === "w") { const r = box.addStack(), c = two2(b, w); r.layoutHorizontally(); [b.a, b.b].forEach((L, i) => { if (i) r.addSpacer(w * K - 2 * c * K); const o = r.addStack(); o.layoutVertically(); o.size = new Size(c * K, 0); L.forEach(x => block(o, x, c, high)); }); }
+}
+/** 파란 머리 칸의 높이와 그리기. f = 크기 이름 */
+function crown(c, W, f) {
+  const px = f === "small" ? 12 : f === "medium" ? 13 : 14, one = c.one || f === "medium", L = c.p ? one ? [plain(c.p)] : cut(c.p, 13, W - 2 * px, 0, 5) : [], R = [];
+  if (f === "medium") R.push([21, 0]); else R.push([(f === "small" ? 10.5 : 11.5) * 1.42, 0]);
+  if (c.h && f !== "medium") R.push(f === "small" ? [20, 1] : [one ? 23 : 26, one ? 2 : 3]); const body = R.length + L.length > 1, py = f === "small" ? 8 : f === "medium" ? 7 : body ? 11 : 9; L.forEach((s, i) => R.push([one ? 17.5 : 18.5, i ? 0 : one ? 1 : 4]));
+  return { h: 2 * py + R.reduce((a, r) => a + r[0] + r[1], 0), draw(box, old) {
+    const o = box.addStack(), g = new LinearGradient(); o.layoutVertically(); g.colors = HERO.map(x => new Color(x)); g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); o.backgroundGradient = g; o.cornerRadius = 19 * K; o.setPadding(py * K, px * K, py * K, px * K);
+    const at = (i, fn) => { if (R[i][1]) o.addSpacer(R[i][1] * K); const r = bar(o, R[i][0]); fn(r); }, side = old ? "이전 자료" : c.r, sk = old ? "h_old" : "h_time"; let i = 0, z = f === "small" ? 10.5 : 11.5;
+    at(i++, r => { if (f === "medium") word(r, c.h, 15, "h_ink", 700, .7); else word(r, c.l, z, "h_time", 500, .7); r.addSpacer(); word(r, side, z, sk, old ? 600 : 500, .9); });
+    if (c.h && f !== "medium") at(i++, r => { word(r, c.h, f === "small" ? 14.5 : one ? 18 : 20, "h_ink", 700, .7); r.addSpacer(); });
+    L.forEach(s => at(i++, r => { word(r, s, f === "medium" ? 12 : one ? 12.5 : 13, one ? "h_ink" : "h2", one ? 600 : 500, .75); r.addSpacer(); }));
+  } };
+}
+/** 브리핑 위젯 하나. n = 세로로 긴 위젯의 장 번호(1·2·3) */
+function weekly(st, x, f, n) {
+  const w = new ListWidget(), o = x.o; w.url = link("weekly", o ? o.id : ""); w.refreshAfterDate = wake(x);
+  if (/^accessory/.test(f || "")) {
+    const t = (b, s, z, k) => { const e = b.addText(String(s)); e.font = Font[FONT[k]](z); e.lineLimit = 1; e.minimumScaleFactor = .7; };
+    if (!o) t(w, "주간 브리핑 눌러서 받기", 12, 6); else if (f === "accessoryInline") t(w, "주간 " + o.title, 12, 6); else if (f === "accessoryCircular") { w.addAccessoryWidgetBackground = true; for (const [s, z] of [["주간", 13], ["브리핑", 10]]) { const r = row(w); r.addSpacer(); t(r, s, z, 7); r.addSpacer(); } }
+    else { t(w, "주간 브리핑 " + BV.span(o), 12, 6); t(w, o.title, 13, 7); if (o.t.watch) t(w, o.t.watch.h, 12, 5); } return w;
+  }
+  const z = size(f, st); F = BT[st.type] || BT.base; f = f === "small" || f === "medium" ? f : z.tall || n > 1 ? "long" : "large";
+  const D = f === "small" ? 170 : 364; K = Math.max(.88, Math.min(1, z.w / D)); const W = z.w / K, H = z.h / K - 14 - 3, py = f === "long" ? 11 : f === "large" ? 9 : 8, px = f === "small" ? 11 : f === "medium" ? 12 : 13, iw = W - 14 - 2 * px;
+  w.backgroundColor = bc("box"); w.setPadding(7 * K, 7 * K, 7 * K, 7 * K);
+  if (!o) { crown({ l: "지금이니? 주간 브리핑", r: "", h: "", p: "자료를 받지 못했어요. 눌러서 이번 주 브리핑 열기" }, W - 14, f === "small" ? "small" : "long").draw(w); w.addSpacer(); return w; }
+  let L = f === "long" ? BV.page(o, n, iw) : f === "large" ? BV.big(o, iw) : f === "medium" ? BV.medium(o, iw, 84) : BV.small(o, iw, 80);
+  L = L.map(c => c.x ? c : Object.assign({}, c, { b: c.b.filter(Boolean) })).filter(c => c.x || c.b.length);
+  const fixed = c => c.x ? crown(c, W - 14, f).h : 2 * py + c.b.reduce((a, b) => a + tallOf(b, iw), 0), sum = () => L.reduce((a, c) => a + fixed(c) + (c.x ? 0 : flex(c.b).reduce((p, b) => p + b.lo, 0)), 6 * (L.length - 1));
+  while (sum() > H && L.some(c => c.drop)) { const m = Math.max(...L.map(c => c.drop || 0)); L.splice(L.findIndex(c => c.drop === m), 1); }   // 자리가 모자라면 뒤쪽 카드부터 뺀다
+  const G0 = L.flatMap(c => c.x ? [] : flex(c.b)), size0 = new Map(G0.map(b => [b, b.lo])); let left = H - sum();
+  if (left < 0 && G0.length) { const all = G0.reduce((a, b) => a + b.lo, 0); G0.forEach(b => size0.set(b, b.lo * Math.max(.7, 1 + left / all))); left = 0; }
+  for (let r = 0; r < 6 && left > .5; r++) { const open = G0.filter(b => size0.get(b) < b.hi - .1); if (!open.length) break; const e = left, all = open.reduce((p, b) => p + b.hi - b.lo, 0); for (const b of open) { const v = Math.min(e * (b.hi - b.lo) / all, b.hi - size0.get(b)); size0.set(b, size0.get(b) + v); left -= v; } }
+  const near = b => size0.has(b) ? size0.get(b) : null, body = L.filter(c => !c.x), more = Math.max(0, left) / (body.length || 1);
+  L.forEach((c, i) => {
+    if (i) w.addSpacer(6 * K); if (c.x) return crown(c, W - 14, f).draw(w, late(x));
+    const t = w.addStack(), last = i === L.length - 1, gs = flex(c.b), h = fixed(c) + gs.reduce((a, b) => a + near(b), 0) + more; t.layoutVertically(); t.size = new Size(0, last ? 0 : h * K); t.backgroundColor = bc("tile"); t.cornerRadius = 18 * K; t.setPadding(0, px * K, 0, px * K); t.addSpacer();
+    c.b.forEach(b => { const v = flex([b])[0], r = bar(t, 0); r.size = new Size(0, 0); const e = r.addStack(); e.layoutVertically(); e.size = new Size(iw * K, 0); block(e, b, iw, g => near(g) || near(v)); r.addSpacer(); }); t.addSpacer();
+  });
+  return w;
+}
+
 // ── 앱에서 열었을 때
 async function site(go, tk) { const wv = new WebView(); await wv.loadURL(SITE); await wv.evaluateJavaScript(GO.replace("(GO, TK)", () => "(" + JSON.stringify(go) + "," + JSON.stringify(tk || "") + ")") + ";0"); await wv.present(true); }
 async function say(title, msg, buttons) { const a = new Alert(); a.title = title; if (msg) a.message = msg; buttons.forEach(b => a.addAction(b)); a.addCancelAction("닫기"); return a.present(); }
@@ -437,14 +553,14 @@ async function fit(st) {
   const e = st.seen, c = st.long == null ? 0 : st.long ? 2 : 1, i = await say("큰 위젯 크기 고르기", "지금: " + BIG[c] + (e ? "\n아이폰이 알려 준 크기: " + e : ""), BIG);
   if (i < 0) return; const s = load(); if (i) s.long = i === 2; else delete s.long; save(s); await say("저장했어요", "위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", []);
 }
-/** 종합 위젯의 글씨를 고른다. 위젯을 다시 붙이지 않고 글씨만 바뀐다 */
+/** 종합 · 주간 브리핑 위젯의 글씨를 고른다. 위젯을 다시 붙이지 않고 글씨만 바뀐다 */
 async function letters(st) {
-  const k = Object.keys(TYPE), c = TYPE[st.type] ? st.type : "base", i = await say("종합 위젯 글씨 고르기", "지금: " + TYPE[c].n + "\n종합 위젯에만 적용돼요.", k.map(x => TYPE[x].n + " · " + TYPE[x].s));
+  const k = Object.keys(TYPE), c = TYPE[st.type] ? st.type : "base", i = await say("종합 · 브리핑 글씨 고르기", "지금: " + TYPE[c].n + "\n종합 위젯과 주간 브리핑 위젯에 적용돼요.", k.map(x => TYPE[x].n + " · " + TYPE[x].s));
   if (i < 0) return; const s = load(); if (i) s.type = k[i]; else delete s.type; save(s);
   if (await say("저장했어요", "홈 화면 위젯은 아이폰이 정한 때에 바뀌어요(보통 몇 분).", ["미리 보기"]) === 0) await show(s, "종합");
 }
 /** 앱 안의 미리보기는 늘 정사각형이라 모양도 일반 대형으로 맞춘다 */
-const show = (st, k) => widget(Object.assign({}, st, { long: false }), k, "large").presentLarge();
+const show = async (st, k) => (k === "브리핑" ? weekly(Object.assign({}, st, { long: false }), await issue(), "large", 1) : widget(Object.assign({}, st, { long: false }), k, "large")).presentLarge();
 async function shape(st) {
   if (st.long != null || st.sized || !/^large/.test(st.seen || "")) return;
   const i = await say("큰 위젯 크기를 골라 주세요", "아이폰이 정확한 크기를 알려 주지 않아요. 한 번만 물어봐요.", BIG.slice(1));
@@ -453,13 +569,13 @@ async function shape(st) {
 async function app() {
   const q = args.queryParameters || {}; if (!q.go || q.go === "get") await shape(load()); const st = load();
   if (q.go === "get" || (!q.go && !st.snap)) { if (!st.snap && !q.go && await say("지금이니? 위젯", "처음 한 번 자료를 받아요. 10초쯤 걸려요.", ["자료 받기"]) < 0) return; return void await get(true); }
-  if (q.go) { await Promise.all([site(q.go, q.tk), refresh(false)]); return; }
-  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 가운데 하나를 적으세요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기", "종합 위젯 글씨 고르기"]));
-  if (i >= 0 && i < k.length) await show(await refresh(false), k[i]); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st); else if (i === k.length + 4) await letters(st);
+  if (q.go) { await Promise.all([site(q.go, q.tk), q.go === "weekly" ? issue() : refresh(false)]); return; }
+  const k = Object.keys(KINDS), i = await say("지금이니? 위젯 " + VERSION, "홈 화면에 붙인 뒤 Parameter 칸에 신호 · 경제 · 실적 · 종합 · 브리핑 가운데 하나를 적으세요.\n세로로 긴 위젯은 브리핑 2 · 브리핑 3도 있어요.", k.map(x => KINDS[x][1] + " 미리보기").concat(["자료 새로 받기", "사이트 열기", "새 버전 확인", "큰 위젯 크기 고르기", "종합 · 브리핑 글씨 고르기"]));
+  if (i >= 0 && i < k.length) await show(k[i] === "브리핑" ? st : await refresh(false), k[i]); else if (i === k.length) await get(true); else if (i === k.length + 1) await site("home"); else if (i === k.length + 2) await update(); else if (i === k.length + 3) await fit(st); else if (i === k.length + 4) await letters(st);
 }
 if (config.runsInWidget) {
-  const st = await refresh(false), f = config.widgetFamily || "long", z = Device.screenSize(), seen = (config.widgetFamily || "이름 없음") + " · " + Math.round(z.width) + "×" + Math.round(z.height);
+  const p = args.widgetParameter, wk = kind(p) === "브리핑", x = wk && await issue(), st = wk ? load() : await refresh(false), f = config.widgetFamily || "long", z = Device.screenSize(), seen = (config.widgetFamily || "이름 없음") + " · " + Math.round(z.width) + "×" + Math.round(z.height);
   if (!/^(small|medium|accessory)/.test(f) && st.seen !== seen) { st.seen = seen; save(st); }
-  Script.setWidget(widget(st, kind(args.widgetParameter), f));
+  Script.setWidget(wk ? weekly(st, x, f, leaf(p)) : widget(st, kind(p), f));
 } else await app();
 Script.complete();
