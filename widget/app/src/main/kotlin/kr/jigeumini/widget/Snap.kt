@@ -35,6 +35,9 @@ class Earn(val t: String, val name: String, val day: LocalDate, val time: String
 class Cal(val ok: Boolean, val list: List<Earn>)
 class Robots(val from: String?, val year: Int, val list: List<Robot>, val qLive: Double?, val qBack: Double?, val old: Boolean)
 
+/** 신호가 켜지고 5거래일 뒤 오른 비율(%) — 사이트 도움말과 같은 과거 기록. s = 황금 · 기회 · 정밀 · 매수 순서, n = 종목 수 */
+class Hits(val n: Int, val s: List<Double?>)
+
 /** 마지막으로 정상 수신한 사이트 값. 여기서 계산하는 것은 없다 — read.js가 옮겨 적은 그대로다. */
 class Snap(j: JSONObject) {
   val gen: String = j.optString("gen")
@@ -64,6 +67,10 @@ class Snap(j: JSONObject) {
     Eco(e.str("d"), e.str("rg"), e.str("rt"), e.strs("h"), e.str("p"), ob("up"), ob("dn"), e.optJSONArray("g")?.objs().orEmpty().map { Gauge(it.getString("n"), it.num("v")?.toInt(), it.str("s"), it.str("c"), it.str("d")) },
       e.optJSONArray("f")?.objs().orEmpty().map { Triple(it.getString("n"), it.optString("v"), it.str("s")) }, w?.str("d"), news("g"), news("m"), j.optBoolean("ecoOld"))
   }
+
+  /** 나라별 적중률. 못 받았으면 null — 추정해 채우지 않는다 */
+  private val hr = j.optJSONObject("hr")
+  fun hits(land: String): Hits? = hr?.optJSONObject(land)?.let { a -> a.optJSONArray("s")?.let { s -> Hits(a.optInt("n"), (0 until s.length()).map { i -> s.optJSONArray(i)?.let { if (it.isNull(0)) null else it.optDouble(0) } }) } }?.takeIf { it.s.size == 4 && it.s.any { v -> v != null } }
 
   private fun themes(j: JSONObject, k: String): List<Theme> { val a = j.optJSONObject("th")?.optJSONArray(k) ?: return emptyList(); return (0 until a.length()).map { a.getJSONArray(it) }.map { Theme(it.getString(0), it.getString(1)) } }
 }

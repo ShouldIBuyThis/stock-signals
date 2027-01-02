@@ -24,6 +24,9 @@
     if (!ready()) { if (n++ < 200) setTimeout(w, 200); return; }
     if (go === "stock") { gotoStock(tk, "overall"); return to(['.stock[data-tk="' + CSS.escape(tk) + '"]'], false, true); }
     if (go === "robot") { tab("help"); return to(['details[data-hx="robot"]'], true); }
+    if (go === "hit") {   /* 도움말 → 개별주 적중률. 위젯에서 보던 나라로 연다 */
+      if (typeof setHitLand === "function") setHitLand(tk); tab("help"); return to(['details[data-hx="B"]'], true);
+    }
     if (go === "econ") { tab("econ"); return to([".oe-brief", "#ecTab"]); }
     if (go === "weekly") {   /* 그 주의 브리핑을 바로 연다. 아직 그 호가 없으면 첫 화면의 주간 브리핑 자리로 */
       tab("theme"); var z = 0;

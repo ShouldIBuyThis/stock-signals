@@ -59,9 +59,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     x.setTextColor(getColor(if (!s.busy && (s.old || s.snap == null && s.failed)) R.color.cau else R.color.ink))
     y.text = listOfNotNull(s.snap?.let { "사이트 자료 ${Clock.data(it.gen)}" }, if (s.okAt > 0) "마지막 정상 확인 ${Clock.at(s.okAt)}" else null, if (s.failed) "실패 ${Clock.at(s.failAt)} · ${Store.sp(this).getString("why", "")}" else null).joinToString("\n")
     y.visibility = if (y.text.isEmpty()) View.GONE else View.VISIBLE
-    val l = requireViewById<LinearLayout>(R.id.mine); l.removeAllViews(); val w = Draw.placed(this).filter { !one(it.first) }; requireViewById<View>(R.id.mine_box).visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
+    val l = requireViewById<LinearLayout>(R.id.mine); l.removeAllViews(); val w = Draw.placed(this).filter { !one(it.first) || it.first == W1::class.java }; requireViewById<View>(R.id.mine_box).visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
     val seen = HashMap<Class<*>, Int>()
-    w.forEach { (k, id) -> val n = (seen[k] ?: 0) + 1; seen[k] = n; val list = Store.list(this, id); fun set(on: Boolean) { Store.list(this, id, on); Draw.one(this, AppWidgetManager.getInstance(this), id) }
+    w.forEach { (k, id) -> val n = (seen[k] ?: 0) + 1; seen[k] = n; if (k == W1::class.java) { val kr = Store.land(this, id) == "kr"; fun pick(v: String) { Store.land(this, id, v); Draw.one(this, AppWidgetManager.getInstance(this), id) }
+        return@forEach line(l, NAME[k]!! + if (n > 1) " · $n" else "", "적중률을 보여 줄 나라", (if (kr) "" else "✓ ") + "미국" to { pick("us") }, (if (kr) "✓ " else "") + "한국" to { pick("kr") }) }
+      val list = Store.list(this, id); fun set(on: Boolean) { Store.list(this, id, on); Draw.one(this, AppWidgetManager.getInstance(this), id) }
       line(l, NAME[k]!! + if (n > 1) " · $n" else "", "", (if (list) "" else "✓ ") + base(k) to { set(false) }, (if (list) "✓ " else "") + "리스트형" to { set(true) }) }
   }
   private fun line(to: LinearLayout, name: String, sub: String, a: Pair<String, () -> Unit>, b: Pair<String, () -> Unit>?) {

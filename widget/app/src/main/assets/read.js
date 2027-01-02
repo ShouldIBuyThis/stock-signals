@@ -101,13 +101,19 @@
       var e = s.earnings, kr = e.market === "KR"; return { t: s.ticker, n: s.name || s.ticker, d: e.date, w: kr ? "" : e.timing === "BMO" || e.timing === "AMC" ? e.timing : "", kr: kr, s: kr && e.estimated === false, h: !!s.earnings_hold };
     }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.kr - b.kr || (a.t < b.t ? -1 : 1); }) };
   }
+  /* 국가별 과거 적중률 — 사이트 도움말과 같은 자료(매주 다시 계산). 매수신호가 켜지고 5거래일 뒤 오른 비율과 건수를 나라별로 그대로 옮긴다 */
+  function hits() {
+    var H = typeof HR !== "undefined" && HR; if (!H) return null;
+    var f = function (l) { var c = H.c[l]; return { n: c.n, s: KO.map(function (k) { var x = c.s[k]["5"]; return [num(x[1]), num(x[0])]; }) }; };
+    return { d: H.made.slice(0, 10), us: f("us"), kr: f("kr") };
+  }
   function read() {
     var M = window.__muKit, A = allStocks(), LV = { strong: "강세", neutral: "중립", caution: "주의", weak: "약세" };
     var S = signals(M, A), bs = tx(q(".mu-bs")), kr = A.filter(function (s) { return /\.K[SQ]$/.test(s.ticker) && s.market_level; })[0];
     var o = { ok: 1, v: 1, gen: state.data.generated_at || null, n: S.n, st: S.st, fx: rate(A),
       base: { us: (/미장 ([\d.]+)/.exec(bs) || [])[1] || null, kr: (/국장 ([\d.]+)/.exec(bs) || [])[1] || null },
       rg: { us: LV[(state.data.market || {}).level] || null, kr: LV[kr && kr.market_level] || null },
-      say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, cal: soft(function () { return cal(A); }), ai: soft(function () { return ai(M); }), rb: null };
+      say: M.MU.eco ? tx(q(".mu-mk .mu-mid")) || null : null, th: soft(themes) || {}, cal: soft(function () { return cal(A); }), ai: soft(function () { return ai(M); }), hr: soft(hits), rb: null };
     return Promise.all([json("backtest/robot-log.json", true).catch(function () { return null; }), json("backtest/robot-forward.json").catch(function () { return null; }), econ().catch(function () { return null; })])
       .then(function (r) { o.rb = soft(function () { return robots(r[0], r[1]); }); if (window.__jgEco) o.eco = r[2]; o.ms = Date.now() - t0; end(o); });
   }
@@ -118,7 +124,7 @@
     var on = false, late = Date.now() - t0;
     try { on = typeof state !== "undefined" && state.data && allStocks().length > 0 && window.__muKit && !!q(".mu-big"); } catch (e) {}
     if (on) {
-      var full = false; try { full = !!(window.__muKit.MU.eco && q(".mu-mk .mu-mid") && q(".tfx-hc") && TICKER_BT && SIGNAL_BT && !(typeof FX_ST === "string" && FX_ST === "wait")); } catch (e) {}
+      var full = false; try { full = !!(window.__muKit.MU.eco && q(".mu-mk .mu-mid") && q(".tfx-hc") && TICKER_BT && SIGNAL_BT && !(typeof FX_ST === "string" && FX_ST === "wait") && (typeof HR === "undefined" || HR || late > 9000)); } catch (e) {}
       var now = qa(".mu-c3,.mu-list,.mu-big,.mu-mk .mu-mid,.tfx-hc").map(tx).join("|"); same = now === sig ? same + 1 : 0; sig = now;
       if (same >= 6 && (full || late > 20000)) {   /* 신호는 반드시, 나머지 자료는 20초까지 기다린다 */
         try { read().catch(function (e) { end({ ok: 0, e: String(e && e.message || e) }); }); } catch (e) { end({ ok: 0, e: String(e && e.message || e) }); }

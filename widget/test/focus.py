@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""한 가지에 집중하는 위젯 셋(신호 · 옵션·경제 · 실적 캘린더).  python3 focus.py <저장소> <시험판.apk> <결과 폴더> [--part=1|2]
-  1 = 신호 · 옵션·경제   2 = 실적 캘린더 · 앱에서 붙이기.  크기마다 글자가 눌리지 않는지, 값이 저장된 것과 같은지, 목록을 끝까지 밀면 모두 나오는지, 눌렀을 때 맞는 곳으로 가는지 본다."""
+"""한 가지에 집중하는 위젯 셋(신호 · 옵션·경제 · 실적 캘린더).  python3 focus.py <저장소> <시험판.apk> <결과 폴더> [--part=1|2|3]
+  1 = 신호 · 옵션·경제   2 = 실적 캘린더 · 앱에서 붙이기   3 = 나라별 적중률 칸.  크기마다 글자가 눌리지 않는지, 값이 저장된 것과 같은지, 목록을 끝까지 밀면 모두 나오는지, 눌렀을 때 맞는 곳으로 가는지 본다."""
 import copy, datetime as D, os, re, subprocess, sys, time
 PART = next((a[7:] for a in sys.argv if a.startswith('--part=')), '12')
 __file__ = __file__.replace('focus.py', 'full.py')   # full.py가 자기 자리에서 drive.py를 찾는다
@@ -218,6 +218,75 @@ if '1' in PART:
     go('sig-stock', lambda u: next((x for x in u if x['id'] == 'sn1'), None), [S['st'][0]['n']], '1,380,430,0', 90)
     go('sig-head', lambda u: next((x for x in u if x['id'] == 'big'), None), ['시그널 브리핑'], '1,380,430,0')
     go('eco-gauge', lambda u: next((x for x in u if x['id'] == 'gv'), None), ['오늘의 시장 브리핑', E['h'][0]], '3,380,520,0', 90)
+
+if '3' in PART:
+    # ── 나라별 적중률(신호 집중) — 처음은 미국, 위젯에서 한국으로 바꾸고, 사이트 자료와 같은 숫자인지
+    HJ = json.load(open(os.path.join(sys.argv[1], 'backtest/hit-rates.json'), encoding='utf8'))
+    rate = lambda l: [f"{HJ['c'][l]['s'][g]['5'][1]:.1f}%" for g in ORDER]
+    seen = lambda us=None: [x['t'] for x in (us or mine()) if x['id'] in ('v1', 'v2', 'v3', 'v4')]
+    chip = lambda l: next((x for x in mine() if x['id'] == ('hl_k' if l == 'kr' else 'hl_u')), None)
+    picked = lambda l: '보고 있어요' in ((chip(l) or {}).get('d') or '')
+    ok('적중률을 받음', [[a for a, _ in S['hr'][l]['s']] for l in ('us', 'kr')] == [[HJ['c'][l]['s'][g]['5'][1] for g in ORDER] for l in ('us', 'kr')], S.get('hr'))
+    for i, b in enumerate(['1,380,430,0', '1,336,430,0', '1,380,690,0', '1,300,380,0', '1,255,400,0']):
+        board(b)
+        us = flat(b)
+        ok(b + ' · 처음은 미국 기준', seen(us) == rate('us') and picked('us'), seen(us))
+        v = [u for u in us if u['id'] in ('v1', 'v2', 'v3', 'v4')]
+        ok(b + ' · 숫자끼리 겹치지 않음', all(m['b'][2] <= n['b'][0] for m, n in zip(v, v[1:])), [(u['t'], u['b'][0], u['b'][2]) for u in v])
+        ok(b + ' · 종목 목록도 보임', len(name(us)) >= 2, name(us))
+        shot(f'46-hit-{i + 1}')
+    for b in ('1,336,300,0', '1,300,200,0'):
+        board(b)
+        ok(b + ' · 낮은 위젯은 종목만(적중률 칸 없음)', not seen() and bool(name(mine())))
+    board('1,380,430,0')
+    wait(lambda: chip('kr'), 30)
+    tap(chip('kr'))
+    wait(lambda: seen() == rate('kr'), 20)
+    ok('한국을 누르면 한국 기준', seen() == rate('kr') and picked('kr') and not picked('us'), seen())
+    shot('46-hit-kr')
+    tap(again(ui()))
+    time.sleep(3)
+    wait(lambda: prefs().get('ok', 0) > prefs().get('busy', 0), 90)
+    time.sleep(2)
+    ok('새로 받아도 고른 나라가 남음', seen() == rate('kr') and picked('kr'), seen())
+    sh('cmd uimode night yes')
+    time.sleep(4)
+    flat('한국 기준 · 다크')
+    shot('46-hit-kr-dark')
+    sh('cmd uimode night no')
+    time.sleep(3)
+    sh(f'am start -W -n {PK}/kr.jigeumini.widget.MainActivity')
+    time.sleep(3)
+    for _ in range(6):
+        u = ui()
+        if find('적중률을 보여 줄 나라', u):
+            break
+        sh('input swipe 500 1500 500 700 400')
+        time.sleep(1)
+    ok('앱에서도 나라를 고를 수 있음', bool(find('적중률을 보여 줄 나라', u)) and bool(find('✓ 한국', u)))
+    shot('46-hit-app')
+    n = find('미국', u, exact=True)
+    ok('앱의 미국 단추', bool(n))
+    if n:
+        tap(n)
+        time.sleep(2)
+        ok('앱에서 미국을 고르면 표시가 바뀜', bool(find('✓ 미국', ui())))
+    sh('input keyevent 3')
+    time.sleep(2)
+    base = raw()
+    fake(base, lambda z: z.pop('hr'))
+    board('1,380,430,0')
+    time.sleep(2)
+    ok('적중률을 못 받았으면 칸이 없음(숫자를 만들지 않음)', not seen() and bool(name(mine())))
+    shot('46-hit-none')
+    put(base)
+    go('hit-us', lambda u: next((x for x in u if x['id'] == 'v1'), None), ['미국 110종목 기준', f"{HJ['c']['us']['n']}종목 기준"], '1,380,430,0', 90)
+    ok('펼친 화면으로 바뀜', fold(False))
+    board('1,650,480,0')
+    us = flat('적중률 · 펼침')
+    ok('펼친 화면도 미국 기준', seen(us) == rate('us'), seen(us))
+    shot('46-hit-open')
+    fold(True)
 
 if '2' in PART:
     C = S['cal']['l']

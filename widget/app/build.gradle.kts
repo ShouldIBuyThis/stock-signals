@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 android {
   namespace = "kr.jigeumini.widget"
   compileSdk = 37
-  defaultConfig { applicationId = "kr.jigeumini.widget"; minSdk = 31; targetSdk = 37; versionCode = (findProperty("vc") as String? ?: "10").toInt(); versionName = "1.4.0"; buildConfigField("String", "MIRROR", "\"\"") }
+  defaultConfig { applicationId = "kr.jigeumini.widget"; minSdk = 31; targetSdk = 37; versionCode = (findProperty("vc") as String? ?: "11").toInt(); versionName = "1.5.0"; buildConfigField("String", "MIRROR", "\"\"") }
   /* 주간 브리핑의 글과 그림 — 아이폰과 같은 파일을 쓴다 */
   sourceSets { getByName("main") { assets.srcDir("../brief") } }
   buildFeatures { buildConfig = true }

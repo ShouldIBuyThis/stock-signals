@@ -40,7 +40,7 @@ object Store {
     if (b != null) {
       if (b.optString("gen") > j.optString("gen")) { same(c); return }   // 중간 서버가 옛 사본을 준 경우
       fun keep(flag: String?, vararg k: String) { if (k.all { j.isNull(it) || (j.opt(it) as? JSONObject)?.length() == 0 }) { var hit = false; k.forEach { if (!b.isNull(it)) { j.put(it, b.get(it)); hit = true } }; if (hit && flag != null) j.put(flag, true) } }
-      keep("aiOld", "ai"); keep("rbOld", "rb"); keep(null, "say"); keep(null, "th"); if (eco) keep("ecoOld", "eco")
+      keep("aiOld", "ai"); keep("rbOld", "rb"); keep(null, "say"); keep(null, "th"); keep(null, "hr"); if (eco) keep("ecoOld", "eco")
     }
     val part = j.isNull("ai") || j.isNull("rb") || j.optBoolean("aiOld") || j.optBoolean("rbOld") || eco && (j.isNull("eco") || j.optBoolean("ecoOld"))
     val now = System.currentTimeMillis()
@@ -53,7 +53,10 @@ object Store {
   /** 실적 달력에서 고른 날짜(위젯마다) */
   fun day(c: Context, id: Int) = sp(c).getString("d$id", null)
   fun day(c: Context, id: Int, d: String?) = sp(c).edit().apply { if (d == null) remove("d$id") else putString("d$id", d) }.commit()
-  fun drop(c: Context, ids: IntArray) { val e = sp(c).edit(); ids.forEach { e.remove("l$it"); e.remove("d$it") }; e.apply() }
+  /** 신호 위젯이 보여 줄 적중률의 나라(위젯마다). 고르지 않았으면 미국 */
+  fun land(c: Context, id: Int) = if (sp(c).getString("h$id", null) == "kr") "kr" else "us"
+  fun land(c: Context, id: Int, v: String) = sp(c).edit().apply { if (v == "kr") putString("h$id", v) else remove("h$id") }.commit()
+  fun drop(c: Context, ids: IntArray) { val e = sp(c).edit(); ids.forEach { e.remove("l$it"); e.remove("d$it"); e.remove("h$it") }; e.apply() }
 }
 
 /** 나중에 정식 승인된 신호를 알림으로 보낼 때 쓸 자리. 지금은 아무 일도 하지 않고, 알림 권한도 요청하지 않는다. */
