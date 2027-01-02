@@ -5,7 +5,8 @@ need=set()
 for b in lj['bots']:
     for t in b.get('T') or []: need.add(t['t'])
     for d in b['days']:
-        for k,o in d['legs']:
+        for l in d['legs']:
+            o=l[1]
             if isinstance(o,dict) and o.get('t'): need.add(o['t'])
 need|={'QQQ','SPY','QLD','TQQQ','BULZ','UPRO','SOXL'}
 print('ms names',len(N),[n for n in N if not n.endswith(('.KS','.KQ')) and n in need][:60]); print('ms 없음',sorted(t for t in need if t not in N)[:80]); print({k:(type(v).__name__,getattr(v,'shape',None) or (len(v) if hasattr(v,'__len__') else v)) for k,v in D.items() if k!='E'}); print({k:{a:len(b) for a,b in v.items()} for k,v in D['I'].items()})
