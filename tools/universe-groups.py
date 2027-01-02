@@ -16,13 +16,15 @@ import main as M
 CAP = {"us": 10e9, "kr": 5e12}      # 이보다 작으면 중소형주 — 미국 100억 달러 · 한국 5조 원
 GROW = 15.0                          # 연 매출이 이만큼(%) 넘게 늘었으면 성장주
 VOL = 4.0                            # 하루 등락의 표준편차가 이 이상(%)이면 고변동성
+FIN = {"금융", "은행·증권·보험"}                # 매출 증가율이 이자율에 좌우되는 금융주는 크기로만 나눈다
+OLDLEV = {"CURE": 3, "ETHU": 2, "RXL": 2}    # 관심종목에서 뺀 배수 상품
 START = "2024-02-21"                 # 분류 기준일 = 지금까지 3년 검증의 첫날(validation-3y.json). 그 뒤 상장한 종목은 첫 거래일
 
 
-def one(tk):
+def one(x):
     import yfinance as yf
-    kr, o = M.is_kr_ticker(tk), {"t": tk}
-    if tk in M.LEVERAGED:
+    tk, cat = x; kr, o = M.is_kr_ticker(tk), {"t": tk}
+    if tk in M.LEVERAGED or tk in OLDLEV:
         return dict(o, g="lev")
     T = yf.Ticker(tk)
     for k in range(3):
@@ -40,6 +42,8 @@ def one(tk):
         r = a.pct_change().dropna() * 100; o["vol"] = round(float(r.std()), 2); o["n"] = len(a)
         if o.get("cap"):
             o["cap0"] = o["cap"] * float(a.iloc[0]) / float(h.iloc[-1])      # 지금 시가총액을 그때 주가로 되돌린 어림값(주식 수 변화는 모름)
+    elif o.get("cap"):
+        o["cap0"] = o["cap"]                                                       # 막 상장해 일봉이 모자란 종목은 지금 시가총액
     if tk in M.NO_EARNINGS_TICKERS or o.get("qt") == "ETF":
         return dict(o, g="etf")
     for k in range(2):
@@ -54,15 +58,15 @@ def one(tk):
     if len(P) == 2:
         o["gr"] = round((P[1][1] / P[0][1] - 1) * 100, 1); o["gy"] = P[1][0]; o["late"] = len(A) < 2
     c = o.get("cap0")
-    o["g"] = None if not c else "small" if c < CAP["kr" if kr else "us"] else None if o.get("gr") is None else "grow" if o["gr"] >= GROW else "blue"
+    o["g"] = None if not c else "small" if c < CAP["kr" if kr else "us"] else "grow" if cat not in FIN and (o.get("gr") or 0) >= GROW else "blue"
     return o
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out"); ap.add_argument("--probe", action="store_true"); A = ap.parse_args()
-    watch = [t for g in M.WATCHLIST.values() for t in g]
+    watch = [(t, c) for c, g in M.WATCHLIST.items() for t in g] + [(t, "뺀 종목") for t in sorted(M.RETIRED_TICKERS)]
     old = json.load(open(A.out, encoding="utf-8")) if A.out and os.path.exists(A.out) else {"v": 1, "start": START, "cap": CAP, "grow": GROW, "vol": VOL, "t": {}}
-    todo = [t for t in watch if t not in old["t"]]
+    todo = [x for x in watch if x[0] not in old["t"]]
     with ThreadPoolExecutor(4) as ex:
         rows = list(ex.map(one, todo))
     for o in rows:
