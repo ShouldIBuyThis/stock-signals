@@ -58,7 +58,7 @@
   /* ── 이번 주 모의매매 — 실제 모의운영만. 과거 시험 사례는 아래 '매매' 칸에 따로 둔다 ── */
   function trades(I) {
     const R = I.brief.robot, w = G(I); if (!R || !R.from) return "";
-    return `<h4 class="wr-h4">이번 주 모의매매<em class="wr-b">실제 모의운영</em></h4>${wrap(`<div class="wv-bt">${[["익절", R.w, "up"], ["손절", R.l, "dn"], ["종료된 거래", R.n, ""]].map(([a, v, c]) => `<div><small>${a}</small><b class="${v ? c : ""}">${v}<i>건</i></b></div>`).join("")}</div>`)}${talk(I, (w.bot || []).slice(0, 1), "pl")}`;
+    return `<h4 class="wr-h4">이번 주 모의매매<em class="wr-b">실제 모의운영</em></h4>${wrap(`<div class="wv-bt">${[["이익 매도", R.w, "up"], ["손실 매도", R.l, "dn"], ["종료된 거래", R.n, ""]].map(([a, v, c]) => `<div><small>${a}</small><b class="${v ? c : ""}">${v}<i>건</i></b></div>`).join("")}</div>${B_.byWhy(R) ? `<p class="wr-t">${B_.byWhy(R)}</p>` : ""}`)}${talk(I, (w.bot || []).slice(0, 1), "pl")}`;
   }
 
   /* ── 막대: 강세·약세를 한 눈금에. 점선은 시장(S&P500·KODEX 200·나스닥100) ── */
@@ -142,7 +142,7 @@
   function bots(I, V, root) {
     const w = G(I), R = I.brief.robot, L = R && R.from ? R.robots.filter(r => ok(r.r)) : [], live = R && ((R.cases || []).length || (R.open || []).length), nm = r => `${r.no}. ${r.n}`;
     const g = L.length ? `<h4 class="wr-h4">모의매매 로봇 수익률<em class="wr-b">실제 모의운영</em><small>${day(R.from)}~${day(R.to)}</small></h4>${wrap(bars(L.map(r => ({ n: nm(r), r: r.r })), R.qqq, "나스닥100"))}${say(I, w.bot, "bot")}${live ? B_.robotBox(I, V, root) : foldX(V, "rb", "로봇별 기록", "수익률 · 거래 · 관망 이유", () => `<div class="wv-rb">${B_.robotBox(I, V, root)}</div>`)}` : B_.robotBox(I, V, root) + say(I, w.bot, "bot");
-    return `<div class="wb-g2"><div>${g}</div><div>${wrap(B_.labBox(I, V, root))}</div></div>${B_.mine()}`;
+    return `<div class="wb-g2"><div>${g}${window.WA ? window.WA.box(I, V) : ""}</div><div>${wrap(B_.labBox(I, V, root))}</div></div>${B_.mine()}`;
   }
   function caseTxt(I, k) {                                                  /* 연구 사례 차트 아래 해설 — labBox가 부른다 */
     const C = on(I) && G(I).cases; if (!C) return ""; return say(I, (C[k] || []).concat(["up", "dn", "stop"].includes(k) ? C.sum || [] : []));
@@ -208,7 +208,7 @@
       MK.forEach(([m, n]) => { const c = w.themes[m].up[0], d = w.themes[m].down[0], f = k => { const z = k && k.s.find(a => a.k === "said" || a.k === "near"); return z ? `${shortN(k.n)}: ${z.s}` : ""; }, L = [f(c), f(d)].filter(Boolean); if (L.length) { y += 50; para(`**${n}** ` + L.join(" "), pad, iw, 28, 43); y -= 30; } }); y += 42;
       head("많이 오른 종목과 많이 내린 종목", "최근 20거래일 · 회색 칸이 이번 주"); { const cw = (iw - 48) / 2, O = MK.flatMap(([m, n], j) => [w.stocks[m].up[0], w.stocks[m].down[0]].map((c, i) => [c, m, n, i, j])).filter(q => q[0] && (q[0].b || []).length > 7); O.forEach(([c, m, n, i, j]) => { const r = x0.stocks[m].up.concat(x0.stocks[m].down).find(z => z.t === c.t) || {}, ox = pad + i * (cw + 48), oy = y + 20 + j * 270; T(`${n} ${r.n || c.t}`, ox, oy + 26, 27, 700, C.ink); if (ok(r.r)) T(sg(r.r) + "%", ox + cw, oy + 26, 29, 800, hue(r.r), "right"); kd(c.b, ox, oy + 46, cw, 180, B.days[0].d); }); y += 20 + 270 * (O.some(q => q[4]) ? 2 : 1); }
       const A = w.ai; if (A && A.rows) { head("AI 관찰 테마", (I.signal || {}).sig ? "공식 픽 있음" : "공식 픽 없음 · 점수는 상승 확률이 아니에요"); const g = H.geom(I, "ai", 5, iw / 2.1, null), gh = g.h * 2.1; if (x) { x.save(); x.translate(pad, y + 24); x.scale(2.1, 2.1); H.art(x, g, T, t2 => t2); x.restore(); } y += gh + 20; say(A.s); }
-      const R = B.robot; if (R && R.from) { head("이번 주 모의매매", "실제 모의운영"); y += 20; [["익절", R.w], ["손절", R.l], ["종료된 거래", R.n]].forEach(([a, v], i) => { const ox = pad + i * iw / 3; T(a, ox, y + 30, 26, 400, C.sub); T(v + "건", ox, y + 82, 44, 800, C.ink); }); y += 96; say((w.bot || []).slice(0, 1)); }
+      const R = B.robot; if (R && R.from) { head("이번 주 모의매매", "실제 모의운영"); y += 20; [["이익 매도", R.w], ["손실 매도", R.l], ["종료된 거래", R.n]].forEach(([a, v], i) => { const ox = pad + i * iw / 3; T(a, ox, y + 30, 26, 400, C.sub); T(v + "건", ox, y + 82, 44, 800, C.ink); }); y += 96; if (B_.byWhy(R)) { para(B_.byWhy(R), pad, iw, 26, 40, C.sub); } say((w.bot || []).slice(0, 1)); const au = window.WA && window.WA.line(I); if (au) { y += 8; para(au, pad, iw, 28, 43); } }
       const N = w.next || {}; if (N.good || N.bad) { head("다음 주", N.q ? "나스닥100 최근 20거래일 · 회색 선은 20일 평균" : ""); if (N.q) { const ax = W - pad - 170, c = N.q.b[N.q.b.length - 1][4], m = N.q.m[N.q.m.length - 1]; kd(N.q.b, pad, y + 20, iw - 190, 250, B.days[0].d, N.q.m); T(`${Math.round(c)}달러`, ax, y + 120, 32, 800, C.ink); T(`평균 ${Math.round(m)}달러`, ax, y + 162, 25, 400, C.sub); y += 290; } y += 34; [["기대 요인", N.good], ["위험 요소", N.bad]].forEach(([a, s]) => { if (s) { para(`**${a}** ${s}`, pad, iw, 28, 43); y += 12; } }); (N.watch || []).filter(r => !/^미국 .+ · 한국 /.test(r.h)).slice(0, 3).forEach(r => { para(`**${r.h}**`, pad, iw, 28, 43); }); }
       const S = w.src || [], o = [...new Set(w.lead.flatMap(z => z.q || []))].map(i => S[i]).filter(Boolean).map(s => `${s.s} ${mdS(s.d)}`); y += 20; if (x) { x.fillStyle = C.line; x.fillRect(pad, y - 20, iw, 2); } y += 24; if (o.length) para("해설 근거 " + [...new Set(o)].join(", "), pad, iw, 23, 35, C.sub); para("관찰용 자료예요. 매수 신호나 수익을 보장하는 자료가 아니에요.", pad, iw, 23, 35, C.sub);
       return y + 30;

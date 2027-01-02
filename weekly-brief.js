@@ -140,21 +140,24 @@
   }
   /* ── 손절 이후 — 발행본은 그대로 두고 stops.json에서 이어 센 값(판 값 대비 종가) ── */
   const STP = () => (window.WR && window.WR.ST.stp) || {};
-  function afterBox(A, B) {
+  function afterBox(A, B, bot) {
     if (!A || !A.n) return "";
     const say = A.back ? K(`${A.back}거래일째에 산 값을 되찾았어요`, `Back at the buy price on day ${A.back}`) : A.n >= 20 ? K("20거래일 안에 산 값을 되찾지 못했어요", "Never back at the buy price in 20 days") : K("아직 산 값을 되찾지 못했어요", "Not back at the buy price yet"), s = B && B.n ? [["up", B.up, K("반등", "Up")], ["eq", B.eq, K("비슷", "Flat")], ["dn", B.dn, K("더 하락", "Down")]] : [];
-    return `<div class="wb-af"><p><b>${K("손절 이후", "After the stop")} <small>${K("판 값 대비 종가 · 거래일 기준", "close vs. sale price, trading days")}</small></b></p><ul>${[1, 3, 5, 10, 20].map(n => `<li><small>${K(`${n}일`, `Day ${n}`)}</small><b>${ok(A.r[n]) ? pct(A.r[n]) : `<i>${K(`${n - A.n}일 남음`, `in ${n - A.n}d`)}</i>`}</b></li>`).join("")}</ul><p class="wb-aq">${say}</p>
+    return `<div class="wb-af"><p><b>${bot ? K("매도 이후", "After the sale") : K("손절 이후", "After the stop")} <small>${K("판 값 대비 종가 · 거래일 기준", "close vs. sale price, trading days")}</small></b></p><ul>${[1, 3, 5, 10, 20].map(n => `<li><small>${K(`${n}일`, `Day ${n}`)}</small><b>${ok(A.r[n]) ? pct(A.r[n]) : `<i>${K(`${n - A.n}일 남음`, `in ${n - A.n}d`)}</i>`}</b></li>`).join("")}</ul><p class="wb-aq">${say}</p>
       ${s.length ? `<p class="wb-at"><b>${K(`손절 ${B.n}건의 ${B.h}거래일 뒤`, `${B.n} stops, ${B.h} days later`)}</b><small>${K(`±${B.cut}% 기준`, `±${B.cut}% cut`)}</small></p><div class="wb-ab" aria-hidden="true">${s.map(([k, v]) => v ? `<i class="k-${k}" style="flex:${v}"></i>` : "").join("")}</div><p class="wb-al">${s.map(([k, v, n]) => `<span><i class="k-${k}"></i>${n} <b>${v}</b></span>`).join("")}</p>` : ""}</div>`;
   }
   /* ── 모의매매 로봇(실제 전진 기록) ── */
+  /* 판 까닭 — 이 로봇들은 손절 주문을 걸지 않는다. 손실로 끝나도 기간 만료·추세 이탈로 판 것은 그대로 적는다 */
+  const WHY = { 익절: ["익절", "Target hit"], 기한: ["기간 만료 매도", "Time limit"], "50일선 아래": ["추세 이탈 매도", "Trend exit"] }, whyN = (w, win) => WHY[w] ? K(...WHY[w]) : win ? K("이익 매도", "Gain") : K("손실 매도", "Loss");
+  const byWhy = R => R.by ? Object.keys(WHY).filter(k => R.by[k]).map(k => K(`${WHY[k][0]} ${R.by[k]}건`, `${WHY[k][1]} ${R.by[k]}`)).join(" · ") : "";
   function robotCase(I, V, t, w) {
     const id = t.no + t.k + t.d, on = V.open.cs === id, live = !t.x, win = !live && t.r > 0, to = t.x || I.brief.robot.to, A = !live && !win && (STP().bot || {})[`${t.no}|${t.k}|${t.d}`], tb = A ? t.b.concat(A.add || []) : t.b;
-    return `<li class="wb-case"><p class="h"><em class="wb-g ${live ? "q" : win ? "w" : "l"}">${live ? K("진행 중", "Open") : win ? K("익절", "Win") : K("손절", "Loss")}</em><b>${nameT(t.k)}</b><span class="r">${pct(t.r)}</span></p>
+    return `<li class="wb-case"><p class="h"><em class="wb-g ${live ? "q" : win ? "w" : "l"}">${live ? K("진행 중", "Open") : whyN(t.why, win)}</em><b>${nameT(t.k)}</b><span class="r">${pct(t.r)}</span></p>
       ${candle(tb, [{ n: K("산 값", "Buy"), v: t.p, c: "b" }].concat(live ? [] : [{ n: K("판 값", "Sell"), v: t.xp, c: win ? "s" : "o" }]), [{ d: t.d, k: "b", px: t.p }].concat(live ? [] : [{ d: t.x, k: win ? "s" : "o", px: t.xp }]), w, A ? 180 : 150, !isKr(t.k), A && A.d)}
-      <p class="wb-cp"><span><small>${K(`${day(t.d)} 산 값`, `Buy ${day(t.d)}`)}</small><b>${money(t.p, t.k)}</b></span><span><small>${live ? K("지금까지", "So far") : K(`${day(t.x)} 판 값`, `Sell ${day(t.x)}`)}</small><b>${live ? pct(t.r) : money(t.xp, t.k)}</b></span><span><small>${K("보유", "Held")}</small><b>${K(`${t.h}거래일`, `${t.h} days`)}</b></span></p>${afterBox(A)}
+      <p class="wb-cp"><span><small>${K(`${day(t.d)} 산 값`, `Buy ${day(t.d)}`)}</small><b>${money(t.p, t.k)}</b></span><span><small>${live ? K("지금까지", "So far") : K(`${day(t.x)} 판 값`, `Sell ${day(t.x)}`)}</small><b>${live ? pct(t.r) : money(t.xp, t.k)}</b></span><span><small>${K("보유", "Held")}</small><b>${K(`${t.h}거래일`, `${t.h} days`)}</b></span></p>${afterBox(A, null, 1)}
       <button type="button" class="wb-more" data-wr="case:${esc(id)}" aria-expanded="${on}">${K(esc(t.g[0]), esc(t.g[1]))}${t.s ? ` · ${K(`${day(t.s)} 발생`, day(t.s))}` : ""}</button>${on ? `<dl class="wb-dl">${dd(K("로봇", "Robot"), `<span>${esc(rob(t.rn, t.no))}</span>`)}
       ${t.buy && !EN() ? dd("판단 근거", `${esc(t.buy)}<small class="b">파는 규칙 · ${esc(t.sell || "")}</small>`) : ""}
-      ${dd(K("산 값", "Bought"), money(t.p, t.k, t.d))}${live ? "" : dd(K("판 값", "Sold"), `${money(t.xp, t.k, t.x)}${t.why && !EN() ? ` <small>${esc(t.why)}</small>` : ""}`)}
+      ${dd(K("산 값", "Bought"), money(t.p, t.k, t.d))}${live ? "" : dd(K("판 값", "Sold"), `${money(t.xp, t.k, t.x)}${t.why ? ` <small>${whyN(t.why, win)}</small>` : ""}`)}
       ${dd(K("수량·투자금", "Size"), ok(t.a) ? `${num(t.q, 2)}${K("주", " sh")} · ${money(t.a, t.k, t.d, 0)}` : "—")}
       ${live ? "" : dd(K("손익", "Result"), `${plus(t.pl, t.k, t.x)}<small class="b">${K(`비용 빼기 전 ${sg(t.gr)}% · 뺀 뒤 ${sg(t.r)}%`, `before costs ${sg(t.gr)}% · after ${sg(t.r)}%`)}</small>`)}${during(I, t.d, to)}</dl>` : ""}</li>`;
   }
@@ -167,7 +170,7 @@
     const WX = window.WX, tb = `<table class="wr-pt t wb-rt"><thead><tr><th>${K("로봇", "Robot")}</th><th>${K("수익률", "Return")}</th><th>${K("거래", "Trades")}</th></tr></thead><tbody>${R.robots.map(r => { const y = !r.t && WX ? WX.idle(I, r.no) : ""; return `<tr><th scope="row"><span>${esc(rob(r.n, r.no))}</span>${y ? `<small>${y}</small>` : ""}</th><td>${pct(r.r)}</td><td>${K(`${r.t}건`, r.t)}</td></tr>`; }).join("")}</tbody></table>`;
     return `${hd}${kpi([[K("평균 수익률", "Avg return"), pct(av), ""], [K("나스닥100", "Nasdaq 100"), pct(R.qqq), ""], [K("끝난 거래", "Closed"), K(`${R.n}건`, R.n), ""], [K("승률", "Win rate"), rate(R.w), R.n ? K(`손실률 ${rate(R.l)}`, `losses ${rate(R.l)}`) : ""], [K("보유 중", "Open"), K(`${R.no}건`, R.no), ""]])}
       ${R.n || R.no ? "" : `<p class="wr-p1 wb-e">${K("매수 조건이 나온 로봇이 없어 모두 관망했어요.", "No robot saw its buy condition, so all of them waited.")}</p>`}${tb}
-      ${R.cases.length || R.open.length ? `<ul class="wb-cl">${R.cases.concat(R.open.slice(0, 2)).map(t => robotCase(I, V, t, w)).join("")}</ul>` : ""}
+      ${byWhy(R) ? `<p class="wr-t">${byWhy(R)}</p>` : ""}${R.cases.length || R.open.length ? `<ul class="wb-cl">${R.cases.concat(R.open.slice(0, 2)).map(t => robotCase(I, V, t, w)).join("")}</ul>` : ""}
       ${R.miss.length ? `<p class="wr-t wb-ms"><b>${K(`사지 못한 주문 ${R.nm}건`, `${R.nm} orders not bought`)}</b> ${R.miss.map(m => `${nameT(m.k)} <small>${day(m.d)}${EN() ? "" : " · " + esc(m.why)}</small>`).join(", ")}</p>` : ""}
       <p class="wr-t">${K(`로봇마다 1만 달러로 시작한 모의 계좌예요. 비용을 뺀 값이고 과거 시험 결과는 섞지 않았어요.`, `Each robot runs a $10,000 paper account, net of costs. No backtest results are mixed in.`)}</p>`;
   }
@@ -226,7 +229,7 @@
     cnnLoad(() => X.redraw(root));
     const inner = tab === "th" ? WX ? WX.themes(I, V) : "" : tab === "st" ? WX ? WX.stocks(I, V) : ""
       : tab === "day" ? `<div class="wb-g2"><div>${graph(I, V, root)}</div><div>${dayList(I, V)}${P.after(I)}</div></div><p class="wr-t wb-end">${K("뉴스와 지수는 같은 날 일을 나란히 적은 것이고, 원인이라는 뜻은 아니에요.", "News and prices are listed side by side. It does not mean one caused the other.")}</p>${foldX(V, "src", K("자료 출처와 기준", "Sources"), "", srcBox)}`
-      : tab === "bot" ? `<div class="wb-g2"><div>${robotBox(I, V, root)}</div><div>${labBox(I, V, root)}</div></div>${mine()}`
+      : tab === "bot" ? `<div class="wb-g2"><div>${robotBox(I, V, root)}${window.WA ? window.WA.box(I, V) : ""}</div><div>${labBox(I, V, root)}</div></div>${mine()}`
         : `<div class="wr-g"><div>${P.topBox(I, V)}${trackMini(I)}</div><div>${crossTop(I)}${leadBox(I, V)}${nextBox(I)}</div></div>${P.rankBox(I, V, root)}<div class="wr-fs">${foldX(V, "sm", K("이번 주 요약", "This week in short"), K(`${(I.summary || []).length}가지`, `${(I.summary || []).length} points`), () => P.sumBox(I, V, true))}${(I.compare || []).length ? foldX(V, "cmp", K("핵심 테마 비교", "Key themes compared"), K("왜 뽑혔는지", "why they stand out"), () => P.cmpBox(I)) : ""}${P.folds(I, V)}</div>`;
     const t = has && WX.say(I, wkP(B.week, "KOSPI"), wkP(B.week, "SPY")), lv = LVN[m.level], same = m.prev && m.prev === m.level;
     return `<p class="wr-hd"><b>${esc(P.lab(I.label))}</b> · ${day(B.days[0].d)}~${day(B.days[4].d)}${P.hdTag(I)}</p><h3 class="wr-hl${t && t[1] ? " two" : ""}">${t ? `${esc(t[0])}${t[1] ? `<span>${EN() ? t[1] : esc(t[1])}</span>` : ""}` : esc(K(B.week.say.k, B.week.say.e))}</h3>${P.wait}${lv ? `<p class="wb-rg"><span>${K("시장 국면", "Regime")}</span><b>${K(m.ko || lv[0], lv[1])}</b>${m.prev ? `<small>${same ? K("지난주와 같음", "unchanged") : LVN[m.prev] ? K(`지난주 ${LVN[m.prev][0]}`, `was ${LVN[m.prev][1]}`) : ""}</small>` : ""}</p>` : ""}${topRow(I)}${tab === "next" ? "" : P.missBox(I)}
@@ -312,5 +315,5 @@
 @media (min-width:860px){#wrSec .wb-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;align-items:start}#wrSec .wb-m{grid-template-columns:repeat(2,minmax(0,1fr))}#wrSec .wb-tab{width:min(100%,460px)}}`;
     document.head.appendChild(s);
   }
-  window.WB = { body, act, lines, cnnOf, detail, _: { graph, mood4, robotBox, labBox, mine, leadBox, nextBox, crossTop, trackMini, srcBox, cnnLoad, wkP, weekPts, pct, sg, rd, cl, day, wd, dd, na, dead, wait, pxRow, evTxt, LVN, nlT, nlD } };
+  window.WB = { body, act, lines, cnnOf, detail, _: { graph, mood4, robotBox, byWhy, labBox, mine, leadBox, nextBox, crossTop, trackMini, srcBox, cnnLoad, wkP, weekPts, pct, sg, rd, cl, day, wd, dd, na, dead, wait, pxRow, evTxt, LVN, nlT, nlD } };
 })();

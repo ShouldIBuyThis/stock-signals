@@ -14,6 +14,8 @@ const ok = (t, c, x = '') => { n++; if (!c) bad++; if (!c || process.env.V) cons
   const base = `http://localhost:${srv.address().port}/index.html`, B = await PW[process.env.BROWSER || 'chromium'].launch();
   const open = async (w, o = {}) => {
     const c = await B.newContext({ viewport: { width: w, height: 844 }, colorScheme: o.dark ? 'dark' : 'light', hasTouch: w < 900 }), p = await c.newPage();
+    /* 토·일에 새 주간 브리핑이 나오면 첫 화면 알림이 '봤음' 기록(ss-wr-seen)을 남긴다 — 전체보기와 무관한 저장값이라 이미 본 상태로 시작한다(알림은 test-weekly-ui가 본다) */
+    await p.addInitScript(() => { try { localStorage.setItem('ss-wr-seen', 'wr-9999-12-31'); } catch (e) {} });
     p.er = []; p.full = 0; p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });
     await p.route('**/*', async r => {
       const u = r.request().url(), m = u.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^?]*)/);

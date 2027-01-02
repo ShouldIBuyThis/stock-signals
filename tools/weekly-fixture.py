@@ -31,8 +31,8 @@ def forward(J, C, mon, asof, trades=True):
         at[n(W[0])]["miss"] = {"4": [["MU", "다음 날 시가가 살 수 있는 가격보다 높음"]]}
         at[n(W[0])]["order"] = {"4": [{"side": "buy", "k": "AVGO", "g": "gold", "why": "시험"}]}
         at[n(W[1])]["buy"] = {"4": [{"k": "AVGO", "g": "gold", "a": 2000, "p": 50}]}
-        F["trades"] = [{"no": 4, "k": "NVDA", "g": "gold", "d": n(b0), "x": n(W[1]), "r": .0632, "why": "목표가", "p": 100, "xp": 106.5},
-                       {"no": 4, "k": "AMD", "g": "strong", "d": n(b0), "x": n(W[2]), "r": -.0418, "why": "손절가", "p": 200, "xp": 192}]
+        F["trades"] = [{"no": 4, "k": "NVDA", "g": "gold", "d": n(b0), "x": n(W[1]), "r": .0632, "why": "익절", "p": 100, "xp": 106.5},
+                       {"no": 4, "k": "AMD", "g": "strong", "d": n(b0), "x": n(W[2]), "r": -.0418, "why": "기한", "p": 200, "xp": 192}]
         F["acc"]["4"]["held"] = [{"k": "AVGO", "g": "gold", "d": n(W[1]), "p": 50, "a": 2000, "v": 2030}]
     return F
 
@@ -64,7 +64,7 @@ def make(root, sat, skip=(), late=(), trades=True, now=None):
     us = [d for d in sorted(C.S["us"]) if C.prv("us", C.prv("us", mon)) <= d < sat]
     asof = max(d for d in us if C.close("us", d) < now)
     S = signals(C, mon, sat)
-    put("tools/ar-forward-rules.json", {"robots": [{"no": 1, "name": "시험 로봇 하나", "buy": "강한다중", "sell": "시험"}, {"no": 4, "name": "시험 로봇 넷", "buy": "황금신호가 켜진 다음 날 시가", "sell": "목표가 또는 손절가"}]})
+    put("tools/ar-forward-rules.json", {"robots": [{"no": 1, "name": "시험 로봇 하나", "buy": "강한다중", "sell": "시험"}, {"no": 4, "name": "시험 로봇 넷", "buy": "황금신호가 켜진 다음 날 시가", "sell": "목표가에 닿거나 기한이 차면"}]})
     put("backtest/robot-forward.json", forward(J, C, mon, asof, trades))
     put("signals.json", S)
     for i, d in enumerate(us):
