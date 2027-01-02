@@ -106,11 +106,12 @@ function link(go, tk) { const u = URLScheme.forRunningScript(); return u + (u.in
 function row(box, h, w, go, tk) { const r = box.addStack(); r.layoutHorizontally(); r.centerAlignContent(); if (h || w) r.size = new Size(w || 0, h || 0); if (go) r.url = link(go, tk); return r; }
 function col(box, w, h, go) { const r = box.addStack(); r.layoutVertically(); if (h || w) r.size = new Size(w || 0, h || 0); if (go) r.url = link(go); return r; }
 function chip(box, w, h, k) { const b = box.addStack(); b.size = new Size(Math.max(w, 1), h); b.cornerRadius = Math.min(w, h) / 2; b.backgroundColor = C(k); b.addSpacer(); return b; }
-function meter(box, w, h, share, k) { const b = box.addStack(); b.layoutHorizontally(); b.size = new Size(w, h); b.cornerRadius = h / 2; b.backgroundColor = C("track"); const n = Math.round(w * Math.max(0, Math.min(1, share))); if (n > 0) chip(b, Math.max(n, h), h, k); b.addSpacer(); }
+/** 가로 막대. wide = 칸의 실제 폭에 맞춰 늘어난다(거의 가득 찬 막대는 늘어나는 여백이 밀어내므로 폭을 정한다) */
+function meter(box, w, h, share, k, wide) { const b = box.addStack(), n = Math.round(w * Math.max(0, Math.min(1, share))), m = n > 0 ? Math.max(n, h) : 0, e = wide && w - m > 9; b.layoutHorizontally(); b.size = new Size(e ? 0 : w, h); b.cornerRadius = h / 2; b.backgroundColor = C("track"); if (m) chip(b, m, h, k); if (e) b.addSpacer(); else if (w > m) b.addSpacer(w - m); }
 /** 둥근 카드 하나 */
 function tile(box, h, go, x = T ? T.px : 13, y = 0, k = "tile") { const c = col(box, 0, h, go); c.backgroundColor = C(k); c.cornerRadius = k === "tile" ? (T ? 19 : 16) : T ? 14 : 11; c.setPadding(y, x, y, x); return c; }
-/** 오른쪽 끝에 맞춘 글자 칸 */
-function end(box, h, w, s, z, k, b) { const c = row(box, h, w); c.addSpacer(); text(c, s, z, k, b); return c; }
+/** 오른쪽 끝에 맞춘 글자 칸. 늘어나는 여백(8포인트부터)을 두면 숫자가 줄어들 만큼 좁은 칸은 남는 만큼만 고정 여백을 둔다 */
+function end(box, h, w, s, z, k, b) { const c = row(box, h, w), n = len(s, z); n * .97 > w - 8 ? c.addSpacer(Math.max(0, w - n * 1.08)) : c.addSpacer(); text(c, s, z, k, b); return c; }
 /** 좁은 자리: 이름 뒤의 괄호 설명을 뺀다(다른 종목과 헷갈리면 그대로) */
 function nick(S, n, w, z) { const s = n.replace(/\([^)]{3,}\)$/, "").trim(); return len(n, z) <= w || !s || S.st.some(x => x.n !== n && x.n.startsWith(s)) ? n : s; }
 /** 이름 줄에 쓰는 짧은 이름 — 갤럭시와 같이 미국은 티커, 한국은 이름 */
@@ -138,6 +139,10 @@ function names(box, S, w, z, n, high) {
   for (const x of grades(S, w - k, z, n)) x.rows.forEach((s, i) => { const r = row(box, high, 0, "signals"), a = row(r, high, k); if (!i) text(a, x.g[1], z - .5, x.g[0], 7); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(); });
 }
 const two = n => String(n).padStart(2, "0");
+/** 종합 위젯과 주간 브리핑(1 · 2 · 3)이 같이 쓰는 한 장의 규격. 위젯 크기가 같으면 늘 같다: P 바깥 여백 · gap 카드 사이 · head 머리 칸 높이 · hx 머리 칸 안여백 · tx 카드 안여백(모두 포인트) */
+function frame(f, tall, y, H) { const s = f === "small", m = f === "medium"; return { P: 7, gap: s || m ? 5 : tall ? 6 : 4, head: s ? 56 : m ? (H < 138 ? 38 : 42) : (tall ? 70 : 56) + (y.big ? 7 : 0), hx: s ? 11 : y.px, tx: s ? 10 : m ? 11 : y.px }; }
+/** 폭이 정해진 좁은 칸의 한가운데에 글자 하나(날짜 · 요일). 늘어나는 여백은 아이폰이 양쪽에 8포인트씩 먼저 떼어 두 자리 숫자가 잘리므로, 글자 자리를 먼저 두고 남는 만큼만 고정 여백으로 채운다 */
+function spot(box, h, w, s, z, k, b) { const c = row(box, h, w), p = Math.max(0, Math.floor(w - len(s, z) * 1.12 - 1) / 2); if (p) c.addSpacer(p); const t = text(c, s, z, k, b); if (p) c.addSpacer(p); return [c, t]; }
 /** 자료 시각과 확인 시각 */
 function stamp(st, long) {
   const g = String(st.snap.gen || ""); if (g.length < 16) return st.fail ? "이전 자료" : "";
@@ -173,16 +178,17 @@ const phase = (E, old) => r => { if (old) text(r, "이전 자료", 11.5, "cau", 
 /** 낱말 사이에서만 줄을 나눈다(아이폰에 맡기면 낱말 중간이 잘린다). 모자라면 마지막 줄이 남은 글을 갖고 줄여 쓴다 */
 function wrap(s, z, w, n) { const a = String(s).split(" "), out = [""]; for (const x of a) { const i = out.length - 1, t = out[i] ? out[i] + " " + x : x; if (out[i] && out.length < n && len(t, z) > w) out.push(x); else out[i] = t; } return out; }
 /** 공포·탐욕·긴장도 네 칸: 이름(날짜) / 숫자와 가로 막대 / 상태. n = 한 줄에 놓는 칸 수 */
-function gauges(box, E, W, h, n, big = 16) {
+function gauges(box, E, W, h, n, big = 16, tight) {
+  const lo = tight ? 12.6 : hi(10.5), mid = tight ? Math.ceil(big * (T && T.big ? 1.12 : 1) * 12) / 10 : hi(big) - 1;   // tight = 낮은 칸: 줄 높이를 글자에 맞추고 위아래 여백을 카드에 남긴다
   const L = E.g.slice(0, 4), sp = n > 2 ? 9 : 12, cw = (W - sp * (n - 1)) / n;
-  const days = L.filter(g => g.d && g.d !== E.d), up = days.every(g => len(g.n, 10.5) + len(g.d, 9.5) + 4 <= cw);
+  const days = L.filter(g => g.d && g.d !== E.d), up = days.every(g => len(g.n, 10.5) + len(g.d, 9.5) + 9 <= cw);
   for (let k = 0; k < L.length; k += n) {
-    if (k) box.addSpacer(5); const r = row(box, h, 0, "econ");
-    L.slice(k, k + n).forEach((g, i) => { if (i) r.addSpacer(sp); const t = tone(g), old = g.c === "l", c = col(r, 0, h); c.addSpacer();
+    if (k) box.addSpacer(tight ? 3 : 5); const r = row(box, h, 0, "econ");
+    L.slice(k, k + n).forEach((g, i) => { if (i) r.addSpacer(sp); const t = tone(g), old = g.c === "l", c = col(r, 0, h); if (!tight) c.addSpacer();
       const late = g.d && g.d !== E.d ? g.d : "", fits = late && up;
-      const a = row(c, hi(10.5)); text(a, g.n, 10.5, "sub", 5); a.addSpacer(); if (fits) text(a, late, 9.5, "faint", 5);
-      const b = row(c, hi(big) - 1), m = cw - len(val(g), big) * 1.12 - 9; text(b, val(g), big, old ? "sub" : "ink", 7, .9); b.addSpacer(5); if (m > 8) meter(b, m, 5, (g.v || 0) / 100, t[1]); b.addSpacer();
-      const s = row(c, hi(10.5)); text(s, (g.s || "확인 필요") + (late && !fits ? " " + late : ""), 10.5, t[0], 6, .7); s.addSpacer(); c.addSpacer(); });
+      const a = row(c, lo); text(a, g.n, 10.5, "sub", 5); a.addSpacer(); if (fits) text(a, late, 9.5, "faint", 5);
+      const b = row(c, mid), m = cw - len(val(g), big) * 1.12 - 6; text(b, val(g), big, old ? "sub" : "ink", 7, .9); b.addSpacer(5); if (m > 8) meter(b, m, 5, (g.v || 0) / 100, t[1]);
+      const s = row(c, lo); text(s, (g.s || "확인 필요") + (late && !fits ? " " + late : ""), 10.5, t[0], 6, .7); s.addSpacer(); if (!tight) c.addSpacer(); });
   }
 }
 /** 관찰 이름이 여럿이면 첫 이름과 나머지 수. 사이트 카드는 이름을 둘만 적고 나머지는 이유 글의 '외 N개'로 알려주므로 그 수도 더한다 */
@@ -197,8 +203,8 @@ function watch(box, E, h, lines, why, k = "well", w = 120) {
   [["긍정적 관찰", E.up, "pos"], ["주의 관찰", E.dn, "cau"]].forEach((o, i) => { if (i) r.addSpacer(k === "well" ? 7 : 5); const c = tile(r, h, null, k === "well" ? (T ? T.px - 2 : 10) : 13, 0, k), a = o[1] && o[1].n || []; c.addSpacer();
     const x = row(c, hi(11)); text(x, o[0], 11, o[2], 7); x.addSpacer();
     if (!a.length) { const y = row(c, hi(12)); text(y, "지금은 없어요", 12, "sub"); y.addSpacer(); }
-    else if (lines > 1) a.slice(0, 2).forEach(s => { const y = row(c, hi(12.5)); text(y, s, 12.5, "ink", 6); y.addSpacer(); });
-    else { const y = row(c, hi(12.5)); text(y, firstOf(o[1]), 12.5, "ink", 6); y.addSpacer(); }
+    else if (lines > 1) a.slice(0, 2).forEach(s => { const y = row(c, hi(12.5)); text(y, s, 12.5, "ink", 6, w < 110 ? .6 : 0); y.addSpacer(); });
+    else { const y = row(c, hi(12.5)); text(y, firstOf(o[1]), 12.5, "ink", 6, w < 110 ? .6 : 0); y.addSpacer(); }
     if (why && o[1] && o[1].w) { c.addSpacer(1); wrap(o[1].w, 10.5, w, why).forEach(t => { const y = row(c, 13); text(y, t, 10.5, "faint", 4); y.addSpacer(); }); }
     c.addSpacer(); });
 }
@@ -209,23 +215,23 @@ function many(x, w, z) { const a = x.map(y => y[0] + " " + y[1].toFixed(1) + "�
 // ── 신호 집중
 function signals(w, st, B) {
   const S = st.snap, { W, H, f, R } = B, n = S.n;
-  if (f === "small") { smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), h = H - 61; t.addSpacer(); if (!n.all) { const r = row(t, 32), x = text(r, "지금 켜진 신호가 없어요", 11.5, "sub"); x.lineLimit = 2; r.addSpacer(); } else names(t, S, W - 20, 11.5, Math.floor((h - 8) / 14.5), 14.5); t.addSpacer(); return; }
+  if (f === "small") { smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), h = H - 61, q = Math.floor((h - 8) / 14.5); t.addSpacer(); if (!n.all) { const r = row(t, 32), x = text(r, "지금 켜진 신호가 없어요", 11.5, "sub"); x.lineLimit = 2; r.addSpacer(); } else names(t, S, W - 20, 11.5, q, Math.min(14.5, (h - 16) / q)); t.addSpacer(); return; }
   const used = f === "medium" ? mediumHero(w, st, B) : bigHero(w, st, B, B.tall); w.addSpacer(B.gap);
-  const t = tile(w, 0, "signals", 13); t.addSpacer(); const h = H - used - B.gap - 12;
+  const t = tile(w, 0, "signals", 13); t.addSpacer(); const h = H - used - B.gap - 16;
   if (!n.all) { const r = row(t, 20); r.addSpacer(); text(r, "지금 켜진 신호가 없어요", 13, "sub"); r.addSpacer(); } else list(t, S, R, h, f === "medium"); t.addSpacer();
 }
 function list(w, S, W, H, mid) {
   const half = (W - 16) / 2, order = G.flatMap(g => S.st.filter(s => s.k === g[0]).map(s => ({ s, g })));
-  const cell = (r, x, cw, price, h) => { const c = row(r, h, price ? 0 : cw, "stock", x.s.t); chip(c, 3, 12, x.g[3]); c.addSpacer(6); text(c, price && !x.s.w ? x.s.n : nick(S, x.s.n, price ? cw - 129 - len(x.s.p, 11.5) : cw - 60, 12.5), 12.5, "ink", 6); c.addSpacer(); if (price) { text(c, x.s.p, 11.5, "sub", 5); if (x.s.w) end(c, h, 60, x.s.w, 10.5, "faint", 5); c.addSpacer(6); } end(c, h, 50, pct(x.s.c), 12, dir(x.s.c), 6); };
-  const more = (r, k, cw, n, h) => { const c = row(r, h, cw, "signals"); text(c, "외 " + n + "종목", 11.5, k, 6); c.addSpacer(); };
+  const cell = (r, x, cw, price, h) => { const c = row(r, h, 0, "stock", x.s.t); chip(c, 3, 12, x.g[3]); c.addSpacer(6); text(c, price && !x.s.w ? x.s.n : nick(S, x.s.n, price ? cw - 129 - len(x.s.p, 11.5) : cw - 60, 12.5), 12.5, "ink", 6, cw < 125 ? .58 : 0); c.addSpacer(); if (price) { text(c, x.s.p, 11.5, "sub", 5); if (x.s.w) end(c, h, 60, x.s.w, 10.5, "faint", 5); c.addSpacer(6); } end(c, h, 50, pct(x.s.c), 12, dir(x.s.c), 6); };
+  const more = (r, k, n, h) => { const c = row(r, h, 0, "signals"); text(c, "외 " + n + "종목", 11.5, k, 6); c.addSpacer(); };
   if (mid) {
-    const rows = Math.max(1, Math.min(Math.ceil(order.length / 2), Math.floor(H / 17))), h = Math.min(21, Math.floor(H / rows)), fit = rows * 2, show = order.length > fit ? fit - 1 : order.length;
-    for (let i = 0; i < rows; i++) { const r = row(w, h); [i, i + rows].forEach((k, j) => { if (j) r.addSpacer(); if (k < show) cell(r, order[k], half, false, h); else if (k === show && order.length > show) more(r, "sub", half, order.length - show, h); else row(r, h, half).addSpacer(); }); }
+    const rows = Math.max(1, Math.min(Math.ceil(order.length / 2), Math.floor(H / 16))), h = Math.min(21, Math.floor(H / rows)), fit = rows * 2, show = order.length > fit ? fit - 1 : order.length;
+    for (let i = 0; i < rows; i++) { const r = row(w, h); [i, i + rows].forEach((k, j) => { if (j) r.addSpacer(16); if (k < show) cell(r, order[k], half, false, h); else if (k === show && order.length > show) more(r, "sub", order.length - show, h); else row(r, h).addSpacer(); }); }
     return;
   }
   /** 두 칸으로 나눌 때: 이름 아래에 가격과 원화를 작게 */
-  const pair = (r, x, cw, h) => { const c = row(r, h, cw, "stock", x.s.t), d = cw - 9; chip(c, 3, h - 7, x.g[3]); c.addSpacer(6); const v = col(c, d, h); v.addSpacer(); const a = row(v, 15, d); text(a, nick(S, x.s.n, d - 50, 12), 12, "ink", 6); a.addSpacer(); text(a, pct(x.s.c), 11.5, dir(x.s.c), 6); const b = row(v, 12, d); text(b, x.s.p + (x.s.w ? " · " + x.s.w : ""), 10, "sub", 5); b.addSpacer(); v.addSpacer(); };
-  const both = (r, a, b, h) => { pair(r, a, half, h); r.addSpacer(); if (b) pair(r, b, half, h); else row(r, h, half).addSpacer(); };
+  const pair = (r, x, cw, h) => { const c = row(r, h, 0, "stock", x.s.t), d = cw - 9; chip(c, 3, h - 7, x.g[3]); c.addSpacer(6); const v = col(c, 0, h); v.addSpacer(); const a = row(v, 15); text(a, nick(S, x.s.n, d - 50, 12), 12, "ink", 6); a.addSpacer(); text(a, pct(x.s.c), 11.5, dir(x.s.c), 6); const b = row(v, 12); text(b, x.s.p + (x.s.w ? " · " + x.s.w : ""), 10, "sub", 5); b.addSpacer(); v.addSpacer(); };
+  const both = (r, a, b, h) => { pair(r, a, half, h); r.addSpacer(16); if (b) pair(r, b, half, h); else row(r, h).addSpacer(); };
   const top = (x, h) => { const t = row(w, h, 0, "signals"); text(t, x.g[2], 11.5, x.g[0], 7); t.addSpacer(5); text(t, x.a.length, 11.5, "sub", 6); t.addSpacer(); };
   // 등급별로 묶어서. 자리가 되면 한 줄에 하나(가격까지), 모자라면 두 칸(이름 아래 가격), 더 모자라면 이름만, 그래도 모자라면 낮은 등급부터 '외 N'
   const g = G.map(x => ({ g: x, a: order.filter(o => o.g === x), m: 0 })).filter(x => x.a.length), low = H - 15, one = W < 270 || (order.length + g.length) * 20 <= low, wide = W >= 270, per = one ? 1 : 2;
@@ -238,7 +244,7 @@ function list(w, S, W, H, mid) {
   let free = rows - g.length; g.forEach(x => { const need = Math.ceil(x.a.length / per); x.m = Math.min(need, 1 + Math.max(0, free)); free -= x.m - 1; });
   if (!pairs && !flat) g.forEach(x => { top(x, hh);
     const fit = x.m * per, show = x.a.length > fit ? fit - 1 : x.a.length;
-    for (let i = 0; i < x.m; i++) { const r = row(w, hh); for (let j = 0; j < per; j++) { const k = i * per + j; if (j) r.addSpacer(); if (k < show) cell(r, x.a[k], one ? W : half, one, hh); else if (k === show && x.a.length > show) more(r, x.g[0], half, x.a.length - show, hh); else row(r, hh, half).addSpacer(); } } });
+    for (let i = 0; i < x.m; i++) { const r = row(w, hh); for (let j = 0; j < per; j++) { const k = i * per + j; if (j) r.addSpacer(16); if (k < show) cell(r, x.a[k], one ? W : half, one, hh); else if (k === show && x.a.length > show) more(r, x.g[0], x.a.length - show, hh); else row(r, hh).addSpacer(); } } });
   w.addSpacer(2); const b = S.base || {}, e = row(w, 13); text(e, "가격은 종가" + (b.us ? " · 미국 " + b.us : "") + (b.kr ? " · 한국 " + b.kr : "") + ((one || pairs || flat) && S.fx ? " · 환율 " + (S.fx.d ? S.fx.d.slice(5).replace("-", ".") : "미확인") : ""), 10, "faint"); e.addSpacer();
 }
 
@@ -255,7 +261,7 @@ function bigHero(w, st, B, rich, h = rich ? 74 : 60) {
 function economy(w, st, B) {
   const S = st.snap, E = S.eco, { W, H, f, R } = B, old = S.old && S.old.eco;
   if (!E) { const h = f === "small" ? smallHero(w, st, B, "옵션·경제") : 42; if (f !== "small") hero(w, st, { h, W: R, rows: [[20, title(st, "옵션·경제", 14, false, 20)]] }); w.addSpacer(B.gap); const t = tile(w, 0), r = row(t, 34), x = text(r, "옵션·경제 요약을 아직 받지 못했어요", 12, "sub"); x.lineLimit = 2; r.addSpacer(); return; }
-  if (f === "small") { hero(w, st, { h: 34, x: 11, W: W - 22, rows: [[16, title(st, "공포·탐욕", 12.5)]] }); w.addSpacer(5); const t = tile(w, 0, null, 11), h = (H - 39 - 8) / 4; t.addSpacer(); E.g.slice(0, 4).forEach(g => { const q = tone(g), r = row(t, h); text(r, g.n, 11.5, "sub", 5); r.addSpacer(); text(r, val(g), 15, g.c === "l" ? "sub" : "ink", 7); r.addSpacer(5); const k = row(r, h, 52); text(k, (g.s || "확인 필요") + (g.d && g.d !== E.d ? " " + g.d : ""), 10.5, q[0], 6, .7); k.addSpacer(); }); t.addSpacer(); return; }
+  if (f === "small") { hero(w, st, { h: 34, x: 11, W: W - 22, rows: [[16, title(st, "공포·탐욕", 12.5)]] }); w.addSpacer(5); const nar = W < 130, t = tile(w, 0, null, nar ? 8 : 11), h = (H - 39 - 16) / 4; t.addSpacer(); E.g.slice(0, 4).forEach(g => { const q = tone(g), r = row(t, h); text(r, g.n, 11.5, "sub", 5); r.addSpacer(); text(r, val(g), 15, g.c === "l" ? "sub" : "ink", 7); r.addSpacer(5); const k = row(r, h, nar ? 46 : 52); text(k, (g.s || "확인 필요") + (g.d && g.d !== E.d ? " " + g.d : ""), 10.5, q[0], 6, .6); k.addSpacer(); }); t.addSpacer(); return; }
   // 머리 칸에 한 줄 결론과 국면, 대형은 덧붙인 설명까지
   const say = E.h.join(" "), tag = old ? "이전 자료" : E.rg || "", m = f === "medium", z = Math.max(12, Math.min(m ? 14 : 15.5, (m ? 14 : 15.5) * (R - 2) / len(say, m ? 14 : 15.5))), sub = (E.d ? E.d + " 미국 마감 · " : "") + (E.p || ""), sub2 = m ? [] : wrap(sub, 11, R, 2), sl = sub2.length;
   const hh = m ? 46 : 22 + 3 + hi(z) + sl * 17 + 14;
@@ -266,7 +272,7 @@ function economy(w, st, B) {
   const gh = Math.min(left > 400 ? 86 : 74, Math.max(56, Math.floor((left - 10 - 50 - 68 - 5) / 2))), on = [0, 2]; on.forEach((k, j) => { const r = row(w, gh, 0, "econ"); E.g.slice(k, k + 2).forEach((g, i) => { if (i) r.addSpacer(5); card(r, g, E, (W - 5) / 2, gh, gh > 80 ? 27 : gh > 64 ? 24 : 20, 13, true); }); w.addSpacer(5); });
   left -= gh * 2 + 10; const why = left > 190 ? 2 : 0, names = left > 150 ? 2 : 1, oh = 12 + hi(11) + names * hi(12.5) + (why ? 28 : 0) + (left > 190 ? 12 : 0);
   watch(w, E, oh, names, why, "tile", (W - 57) / 2); w.addSpacer(5); left -= oh + 5;
-  const t = tile(w, 0, "econ", 13), n = Math.max(1, Math.floor((left - 12 - 17) / 19)), x = news(E, Math.min(6, n)), rh = x && x.length ? Math.min(34, Math.floor((left - 12 - 17) / x.length)) : 19; t.addSpacer();
+  const t = tile(w, 0, "econ", 13), n = Math.max(1, Math.floor((left - 12 - 17) / 19)), x = news(E, Math.min(6, n)), rh = x && x.length ? Math.min(34, Math.floor((left - 16 - 17) / x.length)) : 19; t.addSpacer();
   const r = row(t, 17); text(r, "평소보다 늘어난 뉴스", 11.5, "ink", 7); r.addSpacer(); if (E.nw) text(r, md(E.nw.d) + " · 평소 대비 보도량", 10, "faint");
   if (!x || !x.length) { const q = row(t, 19); text(q, x ? "크게 늘어난 뉴스가 없어요" : "뉴스 보도량을 아직 받지 못했어요", 11.5, "sub"); q.addSpacer(); }
   else { const top = Math.max(...x.map(q => q[1][1])); x.forEach(q => { const r = row(t, rh), k = row(r, rh, 50); text(k, q[0], 11, "sub", 5); k.addSpacer(); text(r, q[1][0], 12, "ink", 6); r.addSpacer(); meter(r, 52, 5, q[1][1] / top, "ib"); end(r, rh, 40, q[1][1].toFixed(1) + "배", 12, "ink", 6); }); }
@@ -278,25 +284,25 @@ function card(r, g, E, cw, h, big, x, wide) {
   const a = row(c, hi(11)); text(a, wide ? (g.n === "긴장도" ? "세계 긴장도" : g.n + " 공포·탐욕") : g.n, wide ? 11.5 : 10.5, "sub", 5, .7); a.addSpacer(); if (wide && late) text(a, late, 10, "cau", 5);
   const b = row(c, hi(big) - 2); text(b, val(g), big, old ? "sub" : "ink", 7, .9); b.addSpacer(); if (wide) text(b, g.s || "확인 필요", 12.5, t[0], 6);
   if (!wide) { const s = row(c, hi(10.5)); text(s, (g.s || "확인 필요"), 10.5, t[0], 6, .7); s.addSpacer(); if (E.g.some(q => q.d && q.d !== E.d)) { const d = row(c, 12); if (late) text(d, late + " 값", 9.5, "cau", 5); d.addSpacer(); } }
-  c.addSpacer(4); const m = row(c, 5); meter(m, w - 2, 5, (g.v || 0) / 100, t[1]); m.addSpacer(); c.addSpacer();
+  c.addSpacer(4); const m = row(c, 5); meter(m, w - 1, 5, (g.v || 0) / 100, t[1], true); c.addSpacer();
 }
 
 // ── 실적 캘린더 집중
 const kst = () => new Date(Date.now() + 9 * HOUR).toISOString().slice(0, 10);
 const plus = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 24 * HOUR).toISOString().slice(0, 10);
-/** 달력. cw = 0이면 일곱 칸이 폭을 똑같이 나눈다 */
-function month(box, L, weeks, cw, high) {
-  const today = kst(), from = plus(today, -new Date(today + "T00:00:00Z").getUTCDay()), h = row(box, 13, cw * 7, "cal");
-  WD.forEach(d => { const c = row(h, 13, cw); c.addSpacer(); text(c, d, 10, "faint"); c.addSpacer(); });
-  for (let k = 0; k < weeks; k++) { const r = row(box, high, cw * 7, "cal"); for (let i = 0; i < 7; i++) {
-    const d = plus(from, k * 7 + i), x = L.filter(e => e.d === d), c = col(r, cw, high), now = d === today, past = d < today; c.addSpacer();
-    const a = row(c, 18, cw); a.addSpacer(); const b = row(a, 18, Math.min(24, cw || 24)); if (now) { b.backgroundColor = C("blue"); b.cornerRadius = 9; } b.addSpacer(); text(b, d.slice(8) === "01" ? +d.slice(5, 7) + "/1" : +d.slice(8), 12, now ? "white" : x.length ? "ink" : "faint", x.length || now ? 7 : 5).textOpacity = past ? .5 : 1; b.addSpacer(); a.addSpacer();
-    const q = row(c, 5, cw); q.addSpacer(); if (x.some(e => !e.kr)) chip(q, 4, 4, "ib"); if (x.some(e => !e.kr) && x.some(e => e.kr)) q.addSpacer(2); if (x.some(e => e.kr)) chip(q, 4, 4, "cb"); q.addSpacer(); c.addSpacer(); } }
+/** 달력. 일곱 칸은 늘 같은 폭(cw)이고, 칸마다 숫자 자리를 먼저 둔다. fit = 칸 사이를 똑같이 벌려 카드 폭을 채운다 */
+function month(box, L, weeks, cw, high, fit) {
+  const today = kst(), from = plus(today, -new Date(today + "T00:00:00Z").getUTCDay()), line = (h, fn) => { const r = row(box, h, fit ? 0 : cw * 7, "cal"); for (let i = 0; i < 7; i++) { if (fit && i) r.addSpacer(); fn(r, i); } }, side = (r, n) => { if (cw > n) r.addSpacer((cw - n) / 2); };
+  line(13, (r, i) => spot(r, 13, cw, WD[i], 10, "faint"));
+  for (let k = 0; k < weeks; k++) line(high, (r, i) => {
+    const d = plus(from, k * 7 + i), x = L.filter(e => e.d === d), us = x.some(e => !e.kr), kr = x.some(e => e.kr), now = d === today, v = (high - 23) / 2, first = +d.slice(5, 7) + "/1", s = d.slice(8) === "01" && len(first, 12) * 1.1 <= cw ? first : String(+d.slice(8)), bw = Math.min(cw, s === first ? 32 : 24), dots = us && kr ? 10 : 4, c = col(r, cw, high); if (v > 0) c.addSpacer(v);
+    const a = row(c, 18, cw); side(a, bw); const [b, t] = spot(a, 18, bw, s, 12, now ? "white" : x.length ? "ink" : "faint", x.length || now ? 7 : 5); t.textOpacity = d < today ? .5 : 1; if (now) { b.backgroundColor = C("blue"); b.cornerRadius = 9; } side(a, bw);
+    const q = row(c, 5, cw); side(q, dots); if (us) chip(q, 4, 4, "ib"); if (us && kr) q.addSpacer(2); if (kr) chip(q, 4, 4, "cb"); side(q, dots); if (v > 0) c.addSpacer(v); });
 }
 function events(box, L, n, high, tag) {
   let last = ""; const show = L.length > n ? n - 1 : L.length, dw = tag ? 50 : 32;
   L.slice(0, show).forEach(e => { const r = row(box, high, 0, "stock", e.t), a = row(r, high, dw); if (e.d !== last) text(a, md(e.d) + (tag ? " " + wd(e.d) : ""), 11.5, e.d === kst() ? "blue" : "sub", 6); last = e.d; a.addSpacer();
-    chip(r, 5, 5, e.kr ? "cb" : "ib"); r.addSpacer(6); text(r, e.n, 12.5, "ink", 6); r.addSpacer(); if (e.h) { r.addSpacer(4); text(r, "보류", 11, "cau", 6); } if (tag) { r.addSpacer(6); text(r, e.kr ? (e.s ? "확정일" : "예상일") : e.w === "BMO" ? "장 시작 전" : e.w === "AMC" ? "장 종료 후" : "시간 미확인", 11, "sub"); } });
+    chip(r, 5, 5, e.kr ? "cb" : "ib"); r.addSpacer(6); text(r, e.n, 12.5, "ink", 6, tag ? 0 : .66); r.addSpacer(); if (e.h) { r.addSpacer(4); text(r, "보류", 11, "cau", 6); } if (tag) { r.addSpacer(6); text(r, e.kr ? (e.s ? "확정일" : "예상일") : e.w === "BMO" ? "장 시작 전" : e.w === "AMC" ? "장 종료 후" : "시간 미확인", 11, "sub"); } });
   if (L.length > show) { const r = row(box, high, 0, "cal"); r.addSpacer(dw); text(r, "외 " + (L.length - show) + "종목", 11.5, "sub", 6); r.addSpacer(); }
 }
 function calendar(w, st, B) {
@@ -305,10 +311,10 @@ function calendar(w, st, B) {
   hero(w, st, { h: hh, x: f === "small" ? 11 : 13, W: W - 26, go: "cal", rows: [[big ? 22 : 18, r => { text(r, f === "small" ? "실적 발표" : "실적 캘린더", big ? 14.5 : 12.5, "h_ink", 7); if (f !== "small") old ? (r.addSpacer(7), text(r, "이전 자료", 11, "h_old", 6)) : dot(r); r.addSpacer(); text(r, stamp(st, big && !dot), 11, st.fail ? "h_old" : "h_time", 5); if (f !== "small") { r.addSpacer(7); again(r, big ? 22 : 18); } }]] });
   w.addSpacer(B.gap); const left = H - hh - B.gap, none = !K ? "실적 날짜를 아직 받지 못했어요" : !K.ok && !L.length ? "실적 날짜를 조회하지 못했어요" : !L.length ? "날짜가 나온 관심종목 실적이 없어요" : "";
   const say = (t, z) => { const r = row(t, 32), x = text(r, none, z, "sub"); x.lineLimit = 2; r.addSpacer(); };
-  if (!big) { const t = tile(w, 0, null, f === "small" || W < 300 ? 10 : 12), h = left - 10; t.addSpacer(); if (f === "small") none ? say(t, 11.5) : events(t, L, Math.floor(h / 19), 19);
-    else { const r = row(t, h), cw = W < 300 ? 18 : 21, a = col(r, cw * 7, h); month(a, L, 3, cw, Math.floor((h - 13) / 3)); a.addSpacer(); r.addSpacer(W < 300 ? 8 : 12); const b = col(r, 0, h); b.addSpacer(); none ? say(b, 11.5) : events(b, L, Math.floor(h / 19), 19); b.addSpacer(); } t.addSpacer(); return; }
-  const wk = B.tall ? 5 : 4, day = B.tall ? 36 : 29, mh = 13 + wk * day + 14, t = tile(w, mh, "cal", 10); t.addSpacer(); month(t, L, wk, 0, day); t.addSpacer(); w.addSpacer(5);
-  const e = tile(w, 0), h = left - mh - 5 - 12; e.addSpacer(); none ? say(e, 12) : events(e, L, Math.floor(h / 20), Math.max(20, Math.min(25, Math.floor(h / Math.min(L.length, Math.floor(h / 20))))), true); e.addSpacer();
+  if (!big) { const t = tile(w, 0, null, f === "small" || W < 300 ? 10 : 12), h = left - 16, n = Math.floor((left - 10) / 19), eh = Math.min(19, h / n); t.addSpacer(); if (f === "small") none ? say(t, 11.5) : events(t, L, n, eh);
+    else { const r = row(t, h), cw = W < 300 ? 18 : 21, a = col(r, cw * 7, h); month(a, L, 3, cw, Math.floor((h - 13) / 3)); a.addSpacer(); r.addSpacer(W < 300 ? 8 : 12); const b = col(r, 0, h); b.addSpacer(); none ? say(b, 11.5) : events(b, L, n, eh); b.addSpacer(); } t.addSpacer(); return; }
+  const wk = B.tall ? 5 : 4, day = B.tall ? 36 : 29, mh = 13 + wk * day + 14, t = tile(w, mh, "cal", 10); t.addSpacer(); month(t, L, wk, Math.min(32, Math.floor((W - 20 - 48) / 7) - 2), day, true); t.addSpacer(); w.addSpacer(5);
+  const e = tile(w, 0), h = left - mh - 5 - 16, n = Math.floor((h + (B.tall ? 8 : 0)) / 20); e.addSpacer(); none ? say(e, 12) : events(e, L, n, Math.min(25, Math.floor(h / Math.min(L.length, n) * 10) / 10), true); e.addSpacer();
 }
 
 // ── 종합 전체
@@ -316,7 +322,7 @@ const aiRest = a => !a || a.rest || !(a.picks || []).length;
 function whole(w, st, B) {
   const S = st.snap, { W, H, f } = B, E = S.eco, b = S.rb, O = S.old || {};
   if (f === "small") {
-    smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), R = W - 20, z = W < 130 ? 11.5 : 12, p = T.big ? 17.5 : 14.5, n = Math.floor((H - 61 - 8) / p), need = Math.min(lines(S, R, z), n), g = Math.max(G.filter(x => S.n[x[0]]).length, Math.min(need, n - 2)); t.addSpacer();
+    smallHero(w, st, B); w.addSpacer(5); const t = tile(w, 0, null, 10), R = W - 20, z = W < 130 ? 11.5 : 12, p0 = T.big ? 17.5 : 14.5, n = Math.floor((H - 61 - 8) / p0), p = Math.min(p0, (H - 61 - 16) / n), need = Math.min(lines(S, R, z), n), g = Math.max(G.filter(x => S.n[x[0]]).length, Math.min(need, n - 2)); t.addSpacer();
     if (!S.n.all) { const r = row(t, p); text(r, "지금 켜진 신호가 없어요", z, "sub"); r.addSpacer(); } else names(t, S, R, z, Math.min(g, need), p);
     // 남는 줄: 나스닥 공포·탐욕 → 대표 로봇 → 미국 주도 테마
     let left = n - (S.n.all ? Math.min(g, need) : 1); const line = (k, s, v, c) => { if (left-- <= 0) return; const r = row(t, p), a = row(r, p, tagw(z)); text(a, k, z - .5, "sub", 6); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(); text(r, v, z, c, 6); };
@@ -324,38 +330,38 @@ function whole(w, st, B) {
     if (x) line("공탐", "나스닥 " + val(x), x.s || "확인 필요", tone(x)[0]); if (q) line("로봇", len(q.n + pct(q.live), z) > R - tagw(z) - 4 ? q.n.replace(/ ETF$/, "") : q.n, pct(q.live), dir(q.live)); if (u) line("주도", u[0], u[1], sign(u[1])); t.addSpacer(); return;
   }
   if (f === "medium") {
-    const hh = mediumHero(w, st, B); w.addSpacer(B.gap); const h = H - hh - B.gap, r = row(w, h), G2 = E ? Math.round(W * .455) : 0, t = tile(r, h, "signals", 11), R = W - G2 - (E ? 5 : 0) - 22, z = 12, p = T.big ? 17.5 : 15.5, lh = T.big ? 17 : 14.5; t.addSpacer();
+    const hh = mediumHero(w, st, B); w.addSpacer(B.gap); const h = H - hh - B.gap, r = row(w, 0), G2 = E ? Math.round(W * .455) : 0, t0 = tile(r, 0, "signals", 11), R = W - G2 - (E ? 5 : 0) - 22, z = 12, p = T.big ? 17.5 : 15.5, lh = T.big ? 17 : 14.5; t0.addSpacer(); const t = col(t0, 0, h - 16);   // 카드는 위젯 바닥까지 늘어나고, 글은 정해진 높이 안에서 가운데
     const n = Math.floor((h - 8) / p), need = lines(S, R, z), g = Math.min(need, Math.max(n - 1, 1)); let left = h - 8 - (S.n.all ? g : 1) * p;
     if (!S.n.all) { const q = row(t, p); text(q, "켜진 신호 없음", z, "sub"); q.addSpacer(); } else names(t, S, R, z, g, p);
     const line = (k, s, v, c, go) => { if (left < lh) return; left -= lh; const r = row(t, lh, 0, go), a = row(r, lh, tagw(z)); text(a, k, z - .5, "sub", 6); a.addSpacer(); text(r, s, z, "ink", 5); r.addSpacer(4); r.addSpacer(); text(r, v, z, c, 6); };
-    const q = b && b.list && b.list[0], u = S.th && S.th.us && S.th.us[0]; if (q) line("로봇", len(q.n + pct(q.live), z) * .78 > R - tagw(z) - 4 ? q.n.replace(/ ETF$/, "") : q.n, pct(q.live), dir(q.live), "robot"); if (u) line("주도", u[0], u[1], sign(u[1]), "theme"); t.addSpacer();
-    if (E) { r.addSpacer(5); const c = tile(r, h, "econ", 11); c.size = new Size(G2, h); c.addSpacer();
-      if (h >= 92) gauges(c, E, G2 - 22, Math.min(43, Math.floor((h - 7) / 2)), 2, 15.5);
+    const q = b && b.list && b.list[0], u = S.th && S.th.us && S.th.us[0]; if (q) line("로봇", len(q.n + pct(q.live), z) * .78 > R - tagw(z) - 4 ? q.n.replace(/ ETF$/, "") : q.n, pct(q.live), dir(q.live), "robot"); if (u) line("주도", u[0], u[1], sign(u[1]), "theme"); t0.addSpacer();
+    if (E) { r.addSpacer(5); const c0 = tile(r, 0, "econ", 11); c0.size = new Size(G2, 0); c0.addSpacer(); const c = col(c0, 0, h - 16);
+      if (h >= 92) h < 105 ? gauges(c, E, G2 - 22, T.big ? 44.7 : 42.6, 2, 14.5, true) : gauges(c, E, G2 - 22, 43, 2, 15.5);
       else E.g.slice(0, 4).forEach(g => { const p = Math.floor((h - 8) / 4), q = row(c, p), s = g.s || "확인 필요", late = g.d && g.d !== E.d && len(s + g.d, 10) < G2 - 90 ? " " + g.d : ""; text(q, g.n, 10.5, "sub", 5); q.addSpacer(); text(q, val(g), 13, g.c === "l" ? "sub" : "ink", 7); q.addSpacer(4); text(q, s + late, 10, tone(g)[0], 6, .7); });
-      c.addSpacer(); } return;
+      c0.addSpacer(); } return;
   }
   full(w, st, B);
 }
 /** 대형·긴 위젯: 갤럭시 종합 위젯과 같은 순서. 모든 칸의 높이를 먼저 재고, 모자라면 덧붙인 설명부터 줄인다 */
 function full(w, st, B) {
-  const S = st.snap, { W, H, R } = B, E = S.eco, A = S.ai, b = S.rb, O = S.old || {};
+  const S = st.snap, { W, H, R } = B, E = S.eco, A = S.ai, b = S.rb, O = S.old || {}, fr = frame(B.f, B.tall, T, H);
   const need = S.n.all ? lines(S, R, B.tall || T.big ? 12.5 : 12) : 1, say = E ? E.h.join(" ") : "", nw = E && E.nw && ((E.nw.g || []).length || (E.nw.m || []).length) ? E.nw : null, th = S.th || {};
   const wl = E ? Math.max(1, ...[E.up, E.dn].map(o => o && o.n ? Math.min(2, o.n.length) : 1)) : 0, sl = E && E.p ? wrap(E.p, 11.5, R, 2).length : 0, short = E && E.p ? (E.p.match(/^[^.]+\./) || [E.p])[0] : "";
   // d = 촘촘한 정도(0·1·2) · sub 설명 줄 · why 관찰 이유 줄 · ob 관찰 이름 줄(0 = 이름표와 한 줄) · nw 뉴스 줄 · th 주도 테마(2 두 줄, 1 한 줄) · tw AI·로봇 줄
   const L = [{ d: 0, sub: sl, why: 2, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, why: 2, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, why: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 0, sub: sl, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, sub: sl, ob: wl, nw: 2, th: 2, tw: 3 },
     { d: 1, sub: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, ob: wl, nw: 2, th: 2, tw: 3 }, { d: 1, ob: wl, nw: 2, th: 1, tw: 3 }, { d: 1, ob: 1, nw: 2, th: 1, tw: 3 }, { d: 2, ob: wl, nw: 2, th: 1, tw: 3 }, { d: 2, ob: 1, nw: 1, th: 1, tw: 3 }, { d: 2, ob: 1, nw: 1, th: 1, tw: 2 }, { d: 2, ob: 0, nw: 1, th: 1, tw: 2 }, { d: 2, ob: 0, th: 1, tw: 2 }, { d: 2, th: 1, tw: 2 }, { d: 2, th: 1, tw: 1 }];
-  const M = T.big ? [{ hero: 76, z: 12.5, p: 20, sp: 14, g: 49, hl: 19, top: 15, gap: 6, ep: 15, np: 13, nr: 18, th: 52, cp: 14, ct: 15, cr: 19, g0: 6 }, { hero: 70, z: 12.5, p: 18.5, sp: 11, g: 48, hl: 18, top: 14, gap: 5, ep: 11, np: 10, nr: 17, th: 49, cp: 10, ct: 14, cr: 18, g0: 5 }, { hero: 63, z: 12.5, p: 17.5, sp: 9, g: 47, hl: 17, top: 14, gap: 4, ep: 8, np: 8, nr: 17, th: 47, cp: 8, ct: 14, cr: 17, g0: 4 }]
-    : [{ hero: 70, z: 12.5, p: 17.5, sp: 15, g: 44, hl: 19, top: 15, gap: 7, ep: 18, np: 15, nr: 17, th: 48, cp: 16, ct: 15, cr: 17.5, g0: 6 }, { hero: 62, z: 12.5, p: 16, sp: 10, g: 41, hl: 18, top: 14, gap: 6, ep: 12, np: 10, nr: 15.5, th: 43, cp: 11, ct: 14, cr: 15.5, g0: 5 }, { hero: 56, z: 12, p: 15, sp: 11, g: 40, hl: 16, top: 13, gap: 5, ep: 12, np: 10, nr: 14.5, th: 44, cp: 11, ct: 13, cr: 14.5, g0: 4 }];
+  const M = T.big ? [{ z: 12.5, p: 20, sp: 14, g: 49, hl: 19, top: 15, gap: 6, ep: 15, np: 13, nr: 18, th: 52, cp: 14, ct: 15, cr: 19 }, { z: 12.5, p: 18.5, sp: 11, g: 48, hl: 18, top: 14, gap: 5, ep: 11, np: 10, nr: 17, th: 49, cp: 10, ct: 14, cr: 18 }, { z: 12.5, p: 17.5, sp: 9, g: 47, hl: 17, top: 14, gap: 4, ep: 8, np: 8, nr: 17, th: 47, cp: 8, ct: 14, cr: 17 }]
+    : [{ z: 12.5, p: 17.5, sp: 15, g: 44, hl: 19, top: 15, gap: 7, ep: 18, np: 15, nr: 17, th: 48, cp: 16, ct: 15, cr: 17.5 }, { z: 12.5, p: 16, sp: 10, g: 41, hl: 18, top: 14, gap: 6, ep: 12, np: 10, nr: 15.5, th: 43, cp: 11, ct: 14, cr: 15.5 }, { z: 12, p: 15, sp: 11, g: 40, hl: 16, top: 13, gap: 5, ep: 12, np: 10, nr: 14.5, th: 44, cp: 11, ct: 13, cr: 14.5 }];
   const one = E && [E.up, E.dn].every(o => !o || !o.w || len(o.w, 10.5) * .8 <= (R - 51) / 2);   // 이유 한 줄은 잘리지 않을 때만
-  const size = p => { const m = M[p.d], x = Object.assign({}, m); x.sig = n => n * m.p + m.sp; x.ob = p.ob == null ? 0 : !p.ob ? 22 : 12 + hi(11) + p.ob * hi(12.5) + (p.why ? 1 + p.why * 13 : 0);
+  const size = p => { const m = M[p.d], x = Object.assign({}, m, { hero: fr.head, g0: fr.gap }); x.sig = n => n * m.p + Math.max(16, m.sp); x.ob = p.ob == null ? 0 : !p.ob ? 22 : 12 + hi(11) + p.ob * hi(12.5) + (p.why ? 1 + p.why * 13 : 0);
     x.eco = !E ? 42 : m.ep + m.top + m.hl + (p.sub ? p.sub * 14 + 2 : 0) + (x.ob ? x.ob + m.gap : 0) + m.g + m.gap;
     x.nw = !nw || !p.nw ? 0 : p.nw > 1 ? m.np + 15 + 2 * m.nr : 26; x.th = p.th > 1 ? m.th : 27; x.tw = m.cp + m.ct + p.tw * m.cr;
-    x.fix = m.hero + x.eco + x.nw + x.th + x.tw + m.g0 * (4 + (x.nw ? 1 : 0)); return x; };
+    x.fix = x.hero + x.eco + x.nw + x.th + x.tw + x.g0 * (4 + (x.nw ? 1 : 0)); return x; };
   const cap = Math.min(need, B.tall ? 7 : 5); let P, x, n = cap;
   for (n = cap; n > 0 && !P; n -= 1) P = L.find(p => { x = size(p); return x.fix + x.sig(n) <= H && (p.why !== 1 || one); }); n += 1; if (!P) { P = L[L.length - 1]; x = size(P); n = Math.max(1, Math.floor((H - x.fix - 8) / x.p)); }
   // 남는 자리는 칸마다 조금씩 나누고, 어림이 어긋난 만큼만 신호 칸이 늘어난다
   const spare = Math.max(0, H - x.fix - x.sig(n)), cards = 4 + (x.nw ? 1 : 0), more = Math.min(5, spare * .7 / cards), pitch = x.p + Math.min(2, (spare - more * cards) * .6 / n);
-  const g0 = x.g0, tight = P.d > 1; bigHero(w, st, B, !tight, x.hero); w.addSpacer(g0);
+  const g0 = x.g0, tight = P.d > 1; bigHero(w, st, B, B.tall, x.hero); w.addSpacer(g0);
   const s = tile(w, 0, "signals"); s.addSpacer(); if (S.n.all) names(s, S, R, x.z, n, pitch); else { const r = row(s, 20); r.addSpacer(); text(r, "지금 켜진 신호가 없어요", 13, "sub"); r.addSpacer(); } s.addSpacer(); w.addSpacer(g0);
   // 옵션·경제
   const e = tile(w, x.eco + more, "econ"); e.addSpacer();
@@ -383,10 +389,10 @@ function full(w, st, B) {
   const c = tile(w, x.tw + more), cw = R < 270 ? 43 : T.big ? 51 : 46, zz = x.z, ph = x.cr, top = x.ct, lw = Math.round((R - 21) / (R < 270 ? 2.38 : 2.3)), rest = aiRest(A), pick = A ? (rest ? A.top : A.picks) || [] : []; c.addSpacer();
   const d = row(c, top + P.tw * ph), l = col(d, lw, top + P.tw * ph, "ai"); d.addSpacer(10); const bar = d.addStack(); bar.size = new Size(1, top + P.tw * ph); bar.backgroundColor = C("line"); bar.addSpacer(); d.addSpacer(10); const r = col(d, 0, top + P.tw * ph, "robot");
   const t1 = row(l, top); text(t1, rest ? "AI 관찰 테마" : "AI 이번 주 픽", 11.5, "sub", 5); t1.addSpacer(); text(t1, !A ? "자료 없음" : O.ai ? "이전 자료" : rest ? "관망" : pick.length + "개", 11, O.ai ? "cau" : rest ? "sub" : "blue", 6);
-  for (let i = 0; i < P.tw; i++) { const q = row(l, ph); if (pick[i]) { const k = row(q, ph, 15); text(k, i + 1, zz, "blue", 7); k.addSpacer(); text(q, pick[i], zz, "ink", 5, .7); } q.addSpacer(); }
+  for (let i = 0; i < P.tw; i++) { const q = row(l, ph); if (pick[i]) { const k = row(q, ph, 15); text(k, i + 1, zz, "blue", 7); k.addSpacer(5); text(q, pick[i], zz, "ink", 5, R < 270 ? .6 : .7); } q.addSpacer(); }
   const t2 = row(r, top); text(t2, O.rb ? "로봇 · 이전 자료" : "모의 로봇", 11.5, O.rb ? "cau" : "sub", 5); t2.addSpacer(); if (b) { end(t2, top, cw, "운영", 10.5, "faint", 5); end(t2, top, cw, "백테스트", 10.5, "faint", 5); } else text(t2, "자료 없음", 11, "sub", 6);
   const rb = b ? (b.list || []).slice(0, P.tw > 2 ? 2 : P.tw > 1 ? 1 : 1).map(q => [len(q.n, x.z) * .66 > R - 21 - lw - 2 * cw ? q.n.replace(/ ETF$/, "") : q.n, q.live, q.back]) : []; if (b && P.tw > 1) rb.push(["나스닥100", b.qlive, b.qback, 1]);
-  for (let i = 0; i < P.tw; i++) { const q = row(r, ph), k = rb[i]; if (k) text(q, k[0], zz, k[3] ? "sub" : "ink", 5, .7); q.addSpacer(); if (k) { end(q, ph, cw, pct(k[1]), 12, dir(k[1]), 6); end(q, ph, cw, pct(k[2], 0), 12, dir(k[2]), 6); } }
+  for (let i = 0; i < P.tw; i++) { const q = row(r, ph), k = rb[i]; if (k) text(q, k[0], zz, k[3] ? "sub" : "ink", 5, .62); q.addSpacer(); if (k) { end(q, ph, cw, pct(k[1]), 12, dir(k[1]), 6); end(q, ph, cw, pct(k[2], 0), 12, dir(k[2]), 6); } }
   c.addSpacer();
 }
 
@@ -495,18 +501,12 @@ function block(box, b, w, high) {
   if (b.k === "p") { const r = bar(box, (b.z || 13) * 1.42); word(r, b.n, b.z || 13, b.nc || "ink", 700, .7); r.addSpacer(); if (b.v) word(r, b.v, b.vz || b.z || 13, b.c || "sub", b.vz ? 500 : 700, .9); return; }
   if (b.k === "w") { const r = box.addStack(), c = two2(b, w); r.layoutHorizontally(); [b.a, b.b].forEach((L, i) => { if (i) r.addSpacer(w * K - 2 * c * K); const o = r.addStack(); o.layoutVertically(); o.size = new Size(c * K, 0); L.forEach(x => block(o, x, c, high)); }); }
 }
-/** 파란 머리 칸의 높이와 그리기. f = 크기 이름 */
-function crown(c, W, f) {
-  const px = f === "small" ? 12 : f === "medium" ? 13 : 14, one = c.one || f === "medium", L = c.p ? one ? [plain(c.p)] : cut(c.p, 13, W - 2 * px, 0, 5) : [], R = [];
-  if (f === "medium") R.push([21, 0]); else R.push([(f === "small" ? 10.5 : 11.5) * 1.42, 0]);
-  if (c.h && f !== "medium") R.push(f === "small" ? [20, 1] : [one ? 23 : 26, one ? 2 : 3]); const body = R.length + L.length > 1, py = f === "small" ? 8 : f === "medium" ? 7 : body ? 11 : 9; L.forEach((s, i) => R.push([one ? 17.5 : 18.5, i ? 0 : one ? 1 : 4]));
-  return { h: 2 * py + R.reduce((a, r) => a + r[0] + r[1], 0), draw(box, old) {
-    const o = box.addStack(), g = new LinearGradient(); o.layoutVertically(); g.colors = HERO.map(x => new Color(x)); g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); o.backgroundGradient = g; o.cornerRadius = 19 * K; o.setPadding(py * K, px * K, py * K, px * K);
-    const at = (i, fn) => { if (R[i][1]) o.addSpacer(R[i][1] * K); const r = bar(o, R[i][0]); fn(r); }, side = old ? "이전 자료" : c.r, sk = old ? "h_old" : "h_time"; let i = 0, z = f === "small" ? 10.5 : 11.5;
-    at(i++, r => { if (f === "medium") word(r, c.h, 15, "h_ink", 700, .7); else word(r, c.l, z, "h_time", 500, .7); r.addSpacer(); word(r, side, z, sk, old ? 600 : 500, .9); });
-    if (c.h && f !== "medium") at(i++, r => { word(r, c.h, f === "small" ? 14.5 : one ? 18 : 20, "h_ink", 700, .7); r.addSpacer(); });
-    L.forEach(s => at(i++, r => { word(r, s, f === "medium" ? 12 : one ? 12.5 : 13, one ? "h_ink" : "h2", one ? 600 : 500, .75); r.addSpacer(); }));
-  } };
+/** 머리 칸: 종합 위젯과 같은 칸에 작은 이름 한 줄과 제목 한 줄. 중형은 제목 한 줄만 */
+function crown(w, st, V, f, W, l, r, h, old) {
+  const right = (q, z) => { q.addSpacer(); text(q, old ? "이전 자료" : r, z, old ? "h_old" : "h_time", old ? 6 : 5, .9); }, k = f === "small" ? [14, 11, 20, 14.5] : f === "large" ? [16, 12, 24, 18.5] : [19, 13, 27, 20.5];
+  T = TYPE[st.type] || TYPE.base;
+  hero(w, st, { h: V.head, x: V.hx, W: W - 2 * V.hx, gap: f === "long" ? 3 : 1, rows: f === "medium" ? [[24, q => { text(q, h, 16, "h_ink", 7, .7); right(q, 11.5); }]] : [[k[0], q => { text(q, l, k[1], "h_time", 5); right(q, k[1]); }], [k[2], q => { text(q, h, k[3], "h_ink", 7, .7); q.addSpacer(); }]] });
+  T = null;
 }
 /** 브리핑 위젯 하나. n = 세로로 긴 위젯의 장 번호(1·2·3) */
 function weekly(st, x, f, n) {
@@ -516,22 +516,28 @@ function weekly(st, x, f, n) {
     if (!o) t(w, "주간 브리핑 눌러서 받기", 12, 6); else if (f === "accessoryInline") t(w, "주간 " + o.title, 12, 6); else if (f === "accessoryCircular") { w.addAccessoryWidgetBackground = true; for (const [s, z] of [["주간", 13], ["브리핑", 10]]) { const r = row(w); r.addSpacer(); t(r, s, z, 7); r.addSpacer(); } }
     else { t(w, "주간 브리핑 " + BV.span(o), 12, 6); t(w, o.title, 13, 7); if (o.t.watch) t(w, o.t.watch.h, 12, 5); } return w;
   }
-  const z = size(f, st); F = BT[st.type] || BT.base; f = f === "small" || f === "medium" ? f : z.tall || n > 1 ? "long" : "large";
-  const D = f === "small" ? 170 : 364; K = Math.max(.88, Math.min(1, z.w / D)); const W = z.w / K, H = z.h / K - 14 - 3, py = f === "long" ? 11 : f === "large" ? 9 : 8, px = f === "small" ? 11 : f === "medium" ? 12 : 13, iw = W - 14 - 2 * px;
-  w.backgroundColor = bc("box"); w.setPadding(7 * K, 7 * K, 7 * K, 7 * K);
-  if (!o) { crown({ l: "지금이니? 주간 브리핑", r: "", h: "", p: "자료를 받지 못했어요. 눌러서 이번 주 브리핑 열기" }, W - 14, f === "small" ? "small" : "long").draw(w); w.addSpacer(); return w; }
-  let L = f === "long" ? BV.page(o, n, iw) : f === "large" ? BV.big(o, iw) : f === "medium" ? BV.medium(o, iw, 84) : BV.small(o, iw, 80);
-  L = L.map(c => c.x ? c : Object.assign({}, c, { b: c.b.filter(Boolean) })).filter(c => c.x || c.b.length);
-  const fixed = c => c.x ? crown(c, W - 14, f).h : 2 * py + c.b.reduce((a, b) => a + tallOf(b, iw), 0), sum = () => L.reduce((a, c) => a + fixed(c) + (c.x ? 0 : flex(c.b).reduce((p, b) => p + b.lo, 0)), 6 * (L.length - 1));
+  const z = size(f, st), y = TYPE[st.type] || TYPE.base, W = z.w - 14; F = BT[st.type] || BT.base; f = f === "small" || f === "medium" ? f : z.tall || n > 1 ? "long" : "large";
+  // 바깥 여백 · 머리 칸 · 카드 폭 · 모서리 · 카드 사이는 종합 위젯과 같은 값(frame). K는 카드 안의 글과 그림에만 쓴다
+  const V = frame(f, f === "long", y, z.h - 14), py = f === "long" ? 10 : f === "large" ? 9 : 8; K = Math.max(.88, Math.min(1, z.w / (f === "small" ? 170 : 364))); const iw = (W - 2 * V.tx) / K, H = (z.h - 14 - V.head) / K, gap = V.gap / K, pad = 2 * py / K;
+  w.backgroundColor = bc("box"); w.setPadding(V.P, V.P, V.P, V.P);
+  const sheet = h => { w.addSpacer(V.gap); const t = w.addStack(); t.layoutVertically(); t.size = new Size(0, h); t.backgroundColor = bc("tile"); t.cornerRadius = 19; t.setPadding(0, V.tx - 10, 0, V.tx - 10); t.addSpacer(); return t; };
+  /** 폭이 정해진 글·그림을 카드 가운데에 놓고, 카드는 위젯 폭만큼 늘인다. 양쪽의 늘어나는 여백(8포인트부터)과 카드 안여백을 더해 V.tx가 된다 */
+  const line = (t, fn) => { const r = t.addStack(); r.layoutHorizontally(); r.addSpacer(); const e = r.addStack(); e.layoutVertically(); e.size = new Size(iw * K, 0); fn(e); r.addSpacer(); };
+  if (!o) { crown(w, st, V, f, W, "지금이니?", "", "주간 브리핑"); const t = sheet(0); line(t, e => { const m = e.addText("자료를 받지 못했어요. 눌러서 이번 주 브리핑 열기"); m.font = bf(12.5, 500); m.textColor = bc("sub"); m.lineLimit = 3; }); t.addSpacer(); return w; }
+  const A = f === "long" ? BV.page(o, n, iw) : f === "large" ? BV.big(o, iw) : f === "medium" ? BV.medium(o, iw, 84) : BV.small(o, iw, 80), top = A[0], more1 = (s, c) => s ? [{ k: "t", s, one: c }] : [];
+  let L = A.slice(1).map(c => Object.assign({}, c, { b: c.b.filter(Boolean) })).filter(c => c.b.length);
+  // 머리 칸에 있던 해설은 바로 아래 카드로: 긴 위젯은 해설 카드 한 장, 대형·중형은 첫 카드의 첫 줄
+  if (f === "long" && top.p) L.unshift({ b: more1(top.p) }); else if (f === "large") L[0].b = more1(top.p, 1).concat(L[0].b); else if (f === "medium") L[0].b = [{ k: "u", s: top.p, z: 12.5, c: "ink2" }].concat(L[0].b);
+  crown(w, st, V, f, W, f === "small" ? "주간 브리핑" : "지금이니? 주간 브리핑", top.r, top.h || (n === 2 ? "테마와 종목" : "긍정 · 주의와 다음 주"), late(x));
+  const fixed = c => pad + c.b.reduce((a, b) => a + tallOf(b, iw), 0), sum = () => L.reduce((a, c) => a + gap + fixed(c) + flex(c.b).reduce((p, b) => p + b.lo, 0), 0);
   while (sum() > H && L.some(c => c.drop)) { const m = Math.max(...L.map(c => c.drop || 0)); L.splice(L.findIndex(c => c.drop === m), 1); }   // 자리가 모자라면 뒤쪽 카드부터 뺀다
-  const G0 = L.flatMap(c => c.x ? [] : flex(c.b)), size0 = new Map(G0.map(b => [b, b.lo])); let left = H - sum();
+  const G0 = L.flatMap(c => flex(c.b)), size0 = new Map(G0.map(b => [b, b.lo])); let left = H - sum();
   if (left < 0 && G0.length) { const all = G0.reduce((a, b) => a + b.lo, 0); G0.forEach(b => size0.set(b, b.lo * Math.max(.7, 1 + left / all))); left = 0; }
   for (let r = 0; r < 6 && left > .5; r++) { const open = G0.filter(b => size0.get(b) < b.hi - .1); if (!open.length) break; const e = left, all = open.reduce((p, b) => p + b.hi - b.lo, 0); for (const b of open) { const v = Math.min(e * (b.hi - b.lo) / all, b.hi - size0.get(b)); size0.set(b, size0.get(b) + v); left -= v; } }
-  const near = b => size0.has(b) ? size0.get(b) : null, body = L.filter(c => !c.x), more = Math.max(0, left) / (body.length || 1);
-  L.forEach((c, i) => {
-    if (i) w.addSpacer(6 * K); if (c.x) return crown(c, W - 14, f).draw(w, late(x));
-    const t = w.addStack(), last = i === L.length - 1, gs = flex(c.b), h = fixed(c) + gs.reduce((a, b) => a + near(b), 0) + more; t.layoutVertically(); t.size = new Size(0, last ? 0 : h * K); t.backgroundColor = bc("tile"); t.cornerRadius = 18 * K; t.setPadding(0, px * K, 0, px * K); t.addSpacer();
-    c.b.forEach(b => { const v = flex([b])[0], r = bar(t, 0); r.size = new Size(0, 0); const e = r.addStack(); e.layoutVertically(); e.size = new Size(iw * K, 0); block(e, b, iw, g => near(g) || near(v)); r.addSpacer(); }); t.addSpacer();
+  const near = b => size0.has(b) ? size0.get(b) : null, more = Math.max(0, left) / (L.length || 1);
+  L.forEach((c, i) => {   // 마지막 카드는 높이를 정하지 않아 위젯 바닥까지 늘어난다 → 아래 여백도 종합과 같다
+    const t = sheet(i === L.length - 1 ? 0 : (fixed(c) + flex(c.b).reduce((a, b) => a + near(b), 0) + more) * K);
+    c.b.forEach(b => { const v = flex([b])[0]; line(t, e => block(e, b, iw, g => near(g) || near(v))); }); t.addSpacer();
   });
   return w;
 }
