@@ -192,8 +192,9 @@ def block(d, T): return d // 100 if T > 10 else tuple(pd.Timestamp(A.iso(d)).iso
 
 
 def pairs(tr, kind, v, since=0):
-    """끝난 짝 [신호 날, 지금과의 차이, 시장 몫을 뺀 차이, 묶음]"""
-    return [(x["d"], x["v"][v][0] - x["v"][v][1], x["v"][v][2], block(x["d"], plan(x["g"], v)[6])) for x in tr["sig"] if KINDS[x["g"]] == kind and v in x["v"] and x["d"] > since]
+    """끝난 짝 [신호 날, 지금과의 차이, 시장 몫을 뺀 차이, 묶음]. 짧은 것과 긴 것이 섞이면 모두 긴 쪽(한 달)으로 묶는다."""
+    Z = [x for x in tr["sig"] if KINDS[x["g"]] == kind and v in x["v"] and x["d"] > since]; T = max((plan(x["g"], v)[6] for x in Z), default=0)
+    return [(x["d"], x["v"][v][0] - x["v"][v][1], x["v"][v][2], block(x["d"], T)) for x in Z]
 
 
 def measure(z):
@@ -428,7 +429,7 @@ def selftest():
             if i % 5 == 4: judge(T_, fwd)
         return T_["stage"]
     S = fake(.03, 1); ok([x["to"] for x in S if x["v"] == "손절 걸기"] == ["후보", "통과"] and S[0]["d"] < S[1]["d"], S); zero = [fake(0., i + 10, 400) for i in range(30)]; ok(sum(any(x["to"] == "통과" for x in s) for s in zero) <= 1, "차이가 없으면 통과하지 않는다")
-    print(f"[시험] {n}개 통과 — 지금 규칙 = 실제 로봇 계좌 · 기한 뒤 방법 손계산 · 신호 한 건 = 계좌 한 건 · 사는 법 · 앞날 자료 · 이어 적기 · 장부 다시 계산 · 판정")
+    M = {"sig": [{"d": 20260105 + 100 * (j // 4) + j % 4 * 7, "g": "tq" if j % 2 else "qld", "v": {"기간 절반": [.02 + j % 3 * .01, .01, .01 + j % 3 * .01]}} for j in range(36)]}; z = measure(pairs(M, "레버리지 ETF", "기간 절반")); ok(z["n"] == 36 and z["b"] == 9 and z["p"] < .05, z); ok(measure([q for q in pairs({"sig": [x for x in M["sig"] if x["g"] == "tq"]}, "레버리지 ETF", "기간 절반")])["b"] == 18, "짧은 것만이면 한 주씩 묶는다"); print(f"[시험] {n}개 통과 — 지금 규칙 = 실제 로봇 계좌 · 기한 뒤 방법 손계산 · 신호 한 건 = 계좌 한 건 · 사는 법 · 앞날 자료 · 이어 적기 · 장부 다시 계산 · 판정")
 
 
 def main():
