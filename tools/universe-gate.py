@@ -2,10 +2,11 @@
 """종목군 재검증을 언제 돌릴지 정하고, 새 결과를 올려도 되는지 본다(읽기 전용).
 
   ① 관심종목에 들어왔는데 아직 과거 신호를 검증하지 않은 종목이 있으면 → added
+  ①-2 검증한 종목이 관심종목에서 빠졌으면                              → removed (나라별 성적에서 그 종목이 빠진 값으로 다시 센다. 지난 결과 파일은 그대로)
   ② 그 주 한국·미국 마지막 거래가 끝났는데 그 뒤의 검증이 없으면        → weekly (토요일 주간 브리핑의 로봇 자체 점검이 이 결과를 읽는다)
   장중이거나 곧 열리면 기다린다 — 덜 끝난 하루치 가격이 섞이기 때문이다.
 
-사용: python tools/universe-gate.py [--force]                              (GITHUB_OUTPUT에 go=1/0 · why=added|weekly|manual)
+사용: python tools/universe-gate.py [--force]                              (GITHUB_OUTPUT에 go=1/0 · why=added|removed|weekly|manual)
       python tools/universe-gate.py --verify NEW --old OLD --dir NEWDIR    (이상하면 1로 끝난다 → 아무것도 올리지 않고 지난 결과를 그대로 둔다)
       python tools/universe-gate.py --selftest
 """
@@ -48,6 +49,7 @@ def decide(now, stocks, chk, C, skip=(), force=False):
         return 0, "", ("미국" if m == "us" else "한국") + "장이 열려 있거나 막 끝나 기다림"
     made = iso(chk["made"]) if chk else None; tried = set(chk["t"]) | ({f.split(" ")[0] for f in chk["fail"]["now"]} if now - made < dt.timedelta(days=6) else set()) if chk else set()
     new = sorted(s["ticker"] for s in stocks if s["ticker"] not in tried and s["ticker"] not in skip)
+    gone = sorted(set(chk["t"]) - {s["ticker"] for s in stocks}) if chk else []
     fin, last = week(now, C); due = fin and (not made or made < fin)
     if due and now < fin + dt.timedelta(hours=6):                     # 이 주 마지막 종가가 원장에 들어온 뒤에 센다. 여섯 시간이 지나도 안 들어오면 그냥 센다
         have = {k: max((s.get("last_date") or "" for s in stocks if s["ticker"].endswith((".KS", ".KQ")) == (k == "kr")), default="") for k in ("us", "kr")}
@@ -57,7 +59,9 @@ def decide(now, stocks, chk, C, skip=(), force=False):
         return 1, "weekly", f"이번 주 마지막 거래({max(x for x in last.values() if x)}) 뒤의 검증이 없음" + (f" · 새 종목 {', '.join(new)}" if new else "")
     if new:
         return 1, "added", "처음 검증할 종목 " + ", ".join(new)
-    return (1, "manual", "직접 실행") if force else (0, "", "새 종목도 새 주도 없음")
+    if gone:
+        return 1, "removed", "관심종목에서 빠진 종목 " + ", ".join(gone)
+    return (1, "manual", "직접 실행") if force else (0, "", "새 종목도 뺀 종목도 새 주도 없음")
 
 
 def verify(N, P, ix0, ix1, want):
@@ -70,6 +74,12 @@ def verify(N, P, ix0, ix1, want):
     s = lambda o, k: o["sets"]["all"]["s"][k]["5"]
     if not num(s(N, "strong")[1]) or s(N, "strong")[0] < 1000:
         B.append("매수신호 표본이 너무 적음")
+    U2 = [N["sets"].get(k) for k in ("us", "kr")]                       # 나라별 묶음 — 합치면 전체와 같아야 한다
+    if all(U2):
+        if sum(o["n"] for o in U2) != N["tickers"] or sum((o["s"]["strong"]["5"] or [0])[0] for o in U2) != s(N, "strong")[0]:
+            B.append("미국·한국으로 나눈 값의 합이 전체와 다름")
+    elif P and P["sets"].get("us"):
+        B.append("미국·한국으로 나눈 값이 없음")
     if P:
         if N["to"] < P["to"]:
             B.append(f"지난 검증보다 오래된 자료({N['to']} < {P['to']})")
@@ -100,6 +110,7 @@ def selftest():
     ok(D("2027-01-04T17:00", S("2026-12-31", "2027-01-04", "NEWT")) == (1, "added"), "새 종목이 오면 바로")
     ok(D("2027-01-04T10:00", S("2026-12-31", "2026-12-30", "NEWT")) == (0, ""), "한국장 중에는 기다린다"); ok(D("2027-01-04T23:20", S("2026-12-31", "2027-01-04", "NEWT")) == (0, ""), "미국장이 곧 열리면 기다린다"); ok(D("2027-01-05T02:00", S("2026-12-31", "2027-01-04", "NEWT")) == (0, ""), "미국장 중에는 기다린다")
     ok(D("2027-01-04T17:00", S("2026-12-31", "2027-01-04", "THEME"), skip={"THEME"}) == (0, ""), "테마 계산 전용 종목은 세지 않는다"); ok(D("2027-01-04T17:00", S("2026-12-31", "2027-01-04", "ZZZZ")) == (0, ""), "자료가 모자라 못 센 종목으로 날마다 돌지 않는다")
+    less = [s for s in S("2026-12-31", "2027-01-04") if s["ticker"] != "AAPL"]; ok(D("2027-01-04T17:00", less) == (1, "removed"), "종목을 빼면 다시 센다"); ok(D("2027-01-04T10:00", less) == (0, ""), "종목을 빼도 장중에는 기다린다"); ok(D("2027-01-04T17:00", less + S("2026-12-31", "2027-01-04", "NEWT")[2:]) == (1, "added"), "빼고 더한 것이 겹치면 한 번만")
     ok(D("2027-01-08T07:30", S("2027-01-07", "2027-01-07")) == (0, ""), "목요일 마감으로는 주간 검증을 하지 않는다"); ok(D("2027-01-08T17:00", S("2027-01-07", "2027-01-08")) == (0, ""), "한국만 끝난 금요일 저녁도 기다린다")
     ok(D("2027-01-09T07:20", S("2027-01-08", "2027-01-08")) == (1, "weekly"), "토요일 아침 미국 마감 자료가 들어오면 주간 검증"); ok(D("2027-01-09T07:20", S("2027-01-07", "2027-01-08")) == (0, ""), "원장에 금요일이 없으면 기다린다"); ok(D("2027-01-09T12:40", S("2027-01-07", "2027-01-08")) == (1, "weekly"), "여섯 시간이 지나면 그냥 센다")
     ok(D("2027-01-09T07:20", S("2027-01-08", "2027-01-08", "NEWT")) == (1, "weekly"), "주간과 새 종목이 겹치면 한 번만"); ok(D("2027-01-03T12:00", S("2026-12-31", "2026-12-30"), force=True) == (1, "manual"), "직접 실행"); ok(D("2027-01-04T10:00", S("2026-12-31", "2026-12-30"), force=True) == (0, ""), "직접 실행도 장중에는 안 된다")
@@ -110,6 +121,8 @@ def selftest():
     def cut(o): [x.update(n=int(x["n"] * .7)) for x in o["t"].values()]
     def up(o): [x.update(hit=min(100, x["hit"] + 8)) for x in o["t"].values() if x["hit"] is not None]
     ok(V(cut), "신호 수가 크게 줄면 막는다"); ok(V(up), "적중률이 갑자기 뛰면 막는다"); ok(V(lambda o: o.update(to="2026-01-01")), "오래된 자료면 막는다")
+    al = P["sets"]["all"]; two = lambda o, d=0: o["sets"].update(us={"n": o["tickers"] - 3, "s": {"strong": {"5": [al["s"]["strong"]["5"][0] - 20 - d]}}}, kr={"n": 3, "s": {"strong": {"5": [20]}}})
+    ok(V(two) == [], "나라별 합이 맞으면 통과"); ok(V(lambda o: two(o, 1)), "나라별 합이 전체와 다르면 막는다")
     print(f"검사 {n} · 실패 {bad}"); return 1 if bad else 0
 
 

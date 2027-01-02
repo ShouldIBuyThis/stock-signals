@@ -9,7 +9,7 @@
  *   goldMarketOk · goldKrBand · sbItemsFor · patternWidgetRows · washoutLevel, main-ui.js의 stOf · bothOf · xRows · xParts(교차)를 그대로 부른다.
  *
  * 사용: node tools/universe-check.js <폴더> --groups backtest/universe/groups.json --out backtest/universe-check.json
- *        [--marks backtest/universe-marks.json] [--prev backtest/universe-check.json] [--dir backtest/universe] [--why weekly|added|first]
+ *        [--marks backtest/universe-marks.json] [--rates backtest/hit-rates.json] [--prev backtest/universe-check.json] [--dir backtest/universe] [--why weekly|added|removed|first]
  *   <폴더> = tools/universe-data.py가 만든 raw.json · old.json · krmk.json
  *   --from <결과.json> : 다시 계산하지 않고 이미 만든 결과에서 화면용 파일만 쓴다
  */
@@ -17,6 +17,7 @@ const fs = require('fs'), path = require('path'), H = require('./_harness');
 const V = process.argv.slice(2), arg = (k, d) => { const i = V.indexOf('--' + k); return i < 0 ? d : V[i + 1]; };
 const DIR = V[0], J = f => JSON.parse(fs.readFileSync(f, 'utf8')), HZ = [1, 3, 5, 7, 10, 20], SIG = ['base', 'strong', 'multi', 'strict', 'gold', 'cross', 'crossx'];
 const COST = { us: 0.24, kr: 0.34, krEtf: 0.14 };                       /* 왕복 비용(%) */
+const RH = [1, 3, 5, 7], RK = ['strong', 'multi', 'strict', 'gold'];      /* 종목별 성적을 남기는 기간과 신호 */
 const MIN = { badge: 15, out: 30, pre: 10 };                            /* 종목별 분류에 필요한 5일 표본 */
 const kr = t => /\.(KS|KQ)$/.test(t), rd = (x, k = 2) => (x == null || !isFinite(x) ? null : Math.round(x * 10 ** k) / 10 ** k);
 
@@ -134,7 +135,8 @@ function build(data, groups, fixedSet, last) {
     if (i != null && j != null) { lo = 0; for (let k = i + 1; k <= j; k++) lo = Math.min(lo, (P.a[k][1] / P.a[i][1] - 1) * 100); } X[h].push([r, d, t, cost(t), lo, bit(o, t + '|' + d)]); })); });
   const dates = [...new Set(X[1].map(x => x[1]))].sort(), mid = dates[Math.floor(dates.length / 2)], B = { base: 0, strong: 1, multi: 2, strict: 4, gold: 8, cross: 16, crossx: 32 }, on = (x, k) => k === 'base' || (x[5] & B[k]);
   const table = (f, hz = HZ, sig = SIG) => Object.fromEntries(sig.map(k => [k, Object.fromEntries(hz.map(h => [h, stat(X[h].filter(x => on(x, k) && f(x[2], x[1])), mid)]))]));
-  const nowS = new Set(now), S = { old: t => old.has(t), add: t => nowS.has(t) && !old.has(t), all: t => nowS.has(t), gone: t => !nowS.has(t), allx: () => true, oldus: t => old.has(t) && !kr(t), oldkr: t => old.has(t) && kr(t), addus: t => nowS.has(t) && !old.has(t) && !kr(t), addkr: t => nowS.has(t) && !old.has(t) && kr(t) };
+  const nowS = new Set(now), S = { old: t => old.has(t), add: t => nowS.has(t) && !old.has(t), all: t => nowS.has(t), gone: t => !nowS.has(t), allx: () => true, oldus: t => old.has(t) && !kr(t), oldkr: t => old.has(t) && kr(t), addus: t => nowS.has(t) && !old.has(t) && !kr(t), addkr: t => nowS.has(t) && !old.has(t) && kr(t),
+    us: t => nowS.has(t) && !kr(t), kr: t => nowS.has(t) && kr(t), usx: t => !kr(t), krx: kr };   /* us·kr = 지금 관심종목을 나라별로, usx·krx = 그동안 뺀 종목까지 */
   const sets = Object.fromEntries(Object.entries(S).map(([k, f]) => [k, { n: all.filter(f).length, s: table(f), c: Object.fromEntries(SIG.map(g => [g, curve(X[1].filter(x => on(x, g) && f(x[2])).map(x => [x[2], x[1]]), px)])) }])); log('묶음');
   const GR = { blue: t => grp(t) === 'blue', grow: t => grp(t) === 'grow', small: t => grp(t) === 'small', hv: t => hv(t), etf: t => grp(t) === 'etf', lev: t => grp(t) === 'lev' };
   const by = Object.fromEntries(Object.entries(GR).map(([k, f]) => { const g = t => nowS.has(t) && f(t); return [k, { n: now.filter(f).length, s: table(g), c: Object.fromEntries(SIG.map(q => [q, curve(X[1].filter(x => on(x, q) && g(x[2])).map(x => [x[2], x[1]]), px)])) }]; })); log('종목군');
@@ -157,10 +159,13 @@ function build(data, groups, fixedSet, last) {
       net: boot(dates, get, s => (s[5] && s[11] ? s[10] / s[11] - s[4] / s[5] : null)) }; }
 
   /* 종목별 분류 */
+  /* 그 종목만의 신호별 성적 — 카드와 국가별 순위가 읽는다. 기간 1·3·5·7거래일, 칸 = [건수, 적중률, 평균, 비용 뺀 평균] */
+  const mine = {}; RH.forEach(h => X[h].forEach(x => { if (nowS.has(x[2])) ((mine[x[2]] ||= {})[h] ||= []).push(x); }));
+  const cells = t => Object.fromEntries(RK.map(k => [k, RH.map(h => { const z = stat(((mine[t] || {})[h] || []).filter(x => on(x, k)), mid); return z ? [z.n, z.hit, z.avg, z.net] : null; })]).filter(x => x[1].some(Boolean)));
   const T = {}; now.forEach(t => { const f = h => X[h].filter(x => x[2] === t && (x[5] & 1)), a5 = f(5).sort((a, b) => (a[1] < b[1] ? -1 : 1)), s5 = stat(a5, mid), s10 = stat(f(10), mid), hl = Math.floor(a5.length / 2), nt = a => (a.length ? a.reduce((p, x) => p + x[0] - x[3], 0) / a.length : null), n1 = nt(a5.slice(0, hl)), n2 = nt(a5.slice(hl));
     let c = 'ok'; if (!s5 || s5.n < MIN.badge) c = 'few'; else if (s5.hit != null && s5.hit < 50) { if (s5.net < 0) { c = 'low'; if (s5.n >= MIN.out && s5.pl != null && s5.pl < 1 && s10 && s10.net < 0 && n1 < 0 && n2 < 0) c = 'out'; } else c = 'hit'; }
     const q = h => { const z = stat(f(h), mid); return z ? [z.n, z.hit, z.avg] : null; }, b = stat(X[5].filter(x => x[2] === t), mid);
-    T[t] = { c, g: grp(t), hv: hv(t) ? 1 : 0, o: old.has(t) ? 1 : 0, n: s5 ? s5.n : 0, hit: s5 ? s5.hit : null, avg: s5 ? s5.avg : null, net: s5 ? s5.net : null, pl: s5 ? s5.pl : null, net10: s10 ? s10.net : null, h: [rd(n1), rd(n2)], mae: s5 ? s5.mae : null, base: b ? b.hit : null, d0: px[t].a[0][0], z: { 1: q(1), 3: q(3), 10: q(10), 20: q(20) } }; });
+    T[t] = { c, g: grp(t), hv: hv(t) ? 1 : 0, o: old.has(t) ? 1 : 0, n: s5 ? s5.n : 0, hit: s5 ? s5.hit : null, avg: s5 ? s5.avg : null, net: s5 ? s5.net : null, pl: s5 ? s5.pl : null, net10: s10 ? s10.net : null, h: [rd(n1), rd(n2)], mae: s5 ? s5.mae : null, base: b ? b.hit : null, d0: px[t].a[0][0], z: { 1: q(1), 3: q(3), 10: q(10), 20: q(20) }, k: cells(t) }; });
   /* 이름표가 쓸모 있나 — 앞 절반만 보고 '낮음'으로 고른 종목이 뒤 절반에서도 나빴나 */
   const P5 = X[5].filter(x => nowS.has(x[2]) && (x[5] & 1)), FB = {}; now.forEach(t => { const a = P5.filter(x => x[2] === t && x[1] < mid); if (a.length >= MIN.pre) { const s = stat(a, mid); FB[t] = s.hit != null && s.hit < 50 && s.net < 0 ? 1 : 0; } });
   const back = dates.filter(d => d >= mid), W = new Map(back.map(d => [d, [0, 0, 0, 0, 0, 0, 0, 0]])); P5.forEach(x => { if (x[1] < mid || FB[x[2]] == null) return; const v = W.get(x[1]), c = FB[x[2]] ? 0 : 4; v[c] += x[0] > 1 ? 1 : 0; v[c + 1] += x[0] < -1 ? 1 : 0; v[c + 2] += x[0] - x[3]; v[c + 3]++; });
@@ -188,22 +193,29 @@ function lastWeek(dir) { const ix = dir && path.join(dir, 'index.json'); if (!ix
 
 /* 화면이 읽을 파일들을 쓴다 — 전체 결과 · 종목별 이름표만 담은 작은 파일 · 검증 시점마다 한 벌(덮어쓰지 않음) · 목록 한 줄 */
 const LOW = o => Object.values(o.t).filter(x => x.c === 'low' || x.c === 'out').length, OUT = o => Object.values(o.t).filter(x => x.c === 'out').length;
-function publish(o, { out, marks, prev, dir, why }) {
+/* 국가별 적중률 — 첫 화면·카드·순위·위젯이 읽는 작은 파일. 미국·한국을 같은 기간, 같은 보유 기간으로 센 값만 옮긴다(새로 계산하지 않는다)
+   c = 나라별 [건수, 적중률, 평균, 비용 뺀 평균] · x = 그동안 뺀 종목까지 넣었을 때 · t = 종목별 [1·3·5·7거래일] */
+function rates(o) {
+  const S5 = ['base', 'gold', 'strict', 'multi', 'strong', 'cross'], ix = COLS.indexOf('net'), c = k => ({ n: o.sets[k].n, s: Object.fromEntries(S5.map(g => [g, Object.fromEntries(HZ.map(h => { const v = o.sets[k].s[g][h]; return [h, v ? [v[0], v[1], v[2], v[ix]] : null]; }))])) });
+  return { v: 1, made: o.made, from: o.from, to: o.to, days: o.days, last: o.last, tickers: o.tickers, cost: o.cost, h: HZ, th: RH, c: { us: c('us'), kr: c('kr'), all: c('all') }, x: { us: c('usx'), kr: c('krx') }, t: Object.fromEntries(Object.entries(o.t).map(([t, x]) => [t, x.k])) };
+}
+function publish(o, { out, marks, rate, prev, dir, why }) {
   const has = f => f && fs.existsSync(f); o.why = why;
-  if (has(prev)) { const q = J(prev); o.added = Object.keys(o.t).filter(t => !q.t[t]); o.prev = { made: q.made, tickers: q.tickers }; }   // 지난번 검증에 없던 종목 = 새로 들어와 처음 검증한 종목
+  if (has(prev)) { const q = J(prev); o.added = Object.keys(o.t).filter(t => !q.t[t]); o.removed = Object.keys(q.t).filter(t => !o.t[t]); o.prev = { made: q.made, tickers: q.tickers }; }   // 지난번 검증에 없던 종목 = 새로 들어와 처음 검증한 종목
   const txt = JSON.stringify(o); fs.writeFileSync(out, txt);
   if (marks) fs.writeFileSync(marks, JSON.stringify({ v: 1, made: o.made, from: o.from, to: o.to, tickers: o.tickers, t: Object.fromEntries(Object.entries(o.t).map(([t, x]) => [t, [x.c, x.n, x.hit, x.net, x.base]])) }));   // [분류, 5일 표본, 5일 적중률, 5일 비용 뺀 평균, 평소 적중률]
+  if (rate) fs.writeFileSync(rate, JSON.stringify(rates(o)));
   if (dir) { const day = o.made.slice(0, 10); let id = day, k = 1; while (has(path.join(dir, `uc-${id}.json`))) id = `${day}-${++k}`;   // 같은 날 두 번 돌아도 앞의 것을 지우지 않는다
     const ix = path.join(dir, 'index.json'), L = has(ix) ? J(ix) : [], g = k => { const r = {}; for (const h of [3, 5]) { const x = o.sets.all.s[k][h]; r[h] = x ? [x[0], x[1], x[3]] : null; } return r; };
     fs.writeFileSync(path.join(dir, `uc-${id}.json`), txt);
-    L.push({ id, from: o.from, to: o.to, tickers: o.tickers, why: o.why, added: o.added || [], low: LOW(o), out: OUT(o), ...(o.q ? { c: o.c, q: o.q } : {}), s: Object.fromEntries(['base', 'strong', 'multi', 'strict', 'gold', 'cross'].map(k => [k, g(k)])) }); fs.writeFileSync(ix, JSON.stringify(L)); }
+    L.push({ id, from: o.from, to: o.to, tickers: o.tickers, why: o.why, added: o.added || [], ...((o.removed || []).length ? { removed: o.removed } : {}), low: LOW(o), out: OUT(o), ...(o.q ? { c: o.c, q: o.q } : {}), s: Object.fromEntries(['base', 'strong', 'multi', 'strict', 'gold', 'cross'].map(k => [k, g(k)])) }); fs.writeFileSync(ix, JSON.stringify(L)); }
   return txt.length;
 }
 
-module.exports = { run, fixKR, quality, stat, curve, boot, build, slim, publish, COST, MIN, XSRC };
+module.exports = { run, fixKR, quality, stat, curve, boot, build, slim, rates, publish, COST, MIN, XSRC };
 if (require.main === module) {
   const from = arg('from', null); let o;   // --from: 이미 계산한 결과 파일에서 화면용 파일만 만든다
   if (from) o = J(from); else { const fx = Object.keys(J(path.join(__dirname, '..', 'backtest', 'ticker-record.json')).records); o = slim(build({ raw: J(path.join(DIR, 'raw.json')), old: J(path.join(DIR, 'old.json')), krmk: J(path.join(DIR, 'krmk.json')) }, J(arg('groups', 'backtest/universe/groups.json')), fx, lastWeek(arg('dir', null)))); }
-  const n = publish(o, { out: arg('out', 'backtest/universe-check.json'), marks: arg('marks', null), prev: arg('prev', null), dir: arg('dir', null), why: arg('why', 'manual') });
+  const n = publish(o, { out: arg('out', 'backtest/universe-check.json'), marks: arg('marks', null), rate: arg('rates', null), prev: arg('prev', null), dir: arg('dir', null), why: arg('why', 'manual') });
   console.log(`■ ${o.from}~${o.to} · ${o.tickers}종목 · ${(n / 1024).toFixed(0)}KB · 산식 ${o.logic} · 적중률 낮음 ${LOW(o)} · 제외 후보 ${OUT(o)}${o.added ? ` · 처음 검증 ${o.added.join(', ') || '없음'}` : ''}`);
 }
