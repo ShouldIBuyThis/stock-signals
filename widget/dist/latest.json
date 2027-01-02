@@ -1,8 +1,8 @@
 {
- "code": 9,
- "name": "1.3.1",
- "file": "jigeumini-widget-1.3.1.apk",
- "size": 239044,
- "sha256": "018608c1ac357b0aba8c4cce7c7da50c85c6891be3b9d627c66b45f5c9c640ca",
- "note": "신호 네 가지 색이 사이트와 같아졌어요"
+ "code": 10,
+ "name": "1.4.0",
+ "file": "jigeumini-widget-1.4.0.apk",
+ "size": 297461,
+ "sha256": "4ccf001f0a330790ca7f29afb1e291ba1f05fab761b039f824d5a64c979b4990",
+ "note": "주간 브리핑 위젯이 생겼어요"
 }
