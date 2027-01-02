@@ -6,8 +6,10 @@
  * 산식은 다시 짜지 않는다 — index.html의 strategyValidation(실적 제외 · h거래일 뒤 수익) · evaluate · multiSignalRank · sbDailyTier ·
  *   goldMarketOk · goldKrBand · sbItemsFor · patternWidgetRows · washoutLevel, main-ui.js의 stOf · bothOf · xRows · xParts(교차)를 그대로 부른다.
  *
- * 사용: node tools/universe-check.js <폴더> --groups backtest/universe/groups.json --out backtest/universe-check.json [--dir backtest/universe] [--why weekly|added]
+ * 사용: node tools/universe-check.js <폴더> --groups backtest/universe/groups.json --out backtest/universe-check.json
+ *        [--marks backtest/universe-marks.json] [--prev backtest/universe-check.json] [--dir backtest/universe] [--why weekly|added|first]
  *   <폴더> = tools/universe-data.py가 만든 raw.json · old.json · krmk.json
+ *   --from <결과.json> : 다시 계산하지 않고 이미 만든 결과에서 화면용 파일만 쓴다
  */
 const fs = require('fs'), path = require('path'), H = require('./_harness');
 const V = process.argv.slice(2), arg = (k, d) => { const i = V.indexOf('--' + k); return i < 0 ? d : V[i + 1]; };
@@ -152,10 +154,24 @@ function build(data, groups, fixedSet) {
 const COLS = ['n', 'hit', 'avg', 'net', 'pl', 'mae', 'worst', 'days', 'tk', 'hf', 'hb', 'nf', 'nb'];
 const slim = o => { const q = s => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([h, x]) => [h, x ? COLS.map(c => x[c]) : null]))])), f = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { ...v, s: q(v.s) }])); return { ...o, cols: COLS, sets: f(o.sets), by: f(o.by), reg: f(o.reg) }; };
 
-module.exports = { run, stat, curve, boot, build, slim, COST, MIN, XSRC };
+/* 화면이 읽을 파일들을 쓴다 — 전체 결과 · 종목별 이름표만 담은 작은 파일 · 검증 시점마다 한 벌(덮어쓰지 않음) · 목록 한 줄 */
+const LOW = o => Object.values(o.t).filter(x => x.c === 'low' || x.c === 'out').length, OUT = o => Object.values(o.t).filter(x => x.c === 'out').length;
+function publish(o, { out, marks, prev, dir, why }) {
+  const has = f => f && fs.existsSync(f); o.why = why;
+  if (has(prev)) { const q = J(prev); o.added = Object.keys(o.t).filter(t => !q.t[t]); o.prev = { made: q.made, tickers: q.tickers }; }   // 지난번 검증에 없던 종목 = 새로 들어와 처음 검증한 종목
+  const txt = JSON.stringify(o); fs.writeFileSync(out, txt);
+  if (marks) fs.writeFileSync(marks, JSON.stringify({ v: 1, made: o.made, from: o.from, to: o.to, tickers: o.tickers, t: Object.fromEntries(Object.entries(o.t).map(([t, x]) => [t, [x.c, x.n, x.hit, x.net, x.base]])) }));   // [분류, 5일 표본, 5일 적중률, 5일 비용 뺀 평균, 평소 적중률]
+  if (dir) { const day = o.made.slice(0, 10); let id = day, k = 1; while (has(path.join(dir, `uc-${id}.json`))) id = `${day}-${++k}`;   // 같은 날 두 번 돌아도 앞의 것을 지우지 않는다
+    const ix = path.join(dir, 'index.json'), L = has(ix) ? J(ix) : [], g = k => { const r = {}; for (const h of [3, 5]) { const x = o.sets.all.s[k][h]; r[h] = x ? [x[0], x[1], x[3]] : null; } return r; };
+    fs.writeFileSync(path.join(dir, `uc-${id}.json`), txt);
+    L.push({ id, from: o.from, to: o.to, tickers: o.tickers, why: o.why, added: o.added || [], low: LOW(o), out: OUT(o), s: Object.fromEntries(['base', 'strong', 'multi', 'strict', 'gold', 'cross'].map(k => [k, g(k)])) }); fs.writeFileSync(ix, JSON.stringify(L)); }
+  return txt.length;
+}
+
+module.exports = { run, stat, curve, boot, build, slim, publish, COST, MIN, XSRC };
 if (require.main === module) {
-  const gf = arg('groups', 'backtest/universe/groups.json'), fx = Object.keys(J(path.join(__dirname, '..', 'backtest', 'ticker-record.json')).records), data = { raw: J(path.join(DIR, 'raw.json')), old: J(path.join(DIR, 'old.json')), krmk: J(path.join(DIR, 'krmk.json')) };
-  const o = slim(build(data, J(gf), fx)); o.why = arg('why', 'manual'); const out = arg('out', 'backtest/universe-check.json'), dir = arg('dir', null), txt = JSON.stringify(o);
-  fs.writeFileSync(out, txt); if (dir) { const f = path.join(dir, `uc-${o.made.slice(0, 10)}.json`); if (fs.existsSync(f)) console.log('이미 있음(덮어쓰지 않음): ' + f); else fs.writeFileSync(f, txt); }
-  console.log(`■ ${o.from}~${o.to} · ${o.tickers}종목 · ${(txt.length / 1024).toFixed(0)}KB · 산식 ${o.logic}`);
+  const from = arg('from', null); let o;   // --from: 이미 계산한 결과 파일에서 화면용 파일만 만든다
+  if (from) o = J(from); else { const fx = Object.keys(J(path.join(__dirname, '..', 'backtest', 'ticker-record.json')).records); o = slim(build({ raw: J(path.join(DIR, 'raw.json')), old: J(path.join(DIR, 'old.json')), krmk: J(path.join(DIR, 'krmk.json')) }, J(arg('groups', 'backtest/universe/groups.json')), fx)); }
+  const n = publish(o, { out: arg('out', 'backtest/universe-check.json'), marks: arg('marks', null), prev: arg('prev', null), dir: arg('dir', null), why: arg('why', 'manual') });
+  console.log(`■ ${o.from}~${o.to} · ${o.tickers}종목 · ${(n / 1024).toFixed(0)}KB · 산식 ${o.logic} · 적중률 낮음 ${LOW(o)} · 제외 후보 ${OUT(o)}${o.added ? ` · 처음 검증 ${o.added.join(', ') || '없음'}` : ''}`);
 }

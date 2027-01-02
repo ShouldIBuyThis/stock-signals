@@ -81,8 +81,9 @@
     ob() { return [K("관찰용", "Observation only"), K("지금 상태를 순서대로 보여 주는 순위예요. 앞으로 오를지 맞히는 힘은 아직 확인되지 않았어요.", "This ranks current conditions. Its power to predict prices has not been confirmed.")]; },
     trend() { return [K("추세 순위", "Trend rank"), K("구성 종목 중 200일 평균보다 위에 있는 종목의 비율이 높은 순서예요. 오를 확률이 아니에요.", "Ranked by the share of stocks above their 200-day average. It is not a probability.")]; },
     prob() { return [K("반등 모델", "Rebound model"), K("5거래일 안에 테마 평균 종가가 한 번이라도 1% 오를 가능성이 높은 순서예요.", "Ranked by the modeled chance that the theme’s average close gains 1% at least once within 5 trading days.")]; },
-    async wait() {
-      const c = core("c3") || {}; let s = null; try { const W = await weeklyLoad(); await W.loadSig(); s = W.ST.sig.weeks.find(w => w[0] === c.asof); } catch (e) {}
+    async wait(t, again) {
+      /* 점수 기록은 처음 누를 때 받는다. 받는 동안에도 설명부터 바로 띄우고, 도착하면 점수 줄만 바꾼다 */
+      const c = core("c3") || {}, W = window.WR, s = W && W.ST && W.ST.sig && W.ST.sig.weeks ? W.ST.sig.weeks.find(w => w[0] === c.asof) : null; if (!(W && W.ST && W.ST.sig) && !again) weeklyLoad().then(w => w.loadSig()).then(() => R.wait(t, 1)).then(x => { if (x && x[2] && on && on.t === t) { on.n.querySelector("small").innerHTML = x[2]; place(on.n, t); } }).catch(() => {});
       const r = (c.rows || [])[0];
       const a = ai(c); if (a.late) return [K(a.k, a.e), K(`${md(a.d)} 종가로는 아직 계산하지 않았어요. 지금 순위는 ${md(c.asof)} 종가 기준이에요.`, `The ${md(a.d)} close has not been scored yet. This ranking uses the ${md(c.asof)} close.`), K("계산이 끝나면 이번 주에 고를지 정해져요", "This week’s decision comes after that")];
       return [K(a.k, a.e), K(`${md(c.asof)} 종가로 계산을 마쳤어요. 1위 테마의 점수가 기준보다 낮아 고르지 않았어요.`, `Scored at the ${md(c.asof)} close. The top theme scored below the bar, so nothing was picked.`), s && r && !s[1] ? K(`1위 ${jo(esc(r.name), "의", "의")} 모델 점수 ${s[2].toFixed(3)} · 기준 ${s[3].toFixed(3)} 이상`, `Top theme score ${s[2].toFixed(3)} · needs ${s[3].toFixed(3)} or more`) : K("1위 점수가 최근 2년 중 상위 30% 안에 들어야 해요", "The top score must be in the top 30% of the past two years")];
@@ -99,10 +100,12 @@
   function open(t, x) {
     close(); if (!x) return; css();
     const n = document.createElement("div"); n.id = "bbTip"; n.setAttribute("role", "status"); n.setAttribute("data-noi18n", "");
-    n.innerHTML = `<b>${x[0]}</b><p>${x[1]}</p>${x[2] ? `<small>${x[2]}</small>` : ""}<i></i>`; document.body.appendChild(n);
+    n.innerHTML = `<b>${x[0]}</b><p>${x[1]}</p>${x[2] ? `<small>${x[2]}</small>` : ""}<i></i>`; document.body.appendChild(n); place(n, t);
+    t.setAttribute("aria-describedby", "bbTip"); on = { n, t, a: setTimeout(() => n.classList.add("off"), 2780), b: setTimeout(close, 3000) };
+  }
+  function place(n, t) {
     const r = t.getBoundingClientRect(), w = n.offsetWidth, h = n.offsetHeight, vw = document.documentElement.clientWidth, cx = r.left + r.width / 2, L = Math.max(10, Math.min(vw - w - 10, cx - w / 2)), hd = document.querySelector("header"), hb = hd && getComputedStyle(hd).position === "sticky" ? hd.getBoundingClientRect().bottom : 0, up = r.top - h - 10 >= hb + 6;
     n.classList.toggle("dn", !up); n.style.left = L + scrollX + "px"; n.style.top = (up ? r.top - h - 9 : r.bottom + 9) + scrollY + "px"; n.lastChild.style.left = Math.max(16, Math.min(w - 16, cx - L)) + "px";
-    t.setAttribute("aria-describedby", "bbTip"); on = { n, t, a: setTimeout(() => n.classList.add("off"), 2780), b: setTimeout(close, 3000) };
   }
   const hit = e => { const p = (e.composedPath && e.composedPath()[0]) || e.target; return p && p.closest ? p.closest("[data-bb]") : null; };
   document.addEventListener("click", e => {

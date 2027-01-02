@@ -22,8 +22,8 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   const open = async (o = {}) => {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, acceptDownloads: true, timezoneId: o.tz || 'Asia/Seoul' }), p = await c.newPage(); p.er = []; p.rq = []; p.mode = o.mode || 'fx';
     p.on('pageerror', e => { if (!/^ResizeObserver loop/.test(e.message)) p.er.push(e.message); });
-    await p.route('**/*', r => {
-      const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; p.rq.push(u); if (o.fg !== undefined && /fear_greed\.json/.test(u)) return o.fg ? r.fulfill({ json: { made: '', items: {}, cnn_days: o.fg }, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' }); const m = u.match(/(?:\/main\/|localhost:\d+\/)(backtest\/weekly\/[^?]*)/);
+    await p.route('**/*', async r => {
+      const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; p.rq.push(u); if (o.slow && /ai-signals\.json/.test(u)) await new Promise(q => setTimeout(q, o.slow)); if (o.fg !== undefined && /fear_greed\.json/.test(u)) return o.fg ? r.fulfill({ json: { made: '', items: {}, cnn_days: o.fg }, headers: H }) : r.fulfill({ status: 404, headers: H, body: '' }); const m = u.match(/(?:\/main\/|localhost:\d+\/)(backtest\/weekly\/[^?]*)/);
       if (m) {
         if (p.mode === 'fail' || (p.mode === 'part' && /\/wr-/.test(m[1]))) return r.abort();
         if (p.mode === 'none' && m[1] === IDX) return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: '{"v":1,"issues":[]}' });
@@ -232,6 +232,9 @@ const NOW = '2027-01-16T09:05:00+09:00', ID = 'wr-2027-01-16', SEEN = { 'ss-wr-s
   for (const en of [...(on('ko') ? [false] : []), ...(on('en') ? [true] : [])]) {
     const p = await open({ en, ls: SEEN }), t = en ? 'EN' : '한국어'; await p.waitForTimeout(en ? 4000 : 800); await p.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await p.waitForFunction(() => document.querySelector('.mu-m3'), null, { timeout: 15000 }); await p.waitForTimeout(500);
     await badges(p, `${t} 첫 화면`, 3);
+    /* 점수 기록이 늦게 와도 누르면 바로 설명이 뜨고, 도착하면 점수 줄만 채워진다 */
+    if (!en) { const q = await open({ ls: SEEN, slow: 1500 }); await q.evaluate(() => document.querySelector('.mu-mkt').scrollIntoView()); await q.waitForSelector('[data-bb="wait"]:visible', { timeout: 15000 }); await q.waitForTimeout(400); const w = q.locator('[data-bb="wait"]:visible').first(); await w.scrollIntoViewIfNeeded(); await w.click(); await q.waitForTimeout(60); const sm = () => q.evaluate(() => { const n = document.querySelector('#bbTip'), b = n && n.getBoundingClientRect(); return n ? { t: n.innerText.trim(), s: n.querySelector('small').textContent, in: b.top >= 0 && b.bottom <= innerHeight + .5 } : null; }), a = await sm(); await q.waitForTimeout(2000); const b = await sm(), got = await q.evaluate(() => !!(window.WR && WR.ST.sig)); await q.waitForTimeout(1200); await w.click(); await q.waitForTimeout(60); const c = await sm();
+      ok('첫 화면 배지 — 자료가 늦어도 누르자마자 설명 · 도착하면 받은 뒤 다시 누른 것과 같은 내용', a && a.t.length > 15 && b && c && got && b.t === c.t && a.in && b.in, JSON.stringify([a && a.s, b && b.s, c && c.s, got])); await q.context().close(); }
     /* 앞설 테마 유형 — 있는 계산만 */
     const L = await p.evaluate(async () => { const d = document.querySelector('details[data-mu="lead"]'); if (d) d.open = true; await new Promise(r => setTimeout(r, 400)); const o = {}; for (const k of [...document.querySelectorAll('[data-tf2]')].map(x => x.dataset.tf2)) { document.querySelector(`[data-tf2="${k}"]`).click(); await new Promise(r => setTimeout(r, 200)); const x = document.querySelector(`[data-tf2="${k}"]`).closest('details, .mu-lead, section') || document.body; o[k] = x.innerText.length; } return o; });
     ok(`${t} 앞설 테마 — 유형 6개 전환`, Object.keys(L).join() === 'lead,reb,opt,econ,liq,ai' && Object.values(L).every(v => v > 80), JSON.stringify(L));
