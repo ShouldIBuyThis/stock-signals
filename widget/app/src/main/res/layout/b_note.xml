@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android" style="@style/T.S" android:id="@+id/un" android:layout_width="match_parent" android:maxLines="2" android:lineSpacingMultiplier="1.15" android:paddingTop="1dp" android:paddingBottom="2dp"/>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" style="@style/T.S" android:id="@+id/un" android:textLocale="ko-KR" android:lineBreakWordStyle="phrase" android:layout_width="match_parent" android:maxLines="2" android:lineSpacingMultiplier="1.15" android:paddingTop="1dp" android:paddingBottom="2dp"/>

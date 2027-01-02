@@ -6,6 +6,7 @@
 <TextView style="@style/T.S" android:id="@+id/br1" android:textColor="@color/h_time" android:paddingStart="8dp"/>
 </LinearLayout>
 <TextView style="@style/T.X" android:id="@+id/bt1" android:layout_width="match_parent" android:textSize="14.5dp" android:textColor="@color/h_ink" android:layout_marginTop="2dp"/>
+<TextView style="@style/T" android:id="@+id/bt2" android:layout_width="match_parent" android:textSize="12dp" android:textColor="@color/h_say" android:layout_marginTop="2dp" android:visibility="gone"/>
 </LinearLayout>
 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:background="@drawable/bg_tile" android:paddingLeft="11dp" android:paddingRight="11dp" android:paddingTop="7dp" android:paddingBottom="7dp">
 <ImageView android:id="@+id/bi1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>

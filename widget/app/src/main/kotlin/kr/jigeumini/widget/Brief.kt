@@ -127,11 +127,15 @@ internal class Sheet(private val c: Context, private val j: JSONObject) {
   /** **굵게** 표시를 실제 굵은 글씨로. lead = 앞에 비워 둘 이름표(같은 자리에 색 있는 이름표를 따로 얹는다) */
   private fun rich(x: String, lead: String = ""): CharSequence { val b = SpannableStringBuilder(); if (lead.isNotEmpty()) { b.append("$lead  "); b.setSpan(StyleSpan(Typeface.BOLD), 0, lead.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); b.setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, lead.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     x.split("**").forEachIndexed { i, s -> val a = b.length; b.append(s); if (i % 2 == 1) b.setSpan(StyleSpan(Typeface.BOLD), a, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }; return b }
+  /** 한 줄이어야 하는 글이 살짝 넘치면 그만큼만 줄인다(0.9배까지). 그래도 길면 원래 크기로 두 줄 */
+  private fun fit(o: JSONObject, w: Float, z: Float): Float { if (o.optInt("one") != 1) return z; val p = Paint().apply { textSize = z * f; letterSpacing = -.02f }; var n = 2f
+    o.optString("s").split("**").forEachIndexed { i, s -> p.typeface = if (i % 2 == 1) Typeface.DEFAULT_BOLD else Typeface.DEFAULT; n += p.measureText(s) }; p.typeface = Typeface.DEFAULT_BOLD; o.optString("l").let { if (it.isNotEmpty()) n += p.measureText("$it  ") }
+    return if (n > w && n * .9f <= w) z * w / n else z }
   private fun labeled(v: RemoteViews, a: Int, b: Int, o: JSONObject, lab: String, z: Float) { t(v, a, rich(o.optString("s"), lab), z, if (a == R.id.sx) R.color.b_ink2 else R.color.ink); if (o.optInt("one") == 1) v.setInt(a, "setMaxLines", 2); v.setViewVisibility(b, if (lab.isEmpty()) View.GONE else View.VISIBLE); if (lab.isNotEmpty()) { t(v, b, SpannableStringBuilder(lab).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }, z, if (a == R.id.sx) R.color.b_blue else ink(o.optString("lc", "sub"))) } }
 
   private fun block(o: JSONObject, w: Float, key: String, name: String): RemoteViews = when (o.getString("k")) {
     "g" -> row(R.layout.b_img).also { v -> val g = o.getJSONObject("g"); pic(v, R.id.bi, g, min(w / g.getDouble("w").toFloat() * dp, 3.2f), key); v.setContentDescription(R.id.bi, "$name 그래프") }
-    "t" -> row(R.layout.b_text).also { labeled(it, R.id.tx, R.id.tl, o, o.optString("l"), 13f) }
+    "t" -> row(R.layout.b_text).also { labeled(it, R.id.tx, R.id.tl, o, o.optString("l"), fit(o, w, 13f)) }
     "s" -> row(R.layout.b_see).also { labeled(it, R.id.sx, R.id.sl, o, "볼 것", 12.5f) }
     "i" -> row(R.layout.b_note).also { t(it, R.id.un, rich("**${o.getString("l")}** · ${o.getString("s")}"), 12.5f, R.color.ink); it.setInt(R.id.un, "setMaxLines", 4) }
     "p" -> row(R.layout.b_pair).also { t(it, R.id.pn, o.getString("n"), o.optDouble("z", 13.0).toFloat(), ink(o.optString("nc", "ink"))); t(it, R.id.pv, o.optString("v"), o.optDouble("vz", 13.0).toFloat(), ink(o.optString("c", "ink"))) }
@@ -169,7 +173,7 @@ internal class Sheet(private val c: Context, private val j: JSONObject) {
     val small = s.width < 232; val w = s.width - 14 - pad; val head = (if (small) 10.5f + 14.5f else 15f + 12f) * f * 1.25f + 21; val room = s.height - 14 - head - 6 - 14
     val pic = { x: JSONArray -> x.getJSONObject(1).getJSONArray("b").getJSONObject(0).getJSONObject("g") }; val tall = { x: JSONArray -> pic(x).getDouble("h") / pic(x).getDouble("w") * w }
     val a = (0 until L.length()).map { L.getJSONArray(it) }; val n = a.lastOrNull { tall(it) <= room + 2 } ?: a.first(); val o = n.getJSONObject(0); val g = pic(n)
-    if (small) hero(r, o, z1, z2) else { t(r, R.id.bl1, SpannableStringBuilder(o.getString("h")).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }, 15f, R.color.h_ink); t(r, R.id.br1, (if (old) "이전 자료 · " else "") + o.optString("r"), 11.5f, if (old) R.color.h_old else R.color.h_time); t(r, R.id.bt1, rich(o.optString("p")), 12f, R.color.h_say); r.setInt(R.id.bt1, "setTextFontWeight", 400) }
+    if (small) hero(r, o, z1, z2) else { t(r, R.id.bl1, SpannableStringBuilder(o.getString("h")).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }, 15f, R.color.h_ink); t(r, R.id.br1, (if (old) "이전 자료 · " else "") + o.optString("r"), 11.5f, if (old) R.color.h_old else R.color.h_time); t(r, R.id.bt2, rich(o.optString("p")), 12f); r.setViewVisibility(R.id.bt1, View.GONE); r.setViewVisibility(R.id.bt2, View.VISIBLE) }
     pic(r, R.id.bi1, g, min(w / g.getDouble("w").toFloat() * dp, 4f), (if (small) "s" else "m") + g.getDouble("h").toInt()); r.setContentDescription(R.id.bi1, "주간 브리핑 그래프"); r.setOnClickPendingIntent(android.R.id.background, go(uri, PendingIntent.FLAG_IMMUTABLE))
   }
 

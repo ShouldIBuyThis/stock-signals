@@ -2,13 +2,16 @@ package kr.jigeumini.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
 
@@ -19,7 +22,12 @@ class HostActivity : Activity() {
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); lay(i) }
   override fun onStart() { super.onStart(); host.startListening() }
   override fun onStop() { super.onStop(); host.stopListening() }
-  private fun lay(i: Intent) {
+  /** 실제 바탕화면처럼, 어두운 화면으로 바뀌면 앱에 묻지 않고 받아 둔 명령으로 다시 그린다 */
+  override fun onConfigurationChanged(n: Configuration) { super.onConfigurationChanged(n); val now = n.uiMode and Configuration.UI_MODE_NIGHT_MASK; if (now == mode) return; mode = now; val m = AppWidgetManager.getInstance(this)
+    val f = (findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? FrameLayout) ?: return
+    (0 until f.childCount).map { f.getChildAt(it) }.filterIsInstance<AppWidgetHostView>().forEach { o -> val p = o.layoutParams; val id = o.appWidgetId; f.removeView(o); f.addView(host.createView(this, id, m.getAppWidgetInfo(id)).apply { setPadding(0, 0, 0, 0) }, p) } }
+  private var mode = -1
+  private fun lay(i: Intent) { mode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     host.appWidgetIds.forEach { host.deleteAppWidgetId(it) }
     val d = resources.displayMetrics.density; val m = AppWidgetManager.getInstance(this)
     val f = FrameLayout(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7C93B8.toInt(), 0xFFB9A9C4.toInt(), 0xFFE2C6B3.toInt())) }; setContentView(f)

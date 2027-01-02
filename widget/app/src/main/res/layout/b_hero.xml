@@ -5,5 +5,5 @@
 <TextView style="@style/T.S" android:id="@+id/br1" android:textColor="@color/h_time" android:paddingStart="8dp"/>
 </LinearLayout>
 <TextView style="@style/T.X" android:id="@+id/bt1" android:layout_width="match_parent" android:textSize="20dp" android:textColor="@color/h_ink" android:maxLines="2" android:layout_marginTop="4dp"/>
-<TextView style="@style/T" android:id="@+id/bp1" android:layout_width="match_parent" android:textColor="@color/h_say" android:maxLines="9" android:lineSpacingMultiplier="1.22" android:layout_marginTop="5dp"/>
+<TextView style="@style/T" android:id="@+id/bp1" android:textLocale="ko-KR" android:lineBreakWordStyle="phrase" android:layout_width="match_parent" android:textColor="@color/h_say" android:maxLines="9" android:lineSpacingMultiplier="1.22" android:layout_marginTop="5dp"/>
 </LinearLayout>
