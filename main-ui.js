@@ -520,9 +520,9 @@
   }
   /* 접힌 근거는 펼칠 때 만든다 */
   function xFill(d) { if (d.querySelector(":scope>.mu-xg")) return; const x = sigRows().find(r => r.s.ticker === d.dataset.t); if (!x) return; const t = mk("div", "", xBlk(x, x.S)), g = t.querySelector("details>.mu-xg:not(.mu-xn)"); if (g) d.appendChild(g); }
-  /* 이 종목의 신호별 과거 성과 — 기존 종목별 기록(+1·+3·+5·+7거래일)만. 켜진 날부터 지난 거래일과 같은 칸만 읽고, 없으면 없다고 쓴다. */
+  /* 이 종목의 신호별 과거 성과 — 국가별로 다시 검증한 종목별 기록(hitRecOf · 평균은 비용을 뺀 값 · 못 받으면 기존 기록), +1·+3·+5·+7거래일만. 켜진 날부터 지난 거래일과 같은 칸만 읽고, 없으면 없다고 쓴다. */
   const HZ = [1, 3, 5, 7];
-  function recOf(s) { try { const r = tickerStrongRecord(s); return r && r.any ? r : null; } catch (e) { return null; } }
+  function recOf(s) { try { const r = typeof hitRecOf === "function" ? hitRecOf(s) : tickerStrongRecord(s); return r && r.any ? r : null; } catch (e) { return null; } }
   /* 이 종목의 켜진 뒤 성적 — 기존 종목별 기록(+1·+3·+5·+7거래일)만. 지난 거래일과 같은 칸에만 '지금'을 붙이고, 없는 기간은 다른 기간으로 채우지 않는다 */
   /* 2026-12-26: 접힌 상태는 과거 기록 가운데 오른 비율이 가장 높았던 기간 한 줄, 누르면 기존 상자(있는 기간 전부). 숫자는 기록 값 그대로이고 새로 계산하지 않는다 */
   const RH = [1, 2, 3, 5, 7, 10];
@@ -540,9 +540,9 @@
     const R = recOf(x.s), un = `<p class="mu-none" data-noi18n>${K("아직 기록이 없어요", "No record yet")}</p>`; if (!R) return un;
     const row = k => { const r = R[k]; if (!r || !r.signals) return ""; const o = x.on[k], e = o && o.known ? o.from : null;
       return `<tr><td>${L(k)}</td>${HZ.map(h => { const q = r[h]; return q && q.n && has(q.rate) ? `<td class="${e === h ? "hl" : ""}">${q.rate}%<small>${q.n}${K("건", " cases")}${has(q.avg) ? "<br>" + (q.avg > 0 ? "+" : "") + Number(q.avg).toFixed(1) + "%" : ""}</small></td>` : `<td>–</td>`; }).join("")}</tr>`; };
-    const body = ["strong", "strict", "multi"].map(row).join(""); if (!body) return un;
+    const body = ["strong", "strict", "multi"].concat(R.hr ? ["gold"] : []).map(row).join(""); if (!body) return un;
     return `<table class="mu-rgt" data-noi18n><tr><th></th>${HZ.map(h => `<th>${h}${K("거래일", "d")}</th>`).join("")}</tr>${body}</table>
-      <p class="mu-line" data-noi18n>${K("큰 숫자는 오른 비율, 작은 숫자는 건수와 평균 수익률이에요. 켜진 날 종가에서 잰 값이라 오늘 새로 살 때의 성적이 아니에요.", "Large = share that rose; small = cases and average return. Measured from the close of the turn-on day, not from buying today.")}${x.on.gold ? K(" 황금신호는 종목별 기록이 없어요.", " Golden signals have no per-stock record.") : ""}</p>`;
+      <p class="mu-line" data-noi18n>${K(`큰 숫자는 오른 비율, 작은 숫자는 건수와 평균 수익률이에요${R.hr ? "(비용을 뺀 값)" : ""}. 켜진 날 종가에서 잰 값이라 오늘 새로 살 때의 성적이 아니에요.`, `Large = share that rose; small = cases and average return${R.hr ? " after costs" : ""}. Measured from the close of the turn-on day, not from buying today.`)}${R.hr ? (R.gold && R.gold.signals && !hitKr(x.s.ticker) ? K(" 황금신호는 장중 확인 조건을 빼고 센 값이에요.", " Golden signals are counted without the intraday condition.") : "") : x.on.gold ? K(" 황금신호는 종목별 기록이 없어요.", " Golden signals have no per-stock record.") : ""}</p>`;
   }
   /* 장중 한 줄 — 이미 조회해 둔 오늘 자료만. 지난 날 자료는 오늘 것으로 쓰지 않는다 */
   const idToday = (s, I) => !!(I && I.day >= s.last_date);

@@ -145,6 +145,7 @@
     [/<b>52주 신고가 근처<\/b>\(1년 중 가장 비싼 가격 −1% 안\)/g, "<b>Near the 52-week high</b> (within 1%)"],
     [/<b>52주 신저가 근처<\/b>\(1년 중 가장 싼 가격 \+1% 안\)/g, "<b>Near the 52-week low</b> (within 1%)"],
     [/(tkrec-h">)(.+?) 개별 예측 적중률/g, "$1Hit record of $2"],
+    [/(미국|한국) 적중률 순위 <b>(공동 )?(\d+)위<\/b> \/ (\d+)종목/g, (m, l, t, r, n) => `${l === "한국" ? "Korea" : "US"} hit-rank <b>${t ? "tied " : ""}#${r}</b> / ${n} stocks`],
     [/개별 예측 적중률 <b>공동 /g, "Hit-rank <b>tied "],
     [/개별 예측 적중률/g, "Hit-rank"],
     [/<b>(tied )?(\d+)위<\/b> \/ (\d+)종목/g, "<b>$1#$2</b> / $3 stocks"],
@@ -244,7 +245,7 @@
       const o = x.on[k], e = o.known ? o.from : null;
       return `<div class="cu-r${r.signals < 15 ? " few" : ""}" data-noi18n><p>${x.on.gold ? K("신호 뒤 오른 비율", "% up after a signal") : K(`${L(k)} 뒤 오른 비율`, `% up after ${L(k)}`)}<span>${x.on.gold ? K(`바탕 신호(${L(k)}) `, `base signal (${L(k)}) `) : ""}${r.signals}${K("건", " cases")}${few(r.signals)}</span></p><ul>${M.HZ.map(h => { const q = r[h], ok = q && q.n && has(q.rate); return `<li class="${e === h ? "now" : ""}"><em>${h}${K("일", "d")}${e === h ? K(" · 지금", " · now") : ""}</em><b>${ok ? q.rate + "%" : "–"}</b></li>`; }).join("")}</ul></div>`;
     }
-    const b = !k && hitRankOf(s);
+    const b = !k && (typeof hitBestOf === "function" ? hitBestOf(s) : hitRankOf(s));
     if (b) return `<p class="cu-rl${b.n < 15 ? " few" : ""}" data-noi18n>${K("과거 최고 기록 ", "Best past record ")}<b>${en(N(b.kindLabel))}</b> · ${b.h}${K("일", "d")} <b>${b.rate}%</b> · ${b.n}${K("건", " cases")}${few(b.n)}</p>`;
     return `<p class="cu-rl" data-noi18n>${k ? K(`이 종목의 ${L(k)} 과거 기록은 아직 없어요`, `No past record of ${L(k)} yet`) : K("이 종목의 신호 기록은 아직 없어요", "No signal record for this stock yet")}</p>`;
   }
@@ -267,7 +268,7 @@
   /* ══ 2단계: 분석 메뉴 — 제목과 한 줄 요약만. 하나만 열리고, 열 때만 그린다 ══ */
   const MN = [
     ["sig", "시그널 분석", "Signals", (s, x) => { if (!x) return T("지수는 해당 없음", "Not applicable to an index"); const k = topKey(x), z = M.xLab(x.S); return (k ? T(`${L(k)} ${M.onStr(x.on[k], k === "gold")}`, `${L(k)} ${M.onStr(x.on[k], k === "gold")}`) : T("최근 3거래일 신호 없음", "No signal in 3 days")) + T(` · ${z[1]}`, ` · ${z[1]}`); }],
-    ["rec", "이 종목의 신호 성적", "Past results", (s, x) => { const h = hitRankOf(s); return h ? N(h.kindLabel) + T(` ${h.h}거래일 ${h.rate}% · ${h.n}건${few(h.n)}`, ` ${h.h}d ${h.rate}% · ${h.n} cases${few(h.n)}`) : M.recOf(s) ? T("표본이 적어요", "Few cases") : T("기록 없음", "No record"); }],
+    ["rec", "이 종목의 신호 성적", "Past results", (s, x) => { const h = hitRankOf(s) || hitBestOf(s); return h ? N(h.kindLabel) + T(` ${h.h}거래일 ${h.rate}% · ${h.n}건${few(h.n)}`, ` ${h.h}d ${h.rate}% · ${h.n} cases${few(h.n)}`) : M.recOf(s) ? T("표본이 적어요", "Few cases") : T("기록 없음", "No record"); }],
     ["eco", "테마와 옵션·경제", "Theme, options & economy", s => { const f = flow(s); return N(s.category || "–") + (f != null ? T(` 테마 ${sg(f)}`, ` theme ${sg(f)}`) : ""); }],
     ["ern", "실적 일정", "Earnings", s => ernSum(s)],
     ["lv", "지지·저항", "Support & resistance", s => { const V = lv(s); return T(`지지 ${V.f(V.sup1)} · 저항 ${V.f(V.res1)}`, `Support ${V.f(V.sup1)} · resistance ${V.f(V.res1)}`); }],
@@ -301,7 +302,7 @@
       if (!ks.length) return un(K("이 종목은 아직 신호 기록이 없어요. 전체 종목의 적중률은 이 종목의 성적이 아니라서 대신 쓰지 않아요.", "No signal record for this stock yet. All-stock hit rates are not shown in its place.")) + uniLine(s);
       const k = recKey(x) && ks.includes(recKey(x)) ? recKey(x) : ks[0], r = R[k];
       return `${G(T(`${L(k)} 뒤 오른 비율`, `% that rose after ${L(k)}`), `${r.signals}${K("건", " cases")}${few(r.signals)}`)}<div class="cu-g" data-g="rec" data-k="${k}"></div>
-        ${G(T("신호별 전체 기록", "All signals"))}${x ? M.recGrid(x) : ""}${h ? `<p class="mu-line" data-noi18n>${K(`신호가 뜬 종목들 가운데 적중률 ${h.tied ? "공동 " : ""}${h.rank}위 / ${h.total}종목`, `Hit-rank ${h.tied ? "tied " : ""}#${h.rank} of ${h.total}`)}</p>` : ""}${uniLine(s)}<details class="cu-d"><summary>${T("기존 상세 표 보기", "Show the original table")}${chev}</summary><div class="cu-old">${en(noEmo(tickerRecordTable(s, false)))}</div></details>`;
+        ${G(T("신호별 전체 기록", "All signals"))}${x ? M.recGrid(x) : ""}${h ? `<p class="mu-line" data-noi18n>${K(`${h.land ? h.land + " 종목 가운데" : "신호가 뜬 종목들 가운데"} ${h.land ? "매수신호 5거래일 " : ""}적중률 ${h.tied ? "공동 " : ""}${h.rank}위 / ${h.total}종목`, `${h.land ? (h.land === "한국" ? "Korea hit-rank " : "US hit-rank ") : "Hit-rank "}${h.tied ? "tied " : ""}#${h.rank} of ${h.total}${h.land ? " (Buy signal, 5 days)" : ""}`)}</p>` : ""}${uniLine(s)}<details class="cu-d"><summary>${T("기존 상세 표 보기", "Show the original table")}${chev}</summary><div class="cu-old">${en(noEmo(tickerRecordTable(s, false)))}</div></details>`;
     },
     eco(s) {
       const f = flow(s), peers = allStocks().filter(q => q.category === s.category && q.ticker !== s.ticker);

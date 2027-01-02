@@ -11,7 +11,7 @@
 <title>지금이니? — 매수/매도 기술적 신호 모니터링</title>
 <script src="i18n.js?v=23"></script><!-- 2026-12-19 화면 언어 전환(한국어 기본 · EN 선택 시에만 i18n-en.js를 받는다 · 판정 불변) -->
 <script src="newsbanner.js?v=6" defer></script><!-- 2026-12-23 첫 화면 뉴스 배너(화면을 다 읽은 뒤 실행 · 자료 약 2KB) -->
-<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=3" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=17" defer></script><script src="cart-ui.js?v=12" defer></script><script src="peak-ui.js?v=3" defer></script>
+<script src="theme-env.js?v=1" defer></script><script src="hint-ui.js?v=3" defer></script><script src="head-ui.js?v=3" defer></script><script src="main-ui.js?v=18" defer></script><script src="cart-ui.js?v=13" defer></script><script src="peak-ui.js?v=3" defer></script>
 <script src="hold-ui.js?v=1" defer></script><script src="brief-ui.js?v=6" defer></script><script src="ai-data.js?v=12" defer></script><script src="ai-ui.js?v=12" defer></script><script src="robot-ui.js?v=3" defer></script><!-- 2026-12-25 첫 화면 브리핑·머리글 정리(표시 전용 · 이 줄을 빼면 기존 화면으로 돌아간다) -->
 <script src="themeflow.js?v=2" defer></script><!-- 2026-12-24 테마 흐름 가변형 히트맵(그리기 전용 · 못 받으면 기존 칸 화면 그대로) -->
 <style>
@@ -4205,7 +4205,7 @@ function chatPick(k){
       `<br><span class="tkrec-sub">전체 승률이 좋아도 그 종목은 다를 수 있어요 — 종목별 적중률을 꼭 확인하세요.</span>`);
     renderChat([["closeModal();openHitRankAll()","🏅 전체 적중률 순위"],["chatKw('bulbToday')","💡 오늘 기회신호는?"],["chatHome()","↩ 처음으로"]]); return; }
   if(k==="rank"){ chatMe("뭘 사면 잘 맞았어?");
-    chatBot(`종목마다 <b>가장 잘 맞은 신호·보유일 한 칸</b>으로 줄 세운 실측 순위가 있어요. 표본 5건 미만은 뺀 정직한 순위예요.`);
+    chatBot(`미국과 한국을 따로 줄 세운 적중률 순위가 있어요. 모든 종목을 <b>매수신호 뒤 오른 비율</b> 하나로 견주고, 표본 ${HR_MIN}건 미만은 뺐어요.`);
     renderChat([["closeModal();openHitRankAll()","🏅 순위표 열기"],["chatHome()","↩ 처음으로"]]); return; }
 }
 function chatFollowChips(from){
@@ -4297,7 +4297,7 @@ function chatMarketHtml(){
     const agg={};
     allStocks().forEach(s=>{ if(!has(s.change_1d)) return;
       const a=agg[s.category]||(agg[s.category]={n:0,sum:0}); a.n++; a.sum+=s.change_1d; });
-    const m=tickerHitRanks(), hitAgg={};
+    const m=hitNowMap(), hitAgg={};
     Object.keys(m).forEach(tk=>{ const st=allStocks().find(x=>x.ticker===tk); if(!st) return;
       const a=hitAgg[st.category]||(hitAgg[st.category]={n:0,sum:0}); a.n++; a.sum+=m[tk].rate; });
     const hitOf=c=>hitAgg[c]&&hitAgg[c].n>=2?Math.round(hitAgg[c].sum/hitAgg[c].n)+"%":"표본 부족";
@@ -4343,16 +4343,17 @@ function chatKw(k){
     chatBot(chatMarketHtml());
     renderChat(chatMoreChips()); return;
   }
-  if(k==="top5"){
-    chatMe("적중률 좋은 종목 알려줘");
-    const m = tickerHitRanks();
+  if(k==="top5" || k==="top5kr"){
+    const kr = k==="top5kr", land = kr?"한국":"미국", B = hitBoard(kr,5);
+    chatMe(kr?"한국 종목은?":"적중률 좋은 종목 알려줘");
+    const m = B ? Object.fromEntries(B.map(x=>[x.tk,{rank:x.rank,kindLabel:"매수신호",h:5,rate:Math.round(x.hit),n:x.n}])) : tickerHitRanks();
     const top = Object.entries(m).sort((a,b)=>a[1].rank-b[1].rank).slice(0,5);
     const nameOf = tk => { const s = allStocks().find(x=>x.ticker===tk); return s ? (s.name||tk) : tk; };
     chatBot(top.length
-      ? `개별 예측 적중률 상위 5개예요 (표본 5건 미만 칸은 뺀 정직한 순위).<br>` +
+      ? `${B?`${land} 종목 적중률 상위 5개예요 (매수신호 뒤 5거래일 · 표본 ${HR_MIN}건 이상).`:"개별 예측 적중률 상위 5개예요 (표본 5건 미만 칸은 뺀 정직한 순위)."}<br>` +
         top.map(([tk,x])=>`· <b>${x.rank}위 ${esc(nameOf(tk))}</b> — ${esc(x.kindLabel)} +${x.h}일 <span class="hl">${x.rate}%</span> <span class="tkrec-sub">${x.n}건</span>`).join("<br>")
       : `아직 표본 5건 이상 쌓인 종목이 없어요.`);
-    renderChat([["closeModal();openHitRankAll()","🏅 전체 순위표"],["chatHome()","↩ 처음으로"]]); return;
+    renderChat([["closeModal();openHitRankAll()","🏅 전체 순위표"]].concat(B?[[kr?"chatKw('top5')":"chatKw('top5kr')",kr?"미국 종목은?":"한국 종목은?"]]:[],[["chatHome()","↩ 처음으로"]])); return;
   }
   if(k==="terms"){
     chatMe("매수신호랑 정밀신호가 뭐야?");
@@ -4366,7 +4367,7 @@ function chatKw(k){
   if(k==="wrongType"){
     chatMe("예측이 잘 틀리는 종목은 어떤 특징이 있어?");
     /* 적중률 하위 섹터는 실측에서, 나머지 특징은 부검(§5-3)·방법론에서 나온 것 */
-    const m=tickerHitRanks(), hitAgg={};
+    const m=hitNowMap(), hitAgg={};
     Object.keys(m).forEach(tk=>{ const st=allStocks().find(x=>x.ticker===tk); if(!st) return;
       const a=hitAgg[st.category]||(hitAgg[st.category]={n:0,sum:0}); a.n++; a.sum+=m[tk].rate; });
     const low=Object.entries(hitAgg).filter(([,v])=>v.n>=2)
@@ -4376,7 +4377,7 @@ function chatKw(k){
       · <span class="hl">낙폭과대주</span>(52주 고가 대비 -40% 밑): 떨어지는 칼날 구간은 신호가 일부러 안 잡고, 잡혀도 변동이 커요<br>
       · <span class="hl">이벤트 민감주</span>: 실적·임상·정책 발표 한 방에 차트가 뒤집혀요 (바이오·방산·코인 관련주). 실적일은 아예 신호를 보류해요<br>
       · <span class="hl">레버리지·고변동 ETF</span>: 하루 진폭이 커서 승률보다 손익 폭이 문제예요<br>
-      · <span class="hl">지수 ETF(QQQ·KODEX 200)</span>: 하루 1표본이라 구조적으로 예측이 어려워요${low.length?`<br><br>지금 적중률이 낮은 섹터: ${low.map(x=>`<b>${esc(x.c)}</b> ${x.avg}%`).join(" · ")} <span class="tkrec-sub">(섹터 적중률 = 종목별 최고 적중률 평균)</span>`:""}`);
+      · <span class="hl">지수 ETF(QQQ·KODEX 200)</span>: 하루 1표본이라 구조적으로 예측이 어려워요${low.length?`<br><br>지금 적중률이 낮은 섹터: ${low.map(x=>`<b>${esc(x.c)}</b> ${x.avg}%`).join(" · ")} <span class="tkrec-sub">(섹터 적중률 = 종목별 매수신호 5거래일 적중률의 평균)</span>`:""}`);
     renderChat(chatMoreChips()); return;
   }
   if(k==="overheat"){
@@ -4621,8 +4622,8 @@ function advisorAvg(s, avgRaw){
       ${line("20일선", L.ma20)}${line("단기 지지", L.sup1)}${line("중기 지지", L.sup2)}</table>
     <p class="tkrec-note">${notes.join(" ")}</p>
     <p class="tkrec-note">${hit
-      ? `이 종목의 개별 예측 적중률은 <span class="hl">${hit.tied?"공동 ":""}${hit.rank}위</span> / ${hit.total}종목이에요 (최고 ${esc(hit.kindLabel)} +${hit.h}일 <span class="hl">${hit.rate}%</span>, ${hit.n}건).`
-      : `이 종목은 아직 표본이 5건이 안 돼 적중률 순위가 없어요.`}${hitWarnHtml(hit)}</p>
+      ? `이 종목의 ${hit.land} 적중률 순위는 <span class="hl">${hit.tied?"공동 ":""}${hit.rank}위</span> / ${hit.total}종목이에요 (${hit.land?"":"최고 "}${esc(hit.kindLabel)} +${hit.h}일 <span class="hl">${hit.rate}%</span>, ${hit.n}건).`
+      : `이 종목은 아직 표본이 적어 적중률 순위가 없어요.`}${hitWarnHtml(hitBestOf(s))}</p>
     <p class="tkrec-note adv-warn">⚠ 지지·저항은 최근 고저점일 뿐 <b>미래를 보장하지 않아요.</b>
       공매도 잔고·수급·공시는 이 사이트가 수집하지 않아 여기에 <b>반영돼 있지 않습니다.</b>
       매수·매도를 권하는 게 아니라 지금 자리를 숫자로 보여 드리는 거예요.</p>
@@ -4641,7 +4642,7 @@ function advisorTiming(s){
     <button type="button" class="perfbtn adv-nav" data-restouch="${esc(s.ticker)}">🔨 두드림별 실측 보기</button>`);
   else if(knocks === 1) parts.push(`이 저항선은 최근 20거래일 동안 <b>1번 두드렸어요</b>.`);
   else parts.push(`최근 20거래일 안에는 단기 저항선을 두드린 적이 없어요.`);
-  const hit = hitRankOf(s);
+  const hit = hitBestOf(s);
   if(hit){ parts.push(`이 종목은 <b>${esc(hit.kindLabel)}</b> 신호일 때 <span class="hl">+${hit.h}거래일</span>이 가장 잘 맞았어요
     (<span class="hl">${hit.rate}%</span>, ${hit.n}건). <b>보유기간</b>을 정할 때 참고하세요.`);
     const w=hitWarnHtml(hit); if(w) parts.push(w); }
@@ -4655,7 +4656,7 @@ function advisorToday(){
   const b = breadthNow();
   const edges = nasdaqEdgeBadges().map(x=>`${x.icon} ${x.label}`).join(" · ");
   /* 섹터별 적중률은 개별 적중률 순위를 섹터로 접어 만든다 — 새 숫자를 만들지 않는다. */
-  const m = tickerHitRanks(), agg = {};
+  const m = hitNowMap(), agg = {};
   Object.keys(m).forEach(tk => {
     const st = allStocks().find(x=>x.ticker===tk); if(!st) return;
     const a = agg[st.category] || (agg[st.category] = {n:0, sum:0, tks:[]});
@@ -4675,7 +4676,7 @@ function advisorToday(){
       예를 들어 <b>엔비디아</b>는 매수신호·정밀신호·기회신호가 각각 며칠짜리로 잘 맞았는지 따로 나옵니다.
       전체 승률이 좋아도 그 종목은 다를 수 있어요.
       <button type="button" class="perfbtn adv-nav" onclick="closeModal();openHitRankAll()">🎯 전체 적중률 순위 보기</button></p>
-    <p class="tkrec-note adv-warn">⚠ 섹터 적중률은 <b>종목별 최고 적중률의 평균</b>이라 표본이 얇은 섹터는 흔들려요.
+    <p class="tkrec-note adv-warn">⚠ 섹터 적중률은 <b>종목별 매수신호 5거래일 적중률의 평균</b>이라 표본이 얇은 섹터는 흔들려요.
       왜 어떤 섹터가 낮은지는 공매도 잔고·수급 데이터가 있어야 답할 수 있는데, 지금은 <b>수집하지 않습니다.</b></p>
   </div>`;
 }
@@ -6266,7 +6267,7 @@ function sbGoldInner(cands){
     return `<div class="sb-goldrow${on ? " on" : ""}"><button class="sb-go" data-rankgoto="${esc(s.ticker)}" data-rank-sort="overall">${on ? "🏆" : "·"} <b>${esc(s.ticker)}</b> <small>${esc(s.name || "")}</small></button>
       ${on ? gkBadgeHtml(s) : ""}
       <div class="sb-goldl">📅 일봉 <b>${esc(c.tier)}</b> · 🕯 ${esc(c.pats.slice(0, 2).join(", "))}${c.pats.length > 2 ? ` 외 ${c.pats.length - 2}` : ""}${c.red ? ` · <span class="down">🔴 위험 패턴도 함께</span>` : ""}</div>
-      <div class="sb-goldl">${c.kr ? `🇰🇷 국장은 일봉 등급 ∩ (캔들 또는 볼밴 하단 %B≤${GOLD_KR_BB})으로 황금(3년 백테스트 3일 ${GOLD_3Y.kr.r3}%) · 장중 참고: ` : `⏱ 장중(${esc(idMDsafe(s.last_date))}) `}${sbIdText(r && r.r ? r.r : r && r.err ? r : null)}</div></div>`; };
+      <div class="sb-goldl">${c.kr ? `🇰🇷 국장은 일봉 등급 ∩ (캔들 또는 볼밴 하단 %B≤${GOLD_KR_BB})으로 황금(한국 3년 검증 3거래일 ${goldHit("kr", 3)}%) · 장중 참고: ` : `⏱ 장중(${esc(idMDsafe(s.last_date))}) `}${sbIdText(r && r.r ? r.r : r && r.err ? r : null)}</div></div>`; };
   const rest = cands.filter(c => !gold.includes(c));
   return `<div class="sb-group sb-gold"><div class="sb-gh">🏆 <b>황금신호</b>   <small>매수신호 · 캔들패턴 · 그날 장중 5분 ▲가 겹친 종목(미장은 나스닥 매수 우위 3단계 또는 종목 기회신호 · 국장은 장중 조건 없이) · ${wait ? `장중 확인 중 ${wait}종목` : `${gold.length}종목`}</small></div>
     ${gold.length ? gold.map(row).join("") : `<div class="sb-empty">${wait ? "장중 5분봉을 확인하고 있어요…" : "오늘은 셋이 모두 겹친 종목이 없어요."}</div>`}
@@ -7829,7 +7830,46 @@ function tickerHitRanks(){
   _hitRanks = m; _hitRanksFor = state.data; _hitRanksBt = TICKER_BT;
   return m;
 }
-function hitRankOf(s){ return s ? (tickerHitRanks()[s.ticker] || null) : null; }
+/* ── 국가별 적중률 (2027-01-02 사용자 지시 "국가별 통계를 분리 · 기본은 미국") ─────────────
+   HR = backtest/hit-rates.json. tools/universe-check.js가 미국과 한국을 같은 기간 · 같은 보유 기간으로 따로 센 값이고,
+   종목이 들어오거나 빠질 때와 매주 마지막 거래일 뒤에 다시 만든다. 화면 표시와 적중률 순위에만 쓴다.
+   9월에 고정한 기록(TICKER_BT)과 tickerHitRanks()는 그대로 둔다 — 전체순위의 동점 처리와 로봇 규칙이 계속 그 값을 쓴다.
+   순위는 모든 종목을 같은 자로 잰다: 매수신호 · 같은 보유 기간 · 표본 15건 이상. 종목마다 가장 잘 나온 칸을 골라 견주면
+   7~13건짜리 100%가 위로 올라온다. */
+const HR_MIN = 15, hitKr = t => /\.K[SQ]$/.test(String(t));
+function hrRecOf(s){
+  const t = HR && s && !s._benchmark && HR.t[s.ticker]; if(!t) return null;
+  const out = { any:false, source:"ledger", backtest:true, hr:true, window:HR.days };
+  ["strong","multi","strict","gold"].forEach(k => {
+    const a = t[k] || [], o = { signals:(a[0] && a[0][0]) || 0 };
+    HR.th.forEach((h,i) => { const c = a[i]; o[h] = { n:c?c[0]:0, rate:c && c[1]!=null ? Math.round(c[1]) : null, avg:c && c[3]!=null ? c[3] : null }; if(o[h].n) out.any = true; });
+    out[k] = o;
+  });
+  return out;
+}
+/* 카드 · 장바구니 · AI 비서가 읽는 종목별 기록 — 새 검증 자료가 있으면 그 값(평균은 비용을 뺀 값), 없으면 기존 기록 */
+function hitRecOf(s){ return hrRecOf(s) || tickerStrongRecord(s); }
+function hitBestOf(s){ return tickerHitScore(hitRecOf(s)); }
+let _hitBoards = {}, _hitBoardsFor = null, _hitBoardsHr = null;
+/* 한 나라의 적중률 순위 — [{tk,n,hit,avg,rank,tied}] · 자료가 없으면 null */
+function hitBoard(kr, h){
+  if(!HR) return null; const i = HR.th.indexOf(h || 5); if(i < 0) return null;
+  if(_hitBoardsFor !== state.data || _hitBoardsHr !== HR){ _hitBoards = {}; _hitBoardsFor = state.data; _hitBoardsHr = HR; }
+  const key = (kr ? "kr" : "us") + HR.th[i]; if(_hitBoards[key]) return _hitBoards[key];
+  const a = allStocks().filter(s => !s._benchmark && hitKr(s.ticker) === !!kr && HR.t[s.ticker]).map(s => { const c = (HR.t[s.ticker].strong || [])[i]; return c && c[0] >= HR_MIN && c[1] != null ? { tk:s.ticker, n:c[0], hit:c[1], avg:c[3] } : null; }).filter(Boolean)
+    .sort((x,y) => y.hit - x.hit || y.n - x.n || (x.tk < y.tk ? -1 : 1));
+  a.forEach((x,j) => { x.rank = j && a[j-1].hit === x.hit ? a[j-1].rank : j + 1; });
+  a.forEach(x => { x.tied = a.some(y => y !== x && y.rank === x.rank); });
+  return (_hitBoards[key] = a);
+}
+function hitRankOf(s){
+  if(!s) return null; const kr = hitKr(s.ticker), b = hitBoard(kr, 5);
+  if(!b){ const o = tickerHitRanks()[s.ticker]; return o ? Object.assign({ land:"" }, o) : null; }   // 새 자료를 못 받았을 때만 기존 순위
+  const x = b.find(q => q.tk === s.ticker);
+  return x ? { rank:x.rank, total:b.length, tied:x.tied, rate:Math.round(x.hit), n:x.n, avg:x.avg, h:5, kind:"strong", kindLabel:"매수신호", land:kr ? "한국" : "미국" } : null;
+}
+/* 섹터로 접을 때 쓰는 종목별 값 — 두 나라 순위표를 그대로 모은다 */
+function hitNowMap(){ const m = {}; if(!HR) return tickerHitRanks(); [false,true].forEach(kr => hitBoard(kr,5).forEach(x => { m[x.tk] = { rate:x.hit }; })); return m; }
 /* 적중률 60% 미만 경고 — 모의점검·비서가 같은 문구를 쓴다(사용자 지시 2026-08-18).
    "가장 잘 맞은 칸"조차 60%가 안 되는 종목은 신호 신뢰가 낮다는 뜻이라 명시한다. */
 function hitWarnHtml(hit){
@@ -7901,7 +7941,7 @@ function qqqGradeRecordTable(compact){
 
 function tickerRecordTable(s, compact){
   if(s && s._benchmark) return qqqGradeRecordTable(compact);
-  const rec = tickerStrongRecord(s);
+  const rec = hitRecOf(s);
   const name = esc(s && (s.name || s.ticker) || "");
   if(!rec || !rec.any)
     return compact
@@ -7910,17 +7950,17 @@ function tickerRecordTable(s, compact){
       <div class="tkrec-none">최근 ${histWindowDays()}거래일 동안 이 종목엔 <b>신호가 뜬 적이 없어요.</b>
       전체 승률은 이 종목의 성적이 아닙니다.</div></div>`;
 
-  const hit = hitRankOf(s);
+  const hit = hitRankOf(s), best = tickerHitScore(rec);
   const isBT = rec.source === "backtest" || rec.backtest === true;
 
   /* 모의점검(compact)은 칸이 좁다. 담은 종목마다 표를 그리면 화면을 먹으므로
      **모든 신호·모든 보유일 중 가장 승률이 높은 한 칸**만 적는다(사용자 지시). */
   if(compact){
-    const body = hit
-      ? `<span class="tkrec-best">${esc(hit.kindLabel)} · +${hit.h}일</span>
-         <span class="tkrec-rate" style="color:${hit.rate>=60?"var(--buy)":hit.rate<=40?"var(--sell)":"var(--ink)"}">${hit.rate}%</span>
-         <span class="tkrec-sub">${hit.n}건 · 평균 ${hit.avg>=0?"+":""}${hit.avg}%</span>
-         <span class="tkrec-sub">적중률 ${hit.tied?"공동 ":""}${hit.rank}위/${hit.total}</span>`
+    const body = best
+      ? `<span class="tkrec-best">${esc(best.kindLabel)} · +${best.h}일</span>
+         <span class="tkrec-rate" style="color:${best.rate>=60?"var(--buy)":best.rate<=40?"var(--sell)":"var(--ink)"}">${best.rate}%</span>
+         <span class="tkrec-sub">${best.n}건 · 평균 ${best.avg>=0?"+":""}${best.avg}%</span>${hit?`
+         <span class="tkrec-sub">${hit.land} 적중률 ${hit.tied?"공동 ":""}${hit.rank}위/${hit.total}</span>`:""}`
       : `<span class="tkrec-thin">표본 부족 — 5건 이상인 칸 없음</span>`;
     /* 펼치면: 오늘 그 종목에 실제로 해당하는 신호(강한다중>다중>강한매수)의
        +1·3·5·7일 전체. 오늘 해당 신호가 없으면 가장 잘 맞은 신호를 대신 편다. */
@@ -7942,7 +7982,7 @@ function tickerRecordTable(s, compact){
     const detailTable = `<div class="tkrec-foldbody"><span class="tkrec-n">${kindNote}</span>
       <table class="cmp tkrec-t"><tr>${TICKER_HS.map(h=>`<th>+${h}일</th>`).join("")}</tr>
       <tr>${TICKER_HS.map(h=>tkrecCell(grp[h])).join("")}</tr></table></div>`;
-    return `<details class="tkrec tkrec-fold"><summary class="tkrec-1line"><b>${name}</b> ${body}${hitWarnHtml(hit)}${uniLowTag(s)}</summary>${detailTable}</details>`;
+    return `<details class="tkrec tkrec-fold"><summary class="tkrec-1line"><b>${name}</b> ${body}${hitWarnHtml(best)}${uniLowTag(s)}</summary>${detailTable}</details>`;
   }
 
   const head = `<tr><th>신호</th>${TICKER_HS.map(h=>`<th>+${h}일</th>`).join("")}</tr>`;
@@ -7955,15 +7995,17 @@ function tickerRecordTable(s, compact){
       }).join("");
 
   const rankLine = hit
-    ? `<div class="tkrec-rank">🎯 개별 예측 적중률 <b>${hit.tied?"공동 ":""}${hit.rank}위</b> / ${hit.total}종목
-        <span class="tkrec-sub">최고 ${esc(hit.kindLabel)} +${hit.h}일 <b>${hit.rate}%</b> (${hit.n}건)</span></div>`
-    : `<div class="tkrec-rank tkrec-thin">🎯 개별 예측 적중률 — 표본 5건 이상인 칸이 없어 순위 없음</div>`;
+    ? `<div class="tkrec-rank">🎯 ${hit.land} 적중률 순위 <b>${hit.tied?"공동 ":""}${hit.rank}위</b> / ${hit.total}종목
+        <span class="tkrec-sub">${hit.land?"":"최고 "}${esc(hit.kindLabel)} +${hit.h}일 <b>${hit.rate}%</b> (${hit.n}건)</span></div>`
+    : `<div class="tkrec-rank tkrec-thin">🎯 적중률 순위 — ${HR?`매수신호 표본이 ${HR_MIN}건보다 적어 순위 없음`:"표본 5건 이상인 칸이 없어 순위 없음"}</div>`;
 
-  const srcLabel = isBT
+  const srcLabel = rec.hr
+    ? `<b>${hitKr(s.ticker)?"한국":"미국"} 기준</b> · ${HR.from.replace(/-/g,".")} ~ ${HR.to.replace(/-/g,".")} · ${Number(HR.made.slice(5,7))}/${Number(HR.made.slice(8,10))} 검증`
+    : isBT
     ? `<b>백테스트 ${rec.window||""}거래일</b>${TICKER_BT && TICKER_BT.built_at ? ` · ${String(TICKER_BT.built_at).slice(0,10)} 고정` : ""}`
     : `원장 ${histWindowDays()}거래일`;
   const detail = `<p class="tkrec-note">이 종목에 <b>그 신호가 뜬 날</b>만 모은 성적이에요.
-      위: 이길 확률 · 가운데: 평균수익 · 아래: 표본 수.<br>
+      위: 오른 비율 · 가운데: 평균수익${rec.hr?"(거래 비용을 뺀 값)":""} · 아래: 표본 수.<br>
       전체 승률과 다를 수 있습니다. <b>전체가 좋아도 이 종목은 다를 수 있어요.</b>
       표본 부족은 색으로 구분해요 — <b style=\"color:var(--sell)\">2건 이하 빨강</b>, 3~4건 회색. 한두 건은 한 번만 뒤집혀도 0%↔100%를 오가니 숫자보다 색을 먼저 보세요.</p>`;
   /* 경고는 파일이 실제로 무엇을 뺐는지 보고 쓴다 — 고정 문구로 적으면 거짓말이 된다. */
@@ -7971,7 +8013,7 @@ function tickerRecordTable(s, compact){
     ? `<p class="tkrec-note" style="color:var(--sell)">⚠ 이 표는 <b>백테스트</b>입니다 —
         지금 산식을 과거에 소급 적용한 결과지 그날 실제로 뜬 신호가 아니에요.
         관심종목을 지금 시점에서 골랐으니 <b>성적이 위로 부풀려져 있습니다.</b>
-        ${rec.earnOut
+        ${rec.hr || rec.earnOut
           ? `시장 국면·항복 바닥·실적발표 영향권은 원장과 똑같이 뺐지만, 생존 편향은 남습니다.`
           : `실적발표 영향권도 빼지 못했습니다.`}
         위 검증표(원장 ${histWindowDays()}거래일)와 직접 비교하지 마세요.</p>` : "";
@@ -7993,9 +8035,18 @@ function uniLine(s){
 let ucJs = null;
 function ucLoad(){
   if (window.UC) return Promise.resolve();
-  if (!ucJs) ucJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "universe-ui.js?v=1"; sc.async = true;
+  if (!ucJs) ucJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "universe-ui.js?v=2"; sc.async = true;
     sc.onload = () => window.UC ? ok() : no(new Error("universe-ui")); sc.onerror = () => { ucJs = null; sc.remove(); no(new Error("universe-ui")); }; document.head.appendChild(sc); });
   return ucJs;
+}
+/* 국가별 적중률 화면(hit-ui.js) — 도움말 줄을 펼치거나 순위표를 열 때만 받는다. 어느 나라를 보고 있는지는 이 화면에서만 기억하고, 새로 열면 늘 미국이다 */
+let hitLand = "us", huJs = null;
+function setHitLand(v){ v = v === "kr" ? "kr" : "us"; if (v === hitLand) return; hitLand = v; document.dispatchEvent(new Event("hitland")); }
+function huLoad(){
+  if (window.HU) return Promise.resolve();
+  if (!huJs) huJs = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "hit-ui.js?v=1"; sc.async = true;
+    sc.onload = () => window.HU ? ok() : no(new Error("hit-ui")); sc.onerror = () => { huJs = null; sc.remove(); no(new Error("hit-ui")); }; document.head.appendChild(sc); });
+  return huJs;
 }
 const uniPop = t => ucLoad().then(() => window.UC.pop(t, UNI)).catch(e => { console.error(e); toast(evEn() ? "Could not load. Please try again" : "자료를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"); });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-uc]"); if(!b) return; e.preventDefault(); e.stopPropagation(); uniPop(b.dataset.uc); }, true);
@@ -8495,7 +8546,12 @@ function resTouchRecord(){
 /* 전체 종목 예측 적중률 순위 — 도움말의 네 번째 버튼.
    개별 카드에 흩어져 있는 순위를 한 화면에 모은다. 숫자는 tickerHitRanks()
    하나에서 나오므로 카드에 찍히는 등수와 항상 같다. */
-function openHitRankAll(){
+function openHitRankAll(land){
+  if(!HR) return openHitRankOld();
+  huLoad().then(() => window.HU.rank(land)).catch(e => { console.error(e); openHitRankOld(); });
+}
+/* 새 검증 자료를 못 받았을 때만 쓰는 기존 순위표 */
+function openHitRankOld(){
   const m = tickerHitRanks();
   const list = Object.entries(m).sort((a,b)=>a[1].rank-b[1].rank);
   const nameOf = tk => { const s = allStocks().find(x=>x.ticker===tk); return s ? (s.name||tk) : tk; };
@@ -9377,6 +9433,15 @@ function goldChartSvg(s, o, mark, kind){
 /* 국장 지수 ETF는 코스피·코스닥을 이름으로 구분해 보여 준다(069500.KS = KODEX 200 = 코스피200 · 229200.KS = KODEX 코스닥150) */
 const GOLD_KR_LABEL = { "069500.KS": "코스피200 ETF (KODEX 200)", "229200.KS": "코스닥150 ETF (KODEX 코스닥150)", "122630.KS": "코스피200 레버리지", "233740.KS": "코스닥150 레버리지" };
 const GOLD_3Y = { kr: { n: 39, r3: 82, r5: 76, r10: 89 }, us: { n: 95, r3: 77, r5: 79, r10: 86 } };
+/* 황금신호 성적을 나라별로 — 새 검증 자료(HR)가 있으면 그 값, 없으면 위 고정값 */
+function goldHit(l, h){ const c = HR && HR.c[l] && HR.c[l].s.gold && HR.c[l].s.gold[h]; return c && c[1] != null ? c[1] : GOLD_3Y[l]["r" + h]; }
+function goldLand(l){
+  const kr = l === "kr", en = evEn(), land = en ? (kr ? "Korea" : "US") : (kr ? "한국" : "미국"), G = HR.c[l].s.gold, c = G[5], f = v => (Math.round(v * 10) / 10).toFixed(1);
+  const mon = (new Date(HR.to) - new Date(HR.from)) / 864e5 / 30.44, per = Math.max(1, Math.round(G[1][0] / mon)), big = (v, t, s) => `<div class="gh-kpi"><b>${v}<small>%</small></b><span>${t}<br><small>${s}</small></span></div>`;
+  return `<p class="gh-freq">${en ? `On the ${land} watchlist, about <b>${per} a month</b>${kr ? "" : " before the intraday check"}` : `${land} 관심종목에서 한 달에 <b>약 ${per}번</b> 나왔어요${kr ? "" : "(장중 확인 전)"}`}</p>
+    <div class="gh-kpis">${big(f(c[1]), en ? `${land}, up after 5 days` : `${land} 5거래일 뒤 상승`, en ? `any day ${f(HR.c[l].s.base[5][1])}%` : `아무 날이나 사면 ${f(HR.c[l].s.base[5][1])}%`)}${big((c[3] >= 0 ? "+" : "−") + f(Math.abs(c[3])), en ? "average return" : "평균 수익률", en ? `${c[0]} cases, after costs` : `${c[0].toLocaleString("ko-KR")}건 · 비용 뺌`)}</div>
+    <p class="gh-note">${en ? `${land} up after 3 days ${f(G[3][1])}%, after 10 days ${f(G[10][1])}%<br>${HR.from} ~ ${HR.to}` : `3거래일 뒤 ${f(G[3][1])}% · 10거래일 뒤 ${f(G[10][1])}%<br>${HR.from.replace(/-/g, ".")} ~ ${HR.to.replace(/-/g, ".")}`}</p>`;
+}
 /* 2026-11-11 사용자 지시: '일봉 강한매수'였지만 그날 상승 캔들패턴이 없어 황금신호(캔들 조건)에서 빠진 반등 성공 사례.
    황금신호가 아니므로 3년·60일 황금 통계에 넣지 않고 따로 보여 준다(산식 변경 아님). 계기: 229200 11/9 강한매수 → 2거래일 +12.8%.
    대상 = 원장 날짜 중 캔들패턴 기록이 있는 날(pat 기록 11/5~)만 — 기록 전 날짜는 '캔들 없음'을 알 수 없어 뺀다.
@@ -9479,26 +9544,26 @@ function goldHelpHtml(){
   return `<div class="section help-block gold-help">
     <div class="gh-eyebrow">🏆 GOLDEN SIGNAL</div>
     <h3 class="gh-title">황금신호, 이렇게 잡았어요</h3>
-    <p class="gh-freq">보통 <b>1년에 약 40번</b>(미장 약 27 · 국장 약 14), 한 달에 3~4번꼴로 나와요</p>
+    ${HR ? `<div class="gh-land" data-noi18n>${goldLand("us")}</div>` : `<p class="gh-freq">보통 <b>1년에 약 40번</b>(미장 약 27 · 국장 약 14), 한 달에 3~4번꼴로 나와요</p>
     <div class="gh-kpis">
       <div class="gh-kpi"><b>${GOLD_3Y.us.r3}<small>%</small></b><span>🇺🇸 미장 3일 후 상승<br><small>3년 백테스트 · ${GOLD_3Y.us.n}건</small></span></div>
       <div class="gh-kpi"><b>${GOLD_3Y.kr.r3}<small>%</small></b><span>🇰🇷 국장 3일 후 상승<br><small>3년 백테스트 · ${GOLD_3Y.kr.n}건</small></span></div>
-    </div>
-    <p class="gh-note">10일 후 상승 미장 ${GOLD_3Y.us.r10}% · 국장 ${GOLD_3Y.kr.r10}% · 최근 60일 실제 황금신호 ${ev.length}건은 3일 후 상승 ${u3 == null ? "—" : u3 + "%"}(약세장)${rec5.length ? ` · 3일 실패 ${f3.length}건 중 5일 내 회복 ${rec5.length}건` : ""}<br>참고용 통계예요 · 과거 성과가 미래 수익을 보장하지 않아요</p>
+    </div>`}
+    <p class="gh-note">${HR && evEn() ? `Last 60 days, both markets: ${ev.length} actual Golden signals, ${u3 == null ? "—" : u3 + "%"} up after 3 days (weak market)${rec5.length ? ` · ${rec5.length} of ${f3.length} misses recovered within 5 days` : ""}` : `${HR ? "" : `10일 후 상승 미장 ${GOLD_3Y.us.r10}% · 국장 ${GOLD_3Y.kr.r10}% · `}최근 60일 ${HR ? "두 나라 " : ""}실제 황금신호 ${ev.length}건은 3일 후 상승 ${u3 == null ? "—" : u3 + "%"}(약세장)${rec5.length ? ` · 3일 실패 ${f3.length}건 중 5일 내 회복 ${rec5.length}건` : ""}`}<br>참고용 통계예요 · 과거 성과가 미래 수익을 보장하지 않아요</p>
     ${top.length ? `<div class="gh-cases-h">${allGood ? "대표 성공 사례" : "결과가 나온 사례"}</div><div class="gold-cases">${top.map(card).join("")}</div>` : `<div class="sb-empty">아직 3일 결과가 나온 황금신호가 없어요.</div>`}
     ${goldStrongMissedHtml()}
     <details class="gh-all"><summary>전체 ${ev.length}건 보기</summary><div class="gh-list">${ev.slice().sort((a, b) => b.e.date.localeCompare(a.e.date)).map(x => `<div><span>${esc(idMDsafe(x.e.date))}</span><b>${esc(x.s.ticker)}</b><span>3일 ${pct(x.o.r3)}</span><span>5일 ${pct(x.o.r5)}</span>${x.e.src === "원장" ? "" : "<i>소급</i>"}</div>`).join("")}</div></details>
     <details class="gh-fine"><summary>통계 자세히 · 기준 설명</summary><div>
-      3년 백테스트(위 큰 숫자): 3·5·10일 상승 미장 ${GOLD_3Y.us.r3}·${GOLD_3Y.us.r5}·${GOLD_3Y.us.r10}% (${GOLD_3Y.us.n}건) · 국장 ${GOLD_3Y.kr.r3}·${GOLD_3Y.kr.r5}·${GOLD_3Y.kr.r10}% (${GOLD_3Y.kr.n}건). 지금 관심종목으로 과거를 다시 계산한 것이라(생존 편향) 실제 기록이 아니고, 3년치 5분봉이 없어 장중 ▲ 조건은 빠져 있어요.<br>
+      ${HR ? `위 큰 숫자는 ${esc(HR.from)} ~ ${esc(HR.to)}을 지금 산식과 지금 관심종목으로 나라별로 다시 센 값이에요(${esc(idMDsafe(HR.made.slice(0, 10)))} 검증 · 비용을 뺀 평균).<br>11월 11일에 센 예전 값` : "3년 백테스트(위 큰 숫자)"}: 3·5·10일 상승 미장 ${GOLD_3Y.us.r3}·${GOLD_3Y.us.r5}·${GOLD_3Y.us.r10}% (${GOLD_3Y.us.n}건) · 국장 ${GOLD_3Y.kr.r3}·${GOLD_3Y.kr.r5}·${GOLD_3Y.kr.r10}% (${GOLD_3Y.kr.n}건). 지금 관심종목으로 과거를 다시 계산한 것이라(생존 편향) 실제 기록이 아니고, 3년치 5분봉이 없어 장중 ▲ 조건은 빠져 있어요.<br>
       최근 60일 실제: 3일 후 상승 ${u3 == null ? "—" : u3 + "%"} (결과 나온 ${r3.length}건) · 5일 후 상승 ${u5 == null ? "—" : u5 + "%"} (${r5.length}건) · 5일 평균 ${avg5 == null ? "—" : (avg5 >= 0 ? "+" : "") + avg5.toFixed(1) + "%"}<br>
       상승·하락은 ±1% 안을 보합으로 빼고 셌어요. 3일 성적은 3일까지의 결과만 써요.<br>
       5일 내 회복: 3일째 −1% 아래로 실패한 ${f3.length}건 중 ${rec5.length}건은 5일째 −1% 위로 돌아왔어요${rec5.length ? ` (${rec5.map(x => esc(x.s.ticker) + " " + esc(idMDsafe(x.e.date))).join(", ")})` : ""}. 성과 구간이 실적 발표 영향권에 걸리면 사이트 승률표처럼 그 구간은 빼요.<br>
       ${esc(idMDsafe(dmin))}~${esc(idMDsafe(dmax))} · 실시간 기록 ${nLive}건 + 소급 재현 ${nBack}건 · 신호일 종가에 사서 n거래일 뒤 종가 기준(사이트 승률표와 같음)${base3 != null ? ` · 같은 기간 아무 날 매수 3일 후 상승 ${base3}%` : ""}<br>
       ${allGood ? `대표 사례는 전체 ${ev.length}건 중 골라 보여주는 예시예요. 실패 사례도 위 통계에 모두 들어 있어요.<br>` : ""}
       ${top.some(x => x.legacy) ? `‘옛 규칙’은 미장에 나스닥 조건을 붙이기(11/11) 전에 실제로 뜬 황금신호예요. 지금 규칙으로는 황금신호가 아니라서 통계에서 뺐어요.<br>` : ""}
-      연간 횟수는 3년 백테스트(약 2.7년)에서 셌어요: 미장 일봉 등급 ∩ 캔들 ∩ (나스닥 매수 우위 3단계 또는 종목 기회신호) 95건(연 약 41번, 장중 ▲까지 맞는 비율 약 2/3을 곱하면 약 27번) · 국장 일봉 등급 ∩ (상승 캔들 또는 볼밴 %B≤10) 39건(연 약 14번).<br>
+      ${HR ? "11월 11일에 센 연간 횟수(그때 관심종목 기준)" : "연간 횟수는 3년 백테스트(약 2.7년)에서 셌어요"}: 미장 일봉 등급 ∩ 캔들 ∩ (나스닥 매수 우위 3단계 또는 종목 기회신호) 95건(연 약 41번, 장중 ▲까지 맞는 비율 약 2/3을 곱하면 약 27번) · 국장 일봉 등급 ∩ (상승 캔들 또는 볼밴 %B≤10) 39건(연 약 14번).<br>
       아직 표본이 적어 참고용 통계예요. 이 기간은 약세장이라 신호 전반의 성적이 평소보다 낮게 나왔어요.<br>
-      황금신호 = 일봉 매수신호·기회신호·정밀신호 ∩ 같은 날 상승 캔들패턴 ∩ 그날 장중 5분 재돌파(▲) 1회 이상. 미장은 여기에 그날 나스닥이 매수 우위 3단계이거나 종목 자체가 기회신호여야 해요. 국장은 장중 조건 없이 일봉 등급 ∩ (상승 캔들패턴 또는 볼밴 하단 %B≤10)으로 봐요(3년 백테스트 3일 ${GOLD_3Y.kr.r3}% · 2026-11-11부터 — 그전 규칙은 캔들만, 3일 73%·14건). ‘소급 재현’은 캔들패턴 기록(11/5~)이 시작되기 전 날짜를 같은 함수로 다시 계산한 것이라 그날 화면에 실제로 보였던 신호는 아니에요.
+      황금신호 = 일봉 매수신호·기회신호·정밀신호 ∩ 같은 날 상승 캔들패턴 ∩ 그날 장중 5분 재돌파(▲) 1회 이상. 미장은 여기에 그날 나스닥이 매수 우위 3단계이거나 종목 자체가 기회신호여야 해요. 국장은 장중 조건 없이 일봉 등급 ∩ (상승 캔들패턴 또는 볼밴 하단 %B≤10)으로 봐요(3년 검증 3일 ${goldHit("kr", 3)}% · 2026-11-11부터 — 그전 규칙은 캔들만, 3일 73%·14건). ‘소급 재현’은 캔들패턴 기록(11/5~)이 시작되기 전 날짜를 같은 함수로 다시 계산한 것이라 그날 화면에 실제로 보였던 신호는 아니에요.
     </div></details>
   </div>`;
 }
@@ -9868,9 +9933,17 @@ async function loadTickerBacktest(){
    '과거 적중률 낮음'은 주의 표시일 뿐이라 신호·순위·검색에는 쓰지 않는다. 못 받으면 아무 표시도 하지 않는다.
    값 = [분류, 표본, 5거래일 적중률, 비용 뺀 평균, 평소 적중률] · 분류 low 낮음 / out 제외 후보 / hit 적중률만 낮음 / few 표본 부족 / ok */
 let UNI = null;
+let HR = null;   // 국가별 적중률(backtest/hit-rates.json) — 아래 loadHitRates()가 채운다
 async function loadUniMarks(){
   for (const u of ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/universe-marks.json", "backtest/universe-marks.json"]){
     try { const j = await fetchJsonT(u); if (j && j.v === 1 && j.t && Object.keys(j.t).length){ UNI = j; if (state.data) renderSoon(); return; } } catch(e){ /* 다음 주소 */ }
+  }
+}
+
+/* 국가별 적중률 — 같은 검증이 함께 만드는 작은 파일(약 60KB · 압축 20KB). 못 받으면 기존 기록으로 보인다 */
+async function loadHitRates(){
+  for (const u of ["https://raw.githubusercontent.com/ShouldIBuyThis/stock-signals/main/backtest/hit-rates.json", "backtest/hit-rates.json"]){
+    try { const j = await fetchJsonT(u); if (j && j.v === 1 && j.c && j.c.us && j.c.kr && j.t && Array.isArray(j.th)){ HR = j; if (state.data) renderSoon(); return; } } catch(e){ /* 다음 주소 */ }
   }
 }
 
@@ -9878,6 +9951,7 @@ async function boot(){
   bootLog = [];
   loadTickerBacktest();   // 기다리지 않는다 — 늦게 오면 renderSoon()으로 한 번 다시 그린다(전체순위 정렬이 다음 클릭에야 바뀌던 문제, 감사 B)
   loadUniMarks();
+  loadHitRates();
   fxP = loadFx();         // 원화 병기용 환율 — 늦게 오면 한 번 다시 그린다
   loadBoardData();        // 🚦 신호 보드·52주 화면 실측 — 오면 다시 그린다
   const tries = [];

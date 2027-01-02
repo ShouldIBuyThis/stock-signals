@@ -17,7 +17,7 @@ let n = 0, bad = 0; const ok = (t, c, x) => { n++; if (!c) bad++; console.log(c 
     });
     await p.goto(base + "index.html" + q); await p.waitForFunction(() => typeof allStocks === "function" && allStocks().length > 100, null, { timeout: 40000 }); await p.waitForTimeout(300); return p;
   };
-  const help = async p => { await p.evaluate(() => document.querySelector('#tabs [data-tab="help"]').click()); await p.waitForSelector('.hx-sh [data-hx="B"]', { state: "attached" }); await p.evaluate(() => { document.querySelector('.hx-sh [data-hx="B"]').open = true; }); await p.waitForSelector("#hxUc .uc", { timeout: 20000 }); await p.waitForTimeout(300); };
+  const help = async p => { await p.evaluate(() => document.querySelector('#tabs [data-tab="help"]').click()); await p.waitForSelector('.hx-sh [data-hx="B"]', { state: "attached" }); await p.evaluate(() => { document.querySelector('.hx-sh [data-hx="B"]').open = true; }); await p.evaluate(() => { const d = document.querySelector('[data-hx="Bx"]'); if (d) d.open = true; }); await p.waitForSelector("#hxUc .uc", { timeout: 20000 }); await p.waitForTimeout(300); };
   const over = p => p.evaluate(() => { const r = [], z = document.querySelector("#hxUc"); z.querySelectorAll("*").forEach(e => { if (e.closest("svg")) return; const q = e.getBoundingClientRect(); if (q.width && q.right > innerWidth + 1) r.push((e.className || e.tagName) + ""); }); return r.slice(0, 5); });
 
   /* ── 도움말 ── */

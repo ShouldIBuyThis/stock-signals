@@ -35,6 +35,8 @@ on:
       - 'hold-ui.js'
       - 'backtest/hold-table.json'
       - 'universe-ui.js'
+      - 'hit-ui.js'
+      - 'backtest/hit-rates.json'
       - 'backtest/universe-check.json'
       - 'backtest/universe-marks.json'
       - 'backtest/universe/**'
@@ -123,6 +125,7 @@ on:
       - 'tools/universe-data.py'
       - 'tools/universe-groups.py'
       - 'tools/test-universe-ui.js'
+      - 'tools/test-hit-ui.js'
       - 'tools/check-*.py'
       - '.github/workflows/site-check.yml'
   workflow_dispatch:
@@ -283,6 +286,8 @@ jobs:
           python tools/universe-gate.py --selftest
           node tools/test-universe-ui.js
           BROWSER=webkit node tools/test-universe-ui.js
+          node tools/test-hit-ui.js
+          BROWSER=webkit node tools/test-hit-ui.js
       - name: AI 비서(말풍선 · 답변 · 영어 · Gemini 동의·숫자 대조·자동 전환 · 중계 서버 한도 — 실제 구글은 부르지 않음)
         if: ${{ !cancelled() }}
         run: |

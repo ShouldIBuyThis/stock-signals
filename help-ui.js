@@ -222,8 +222,20 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
       return { BT, base, rows };
     } catch (e) { return null; }
   }
-  function keyB() { const R = bRep(); return !R ? ["", "", 0] : R.rows.length ? [R.rows[0].c.rate + "%", `<bdi>${R.rows[0].lab}</bdi> · 기준선 ${R.base.rate}%`, 0] : ["보류", "대표 신호 없음", 1]; }
+  /* 2027-01-02 국가별 분리 — 새 검증 자료(HR)가 있으면 줄 오른쪽 숫자는 미국, 펼친 안쪽은 미국 | 한국 슬라이드(hit-ui.js). 자료를 못 받으면 아래 기존 화면 그대로 */
+  const hitOn = () => typeof HR !== "undefined" && !!HR && typeof huLoad === "function";
+  function keyHit() {
+    const s = HR.c.us.s, b = s.base[5], a = ["strict", "multi", "strong"].map(k => [k, s[k] && s[k][5]]).filter(x => x[1] && x[1][0] >= 50 && x[1][1] != null && x[1][1] - b[1] >= 5).sort((x, y) => y[1][1] - x[1][1])[0], N = { strict: ["기회신호", "Opportunity signal"], multi: ["정밀신호", "Precision signal"], strong: ["매수신호", "Buy signal"] };
+    return a ? [f1(a[1][1]) + "%", `<span data-noi18n>${K(`미국 <bdi>${N[a[0]][0]}</bdi> 5거래일 · 평소 ${f1(b[1])}%`, `US <bdi>${N[a[0]][1]}</bdi>, 5 days · any day ${f1(b[1])}%`)}</span>`, 0] : [K("보류", "On hold"), K("대표 신호 없음", "No lead signal"), 1];
+  }
+  const hitFail = () => `<p class="hx-no" data-noi18n>${K("적중률 자료를 불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요.", "Could not load the hit rates. Close and open this row again.")}</p>`;
+  const hitMount = () => { huLoad().then(() => { const el = document.getElementById("hxHit"); if (el) window.HU.help(el, document.getElementById("hxHitX")); }).catch(() => { const el = document.getElementById("hxHit"); if (el) el.innerHTML = hitFail(); }); };
+  const goldMount = d => { if (hitOn() && d.querySelector(".gh-land:not(.hu)")) huLoad().then(() => { const el = d.querySelector(".gh-land:not(.hu)"); if (el) window.HU.gold(el); }).catch(() => { }); };
+  function keyB() { if (hitOn()) return keyHit(); const R = bRep(); return !R ? ["", "", 0] : R.rows.length ? [R.rows[0].c.rate + "%", `<bdi>${R.rows[0].lab}</bdi> · 기준선 ${R.base.rate}%`, 0] : ["보류", "대표 신호 없음", 1]; }
   function secB(validHtml) {
+    if (hitOn()) return `<section class="hx-s" aria-label="개별주 적중률"><div id="hxHit"></div>
+      <details class="hx-f" data-hx="Bx"><summary><span data-noi18n><b>${K("상세보기", "Details")}</b><span class="sub">${K("두 나라 비교 · 통합 성적 · 종목군 재검증", "Both markets, combined, stock-list recheck")}</span></span></summary><div><div id="hxHitX"></div><div id="hxUc"></div>
+      ${fold("신호별 검증 표 · 시장 국면별 승률", "기존 표 그대로", `<div class="hx-inner hx-raw">${validHtml}</div>`)}</div></details></section>`;
     let top = "", rk = "";
     try {
       const R = bRep(), BT = R && R.BT, H = 3;
@@ -380,7 +392,7 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
   let hvP = null, hvOpen = true, rbOpen = false, pyOpen = false, pyP = null, pySel = null;
   /* 신호 4단계 한눈에 보기 — 펼칠 때만 sig-pyramid.js를 받는다(값은 이미 화면에 있는 것만 읽는다) */
   const pyMount = () => {
-    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=4"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+    const get = () => pyP || (pyP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "sig-pyramid.js?v=5"; sc.onload = ok; sc.onerror = () => { pyP = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
     get().then(() => { const el = document.getElementById("hxPyr"); if (el && window.sigPyramid) { window.sigPyramid(el, pySel); pySel = null; } }).catch(() => { const el = document.getElementById("hxPyr"); if (el) el.innerHTML = `<p class="hx-no">${window.__LANG === "en" ? "Could not load. Close and open this row again." : "불러오지 못했어요. 이 줄을 닫았다가 다시 열어 주세요."}</p>`; });
   };
   /* 첫 화면의 신호 설명 창에서 넘어오는 길 — 도움말을 열고 이 줄을 펼친 뒤 그 신호 층을 고른다 */
@@ -402,7 +414,9 @@ html[data-theme="dark"] .hx-key{background:rgba(250,204,21,.16);color:#f1cd62}
     const d = e.target; if (!d || !d.matches || !d.matches("details")) return;
     const root = d.closest(".hx-sh"); if (!root) return;
     if (d.getAttribute("data-hx") === "hv") { hvOpen = d.open; if (d.open) hvMount(); return; }   /* STEP 영상은 기본 펼침(2026-12-26). 다른 줄을 열어도 닫지 않고, 목록만 받는다 — 재생 엔진·장면은 카드를 눌러 재생할 때 그 편만 받는다 */
-    if (d.getAttribute("data-hx") === "B" && d.open) ucMount();
+    if (d.getAttribute("data-hx") === "B" && d.open) { if (document.getElementById("hxHit")) hitMount(); else ucMount(); }
+    if (d.getAttribute("data-hx") === "Bx" && d.open) ucMount();
+    if (d.getAttribute("data-hx") === "gold" && d.open) goldMount(d);
     if (d.getAttribute("data-hx") === "robot") { rbOpen = d.open; if (d.open) rbMount(); }
     if (d.getAttribute("data-hx") === "pyr") { pyOpen = d.open; if (d.open) pyMount(); }
     if (!d.open) { d.querySelectorAll("details[open]").forEach(o => { o.open = false; }); return; }

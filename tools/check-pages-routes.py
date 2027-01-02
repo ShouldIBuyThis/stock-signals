@@ -17,11 +17,11 @@ miss = []
 # 2026-12-24 sat-zones.yml(위성 산업권 대기 변화 · 주 1회) — 같은 이유. 전문가 위성 칸이 펼칠 때 main의 파일을 먼저 읽는다. backtest/sat/는 화면이 읽지 않는 일별 기록이다.
 # 2026-12-25 fin-industry.yml(금융산업 분기 실적 · 주 1회 확인) — 같은 이유. 전문가 금융산업 칸이 펼칠 때 main의 파일을 먼저 읽는다.
 # 2026-12-31 fx-daily.yml(원/달러 환율 · 하루 한 번) — 같은 이유. 화면이 main의 파일을 먼저 읽는다.
-NO_DEPLOY = ("backtest/hold-table.json", "backtest/tension_cases.json", "backtest/capture-fixtures", "backtest/robot-forward.json", "backtest/robot-trial.json", "backtest/fear_greed.json", "backtest/nuclear_status.json", "backtest/sat/", "backtest/sat_zones.json", "backtest/fin_industry.json", "backtest/theme_env.json", "backtest/theme_side.json", "backtest/theme_watch.json", "backtest/fx.json", "backtest/fx-hist.json", "backtest/universe-check.json", "backtest/universe-marks.json", "backtest/universe")
+NO_DEPLOY = ("backtest/hold-table.json", "backtest/tension_cases.json", "backtest/capture-fixtures", "backtest/robot-forward.json", "backtest/robot-trial.json", "backtest/fear_greed.json", "backtest/nuclear_status.json", "backtest/sat/", "backtest/sat_zones.json", "backtest/fin_industry.json", "backtest/theme_env.json", "backtest/theme_side.json", "backtest/theme_watch.json", "backtest/fx.json", "backtest/fx-hist.json", "backtest/universe-check.json", "backtest/universe-marks.json", "backtest/hit-rates.json", "backtest/universe")
 # 2027-01 weekly-report.yml(주간 리포트 · 토요일 1건) — 같은 이유. 화면이 main의 새 리포트를 먼저 읽는다. 목록에 넣으면 발행이 없는 평일에도 하루 한 번 재배포하게 된다.
 # 2027-01-01 hold-table.yml(보유 전략 통계 · 일요일 1건) — 같은 이유. 화면이 main의 새 표를 먼저 읽는다.
 # 2026-12-31 tension-cases.yml(세계 긴장도 과거 사례) — 같은 이유. ⓘ를 누를 때 main의 파일을 먼저 읽는다.
-# 2027-01-02 universe-check.yml(종목군 재검증 · 새 종목이 올 때와 매주 1건) — 같은 이유. 화면이 main의 새 결과를 먼저 읽는다.
+# 2027-01-02 universe-check.yml(종목군 재검증과 국가별 적중률 · 새 종목이 올 때와 매주 1건) — 같은 이유. 화면이 main의 새 결과를 먼저 읽는다.
 # 2027-01-02 robot-forward.yml(개선 후보 시험 원장) — robot-forward.json과 같은 이유. 첫 기록 전에는 파일이 없고 화면은 '시작 전'으로 보여 준다.
 for f in sorted(W.glob("*.yml")):
     if f.name in ("update.yml", "pages-static.yml", "weekly-report.yml"): continue
